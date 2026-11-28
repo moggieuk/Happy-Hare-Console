@@ -19,6 +19,9 @@ export function historyEnd(events,until) {
   const at=events.findLastIndex(event=>event.time<=until);
   return {event:at>=0 ? events[at] : null,complete:at<events.length-1};
 }
+// A batch cut short by the sender's limit while the history is still arriving: the rest is on its way, so what
+// has come so far is not yet where the printer is
+export const historyPending=(batch,until)=>Boolean(batch.more) && until!=null;
 export class TelemetryStream {
   constructor(rpc, accept, error) {
     Object.assign(this,{rpc,accept,error,generation:0,active:false});

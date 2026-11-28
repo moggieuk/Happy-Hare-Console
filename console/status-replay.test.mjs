@@ -67,6 +67,15 @@ test('steps whose capture rows have gone are dropped, keeping the place in the r
  assert.deepEqual(r.entries.map(entry=>entry.seq),[3,4]);assert.equal(r.index,0);
  assert.equal(r.record(state(300),21).seq,5);
 });
+test('a homing move is shown until the update that ends it has played, and then the sensor it found',()=>{
+ const homing={endstops:['toolhead'],triggered:true}, r=new StatusReplay();
+ r.record({...state(0),homing,sensors:{toolhead:{state:false}}},1);
+ r.record({...state(10),homing:null,sensors:{toolhead:{state:true}}},1.5);
+ r.seek(0);r.play(0,{once:true});
+ assert.deepEqual(r.frame(250).homing,homing);assert.equal(r.homed,null);
+ assert.equal(r.frame(500).homing,null);
+ assert.deepEqual(r.homed,{sensor:'toolhead',reverse:false});
+});
 test('a step lasts as long as its updates were apart, within limits',()=>{
  const at=(time,tip=0)=>({time,state:state(tip)});
  assert.deepEqual([stepDuration(at(1),at(1.01)),stepDuration(at(1),at(1.5)),stepDuration(at(1),at(60))],[150,500,1500]);

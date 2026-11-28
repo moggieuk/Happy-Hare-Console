@@ -163,6 +163,14 @@ test('a purge is counted from the live position, else from the suggested volume,
  const at=(extruded_mm,purge_base_mm=0)=>({unit:'u',gate:0,tips:[750],devices:{},extruded_mm,purge_base_mm});
  assert.equal(liveDuration(at(0),at(5),250),2000);
 });
+test('a purge whose first and last movement fall between updates is still counted in full',()=>{
+ const start={extruded:0,base:0,start:0,active:false,from:0,amount:0,position:null,commanded:null,origin:null};
+ const at=(action,filament_position,filament_position_live)=>({action,filament_pos:10,filament_position,filament_position_live});
+ // The load was commanded to end at 100; the purge of 7 has begun by its first update and has parked by its last
+ const steps=[[at('Loading Ext',100,98),0],[at('Purging',100.3,100.3),0],[at('Purging',106.6,106.6),0],[at('Idle',105,105),2]];
+ const run=steps.reduce((all,step)=>[...all,purged(all.at(-1),...step)],[start]).slice(1);
+ assert.deepEqual(run.map(p=>p.extruded),[0,.3,6.6,7]);
+});
 test('the nozzle keeps the colour that was in it until the purge, and the pile falls at the park retraction, even one reported as the purge ends',()=>{
  const area=Math.PI*(1.75/2)**2, start={extruded:0,base:0,start:0,active:false,from:0,amount:0,position:null,origin:null,old:null,loaded:null};
  const steps=[[{action:'Loading Ext',filament_pos:8},2,'aa0000'],[{action:'Purging',filament_pos:10,toolchange_purge_volume:20*area},0,'00bb00'],
