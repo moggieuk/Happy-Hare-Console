@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {TelemetryStream, recordControl, historyEnd} from './telemetry-stream.js';
+import {TelemetryStream, recordControl, historyEnd, historyPending} from './telemetry-stream.js';
 const batch={stream_id:'a',delivery_id:1,records:[]};
 test('accept a batch before acknowledging it; no HTTP polling',async()=>{
  const calls=[];
@@ -69,4 +69,10 @@ test('history sent as the stream opens ends at the last step from before it, and
  assert.deepEqual(historyEnd(events,25),{event:events[1],complete:true});
  assert.deepEqual(historyEnd(events,30),{event:events[2],complete:false});
  assert.deepEqual(historyEnd(events,5),{event:null,complete:true});
+});
+test('history cut short by the batch limit is waited for, not shown part-way',()=>{
+ assert.equal(historyPending({more:true},25),true);
+ assert.equal(historyPending({more:false},25),false);
+ assert.equal(historyPending({},25),false);
+ assert.equal(historyPending({more:true},null),false);   // Following the stream: a burst is played as it comes
 });

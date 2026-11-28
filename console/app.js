@@ -1,4 +1,4 @@
-import {TelemetryStream, recordControl, connectionControls, historyEnd} from './telemetry-stream.js';
+import {TelemetryStream, recordControl, connectionControls, historyEnd, historyPending} from './telemetry-stream.js';
 import {LiveState, liveFrame, liveDuration, liveProgress, liveSteady, liveTransition, gateChanged, liveMmuFields, homedSensor} from './live-state.js';
 import {lastingWarnings} from './live-tip.js';
 import {pauseStatus} from './pause-status.js';
@@ -432,6 +432,7 @@ async function startStream() {
   renderRecordControl();
   // The status subscription's clock is the stream's: what was recorded before now is history
   store.historyUntil=Number.isFinite(store.liveState.eventtime) ? store.liveState.eventtime : null;
+  store.historyPending=false;
   await telemetryStream.start();
 }
 // The stream opens on the printer as it is now, however many batches its history arrives in
@@ -455,7 +456,7 @@ async function changeView(mode) {
   store.events=[]; store.rawEvents=[]; store.sourceRecords=[]; store.sourceReplay=new TelemetryReplay();
   store.liveTarget=null; store.liveFrom=null;
   if (!kept) { store.liveState=new LiveState(); store.liveLatest=null; store.statusSensors=null; store.statusRecordMode=null; store.unitObjects={}; }
-  store.live=true; store.paused=false; store.replayingHistory=false;
+  store.live=true; store.paused=false; store.replayingHistory=false; store.historyPending=false;
   $('scene').replaceChildren();
   $('mode').textContent=mode==='live' ? 'Live view · Connecting…' : isSimulator() ? 'Telemetry playback · Waiting for simulator stream' : 'Telemetry playback · Waiting for printer stream';
   sourceMode(); showConnection(); renderTrace();
@@ -833,7 +834,7 @@ function statusControls(s,connected) {
       : `Status playback · ${mode} update ${replay.entries[replay.applying]?.seq ?? 0} of ${replay.entries.at(-1)?.seq ?? 0} · ${what}`};
 }
 function renderScene() {
-  if (store.viewMode==='live' ? !store.displayed : !store.events.length) return;
+  if (store.viewMode==='live' ? !store.displayed : !store.events.length || store.historyPending) return;
   const view=currentView();
   renderControls(view);
   if (store.viewMode==='live') {
@@ -1117,7 +1118,7 @@ $('telemetry-file').onchange = async () => {
     if (!capture) replay.accept(checkTelemetry(records)); // Validate completely before replacing the current view.
     if (!store.offline && store.socket?.readyState===1) rpc('printer.objects.subscribe',{objects:{}}).catch(()=>{}); // Not awaited: a long G-code would hold the load up
     await telemetryStream.stop();
-    store.modeChosen=true; store.viewMode=capture ? 'live' : 'playback'; store.offline=true; store.subscriptionGeneration++; store.liveSubscribed=false; store.liveTarget=null; store.liveFrom=null;
+    store.modeChosen=true; store.viewMode=capture ? 'live' : 'playback'; store.offline=true; store.historyPending=false; store.subscriptionGeneration++; store.liveSubscribed=false; store.liveTarget=null; store.liveFrom=null;
     store.pending.forEach(p=>p.reject(Error('Switched to offline recording'))); store.pending.clear();
     store.sourceReplay=replay; store.sourceRecords=capture ? [] : records;
     store.rawEvents=replay.events; store.events=visibleSteps(store.rawEvents); store.session=capture ? 'subscription' : replay.session;
@@ -1166,6 +1167,7 @@ function updateSource(records, reset=false) {
 }
 const telemetryStream=new TelemetryStream(rpc, async data=>{
   if (store.offline || store.viewMode!=='playback') return false;
+  store.historyPending=historyPending(data,store.historyUntil);
   updateSource(data.records,data.reset);
   skipHistory();
   const latest=store.rawEvents.at(-1)?.state;
