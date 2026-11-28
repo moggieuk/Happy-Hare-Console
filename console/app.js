@@ -1210,6 +1210,13 @@ function updateLiveIndicator() {
   $('console-live').classList.toggle('active',active);
   $('console-live').setAttribute('aria-label',active ? 'Live' : 'Not live');
 }
+// The reported action plays for as long as it lasts, live or replayed
+function actionPlayed(action,now) {
+  if (store.liveAction?.name!==action) store.liveAction={name:action,start:now};
+  store.liveMotion=settleMotion(store.liveMotion || {},actionMotion(action,now-store.liveAction.start),now-(store.liveMotionAt ?? now));
+  store.liveMotionAt=now;
+  return store.liveMotion;
+}
 function drawFrame() {
   updateLiveIndicator();
   const now=animationNow();
@@ -1222,18 +1229,15 @@ function drawFrame() {
   const replayed=store.viewMode==='live' ? store.replay.frame(now) : null;
   if (replayed) {
     // A step of the recorded status, not the printer as it is now
-    if (replayed!==store.displayed || replayed.homing) draw();
-    store.displayed=replayed;
+    const shown=withMotion(replayed,actionPlayed(store.replay.action,now));
+    if (shown!==store.displayed || replayed.homing) draw();
+    store.displayed=shown;
     if (store.replay.homed) store.sensorPulse={...store.replay.homed,start:now};
     store.replay.homed=null;
     if (!followed && store.replay.following) followStatus(true);   // Played to the end
   } else if (store.viewMode==='live' && store.liveTarget) {
     const progress=liveProgress(now-store.liveStart,store.liveDuration,store.liveSettled);
-    // The reported action plays for as long as it lasts
-    if (store.liveAction?.name!==store.liveTarget.action) store.liveAction={name:store.liveTarget.action,start:now};
-    store.liveMotion=settleMotion(store.liveMotion || {},actionMotion(store.liveAction.name,now-store.liveAction.start),now-(store.liveMotionAt ?? now));
-    store.liveMotionAt=now;
-    store.displayed=withMotion(liveFrame(store.liveFrom,store.liveTarget,progress.fraction),store.liveMotion);
+    store.displayed=withMotion(liveFrame(store.liveFrom,store.liveTarget,progress.fraction),actionPlayed(store.liveTarget.action,now));
     if (progress.draw || store.sceneDirty || store.liveTarget.homing || motionActive(store.liveMotion)) draw();
     store.liveSettled=progress.settled;
   }

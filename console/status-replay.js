@@ -92,6 +92,11 @@ export class StatusReplay {
     if (this.playing) { this.playing.once=this.playing.held=true; return; }
     this.cursor=this.index; this.following=false;
   }
+  // The action reported by the update a step being played applies. Nothing is under way while paused
+  get action() {
+    const step=this.playing;
+    return step ? this.entries[Math.max(step.from,step.to)].state.action || null : null;
+  }
   // The scene to draw at `now`, advancing the replay as steps finish
   frame(now) {
     if (this.following || !this.count) return null;
