@@ -141,16 +141,24 @@ export class LiveState {
 // suggested volume from the second update of a purge. The pile falls when the
 // filament is retracted to park, or leaves. Happy Hare reports the loaded filament as what remains in the nozzle before
 // it has purged, so the colour that was there is kept until the filament leaves, or a print carries on without a purge.
+// Status is sampled, so a purge's first and last movement fall between updates: it is measured from where the load
+// was commanded to end, and a park retraction already made by the update that ends it is added back.
+const round=mm=>Math.round(mm*1e4)/1e4;
 const FILAMENT_AREA=Math.PI*(1.75/2)**2;
-const newPurge=()=>({extruded:0,base:0,start:0,active:false,from:0,amount:0,position:null,origin:null,old:null,loaded:null,fragment:0});
+const newPurge=()=>({extruded:0,base:0,start:0,active:false,from:0,amount:0,position:null,commanded:null,origin:null,old:null,loaded:null,fragment:0});
+const START_MM=10;
 export function purged(memory,status,retracted=0,remaining=null,fragment=0) {
   const p={...memory}, purging=status.action==='Purging';
   const position=Number.isFinite(status.filament_position_live) ? status.filament_position_live : null;
-  if (purging && !p.active) Object.assign(p,{active:true,from:p.extruded,start:p.extruded,base:p.extruded,amount:0,origin:position});
-  // It is measured from the first update of the purge, as the one before may be part-way through the load, and
-  // only the furthest the filament has been fed counts: a purge retracts and primes again as it goes.
-  // The update that ends a purge still carries the last of its movement
-  if (p.active && position!==null && p.origin!==null) p.extruded=Math.max(p.extruded,p.from+position-p.origin);
+  const commanded=Number.isFinite(status.filament_position) ? status.filament_position : null;
+  if (purging && !p.active) {
+    const before=position!==null && Number.isFinite(p.commanded) && p.commanded<=position && position-p.commanded<START_MM ? p.commanded : position;
+    Object.assign(p,{active:true,from:p.extruded,start:p.extruded,base:p.extruded,amount:0,origin:before});
+  }
+  // Only the furthest the filament has been fed counts: a purge retracts and primes again as it goes
+  let reached=position;
+  if (p.active && !purging && position!==null && position<p.position) reached=(commanded ?? position)+retracted;
+  if (p.active && reached!==null && p.origin!==null) p.extruded=Math.max(p.extruded,round(p.from+reached-p.origin));
   if (purging) p.amount=Math.max(p.amount,(Number(status.toolchange_purge_volume) || 0)/FILAMENT_AREA);
   if (p.active && p.origin===null && (!purging || memory.active) && p.extruded===p.from) p.extruded=p.from+p.amount;
   if (!purging) {
@@ -162,6 +170,7 @@ export function purged(memory,status,retracted=0,remaining=null,fragment=0) {
   if (status.filament_pos!==10) { p.loaded=p.extruded; p.fragment=fragment; }
   else if (printed) { p.loaded=null; p.fragment=0; }
   p.position=position;
+  if (!purging) p.commanded=commanded;
   return p;
 }
 
