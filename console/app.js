@@ -1,5 +1,5 @@
 import {TelemetryStream, recordControl, connectionControls, historyEnd} from './telemetry-stream.js';
-import {LiveState, liveFrame, liveDuration, liveProgress, liveSteady, liveTransition, gateChanged, liveMmuFields} from './live-state.js';
+import {LiveState, liveFrame, liveDuration, liveProgress, liveSteady, liveTransition, gateChanged, liveMmuFields, homedSensor} from './live-state.js';
 import {lastingWarnings} from './live-tip.js';
 import {pauseStatus} from './pause-status.js';
 import {createAlerts} from './alerts.js';
@@ -327,10 +327,8 @@ function presentLive(next) {
   if (!next) { if (!store.liveTarget) $('mode').textContent='Live view · Waiting for MMU configuration'; return; }
   const previous=store.liveTarget;
   if (store.setup?.connection_kind==='live_machine' || store.liveState.objects.configfile) toolheadPanel.show(toolheadObjects(store.liveState.objects));
-  if (previous?.homing && !next.homing) {
-    const name=previous.homing.endstops.find(n=>next.sensors[n]?.state===previous.homing.triggered);
-    if (name) store.sensorPulse={sensor:name,reverse:!previous.homing.triggered,start:animationNow()};
-  }
+  const homed=homedSensor(previous,next);
+  if (homed) store.sensorPulse={...homed,start:animationNow()};
   // Updates that arrive while the rack is sliding to this gate must not restart the slide
   // nor one that arrives while a gate's eject or preload is playing
   const playing=liveTransition(store.liveFrom,previous), still=playing && liveTransition(store.liveFrom,next);
@@ -814,7 +812,7 @@ function currentView() {
   return {viewMode:store.viewMode, offline:store.offline, live:store.live, paused:store.paused, playing:store.playing, played:store.played, events:store.events, sensorPulse:store.sensorPulse, event:e, state:s,
     extruderTarget:store.offline ? null : extruderTarget(store.unitObjects,s.filament?.extruder),
     unitInfo:store.offline && store.viewMode==='playback' ? recordedUnitInfo(store.sourceRecords[0],s.gate) : unitInfo(store.unitObjects,s.gate),
-    homing:store.liveTarget?.homing, simulator:isSimulator(), running, index, count:store.events.length, pauseAfterStep:store.pauseAfterStep,
+    homing:store.viewMode==='live' && !store.replay.following ? s.homing : store.liveTarget?.homing, simulator:isSimulator(), running, index, count:store.events.length, pauseAfterStep:store.pauseAfterStep,
     previousToolchange:toolchangeIndex(store.events, index, -1) >= 0, nextToolchange:toolchangeIndex(store.events, index, 1) >= 0,
     modeText: store.viewMode==='live' ? `Live view · ${connected ? s.action || s.filament_pos_name : 'Disconnected'}`
       : `Telemetry playback · ${modeLabel} · event ${annotatedEvent.seq}` + (moveReason ? ` · ${moveReason}` : ''),
@@ -1207,8 +1205,10 @@ function drawFrame() {
   const replayed=store.viewMode==='live' ? store.replay.frame(now) : null;
   if (replayed) {
     // A step of the recorded status, not the printer as it is now
-    if (replayed!==store.displayed) draw();
+    if (replayed!==store.displayed || replayed.homing) draw();
     store.displayed=replayed;
+    if (store.replay.homed) store.sensorPulse={...store.replay.homed,start:now};
+    store.replay.homed=null;
     if (!followed && store.replay.following) followStatus(true);   // Played to the end
   } else if (store.viewMode==='live' && store.liveTarget) {
     const progress=liveProgress(now-store.liveStart,store.liveDuration,store.liveSettled);

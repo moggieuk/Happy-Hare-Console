@@ -174,6 +174,12 @@ export function purged(memory,status,retracted=0,remaining=null,fragment=0) {
   return p;
 }
 
+// The sensor a homing move that has just ended was found at, and which way it was homing
+export function homedSensor(previous,next) {
+  if (!previous?.homing || next.homing) return null;
+  const sensor=previous.homing.endstops.find(n=>next.sensors[n]?.state===previous.homing.triggered);
+  return sensor ? {sensor,reverse:!previous.homing.triggered} : null;
+}
 // Klipper resends a whole dictionary field when one value in it changes; the encoder's own object sends just that value
 export const liveMmuFields=mmu=>Object.keys(mmu || {}).filter(field=>field!=='encoder');
 export const gateChanged=(from,to)=>Boolean(from) && from.gate>=0 && to.gate>=0 && from.gate!==to.gate;

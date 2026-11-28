@@ -1,7 +1,7 @@
 /* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
 // Replay of the status updates a subscription has delivered: the steps the Status capture panel lists, and those
 // it has since let go, each kept with the scene it produced. Nothing is recorded by the printer; this is only what this page has seen.
-import {liveDuration, liveFrame, gateChanged, liveTransition, purgeDuration} from './live-state.js';
+import {liveDuration, liveFrame, gateChanged, liveTransition, purgeDuration, homedSensor} from './live-state.js';
 import {clamp} from './util.js';
 
 // A toolchange as status shows it: Happy Hare counts one, or the selected tool changes
@@ -37,7 +37,7 @@ export function operationMarkers(entries) {
 }
 
 export class StatusReplay {
-  constructor(limit=5000) { this.limit=limit; this.entries=[]; this.sequence=0; this.following=true; this.cursor=0; this.playing=null; }
+  constructor(limit=5000) { this.limit=limit; this.entries=[]; this.sequence=0; this.following=true; this.cursor=0; this.playing=null; this.homed=null; }
   get count() { return this.entries.length; }
   get index() { return this.following ? Math.max(0,this.count-1) : this.playing ? this.playing.from : this.cursor; }
   // The update whose state is shown, or is being played: applied going forward, undone going back
@@ -99,8 +99,13 @@ export class StatusReplay {
     if (!step) return this.entries[this.cursor].state;
     const fraction=Math.min(1,(now-step.start)/step.duration);
     // A step back is the step forward run backward, so what it did is undone as it was done
-    if (fraction<1) return step.to<step.from ? liveFrame(this.entries[step.to].state,this.entries[step.from].state,1-fraction)
-      : liveFrame(this.entries[step.from].state,this.entries[step.to].state,fraction);
+    if (fraction<1) {
+      const [before,after]=[Math.min(step.from,step.to),Math.max(step.from,step.to)].map(i=>this.entries[i].state);
+      const frame=liveFrame(before,after,step.to<step.from ? 1-fraction : fraction);
+      // The update that ends a homing move is the filament reaching the sensor: it is homing until then
+      return before.homing && !after.homing ? {...frame,homing:before.homing} : frame;
+    }
+    if (step.to>step.from) this.homed=homedSensor(this.entries[step.from].state,this.entries[step.to].state);
     this.cursor=step.to; this.playing=null;
     if (!step.once || (!step.held && step.to===this.count-1)) this.play(now);
     return this.entries[this.cursor].state;
