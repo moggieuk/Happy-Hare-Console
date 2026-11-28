@@ -1,4 +1,4 @@
-import {TelemetryStream, recordControl, connectionControls, historyEnd, historyPending} from './telemetry-stream.js';
+import {TelemetryStream, recordControl, connectionControls, historyEnd, historyPending, streamKept} from './telemetry-stream.js';
 import {LiveState, liveFrame, liveDuration, liveProgress, liveSteady, liveTransition, gateChanged, liveMmuFields, homedSensor} from './live-state.js';
 import {lastingWarnings} from './live-tip.js';
 import {pauseStatus} from './pause-status.js';
@@ -218,8 +218,8 @@ function connect() {
       if (store.offline) return;
       if (data.method==='notify_klippy_ready') { reloadEditor(); clearCapture(); }
       store.liveState=new LiveState(); store.liveLatest=null; store.statusSensors=null; store.statusRecordMode=null; store.unitObjects={};
-      if (store.viewMode!=='live') telemetryStream.stop(false);
-      else { store.liveTarget=null; store.displayed=null; store.playing=null; store.sensorPulse=null; }
+      telemetryStream.stop(false);
+      if (store.viewMode==='live') { store.liveTarget=null; store.displayed=null; store.playing=null; store.sensorPulse=null; }
       if (data.method==='notify_klippy_ready') startView().catch(e=>message(e.message,true));
       else if (store.viewMode==='live') { $('mode').textContent='Live view · Printer unavailable'; $('scene').replaceChildren(); }
     } else if (data.method === "notify_gcode_command") {
@@ -425,11 +425,21 @@ function followStatus(carryOn=false) {
 }
 // The near-live stream shows the printer's event stream; sensor readings are overlaid while it is idle, and the
 // recording mode (a status variable) drives the Record control. Both come from the status subscription.
-async function startStream() {
+function showStreamStatus() {
   const mmu=store.liveState.objects.mmu;
-  if (store.viewMode!=='playback' || store.offline) return;
   store.statusSensors=mmu?.sensors || null; store.statusRecordMode=mmu?.telemetry_mode ?? null;
   renderRecordControl();
+}
+// The stream stayed open behind the Live view: show where it has got to
+function showStream() {
+  showStreamStatus();
+  store.session=store.sourceReplay.session;
+  if (store.events.length) followLive();
+  renderTrace();
+}
+async function startStream() {
+  if (store.viewMode!=='playback' || store.offline) return;
+  showStreamStatus();
   // The status subscription's clock is the stream's: what was recorded before now is history
   store.historyUntil=Number.isFinite(store.liveState.eventtime) ? store.liveState.eventtime : null;
   store.historyPending=false;
@@ -439,6 +449,7 @@ async function startStream() {
 function skipHistory() {
   if (store.historyUntil==null) return;
   const {event,complete}=historyEnd(store.events,store.historyUntil);
+  if (store.viewMode!=='playback') { if (complete) store.historyUntil=null; return; }
   const following=store.live && !store.paused && !store.replayingHistory;
   if (complete || !following) store.historyUntil=null;
   if (!event || !following || event.seq<=store.played) return;
@@ -447,24 +458,27 @@ function skipHistory() {
 }
 async function changeView(mode) {
   const generation=++store.viewGeneration;
-  await telemetryStream.stop();
   // The status subscription and what it has captured carry over from one view to the other
   const kept=Boolean(store.liveSubscribed) && !store.offline;
+  // So does an open event stream and what it has delivered
+  const streaming=streamKept({subscribed:kept,active:telemetryStream.active});
+  if (!streaming) await telemetryStream.stop();
   if (!kept) store.subscriptionGeneration++;
   dropLoadedCapture();
   store.viewMode=mode; store.offline=false; store.playing=null; store.displayed=null; store.sensorPulse=null;
-  store.events=[]; store.rawEvents=[]; store.sourceRecords=[]; store.sourceReplay=new TelemetryReplay();
+  if (!streaming) { store.events=[]; store.rawEvents=[]; store.sourceRecords=[]; store.sourceReplay=new TelemetryReplay(); store.historyPending=false; }
   store.liveTarget=null; store.liveFrom=null;
   if (!kept) { store.liveState=new LiveState(); store.liveLatest=null; store.statusSensors=null; store.statusRecordMode=null; store.unitObjects={}; }
-  store.live=true; store.paused=false; store.replayingHistory=false; store.historyPending=false;
+  store.live=true; store.paused=false; store.replayingHistory=false;
   $('scene').replaceChildren();
-  $('mode').textContent=mode==='live' ? 'Live view · Connecting…' : isSimulator() ? 'Telemetry playback · Waiting for simulator stream' : 'Telemetry playback · Waiting for printer stream';
+  if (mode==='live' || !streaming || !store.events.length) $('mode').textContent=mode==='live' ? 'Live view · Connecting…' : isSimulator() ? 'Telemetry playback · Waiting for simulator stream' : 'Telemetry playback · Waiting for printer stream';
   sourceMode(); showConnection(); renderTrace();
   if (store.socket?.readyState!==1 || generation!==store.viewGeneration) return;
   // A reconnect while a recording was loaded left the connection unidentified.
   if (!store.setup) return initializeConnection();
   if (!kept) await startView();
   else if (mode==='live') showLatest();
+  else if (streaming) showStream();
   else await startStream();
 }
 $('view-mode').onchange=()=>{
@@ -810,7 +824,7 @@ function currentView() {
   const annotatedEvent = store.viewMode==='live' ? e : annotatedStep(store.events, e, !store.live || store.paused);
   const moveReason = annotatedEvent.label || annotatedEvent.telemetry?.start?.label;
   const connected = store.socket?.readyState===1;
-  return {viewMode:store.viewMode, offline:store.offline, live:store.live, paused:store.paused, playing:store.playing, played:store.played, events:store.events, sensorPulse:store.sensorPulse, event:e, state:s,
+  return {viewMode:store.viewMode, offline:store.offline, live:store.live, paused:store.paused, playing:store.playing, played:store.played, events:store.viewMode==='live' ? [] : store.events, sensorPulse:store.sensorPulse, event:e, state:s,
     extruderTarget:store.offline ? null : extruderTarget(store.unitObjects,s.filament?.extruder),
     unitInfo:store.offline && store.viewMode==='playback' ? recordedUnitInfo(store.sourceRecords[0],s.gate) : unitInfo(store.unitObjects,s.gate),
     homing:store.viewMode==='live' && !store.replay.following ? s.homing : store.liveTarget?.homing, simulator:isSimulator(), running, index, count:store.events.length, pauseAfterStep:store.pauseAfterStep,
@@ -1149,6 +1163,7 @@ function updateSource(records, reset=false) {
   if (!records.length) return;
   const replay=store.sourceReplay;
   store.rawEvents=replay.events; store.events=visibleSteps(store.rawEvents);
+  if (store.viewMode!=='playback') return;   // Collected behind the Live view, which draws from the status alone
   if (newSession) {
     if (store.session !== replay.session) $('mini-console').replaceChildren();
     store.session=replay.session; store.live=true; store.paused=false; store.replayingHistory=false; store.pauseAfterStep=false;
@@ -1166,11 +1181,11 @@ function updateSource(records, reset=false) {
   draw(); renderTrace();
 }
 const telemetryStream=new TelemetryStream(rpc, async data=>{
-  if (store.offline || store.viewMode!=='playback') return false;
+  if (store.offline) return false;
   store.historyPending=historyPending(data,store.historyUntil);
   updateSource(data.records,data.reset);
   skipHistory();
-  const latest=store.rawEvents.at(-1)?.state;
+  const latest=store.viewMode==='playback' ? store.rawEvents.at(-1)?.state : null;
   const selectedGate=latest ? `${store.session}:${latest.unit}:${latest.gate}` : null;
   if (latest && selectedGate!==store.parameterGate && isSimulator()) {
     store.parameterGate=selectedGate;

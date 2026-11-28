@@ -22,6 +22,8 @@ export function historyEnd(events,until) {
 // A batch cut short by the sender's limit while the history is still arriving: the rest is on its way, so what
 // has come so far is not yet where the printer is
 export const historyPending=(batch,until)=>Boolean(batch.more) && until!=null;
+// A view switch keeps an open stream, and what it has delivered, while the connection it runs on is kept
+export const streamKept=({subscribed,active})=>Boolean(subscribed && active);
 export class TelemetryStream {
   constructor(rpc, accept, error) {
     Object.assign(this,{rpc,accept,error,generation:0,active:false});
