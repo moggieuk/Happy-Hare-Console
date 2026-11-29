@@ -73,3 +73,12 @@ export class TelemetryStream {
 export const WAITING='WAITING';
 export const streamLabel=({paused,live,playing,behind,offline,awaiting})=>paused || !live ? 'Paused'
   : playing || behind>0 ? 'Playing' : offline ? 'End of recording' : awaiting ? WAITING : 'Following stream';
+
+// The address a typed printer URL names, as the connection keeps it; null where it is not one
+export function printerAddress(text) {
+  const value=String(text || '').trim();
+  try { return new URL(value.includes('://') ? value : 'http://'+value).href; } catch { return null; }
+}
+// Connect has nothing to do while the connection is open to the address in the box: it waits for the address to
+// change, or for the connection to go
+export const connectIdle=({offline,connected,typed,url})=>!offline && Boolean(connected) && printerAddress(typed)!==null && printerAddress(typed)===printerAddress(url);

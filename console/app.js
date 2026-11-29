@@ -1,4 +1,4 @@
-import {TelemetryStream, recordControl, connectionControls, historyEnd, historyPending, streamKept, streamLabel, WAITING} from './telemetry-stream.js';
+import {TelemetryStream, recordControl, connectionControls, historyEnd, historyPending, streamKept, streamLabel, WAITING, connectIdle} from './telemetry-stream.js';
 import {LiveState, liveFrame, liveDuration, liveProgress, liveSteady, liveTransition, gateChanged, liveMmuFields, homedSensor} from './live-state.js';
 import {lastingWarnings} from './live-tip.js';
 import {pauseStatus} from './pause-status.js';
@@ -80,6 +80,7 @@ function renderConnectionControls() {
   $('save-motion').hidden=!c.save;
   $('save-motion').disabled=!c.saveEnabled;
   $('simulator-controls').hidden=!c.simulator;
+  $('connect-printer').disabled=connectIdle({offline:store.offline,connected:store.socket?.readyState===1,typed:$('printer-url').value,url:store.connectionUrl});
 }
 function sourceMode() {
   renderRecordControl();
@@ -1317,6 +1318,7 @@ function animate() {
 const toolheadPanel=createToolheadPanel({rpc, action, refresh, changed:()=>sourceMode()});
 
 $('printer-url').value=store.connectionUrl;
+$('printer-url').oninput=renderConnectionControls;
 $('connect-printer').onclick=()=>{
   try {
     const value=$('printer-url').value.trim();

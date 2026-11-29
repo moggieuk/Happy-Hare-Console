@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {TelemetryStream, recordControl, historyEnd, historyPending, streamKept, streamLabel} from './telemetry-stream.js';
+import {TelemetryStream, recordControl, historyEnd, historyPending, streamKept, streamLabel, connectIdle} from './telemetry-stream.js';
 const batch={stream_id:'a',delivery_id:1,records:[]};
 test('accept a batch before acknowledging it; no HTTP polling',async()=>{
  const calls=[];
@@ -89,4 +89,13 @@ test('a stream that is caught up says it is waiting while a move it has seen sta
  assert.equal(at({awaiting:true,behind:2}),'Playing');
  assert.equal(at({awaiting:true,paused:true}),'Paused');
  assert.equal(at({awaiting:true,offline:true}),'End of recording');
+});
+test('Connect is idle while connected to the address in the box, until that changes or the connection goes',()=>{
+ const at=extra=>connectIdle({offline:false,connected:true,typed:'http://127.0.0.1:7131',url:'http://127.0.0.1:7131/',...extra});
+ assert.equal(at({}),true);
+ assert.equal(at({typed:' 127.0.0.1:7131 ',url:'http://127.0.0.1:7131'}),true);   // The same address, however it is written
+ assert.equal(at({typed:'http://127.0.0.1:7125'}),false);
+ assert.equal(at({typed:'not a url at all ::'}),false);
+ assert.equal(at({connected:false}),false);
+ assert.equal(at({offline:true}),false);                      // A loaded recording: Reconnect goes back to the printer
 });
