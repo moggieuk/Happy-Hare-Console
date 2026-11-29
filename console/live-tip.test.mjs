@@ -87,14 +87,18 @@ test('a position Happy Hare re-sets as the filament homes in the extruder places
  assert.deepEqual(tips,[700,700,730,740,750]);
 });
 test('a parked filament fed to the cutter at the MMU and drawn back is followed, though it is still reported unloaded',()=>{
- let memory=null;
- const tips=[[0,-788.6,'Unloading'],[0,-788.6,'Cutting Filament'],[0,-787.8,'Cutting Filament'],[0,-730.6,'Cutting Filament'],[0,-731.6,'Cutting Filament'],
+ let memory=null, blade={}, trimmed=[];
+ const follow=()=>[[0,-788.6,'Unloading'],[0,-788.6,'Cutting Filament'],[0,-787.8,'Cutting Filament'],[0,-730.6,'Cutting Filament'],[0,-731.6,'Cutting Filament'],
   [2,-742.9,'Cutting Filament'],[2,-776.6,'Cutting Filament'],[2,-786,'Cutting Filament'],[0,-787.5,'Idle']].map(([filament_pos,filament_position_live,action])=>{
-  const r=resolveTip(memory,{bowden_progress:-1,filament_pos,filament_position_live,filament_direction:-1,action},scene(),at,0,{calibrated:true,nozzle:750});
-  memory=r.memory;return Math.round(r.tip*10)/10;
+  const r=resolveTip(memory,{bowden_progress:-1,filament_pos,filament_position_live,filament_direction:-1,action},scene(),at,0,{calibrated:true,nozzle:750,...blade});
+  memory=r.memory;trimmed.push(Boolean(r.trimmed));return Math.round(r.tip*10)/10;
  });
  // Drawn back, it is at the start of the Bowden until it is parked again
- assert.deepEqual(tips,[-10,-10,-9.2,48,47,35.7,2,-7.4,-10]);
+ assert.deepEqual(follow(),[-10,-10,-9.2,48,47,35.7,2,-7.4,-10]);
+ // Where the blade is known, what is past it is cut off as the filament is first drawn back
+ memory=null; blade={mmuBlade:38}; trimmed=[];
+ assert.deepEqual(follow(),[-10,-10,-9.2,48,37,25.7,-8,-10,-10]);
+ assert.deepEqual(trimmed,[false,false,false,false,true,false,false,false,false]);
 });
 test('an uncalibrated gate, and a status with no live position, are resolved as they were',()=>{
  const steps=[{filament_pos:2,filament_position_live:0},{filament_pos:3,filament_position_live:300},{filament_pos:6,filament_position_live:710}];

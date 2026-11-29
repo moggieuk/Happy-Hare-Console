@@ -27,7 +27,7 @@ const RESET_MM=25;
 
 // A load counts on from where it began. An unload that began in the extruder is re-set by Happy Hare to the distance
 // back from the nozzle wherever it learns where the end is, so that is read from the nozzle.
-function positionedTip(memory,status,pos,[lo,hi,reference],at,nozzle) {
+function positionedTip(memory,status,pos,[lo,hi,reference],at,nozzle,blade) {
   const p=status.filament_position_live, direction=status.filament_direction===-1 ? -1 : 1;
   let frame='anchor', anchor, ceiling=Infinity, tip=reference;
   if (memory) {
@@ -50,11 +50,13 @@ function positionedTip(memory,status,pos,[lo,hi,reference],at,nozzle) {
   // A cutter at the MMU is fed the parked filament and gives it back, while it is reported unloaded and then at the
   // start of the Bowden: it is followed from the park by what it moves, whatever the position is counted from
   const cutting=status.action==='Cutting Filament' && finite(memory?.filamentPosition) && (memory.pos===0 || Boolean(memory.cutting));
-  if (cutting) tip=memory.tip+p-memory.filamentPosition;
+  // What was fed past the blade is cut off: it is gone when the filament is first drawn back
+  const trimmed=cutting && finite(blade) && p<memory.filamentPosition && memory.tip>blade;
+  if (cutting) tip=(trimmed ? blade : memory.tip)+p-memory.filamentPosition;
   else if (pos===0 && !(loading && memory?.pos===0)) tip=reference;
   const low=cutting ? Math.min(lo,at(0)) : direction===-1 && FED_BACK[pos]!==undefined ? Math.min(lo,at(FED_BACK[pos])) : lo;
   const high=FED_FROM[pos]!==undefined && (pos>1 || loading || cutting) ? Math.max(hi,at(FED_FROM[pos])) : hi;
-  return {tip:clamp(tip,low,high),frame,ceiling,direction,cutting};
+  return {tip:clamp(tip,low,high),frame,ceiling,direction,cutting,trimmed};
 }
 
 // The selected gate's tip from status alone. filament_position is the commanded position: it steps to a move's
@@ -78,7 +80,7 @@ export function resolveTip(memory,status,s,at,bowdenStart,frame) {
   }
   const [lo,hi,reference]=range;
   const fed=live && FED_ON[pos]!==undefined, reach=fed ? Math.max(hi,at(FED_ON[pos])) : hi;
-  const followed=frame?.calibrated && live ? positionedTip(same && finite(memory.tip) ? memory : null,status,pos,range,at,frame.nozzle) : null;
+  const followed=frame?.calibrated && live ? positionedTip(same && finite(memory.tip) ? memory : null,status,pos,range,at,frame.nozzle,frame.mmuBlade) : null;
   let tip;
   if (followed) tip=followed.tip;
   else if (progress!==null && lo<hi) tip=clamp(bowdenStart+(at(6)-bowdenStart)*progress/100,lo,hi);
@@ -109,7 +111,7 @@ export function resolveTip(memory,status,s,at,bowdenStart,frame) {
   if (!followed && progress!==null && (pos<2 || pos>4)) warnings.push(`${name} but Bowden progress is reported`);
   const frameMemory=followed ? {frame:followed.frame,ceiling:followed.ceiling,direction:followed.direction,cutting:followed.cutting,
     ...(followed.frame==='anchor' ? {anchor:tip-filamentPosition} : {})} : {};
-  return {tip,warnings,memory:{unit:s.unit,gate:s.gate,pos,filamentPosition,tip,...frameMemory}};
+  return {tip,warnings,...(followed?.trimmed ? {trimmed:true} : {}),memory:{unit:s.unit,gate:s.gate,pos,filamentPosition,tip,...frameMemory}};
 }
 
 // Sensor and state changes arrive in separate updates, so a disagreement counts only once it has lasted

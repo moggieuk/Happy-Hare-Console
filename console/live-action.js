@@ -1,7 +1,7 @@
 /* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
 // A status subscription says what Happy Hare is doing, not each move of it. These show the reported action as a
 // repeating motion for as long as it lasts: an approximation, never a record of what moved.
-const CUT_MS=1400, FORM_MS=1100, SETTLE_MS=250;
+const CUT_MS=1400, FORM_MS=1100, SETTLE_MS=250, DROP_MS=600;
 // Rest that counts as the filament having stopped, the blade's travel, and how long a cut waits for a move before it
 const STILL_MS=400, PRESS_MS=300, UNMOVED_MS=4000;
 export const FORM_TRAVEL=12;
@@ -36,17 +36,28 @@ export function actionProgress(memory, action, position, now, target = position,
 export function settleMotion(current, target, dt) {
   const next={};
   for (const key of new Set([...Object.keys(current),...Object.keys(target)])) {
-    const value=key in target ? target[key] : Math.max(0,(current[key] || 0)-dt/SETTLE_MS);
+    const value=key in target ? target[key] : Math.max(0,(current[key] || 0)-dt/(key==='mmu' ? DROP_MS : SETTLE_MS));
     if (value>0) next[key]=value;
   }
   return next;
 }
 export const motionActive=motion=>Object.keys(motion).length>0;
+// What the cutter at the MMU has cut off, as the filament was when the blade came down, and how far down it got
+export function offcutHeld(memory, motion, s) {
+  if (!(motion.mmu>0) || !(s.gate>=0)) return null;
+  const held=memory || {gate:s.gate,tip_shape:s.tip_shapes?.[s.gate],hair_length:s.hair_lengths?.[s.gate],color:s.gate_colors?.[s.gate],peak:0};
+  return motion.mmu>held.peak ? {...held,peak:motion.mmu} : held;
+}
 // The frame with that motion applied; the frame given is not changed. A tip placed by the live position already
 // moves as it is formed
-export function withMotion(s, motion) {
+export function withMotion(s, motion, offcut = null) {
   if (!motionActive(motion)) return s;
   const frame={...s,cutter_stroke:{toolhead:motion.toolhead || 0,mmu:motion.mmu || 0}};
+  // The piece cut off at the MMU is held while the blade is down, and falls away as it lifts
+  if (offcut && motion.mmu>0) {
+    frame.mmu_offcut=offcut;
+    if (motion.mmu<offcut.peak) frame.cutter_release=1-motion.mmu/offcut.peak;
+  }
   if (motion.tip && s.gate>=0 && s.filament_pos>=9 && !s.tip_followed) {
     frame.tips=[...s.tips];
     frame.tips[s.gate]-=motion.tip*FORM_TRAVEL;

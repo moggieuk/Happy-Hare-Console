@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {actionMotion,settleMotion,withMotion,motionActive,actionProgress,FORM_TRAVEL} from './live-action.js';
+import {actionMotion,settleMotion,withMotion,motionActive,actionProgress,offcutHeld,FORM_TRAVEL} from './live-action.js';
 
 test('a cutting action strokes its own blade from clear, through the filament and back, for as long as it lasts',()=>{
  assert.deepEqual([0,210,420,700,910,1200,1400+210].map(t=>Number(actionMotion('Cutting Tip',t).toolhead.toFixed(3))),[0,.5,1,1,.5,0,.5]);
@@ -32,6 +32,18 @@ test('where the filament is followed the blade waits for it to move and then sto
  p=actionProgress(p,'Cutting Filament',-788,300,-788); assert.equal(p.moved,false);
  p=actionProgress(p,'Cutting Filament',-788,2300,-788); assert.equal(p.moved,false);
  p=actionProgress(p,'Cutting Filament',-775,2400,-775); assert.deepEqual([p.moved,p.stillSince],[true,2400]);
+});
+test('the cutter at the MMU holds what it cuts off while it is down, and lets it fall as it lifts',()=>{
+ const s={gate:1,filament_pos:0,tips:[0,50],tip_shapes:['cone','cone'],hair_lengths:[15,12],gate_colors:['aa0000','00bb00']};
+ let held=offcutHeld(null,{},s); assert.equal(held,null);
+ held=offcutHeld(held,{mmu:.2},s); assert.deepEqual(held,{gate:1,tip_shape:'cone',hair_length:12,color:'00bb00',peak:.2});
+ held=offcutHeld(held,{mmu:1},{...s,tip_shapes:['cone','square']}); assert.deepEqual([held.tip_shape,held.peak],['cone',1]);   // As it was when the blade came down
+ const down=withMotion(s,{mmu:1},held); assert.equal(down.mmu_offcut.color,'00bb00'); assert.equal(down.cutter_release,undefined);
+ held=offcutHeld(held,{mmu:.25},s);
+ const lifting=withMotion(s,{mmu:.25},held); assert.equal(lifting.cutter_release,.75); assert.equal(lifting.cutter_stroke.mmu,.25);
+ assert.equal(offcutHeld(held,{},s),null);
+ // The blade takes longer to lift than the others, for the piece to be seen falling
+ assert.ok(settleMotion({mmu:1},{},250).mmu>.5); assert.equal(motionActive(settleMotion({toolhead:1},{},250)),false);
 });
 test('tip forming dips the tip and returns it, and only a filament in the nozzle is moved',()=>{
  assert.deepEqual([0,275,550,1100].map(t=>Number(actionMotion('Forming Tip',t).tip.toFixed(3))),[0,.5,1,0]);

@@ -3,7 +3,7 @@ import {LiveState, liveFrame, liveDuration, liveProgress, liveSteady, liveTransi
 import {lastingWarnings} from './live-tip.js';
 import {pauseStatus} from './pause-status.js';
 import {createAlerts} from './alerts.js';
-import {actionMotion, actionProgress, settleMotion, withMotion, motionActive} from './live-action.js';
+import {actionMotion, actionProgress, settleMotion, withMotion, motionActive, offcutHeld} from './live-action.js';
 import {liveMachine} from './live-config.js';
 import {simulatorApi, detectConnection, telemetryAvailable, hasMmuConfig, versionProblem} from './simulator.js';
 import {overlayAllowed, overlaySnapshot} from './overlay.js';
@@ -1245,7 +1245,8 @@ function drawFrame() {
   const replayed=store.viewMode==='live' ? store.replay.frame(now) : null;
   if (replayed) {
     // A step of the recorded status, not the printer as it is now
-    const shown=withMotion(replayed,actionPlayed(store.replay.action,now,reportedAt(replayed),undefined,store.replay.still?.(now) || {moved:false,ms:0}));
+    const motion=actionPlayed(store.replay.action,now,reportedAt(replayed),undefined,store.replay.still?.(now) || {moved:false,ms:0});
+    const shown=withMotion(replayed,motion,store.liveOffcut=offcutHeld(store.liveOffcut,motion,replayed));
     if (shown!==store.displayed || replayed.homing) draw();
     store.displayed=shown;
     if (store.replay.homed) store.sensorPulse={...store.replay.homed,start:now};
@@ -1254,7 +1255,8 @@ function drawFrame() {
   } else if (store.viewMode==='live' && store.liveTarget) {
     const progress=liveProgress(now-store.liveStart,store.liveDuration,store.liveSettled);
     const frame=liveFrame(store.liveFrom,store.liveTarget,progress.fraction);
-    store.displayed=withMotion(frame,actionPlayed(store.liveTarget.action,now,reportedAt(frame),reportedAt(store.liveTarget)));
+    const motion=actionPlayed(store.liveTarget.action,now,reportedAt(frame),reportedAt(store.liveTarget));
+    store.displayed=withMotion(frame,motion,store.liveOffcut=offcutHeld(store.liveOffcut,motion,frame));
     if (progress.draw || store.sceneDirty || store.liveTarget.homing || motionActive(store.liveMotion)) draw();
     store.liveSettled=progress.settled;
   }
