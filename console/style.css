@@ -292,8 +292,20 @@ h2[data-tooltip] { position: relative; width: fit-content; cursor: help; }
 }
 [data-theme="dark"] #console-tooltip { background: #dce5ef; color: #172431; }
 
-#theme-toggle { padding: 8px; line-height: 0; }
-#theme-toggle svg { width: 24px; height: 24px; fill: currentColor; }
+#settings-toggle { padding: 8px; line-height: 0; }
+#settings-toggle svg { width: 24px; height: 24px; fill: currentColor; }
+#settings-toggle[aria-expanded="true"] { outline: 2px solid #549ddb; outline-offset: 1px; }
+.header-actions { position: relative; }
+.settings-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 60;
+  width: min(340px, calc(100vw - 32px));
+  max-height: calc(100vh - 96px);
+  overflow: auto;
+  box-shadow: 0 12px 32px rgb(0 0 0 / 35%);
+}
 
 :root { --sensor-clear-pulse: #8194a3; }
 [data-theme="dark"] { --sensor-clear-pulse: #eef4fa; }
