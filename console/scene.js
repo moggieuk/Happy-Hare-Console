@@ -2,7 +2,7 @@
 // The main view: draws one scene state into the host <svg>. It reads nothing from the page outside the host and
 // changes nothing outside it; the caller passes what to draw (view) and how (settings).
 import { SpoolRenderer, renderSpool, spoolWindingRadius, espoolerActive } from './spool.js';
-import { SCENE_WIDTH, BUFFER_CENTER_X, BOWDEN_EXIT_X as EXIT, EXTRUDER_X as E, gateSelectionLit, branchFade, rackIdleReturn, spoolTooltip, parkedAnchor, parkingDimensions, parkingSpanEnd, encoderParkOffset, tweenTo, virtualSelectorLayout, syncIndicatorSide, bowdenLane, rackGrid, bowdenAttachment, toolheadProgress, toolheadDrawingRange, switchFilamentDistance, syncForDisplay, encoderFilamentDistance, excessFilamentLabel, constrainFilament, gearAngle, homingTarget, bladeStroke, bowdenLengthLabel, bowdenProgressLabel, toolheadReferences, coolingTubeMeasurements, dimensionParameter, lastEncoderReading, encoderReference, gateDevicePositions, purgeOutletColor, purgeCoils, purgeStrandLength, fragmentTipShape, meltColor, retractionLabel, movingTip, visualTip, withdrawTip, drawnStart} from './playback.js';
+import { SCENE_WIDTH, BUFFER_CENTER_X, BOWDEN_EXIT_X as EXIT, EXTRUDER_X as E, gateSelectionLit, branchFade, rackIdleReturn, spoolTooltip, parkedAnchor, parkingDimensions, parkingSpanEnd, encoderParkOffset, separatedPark, sensorParkReach, preloadReach, tweenTo, virtualSelectorLayout, syncIndicatorSide, bowdenLane, rackGrid, bowdenAttachment, toolheadProgress, toolheadDrawingRange, switchFilamentDistance, syncForDisplay, encoderFilamentDistance, excessFilamentLabel, constrainFilament, gearAngle, homingTarget, bladeStroke, bowdenLengthLabel, bowdenProgressLabel, toolheadReferences, coolingTubeMeasurements, dimensionParameter, lastEncoderReading, encoderReference, gateDevicePositions, purgeOutletColor, purgeCoils, purgeStrandLength, fragmentTipShape, meltColor, retractionLabel, movingTip, visualTip, withdrawTip, drawnStart} from './playback.js';
 import {$, escape, short as sensorName, DEFAULT_COLOR, round1, clamp01, dimensionArrow, spanArrow} from './util.js';
 import {renderBuffer} from './buffer-view.js';
 import {measurePath} from './path-measure.js';
@@ -190,11 +190,17 @@ function measure(c) {
 
   let svg = `${branchMask}<path id="extruder-body" d="M${E-10} ${bodyTop} H${E-18} Q${E-20} ${bodyTop} ${E-20} ${bodyTop+2} V435 H${E+20} V${bodyTop+2} Q${E+20} ${bodyTop} ${E+18} ${bodyTop} H${E+10}" fill="var(--scene-body, #edf2f6)" stroke="var(--scene-border, #96abba)"/><rect x="${E-47}" y="375" width="94" height="58" rx="5" fill="var(--scene-heater, #c4d3df)"/><rect id="nozzle-collar" x="${E-20}" y="433" width="40" height="2" fill="var(--scene-nozzle, #9cafbe)"/><path id="nozzle-body" d="${nozzleBody}" fill="var(--scene-nozzle, #9cafbe)"/><path id="nozzle-bore" d="${nozzleFunnel}" fill="var(--scene-tube, #edf4f8)"/><g><g${virtual ? ' mask="url(#virtual-selection-fade)"' : ''}><path id="tube" d="${path}" fill="none" stroke="none"/><g><g${s.devices[`${s.unit}:buffer`] ? ' mask="url(#buffer-tube-gap)"' : ''}><path d="${bowdenPath}" fill="none" stroke="var(--scene-tube-border, #b1c4d2)" stroke-width="19.25"/><path d="${bowdenPath}" fill="none" stroke="var(--scene-tube, #edf4f8)" stroke-width="14.75"/></g></g><path id="nozzle-entrance" d="${nozzleEntrance}" fill="var(--scene-tube, #edf4f8)"/><path id="filament" mask="url(#bowden-end-fade)" d="${path}" fill="none" stroke="#${s.filament?.incoming_color || DEFAULT_COLOR}" stroke-width="7"/></g></g><text ${dimensionLink('Bowden')} id="bowden-length" x="${E+16}" y="60" text-anchor="start" fill="var(--scene-muted, #6e8190)" font-size="13">${bowdenLengthLabel(s).includes('Uncalibrated') ? `<tspan x="${E+16}" y="44">Bowden</tspan><tspan x="${E+16}" y="60">Uncalibrated length</tspan>` : bowdenLengthLabel(s)}${bowdenProgressLabel(s) ? `<tspan id="bowden-progress" x="${E+16}" y="73" font-size="10">${bowdenProgressLabel(s)}</tspan>` : ''}</text>`;
   const parkedTips=[];
-  // Where a gate's filament parks along its branch: just past the exit sensor, or just before it for a preload
-  // that parks back from that sensor
-  const preloadBefore=virtual && s.preload_reference?.parking < 0 &&
-    s.preload_reference.endstop?.split(':').at(-1).replace(/_\d+$/,'') === 'mmu_exit' ? virtual.bottom-(400+hardwareOffset+8) : null;
-  const parkAt=gateIndex => preloadBefore !== null && parkedAt(s,gateIndex) === 'preload' ? preloadBefore : virtual.parkDistance;
+  // Where a gate's filament parks along its branch. One measured from the gate's exit sensor is past or before that
+  // sensor as its distance says, an unload's and a preload's apart; any other is at the nominal place just past it
+  const onExit=reference=>reference?.endstop?.split(':').at(-1).replace(/_\d+$/,'') === 'mmu_exit';
+  const exitDistance=virtual ? virtual.bottom-(400+hardwareOffset) : 0;
+  const exitPark=reach=>Math.min(virtual.parkDistance+10,exitDistance+reach);
+  const unloadPark=virtual && onExit(s.encoder_reference) && s.encoder_reference.parking < 0 ? exitPark(sensorParkReach(s.encoder_reference.parking)) : null;
+  const preloadBefore=!virtual || !onExit(s.preload_reference) ? null
+    : onExit(s.encoder_reference) && s.preload_reference.parking !== s.encoder_reference.parking
+      ? exitPark(preloadReach(s.preload_reference.parking,s.encoder_reference.parking))
+      : s.preload_reference.parking < 0 ? exitPark(-8) : null;
+  const parkAt=gateIndex => (parkedAt(s,gateIndex) === 'preload' ? preloadBefore : unloadPark) ?? virtual.parkDistance;
   // Virtual feeds rise from the spool to the parked position; `feed` (cross-unit changes only) is the progress.
   // An emptied gate's filament is taken back in one movement, down its tube and on inside the unit, to where it
   // fades out at the spool's winding. `tip` is how far along the tube it still reaches, `front` the same place in the unit.
@@ -321,10 +327,13 @@ function measure(c) {
   const homeSensor = homeEndstop === 'encoder' ? null : unitSensors.find(([name,d]) => Number.isFinite(d.position) &&
     [homeEndstop,`${homeEndstop}_${gate}`].includes(sensorName(name)));
   let gateScale = null, encoderPark = null;
+  // A preload that homes where an unload does, but parks at its own distance
+  const samePreload = s.preload_reference && s.preload_reference.endstop?.split(':').at(-1).replace(/_\d+$/,'') === homeEndstop?.replace(/_\d+$/,'') &&
+    s.preload_reference.parking !== s.encoder_reference.parking ? s.preload_reference.parking : null;
   if (homeEndstop === 'encoder' && virtual) {
     gateScale=position=>switchFilamentDistance(position,s.layout.mmu_encoder,
       s.encoder_reference.parking,sensorEntry,mmuDistanceAtY(encoderPoint().y),pathDistance,
-      null,s.encoder_reference.parking<0 ? virtual.parkDistance : null);
+      null,s.encoder_reference.parking<0 ? virtual.parkDistance : null,null,null,samePreload);
   } else if (homeEndstop === 'encoder') {
     // Encoder loading keeps one reference across START OF BOWDEN bookkeeping. The Live view has no events to find it in
     // from: where this gate's filament is parked, which a preload on the encoder leaves at its own distance
@@ -332,8 +341,14 @@ function measure(c) {
     const parked=c.viewMode === 'live' ? parkedAnchor(s,preloaded ? s.preload_reference.parking : s.encoder_reference.parking) : null;
     // Parks are drawn between the encoder and a little above the gears, however long the parking distance
     const room=mmuDistanceAtY(encoderPoint().y)-mmuDistanceAtY(435+hardwareOffset-24);
-    encoderPark=distance=>mmuDistanceAtY(encoderPoint().y)-encoderParkOffset(distance,room);
-    gateScale=position=>encoderFilamentDistance(events,e,s,position,pathDistance,mmuDistanceAtY(encoderPoint().y),parked,distance=>encoderParkOffset(distance,room));
+    // and a preload and an unload that park at different distances have different places
+    const parks=[s.encoder_reference.parking, ...(samePreload === null ? [] : [samePreload])];
+    const parkOffset=distance=>{
+      const other=parks.length > 1 ? parks.find((park,index)=>Math.abs(parks[1-index]-distance) < 1e-6) : undefined;
+      return separatedPark(encoderParkOffset(distance,room),distance,other,encoderParkOffset(other,room));
+    };
+    encoderPark=distance=>mmuDistanceAtY(encoderPoint().y)-parkOffset(distance);
+    gateScale=position=>encoderFilamentDistance(events,e,s,position,pathDistance,mmuDistanceAtY(encoderPoint().y),parked,parkOffset);
   } else if (homeSensor) {
     const sensor=homeSensor, endstop=homeEndstop;
     gateScale = position => switchFilamentDistance(position,sensor[1].position,
@@ -346,7 +361,7 @@ function measure(c) {
         ? {position:preloadPark(s,sensor[1].position,exitSensor[1].position),distance:virtual ? preloadBefore ?? virtual.parkDistance
           : mmuDistanceAtY(sensorPoint(...exitSensor).y)+Math.sign(s.preload_reference.parking)*8,
           sensor:{position:preloadPark(s,sensor[1].position,exitSensor[1].position)-s.preload_reference.parking,distance:mmuDistanceAtY(sensorPoint(...exitSensor).y)}} : null,
-      entrySensor ? {position:entrySensor[1].position,distance:mmuDistanceAtY(sensorPoint(...entrySensor).y)} : null);
+      entrySensor ? {position:entrySensor[1].position,distance:mmuDistanceAtY(sensorPoint(...entrySensor).y)} : null,samePreload);
   }
   if (s.gate >= 0 && s.filament_pos >= 0 && tip < entry && gateScale) {
     if (homeEndstop === 'encoder' && !virtual) {

@@ -19,7 +19,7 @@ test('timeline retains ticks but omits labels at thirty operations',()=>{
    assert.ok(markers.every(marker=>marker.label===''));
  }
 });
-import { parkedAnchor, parkingDimensions, parkingSpanEnd, encoderParkOffset, changeRows, gateTransition, virtualSelectorLayout, toolheadProgress, toolheadDrawingRange, playbackFrame, motionFraction, switchFilamentDistance, syncForDisplay, encoderFilamentDistance, visibleSteps, toolchangeIndex, annotatedStep, excessFilamentLabel, bufferSpringPath, bufferPiston, interpolate, constrainFilament, duration, gearAngle, CommandHistory, traceText, homingTarget, homingPulse, bladeStroke, bowdenLengthLabel, toolheadReferences, coolingTubeMeasurements, dimensionParameter, lastEncoderReading, encoderReference, gateDevicePositions, branchFade, purgeColor, purgeOutletColor, purgeCoils, purgeStrandLength } from './playback.js';
+import { parkedAnchor, parkingDimensions, parkingSpanEnd, encoderParkOffset, separatedPark, sensorParkReach, preloadReach, changeRows, gateTransition, virtualSelectorLayout, toolheadProgress, toolheadDrawingRange, playbackFrame, motionFraction, switchFilamentDistance, syncForDisplay, encoderFilamentDistance, visibleSteps, toolchangeIndex, annotatedStep, excessFilamentLabel, bufferSpringPath, bufferPiston, interpolate, constrainFilament, duration, gearAngle, CommandHistory, traceText, homingTarget, homingPulse, bladeStroke, bowdenLengthLabel, toolheadReferences, coolingTubeMeasurements, dimensionParameter, lastEncoderReading, encoderReference, gateDevicePositions, branchFade, purgeColor, purgeOutletColor, purgeCoils, purgeStrandLength } from './playback.js';
 const state=(tip,on)=>({gate:0,tips:[tip],tails:[null],motors:{gear:tip},devices:{encoder:{distance:tip}},buffers:{},sensors:{toolhead:{state:on,position:5}}});
 test('sensor crosses at geometric position with exact endpoints',()=>{
  const e={before:state(0,false),state:state(10,true)};
@@ -529,6 +529,7 @@ test('a parking dimension lies past its endstop for a positive distance and befo
  assert.equal(parkingSpanEnd(450,470,-10),470);
  assert.equal(parkingSpanEnd(450,442,-10),458);    // The scale puts a park before the endstop past it
  assert.equal(parkingSpanEnd(450,449,10),442);     // or on top of it
+ assert.equal(parkingSpanEnd(450,453,-10),453);    // A short span on the right side is kept
  assert.equal(parkingSpanEnd(450,442,0),450);
 });
 test('parks measured from the encoder stay between it and the gears, and both parking distances raise the encoder',()=>{
@@ -543,6 +544,19 @@ test('parks measured from the encoder stay between it and the gears, and both pa
  assert.deepEqual(gateDevicePositions(state(-23,-200),[]),{encoder:160});
  const parked={gate:0,unit:'u',tips:[-180],filament_pos:0,layout:{mmu_encoder:20,extruder_entry:700},encoder_reference:{endstop:'encoder',parking:-200}};
  assert.equal(encoderFilamentDistance([{seq:0,kind:'session',state:parked}],{seq:0},parked,-180,p=>200+p*.8,210,null,d=>encoderParkOffset(d,60)),150);
+});
+test('a preload and an unload that park at different distances from one endstop are drawn apart',()=>{
+ assert.equal(separatedPark(18,-10,-23,18),13);    // The shorter park is brought nearer
+ assert.equal(separatedPark(18,-23,-10,18),18);
+ assert.equal(separatedPark(18,-23,-23,18),18);    // One place for one distance
+ assert.equal(separatedPark(18,-23,-200,160),18);
+ const scale=p=>200+p, at=(tip,preload)=>switchFilamentDistance(tip,100,-20,700,300,scale,null,null,null,null,preload);
+ assert.equal(at(80,null),292);
+ assert.equal(at(90,-10),297);                     // 5 nearer the sensor than the unload's park
+ assert.equal(at(80,-10),292);
+ assert.equal(at(70,-30),287);                     // and a longer one 5 further
+ assert.equal(sensorParkReach(-20),-8);assert.equal(sensorParkReach(10),8);
+ assert.equal(preloadReach(-10,-20),-3);assert.equal(preloadReach(-30,-20),-13);assert.equal(preloadReach(10,-20),8);
 });
 test('encoder load keeps its endpoint when START OF BOWDEN reports overshoot',()=>{
  // Reduced from the reported trace: 100mm load, unchanged tip=112,

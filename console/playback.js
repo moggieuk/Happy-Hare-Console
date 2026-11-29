@@ -763,17 +763,35 @@ export function encoderParkOffset(distance, room, nominal = 18) {
   return Math.max(0,Math.min(room,nominal+Math.max(0,room-nominal)*gateSpacingScale(distance)));
 }
 
+// Two parks measured from the encoder are drawn apart even where their distances would put them together: the
+// shorter one is brought that much nearer the encoder. Offsets are how far before the encoder each is drawn
+export function separatedPark(offset, distance, other, otherOffset, gap = 5) {
+  if (!Number.isFinite(other) || other === distance || Math.abs(offset-otherOffset) >= gap) return offset;
+  return Math.abs(distance) < Math.abs(other) ? Math.max(0,otherOffset-gap) : offset;
+}
+
 // Where a parking dimension ends, given the endstop's height and where the scene's scale puts the park. The gate is
 // drawn schematically and can put a park on its endstop or on the wrong side of it: the dimension is then given a
 // nominal length on the side its sign says, towards the Bowden (up) for a park past the endstop
 export function parkingSpanEnd(endstopY, scaledY, distance, nominal = 8) {
   const way=Math.sign(distance), past=endstopY-scaledY;
   if (!way) return endstopY;
-  return Math.sign(past) === way && Math.abs(past) >= 4 ? scaledY : endstopY-way*nominal;
+  return Math.sign(past) === way && Math.abs(past) >= 2 ? scaledY : endstopY-way*nominal;
+}
+
+// How far from a gate sensor a park is drawn, past it for a positive parking distance and before it for a negative one
+export const sensorParkReach=parking=>Math.sign(parking)*(8+24*gateSpacingScale(parking));
+// The same for a preload that homes on that sensor too but parks at its own distance: on the unload's side it is
+// kept apart from the unload's park, nearer the sensor if it is the shorter. `unload` is how far that park is drawn
+export function preloadReach(preloadParking, parking, unload = Math.abs(sensorParkReach(parking)), gap = 5) {
+  const way=Math.sign(preloadParking);
+  let reach=Math.abs(sensorParkReach(preloadParking));
+  if (way === Math.sign(parking)) reach=Math.abs(preloadParking) < Math.abs(parking) ? Math.max(0,Math.min(reach,unload-gap)) : Math.max(reach,unload+gap);
+  return way*reach;
 }
 
 // Keep schematic parking and switch homing on the same continuous path.
-export function switchFilamentDistance(tip, home, parking, entry, sensorDistance, pathDistance, encoder = null, parkedDistance = null, preload = null, gateEntry = null) {
+export function switchFilamentDistance(tip, home, parking, entry, sensorDistance, pathDistance, encoder = null, parkedDistance = null, preload = null, gateEntry = null, preloadParking = null) {
   const knots = [[home,sensorDistance],[entry,pathDistance(entry)]];
   if (encoder && encoder.position !== home && encoder.position < entry) knots.push([encoder.position,encoder.distance]);
   if (parking && home+parking < entry) {
@@ -785,6 +803,10 @@ export function switchFilamentDistance(tip, home, parking, entry, sensorDistance
       else distance=landmark;
     }
     knots.push([parked,distance]);
+    // A preload that homes here too but parks at its own distance has its own place, apart from the unload's
+    if (preloadParking && preloadParking !== parking && home+preloadParking < entry) {
+      knots.push([home+preloadParking,sensorDistance+preloadReach(preloadParking,parking,Math.abs(distance-sensorDistance))]);
+    }
   }
   // A preload on another sensor: known only to lie before every other place
   if (preload && knots.every(([position,landmark])=>preload.position < position && preload.distance < landmark)) {
