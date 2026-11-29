@@ -47,10 +47,14 @@ function positionedTip(memory,status,pos,[lo,hi,reference],at,nozzle) {
   }
   // Only a load carries a filament on from the gate: UNLOADED is otherwise the park, wherever the tip was last put
   const loading=frame==='anchor' && direction===1;
-  if (pos===0 && !(loading && memory?.pos===0)) tip=reference;
-  const low=direction===-1 && FED_BACK[pos]!==undefined ? Math.min(lo,at(FED_BACK[pos])) : lo;
-  const high=FED_FROM[pos]!==undefined && (pos>1 || loading) ? Math.max(hi,at(FED_FROM[pos])) : hi;
-  return {tip:clamp(tip,low,high),frame,ceiling,direction};
+  // A cutter at the MMU is fed the parked filament and gives it back, while it is reported unloaded and then at the
+  // start of the Bowden: it is followed from the park by what it moves, whatever the position is counted from
+  const cutting=status.action==='Cutting Filament' && finite(memory?.filamentPosition) && (memory.pos===0 || Boolean(memory.cutting));
+  if (cutting) tip=memory.tip+p-memory.filamentPosition;
+  else if (pos===0 && !(loading && memory?.pos===0)) tip=reference;
+  const low=cutting ? Math.min(lo,at(0)) : direction===-1 && FED_BACK[pos]!==undefined ? Math.min(lo,at(FED_BACK[pos])) : lo;
+  const high=FED_FROM[pos]!==undefined && (pos>1 || loading || cutting) ? Math.max(hi,at(FED_FROM[pos])) : hi;
+  return {tip:clamp(tip,low,high),frame,ceiling,direction,cutting};
 }
 
 // The selected gate's tip from status alone. filament_position is the commanded position: it steps to a move's
@@ -103,7 +107,7 @@ export function resolveTip(memory,status,s,at,bowdenStart,frame) {
   else tip=clamp(tip,lower,upper);
   if (pos>0 && s.gate_status?.[s.gate]===0) warnings.push(`${name} but the gate is marked empty`);
   if (!followed && progress!==null && (pos<2 || pos>4)) warnings.push(`${name} but Bowden progress is reported`);
-  const frameMemory=followed ? {frame:followed.frame,ceiling:followed.ceiling,direction:followed.direction,
+  const frameMemory=followed ? {frame:followed.frame,ceiling:followed.ceiling,direction:followed.direction,cutting:followed.cutting,
     ...(followed.frame==='anchor' ? {anchor:tip-filamentPosition} : {})} : {};
   return {tip,warnings,memory:{unit:s.unit,gate:s.gate,pos,filamentPosition,tip,...frameMemory}};
 }

@@ -1226,9 +1226,10 @@ function updateLiveIndicator() {
 // The reported action plays for as long as it lasts, live or replayed
 // Where the filament is reported to be in a frame: an unloaded tip is drawn parked whatever a macro then moves
 const reportedAt=frame=>Number.isFinite(frame?.filament_position_live) ? frame.filament_position_live : frame?.tips?.[frame.gate];
-function actionPlayed(action,now,position,target,later=false) {
-  const progress=store.liveAction=actionProgress(store.liveAction,action,position,now,target,later);
-  store.liveMotion=settleMotion(store.liveMotion || {},actionMotion(action,now-progress.start,{moved:progress.moved,ms:now-progress.stillSince}),now-(store.liveMotionAt ?? now));
+// `still`, for a replayed step, is read from the updates; live, it is followed as the frames go by
+function actionPlayed(action,now,position,target,still=null) {
+  const progress=store.liveAction=actionProgress(store.liveAction,action,position,now,target,!still);
+  store.liveMotion=settleMotion(store.liveMotion || {},actionMotion(action,now-progress.start,still || {moved:progress.moved,ms:now-progress.stillSince}),now-(store.liveMotionAt ?? now));
   store.liveMotionAt=now;
   return store.liveMotion;
 }
@@ -1244,7 +1245,7 @@ function drawFrame() {
   const replayed=store.viewMode==='live' ? store.replay.frame(now) : null;
   if (replayed) {
     // A step of the recorded status, not the printer as it is now
-    const shown=withMotion(replayed,actionPlayed(store.replay.action,now,reportedAt(replayed),reportedAt(store.replay.entries?.[store.replay.applying]?.state)));
+    const shown=withMotion(replayed,actionPlayed(store.replay.action,now,reportedAt(replayed),undefined,store.replay.still?.(now) || {moved:false,ms:0}));
     if (shown!==store.displayed || replayed.homing) draw();
     store.displayed=shown;
     if (store.replay.homed) store.sensorPulse={...store.replay.homed,start:now};
@@ -1253,7 +1254,7 @@ function drawFrame() {
   } else if (store.viewMode==='live' && store.liveTarget) {
     const progress=liveProgress(now-store.liveStart,store.liveDuration,store.liveSettled);
     const frame=liveFrame(store.liveFrom,store.liveTarget,progress.fraction);
-    store.displayed=withMotion(frame,actionPlayed(store.liveTarget.action,now,reportedAt(frame),reportedAt(store.liveTarget),true));
+    store.displayed=withMotion(frame,actionPlayed(store.liveTarget.action,now,reportedAt(frame),reportedAt(store.liveTarget)));
     if (progress.draw || store.sceneDirty || store.liveTarget.homing || motionActive(store.liveMotion)) draw();
     store.liveSettled=progress.settled;
   }

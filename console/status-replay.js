@@ -98,6 +98,19 @@ export class StatusReplay {
     const step=this.playing;
     return step ? this.entries[Math.max(step.from,step.to)].state.action || null : null;
   }
+  // For the step being played: whether its action had already moved the filament in the updates before it, and
+  // how long the filament has been at rest in it. Read from the updates, so a step played by itself knows as much
+  // as one reached by playing through
+  still(now) {
+    const step=this.playing;
+    if (!step) return null;
+    const first=Math.min(step.from,step.to), action=this.entries[Math.max(step.from,step.to)].state.action;
+    const reported=i=>this.entries[i].state.filament_position_live;
+    let moved=false;
+    for (let i=first;i>0 && this.entries[i-1].state.action===action && !moved;i--) moved=reported(i)!==reported(i-1);
+    const elapsed=clamp(now-step.start,0,step.duration), at=step.to<step.from ? step.duration-elapsed : elapsed, hold=step.hold || 0;
+    return {moved,ms:at<hold ? (step.to<step.from ? hold-at : at) : 0};
+  }
   // The scene to draw at `now`, advancing the replay as steps finish
   frame(now) {
     if (this.following || !this.count) return null;

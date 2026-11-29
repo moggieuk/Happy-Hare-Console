@@ -156,3 +156,19 @@ test('a step being played reports the action of the update it applies, and a pau
  r.play(0,{once:true});assert.equal(r.action,'Cutting Tip');
  r.frame(1500);assert.equal(r.action,null);
 });
+test('a replayed step knows whether its action had moved the filament before it, and how long the filament rests in it',()=>{
+ const r=new StatusReplay(), at=(filament_position_live,action,time)=>r.record(state(0,{filament_position_live,action}),time);
+ // The unload ends as the cut is reported; a pause, the feed to the blade, a pause for the cut, the retraction
+ at(-781,'Unloading',10);at(-788,'Cutting Filament',10.25);at(-787,'Cutting Filament',12.25);at(-730,'Cutting Filament',12.5);at(-731,'Cutting Filament',14.5);
+ r.seek(0);r.play(0,{once:true});
+ assert.equal(r.still(100).moved,false);                 // Arriving where the unload ended
+ r.frame(1e6);r.play(0,{once:true});
+ assert.deepEqual(r.still(600),{moved:false,ms:600});    // The pause before the feed: nothing has moved yet
+ r.frame(1e6);r.play(0,{once:true});r.frame(1e6);r.play(0,{once:true});
+ assert.deepEqual(r.still(600),{moved:true,ms:600});     // The pause after it: the cut, however the step was reached
+ assert.deepEqual(r.still(1350),{moved:true,ms:0});      // Moving again
+ r.frame(1e6);
+ assert.equal(r.still(0),null);                          // Nothing is being played
+ r.play(0,{reverse:true});
+ assert.deepEqual(r.still(900),{moved:true,ms:600});     // Backwards the movement comes first, then the rest
+});
