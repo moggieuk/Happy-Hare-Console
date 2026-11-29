@@ -15,7 +15,7 @@ import {parameterCommand, macroCommand, editorParameters, macroCatalog, editorMa
 import {TelemetryReplay, parseRecords, checkTelemetry} from './telemetry.js';
 import {timelineMarkers, scanMove} from './playback.js';
 import {selectorNotice, orderedSteps, homingHold, holdsAfterStep, arrowKeySteps, nozzleArrivalTime, playbackFrame, isInternalUpdate, changeRows, visibleSteps, toolchangeIndex, annotatedStep, interpolate, duration, CommandHistory, traceText, homingPulse, configurationLabel} from './playback.js';
-import {$, options, syncChildren, spoolSpacingPixels, positionLabel} from './util.js';
+import {$, options, syncChildren, spoolSpacingPixels, positionLabel, recordingFile} from './util.js';
 import {consoleLine, consoleEndsWith, scrollConsoleToEnd} from './console-log.js';
 import {captureStatus, captureRows, clearStatusCapture, highlightCapture, statusRow} from './status-capture.js';
 import {StatusReplay} from './status-replay.js';
@@ -1118,8 +1118,20 @@ $('status-history').onchange=()=>{
   draw();
 };
 $('load-telemetry').onclick = () => $('telemetry-file').click();
-$('telemetry-file').onchange = async () => {
-  const file = $('telemetry-file').files[0];
+$('telemetry-file').onchange = () => loadRecording($('telemetry-file').files[0]);
+// A recording dropped on the Connection panel loads as one chosen with the button does
+const fileDragged = event => [...(event.dataTransfer?.types || [])].includes('Files');
+const dropPanel = $('connection-panel');
+dropPanel.ondragover = event => { if (fileDragged(event)) { event.preventDefault(); event.dataTransfer.dropEffect='copy'; dropPanel.classList.add('drop-target'); } };
+dropPanel.ondragleave = event => { if (!dropPanel.contains(event.relatedTarget)) dropPanel.classList.remove('drop-target'); };
+dropPanel.ondrop = event => {
+  if (!fileDragged(event)) return;
+  event.preventDefault(); dropPanel.classList.remove('drop-target');
+  loadRecording(recordingFile(event.dataTransfer.files));
+};
+// One dropped beside the panel must not make the browser leave the page to open it
+for (const type of ['dragover','drop']) window.addEventListener(type,event=>{ if (fileDragged(event)) event.preventDefault(); });
+async function loadRecording(file) {
   if (!file) return;
   try {
     if (file.size > 32*1024*1024) throw Error('Telemetry file exceeds 32 MB');
@@ -1148,7 +1160,7 @@ $('telemetry-file').onchange = async () => {
     if (replay.checkpoint) message('Loaded checkpoint: earlier motion and inferred geometry are unavailable.');
   } catch(error) { message(error.message,true); }
   finally { $('telemetry-file').value=''; }
-};
+}
 
 function updateSource(records, reset=false) {
   const selectedSeq=store.events[currentIndex()]?.seq;

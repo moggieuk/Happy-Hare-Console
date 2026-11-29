@@ -26,6 +26,9 @@ export const short = name => name.split(':').at(-1);
 export const positions = ['UNLOADED AND PARKED', 'HOMED AT GATE', 'START OF BOWDEN', 'IN BOWDEN', 'END OF BOWDEN',
   'HOMED AT EXTRUDER SENSOR', 'AT EXTRUDER GEAR', 'PAST EXTRUDER_GEAR', 'HOMED AT TOOLHEAD SENSOR', 'IN EXTRUDER', 'LOADED IN NOZZLE'];
 
+// The recording among dropped files: the first with a recording's extension, else the first of any kind
+export const recordingFile = files => [...files].find(file => /\.(jsonl|ndjson|json)$/i.test(file.name)) || files[0];
+
 // Happy Hare's filament position: where the stepper has got to while that is reported, else where it was commanded
 export function positionLabel(state) {
   const position = [state.filament_position_live, state.filament_position].find(finite);
