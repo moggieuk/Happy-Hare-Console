@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {TelemetryStream, recordControl, historyEnd, historyPending, streamKept} from './telemetry-stream.js';
+import {TelemetryStream, recordControl, historyEnd, historyPending, streamKept, streamLabel} from './telemetry-stream.js';
 const batch={stream_id:'a',delivery_id:1,records:[]};
 test('accept a batch before acknowledging it; no HTTP polling',async()=>{
  const calls=[];
@@ -80,4 +80,13 @@ test('a view switch keeps an open stream; a closed one, or a dropped connection,
  assert.equal(streamKept({subscribed:true,active:true}),true);
  assert.equal(streamKept({subscribed:true,active:false}),false);
  assert.equal(streamKept({subscribed:false,active:true}),false);
+});
+test('a stream that is caught up says it is waiting while a move it has seen start has yet to report its outcome',()=>{
+ const at=extra=>streamLabel({paused:false,live:true,playing:false,behind:0,offline:false,awaiting:false,...extra});
+ assert.equal(at({}),'Following stream');
+ assert.equal(at({awaiting:true}),'WAITING');
+ assert.equal(at({awaiting:true,playing:true}),'Playing');     // Still showing what came before
+ assert.equal(at({awaiting:true,behind:2}),'Playing');
+ assert.equal(at({awaiting:true,paused:true}),'Paused');
+ assert.equal(at({awaiting:true,offline:true}),'End of recording');
 });

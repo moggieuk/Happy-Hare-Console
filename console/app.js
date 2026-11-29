@@ -1,4 +1,4 @@
-import {TelemetryStream, recordControl, connectionControls, historyEnd, historyPending, streamKept} from './telemetry-stream.js';
+import {TelemetryStream, recordControl, connectionControls, historyEnd, historyPending, streamKept, streamLabel, WAITING} from './telemetry-stream.js';
 import {LiveState, liveFrame, liveDuration, liveProgress, liveSteady, liveTransition, gateChanged, liveMmuFields, homedSensor} from './live-state.js';
 import {lastingWarnings} from './live-tip.js';
 import {pauseStatus} from './pause-status.js';
@@ -818,10 +818,12 @@ function currentView() {
     gate = s.gate >= 0 ? s.gate : 0;
   const eventIndex = store.events.indexOf(e), eventsBehind = store.events.length - 1 - eventIndex;
   if (store.live && !store.paused && !store.playing && eventsBehind === 0) store.replayingHistory = false;
-  const modeLabel = store.paused || !store.live ? 'Paused' : store.playing || eventsBehind>0 ? 'Playing' : store.offline ? 'End of recording' : 'Following stream';
+  // A move that has started is not drawn until its outcome arrives: say so, and which move it is
+  const awaited = store.viewMode==='live' ? null : [...(store.sourceReplay?.pending.values() || [])].at(-1)?.start;
+  const modeLabel = streamLabel({paused:store.paused, live:store.live, playing:Boolean(store.playing), behind:eventsBehind, offline:store.offline, awaiting:Boolean(awaited)});
   // Bookkeeping events must not clear the last animated movement's annotation.
   const annotatedEvent = store.viewMode==='live' ? e : annotatedStep(store.events, e, !store.live || store.paused);
-  const moveReason = annotatedEvent.label || annotatedEvent.telemetry?.start?.label;
+  const moveReason = modeLabel === WAITING ? awaited.label : annotatedEvent.label || annotatedEvent.telemetry?.start?.label;
   const connected = store.socket?.readyState===1;
   return {viewMode:store.viewMode, offline:store.offline, live:store.live, paused:store.paused, playing:store.playing, played:store.played, events:store.viewMode==='live' ? [] : store.events, sensorPulse:store.sensorPulse, event:e, state:s,
     extruderTarget:store.offline ? null : extruderTarget(store.unitObjects,s.filament?.extruder),

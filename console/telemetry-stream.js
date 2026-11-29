@@ -67,3 +67,9 @@ export class TelemetryStream {
     if (active && notify) await this.rpc('server.mmu.telemetry.unsubscribe').catch(()=>{});
   }
 }
+
+// What the Telemetry header says the view is doing. Caught up with a stream whose last move has started but not
+// yet reported its outcome, it is waiting: the move is drawn once that arrives
+export const WAITING='WAITING';
+export const streamLabel=({paused,live,playing,behind,offline,awaiting})=>paused || !live ? 'Paused'
+  : playing || behind>0 ? 'Playing' : offline ? 'End of recording' : awaiting ? WAITING : 'Following stream';
