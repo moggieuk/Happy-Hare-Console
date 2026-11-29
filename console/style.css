@@ -34,8 +34,8 @@ main {
   grid-template-columns: 320px 1fr;
   gap: 16px;
 }
-aside,
 #connection-panel.drop-target { outline: 2px dashed #3b82c4; outline-offset: -4px; }
+aside,
 .card {
   background: white;
   border: 1px solid #dae2e9;
