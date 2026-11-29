@@ -758,6 +758,8 @@ function parking(c) {
   if (!(s.gate >= 0) || !gateScale) return;
   const home = homeEndstop === 'encoder' ? s.layout.mmu_encoder : homeSensor[1].position;
   const line = 'fill="none" stroke="var(--scene-border, #96abba)"';
+  // The value sits under its label, centred on it once the label has been measured
+  const label = (d, value, x, y) => `<text ${dimensionLink(d.label)} x="${x}" y="${y-6.5}" text-anchor="start" dominant-baseline="middle"><tspan class="parking-title">${d.label}</tspan><tspan class="parking-value" x="${x}" dy="13" text-anchor="middle">${value}</tspan></text>`;
   let previousLabelY = -Infinity, previousEndstop = null;
   const dimensions = parkingDimensions(s);
   for (const d of dimensions) {
@@ -772,7 +774,7 @@ function parking(c) {
       // Parked back up the Bowden, far from anything drawn to scale: the arrow only shows which way
       const x = E+82, way = d.distance > 0 ? 1 : -1, tip = from.y+way*26;
       shape = `M${x-6} ${from.y} H${x+6} M${x} ${from.y} V${tip} M${x-3} ${tip-way*4} L${x} ${tip} L${x+3} ${tip-way*4}`;
-      text = `<text ${dimensionLink(d.label)} x="${x+8}" y="${from.y+way*13-6.5}" text-anchor="start" dominant-baseline="middle">${d.label}<tspan x="${x+8}" dy="13">${value}</tspan></text>`;
+      text = label(d,value,x+8,from.y+way*13);
     } else {
       const position = !d.preload ? home+d.distance : sensor && sensor !== homeSensor ? preloadPark(s,home,sensor[1].position) : home+d.distance;
       // A virtual selector's gates each run straight up their own branch, with the others fanned out beside it
@@ -782,12 +784,12 @@ function parking(c) {
       const labelX = first+10+(dimensions.filter(other=>other.endstop === d.endstop).length > 1 ? 12 : 0);
       previousEndstop = d.endstop;
       let labelY = (from.y+parkY)/2;
-      if (Math.abs(labelY-previousLabelY) < 12) labelY = previousLabelY+13;
+      if (Math.abs(labelY-previousLabelY) < 26) labelY = previousLabelY+28;
       previousLabelY = labelY;
       // Too short a span for arrowheads inside it has them outside, pointing in
       const span = Math.abs(parkY-from.y), top = Math.min(from.y,parkY), bottom = Math.max(from.y,parkY);
       shape = `M${x-6} ${from.y} H${x+6}`+(span < 1 ? '' : ` M${x-6} ${parkY} H${x+6} ${span >= 14 ? spanArrow(x,from.y,parkY) : dimensionArrow(x,top,bottom,-4)}`);
-      text = `<text ${dimensionLink(d.label)} x="${labelX}" y="${labelY}" text-anchor="start" dominant-baseline="middle">${d.label} · ${value}</text>`;
+      text = label(d,value,labelX,labelY);
     }
     svg += `<g class="parking-dimension" data-part="parking-dimension" data-endstop="${escape(d.endstop)}"${open ? ' data-open="true"' : ''} fill="var(--scene-muted, #6e8190)" font-size="10"><path d="${shape}" ${line}/>${text}</g>`;
   }
@@ -1005,6 +1007,8 @@ function finish(c) {
   const encoderTitle = host.querySelector('.encoder-offset-title');
   if (encoderTitle) host.querySelector('.encoder-offset-value')
     .setAttribute('x',Number(encoderTitle.parentNode.getAttribute('x'))-encoderTitle.getComputedTextLength()/2);
+  for (const title of host.querySelectorAll('.parking-title'))
+    title.nextSibling.setAttribute('x',Number(title.parentNode.getAttribute('x'))+title.getComputedTextLength()/2);
   return {warnings: constrained.warnings, unitSensors};
 }
 function render(nextView, nextSettings) {
