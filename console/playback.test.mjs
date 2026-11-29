@@ -19,7 +19,7 @@ test('timeline retains ticks but omits labels at thirty operations',()=>{
    assert.ok(markers.every(marker=>marker.label===''));
  }
 });
-import { parkedAnchor, parkingDimensions, parkingSpanEnd, encoderParkOffset, separatedPark, sensorParkReach, preloadReach, changeRows, gateTransition, virtualSelectorLayout, toolheadProgress, toolheadDrawingRange, playbackFrame, motionFraction, switchFilamentDistance, syncForDisplay, encoderFilamentDistance, visibleSteps, toolchangeIndex, annotatedStep, excessFilamentLabel, bufferSpringPath, bufferPiston, interpolate, constrainFilament, duration, gearAngle, CommandHistory, traceText, homingTarget, homingPulse, bladeStroke, bowdenLengthLabel, toolheadReferences, coolingTubeMeasurements, dimensionParameter, lastEncoderReading, encoderReference, gateDevicePositions, branchFade, purgeColor, purgeOutletColor, purgeCoils, purgeStrandLength } from './playback.js';
+import { coneSeat, parkedAnchor, parkingDimensions, parkingSpanEnd, encoderParkOffset, separatedPark, sensorParkReach, preloadReach, changeRows, gateTransition, virtualSelectorLayout, toolheadProgress, toolheadDrawingRange, playbackFrame, motionFraction, switchFilamentDistance, syncForDisplay, encoderFilamentDistance, visibleSteps, toolchangeIndex, annotatedStep, excessFilamentLabel, bufferSpringPath, bufferPiston, interpolate, constrainFilament, duration, gearAngle, CommandHistory, traceText, homingTarget, homingPulse, bladeStroke, bowdenLengthLabel, toolheadReferences, coolingTubeMeasurements, dimensionParameter, lastEncoderReading, encoderReference, gateDevicePositions, branchFade, purgeColor, purgeOutletColor, purgeCoils, purgeStrandLength } from './playback.js';
 const state=(tip,on)=>({gate:0,tips:[tip],tails:[null],motors:{gear:tip},devices:{encoder:{distance:tip}},buffers:{},sensors:{toolhead:{state:on,position:5}}});
 test('sensor crosses at geometric position with exact endpoints',()=>{
  const e={before:state(0,false),state:state(10,true)};
@@ -557,6 +557,14 @@ test('a preload and an unload that park at different distances from one endstop 
  assert.equal(at(70,-30),287);                     // and a longer one 5 further
  assert.equal(sensorParkReach(-20),-8);assert.equal(sensorParkReach(10),8);
  assert.equal(preloadReach(-10,-20),-3);assert.equal(preloadReach(-30,-20),-13);assert.equal(preloadReach(10,-20),8);
+});
+test('a cone tip is carried forward through the melt so that it sits wholly in the nozzle when it gets there',()=>{
+ assert.equal(coneSeat(700,805,2),0);
+ assert.equal(coneSeat(803,805,2),0);       // Reaching the melt
+ assert.equal(coneSeat(804,805,2),.5);
+ assert.equal(coneSeat(805,805,2),1);
+ assert.equal(coneSeat(806,805,2),1);
+ assert.equal(coneSeat(804.5,805,0),.5);    // With no melt, over the last millimetre
 });
 test('encoder load keeps its endpoint when START OF BOWDEN reports overshoot',()=>{
  // Reduced from the reported trace: 100mm load, unchanged tip=112,

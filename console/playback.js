@@ -907,6 +907,13 @@ export function purgeColor(state, deposited) {
     +parseInt(plan.new_color.slice(i,i+2),16)*fraction).toString(16).padStart(2,'0')).join('');
 }
 
+// How far a cone tip is carried forward as it comes through the melt, 0 to 1. The cone is drawn about the tip, and
+// the nozzle is shaped to hold all of it: brought on by half its length, it sits wholly inside once the tip is there
+export function coneSeat(tip, nozzle, residual = 0) {
+  const span=Math.max(residual,1);
+  return clamp01((tip-(nozzle-span))/span);
+}
+
 // The encoder wheel turns only for the part of a move with filament over it.
 export function encoderTurnFraction(from, to, now, encoder, fallback) {
   const past=tip=>Math.max(0,tip-encoder), whole=past(to)-past(from);
