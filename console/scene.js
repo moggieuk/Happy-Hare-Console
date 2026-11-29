@@ -914,7 +914,8 @@ function nozzle(c) {
     svg += `<path id="cut-joint-gap" d="M${E-3.5} ${jointY} H${E+3.5}" stroke="var(--scene-tube, #edf4f8)" stroke-width="0.75" opacity="${jointOpacity}"/>`;
   }
   // Below the nozzle only the MMU column may show filament, so a tip never draws across the toolhead.
-  const tipClip=(id,withFunnel)=>`<clipPath id="${id}"><rect x="0" y="0" width="${SCENE_WIDTH}" height="${nozzleZero}"/><rect x="0" y="${nozzleZero}" width="${mmuColumn.right}" height="${MASK_HEIGHT-nozzleZero}"/>${withFunnel ? `<path d="${nozzleFunnel}"/>` : ''}</clipPath>`;
+  // A tip in the nozzle stays there as the fade comes down over it: taking it away first would show what it had covered
+  const tipClip=id=>`<clipPath id="${id}"><rect x="0" y="0" width="${SCENE_WIDTH}" height="${nozzleZero}"/><rect x="0" y="${nozzleZero}" width="${mmuColumn.right}" height="${MASK_HEIGHT-nozzleZero}"/><path d="${nozzleFunnel}"/></clipPath>`;
   const flooding=s.nozzle_fill_fraction != null && s.nozzle_fill_fraction < 1 && tip >= end-.001;
   if (residual > 0 || tip >= end-.01) {
     // Once the incoming end reaches zero, do not leave an old-color rim around its cone.
@@ -925,7 +926,7 @@ function nozzle(c) {
   const plan=s.purge_transition;
   const meltingTip=tip >= end-.001 && plan && s.extruded_mm < plan.start_mm+plan.retained_mm+plan.mix_mm;
   if (spoolFill(s,gate)>0 && (s.tip_shapes?.[gate] === 'cone' || meltingTip || s.cone_edge_opacity > 0)) {
-    svg += `<defs>${tipClip('tip-nozzle-clip',!flooding)}</defs><g opacity="${shapedTipOpacity}" mask="url(#bowden-end-fade)" clip-path="url(#tip-nozzle-clip)">${shapedTip(tip,s.filament?.incoming_color || DEFAULT_COLOR,'attached-tip')}</g>`;
+    svg += `<defs>${tipClip('tip-nozzle-clip')}</defs><g opacity="${shapedTipOpacity}" mask="url(#bowden-end-fade)" clip-path="url(#tip-nozzle-clip)">${shapedTip(tip,s.filament?.incoming_color || DEFAULT_COLOR,'attached-tip')}</g>`;
   }
   if (tip >= end-.01 || Number.isFinite(s.purge_transition?.nozzle_arrival_mm)) {
     const fillHeight=(nozzleExit-nozzleZero)*(s.nozzle_fill_fraction ?? 1);
@@ -933,7 +934,7 @@ function nozzle(c) {
     svg += `<defs><linearGradient id="nozzle-fill-gradient" gradientUnits="userSpaceOnUse" x1="${E}" x2="${E}" y1="${nozzleZero}" y2="${nozzleZero+Math.max(.001,fillHeight)}"><stop stop-color="#${s.filament?.incoming_color || DEFAULT_COLOR}"/><stop offset="1" stop-color="#${outletColor}"/></linearGradient><clipPath id="nozzle-fill-clip"><rect x="${E-10}" y="${nozzleZero}" width="20" height="${fillHeight}"/></clipPath></defs><path id="nozzle-fill-front" d="${nozzleFunnel}" fill="url(#nozzle-fill-gradient)" clip-path="url(#nozzle-fill-clip)"/>`;
   }
   // Keep the dissolving tip edge above the flood, clipped to the complete nozzle bore.
-  if (c.attachedTipEdge) svg += `<defs>${tipClip('tip-edge-clip',true)}</defs><g opacity="${shapedTipOpacity}" mask="url(#bowden-end-fade)" clip-path="url(#tip-edge-clip)">${c.attachedTipEdge}</g>`;
+  if (c.attachedTipEdge) svg += `<defs>${tipClip('tip-edge-clip')}</defs><g opacity="${shapedTipOpacity}" mask="url(#bowden-end-fade)" clip-path="url(#tip-edge-clip)">${c.attachedTipEdge}</g>`;
   svg += `<path id="nozzle-side-shadows" d="M${E-5.5} 435 Q${E-3.5} 435 ${E-3.5} 437 V449 L${E-shadowEndX} ${shadowEndY} V${nozzleExit} M${E+5.5} 435 Q${E+3.5} 435 ${E+3.5} 437 V449 L${E+shadowEndX} ${shadowEndY} V${nozzleExit}" fill="none" stroke="color-mix(in srgb, var(--scene-nozzle, #9cafbe), black 50%)" stroke-width="0.8" stroke-linecap="round"/>`;
   Object.assign(c, {excess, residual, fragment, retainedColor, residualTop, nozzleZero, cutJoint, tipClip, flooding, plan, meltingTip, svg});
 }
