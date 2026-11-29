@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {ttgMapChart, spoolGroups} from './ttg-map.js';
+import {ttgMapChart, spoolGroups, gateToolLabel} from './ttg-map.js';
 
 const path=(markup,tool)=>markup.match(new RegExp(`<path data-tool="${tool}"[^>]*>`))[0];
 
@@ -38,4 +38,9 @@ test('endless-spool groups of more than one gate get a bracket and a letter, the
   // Tool 0 maps to gate 2, which is in group A
   assert.match(markup,/<text x="160" y="58" font-size="8" fill="#2ca9bc" font-weight="bold">A<\/text>/);
   assert.match(ttgMapChart({numGates:4,ttgMap:[2,0,1,3],groups:[0,1,0,3],gate:1}).markup,/fill="#808080">A</);
+});
+test('a gate is labelled with the lowest tool mapped to it, marked where others share it, and not at all with none',()=>{
+ const map=[0,2,2,1,2];
+ assert.deepEqual([0,1,2,3].map(gate=>gateToolLabel(map,gate)),['T0','T3','T1+','']);
+ assert.equal(gateToolLabel(undefined,0),'');
 });

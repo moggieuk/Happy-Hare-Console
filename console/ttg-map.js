@@ -44,3 +44,9 @@ export function ttgMapChart({numGates, ttgMap = [], groups = [], tool = -1, gate
     +marker(`ttg-arrow${suffix}`, color, 0, '<polygon points="0 0, 7 3.5, 0 7"/>')).join('');
   return {viewBox: `0 0 ${GROUP_X+drawn.length*GROUP_SPACING} ${START_Y+numGates*ROW+6}`, markup: `<defs>${defs}</defs>${rows}${brackets}`};
 }
+
+// The label beside a gate for the tools mapped to it: the lowest, with a + where others share the gate
+export function gateToolLabel(ttgMap, gate) {
+  const tools=(ttgMap || []).flatMap((mapped,tool)=>mapped === gate ? [tool] : []);
+  return tools.length ? `T${tools[0]}${tools.length > 1 ? '+' : ''}` : '';
+}

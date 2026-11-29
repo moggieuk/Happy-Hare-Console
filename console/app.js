@@ -805,7 +805,7 @@ function idleOverlay() {
 }
 function sceneSettings() {
   return {spoolSpacing:spoolSpacingPixels(Number($('spool-spacing').value)), spoolAngle:Number($('spool-angle').value),
-    spoolRealism:$('spool-realism').checked, heatingPreview:$('heating-preview').checked, unitLogos:$('unit-logos').checked, unitNames:$('unit-names').checked,
+    spoolRealism:$('spool-realism').checked, heatingPreview:$('heating-preview').checked, unitLogos:$('unit-logos').checked, unitNames:$('unit-names').checked, toolNumbers:$('tool-numbers').checked,
     previewGateCount:Number($('preview-gate-count').value), nozzleDiameter:Number($("nozzle-diameter").value)};
 }
 // Everything one frame draws from, derived once: the scene, the controls and the readout all take it.
@@ -1061,6 +1061,7 @@ $('preview-gate-count').oninput=draw;
 $('heating-preview').onchange=draw;
 $('unit-logos').onchange=draw;
 $('unit-names').onchange=draw;
+$('tool-numbers').onchange=draw;
 $("slow-animation").onchange = () => {
   animationNow();
   animationRate=$("slow-animation").checked ? .1 : 1;
