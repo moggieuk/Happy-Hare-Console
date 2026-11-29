@@ -45,20 +45,27 @@ document.addEventListener('scroll', hideTooltip, true);
 window.addEventListener('blur', hideTooltip);
 function setTheme(theme) {
   document.documentElement.dataset.theme = theme;
-  const next = theme === 'dark' ? 'Light' : 'Dark';
-  const icons = {"light": "<svg aria-hidden=\"true\" xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><path d=\"M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z\"/></svg>", "dark": "<svg aria-hidden=\"true\" xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><path d=\"M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z\"/></svg>"};
-  $('theme-toggle').innerHTML = icons[next.toLowerCase()];
-  $('theme-toggle').dataset.tooltip = 'Switch to ' + next.toLowerCase() + ' mode';
-  $('theme-toggle').setAttribute('aria-label', 'Switch to ' + next.toLowerCase() + ' mode');
+  $('theme-dark').checked = theme === 'dark';
 }
 let savedTheme;
 try { savedTheme = localStorage.getItem('hh-console-theme'); } catch {}
 setTheme(savedTheme === 'light' ? 'light' : 'dark');
-$('theme-toggle').onclick = () => {
-  const theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+$('theme-dark').onchange = () => {
+  const theme = $('theme-dark').checked ? 'dark' : 'light';
   setTheme(theme);
   try { localStorage.setItem('hh-console-theme', theme); } catch {}
 };
+// The Settings panel drops down from its button, and closes on Escape or a click anywhere else
+const settingsToggle = $('settings-toggle'), settingsMenu = $('console-settings');
+function showSettings(open) {
+  settingsMenu.hidden = !open;
+  settingsToggle.setAttribute('aria-expanded', String(open));
+}
+settingsToggle.onclick = () => showSettings(settingsMenu.hidden);
+document.addEventListener('pointerdown', e => {
+  if (!settingsMenu.hidden && !settingsMenu.contains(e.target) && !settingsToggle.contains(e.target)) showSettings(false);
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !settingsMenu.hidden) { showSettings(false); settingsToggle.focus(); } });
 
 // Collapsible panels remember their state in this browser
 export function makeCollapsible(card) {

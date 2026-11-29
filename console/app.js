@@ -1,4 +1,4 @@
-import {TelemetryStream, recordControl, connectionControls, historyEnd, historyPending, streamKept} from './telemetry-stream.js';
+import {TelemetryStream, recordControl, connectionControls, historyEnd, historyPending, streamKept, streamLabel, WAITING} from './telemetry-stream.js';
 import {LiveState, liveFrame, liveDuration, liveProgress, liveSteady, liveTransition, gateChanged, liveMmuFields, homedSensor} from './live-state.js';
 import {lastingWarnings} from './live-tip.js';
 import {pauseStatus} from './pause-status.js';
@@ -15,7 +15,7 @@ import {parameterCommand, macroCommand, editorParameters, macroCatalog, editorMa
 import {TelemetryReplay, parseRecords, checkTelemetry} from './telemetry.js';
 import {timelineMarkers, scanMove} from './playback.js';
 import {selectorNotice, orderedSteps, homingHold, holdsAfterStep, arrowKeySteps, nozzleArrivalTime, playbackFrame, isInternalUpdate, changeRows, visibleSteps, toolchangeIndex, annotatedStep, interpolate, duration, CommandHistory, traceText, homingPulse, configurationLabel} from './playback.js';
-import {$, options, syncChildren, spoolSpacingPixels, positionLabel} from './util.js';
+import {$, options, syncChildren, spoolSpacingPixels, positionLabel, recordingFile} from './util.js';
 import {consoleLine, consoleEndsWith, scrollConsoleToEnd} from './console-log.js';
 import {captureStatus, captureRows, clearStatusCapture, highlightCapture, statusRow} from './status-capture.js';
 import {StatusReplay} from './status-replay.js';
@@ -292,7 +292,7 @@ async function subscribeStatus() {
   const references=new Set(Object.values(config?.units || {}).flatMap(u=>[u.extruder.name,...(u.heaters || [])]));
   const wanted=Object.fromEntries(objects.filter(n=>references.has(n) || n==='mmu' || n==='save_variables' || n==='idle_timeout' ||
     /^mmu_(encoder|buffer|extruder|toolhead|espooler) /.test(n) || /:filament_proportional$/.test(n) ||
-    /^(extruder\d*|heater_generic .+|gcode_macro .+)$/.test(n)).map(n=>[n,n.startsWith('gcode_macro ') ? ['blade_pos','cutter_before_extruder','cooling_tube_position','cooling_tube_length','retracted_length']
+    /^(extruder\d*|heater_generic .+|gcode_macro .+)$/.test(n)).map(n=>[n,n.startsWith('gcode_macro ') ? ['blade_pos','cutter_before_extruder','cooling_tube_position','cooling_tube_length','retracted_length','pushback_length','retract_length']
       : /^extruder\d*$/.test(n) ? ['target','temperature'] : /^heater_generic .+$/.test(n) ? ['target'] : null]));
   wanted.save_variables=['variables'];
   Object.assign(wanted,await unitObjectsWanted(objects));
@@ -805,7 +805,7 @@ function idleOverlay() {
 }
 function sceneSettings() {
   return {spoolSpacing:spoolSpacingPixels(Number($('spool-spacing').value)), spoolAngle:Number($('spool-angle').value),
-    spoolRealism:$('spool-realism').checked, heatingPreview:$('heating-preview').checked, unitLogos:$('unit-logos').checked, unitNames:$('unit-names').checked,
+    spoolRealism:$('spool-realism').checked, heatingPreview:$('heating-preview').checked, unitLogos:$('unit-logos').checked, unitNames:$('unit-names').checked, toolNumbers:$('tool-numbers').checked,
     previewGateCount:Number($('preview-gate-count').value), nozzleDiameter:Number($("nozzle-diameter").value)};
 }
 // Everything one frame draws from, derived once: the scene, the controls and the readout all take it.
@@ -818,10 +818,12 @@ function currentView() {
     gate = s.gate >= 0 ? s.gate : 0;
   const eventIndex = store.events.indexOf(e), eventsBehind = store.events.length - 1 - eventIndex;
   if (store.live && !store.paused && !store.playing && eventsBehind === 0) store.replayingHistory = false;
-  const modeLabel = store.paused || !store.live ? 'Paused' : store.playing || eventsBehind>0 ? 'Playing' : store.offline ? 'End of recording' : 'Following stream';
+  // A move that has started is not drawn until its outcome arrives: say so, and which move it is
+  const awaited = store.viewMode==='live' ? null : [...(store.sourceReplay?.pending.values() || [])].at(-1)?.start;
+  const modeLabel = streamLabel({paused:store.paused, live:store.live, playing:Boolean(store.playing), behind:eventsBehind, offline:store.offline, awaiting:Boolean(awaited)});
   // Bookkeeping events must not clear the last animated movement's annotation.
   const annotatedEvent = store.viewMode==='live' ? e : annotatedStep(store.events, e, !store.live || store.paused);
-  const moveReason = annotatedEvent.label || annotatedEvent.telemetry?.start?.label;
+  const moveReason = modeLabel === WAITING ? awaited.label : annotatedEvent.label || annotatedEvent.telemetry?.start?.label;
   const connected = store.socket?.readyState===1;
   return {viewMode:store.viewMode, offline:store.offline, live:store.live, paused:store.paused, playing:store.playing, played:store.played, events:store.viewMode==='live' ? [] : store.events, sensorPulse:store.sensorPulse, event:e, state:s,
     extruderTarget:store.offline ? null : extruderTarget(store.unitObjects,s.filament?.extruder),
@@ -1059,6 +1061,7 @@ $('preview-gate-count').oninput=draw;
 $('heating-preview').onchange=draw;
 $('unit-logos').onchange=draw;
 $('unit-names').onchange=draw;
+$('tool-numbers').onchange=draw;
 $("slow-animation").onchange = () => {
   animationNow();
   animationRate=$("slow-animation").checked ? .1 : 1;
@@ -1118,8 +1121,20 @@ $('status-history').onchange=()=>{
   draw();
 };
 $('load-telemetry').onclick = () => $('telemetry-file').click();
-$('telemetry-file').onchange = async () => {
-  const file = $('telemetry-file').files[0];
+$('telemetry-file').onchange = () => loadRecording($('telemetry-file').files[0]);
+// A recording dropped on the Connection panel loads as one chosen with the button does
+const fileDragged = event => [...(event.dataTransfer?.types || [])].includes('Files');
+const dropPanel = $('connection-panel');
+dropPanel.ondragover = event => { if (fileDragged(event)) { event.preventDefault(); event.dataTransfer.dropEffect='copy'; dropPanel.classList.add('drop-target'); } };
+dropPanel.ondragleave = event => { if (!dropPanel.contains(event.relatedTarget)) dropPanel.classList.remove('drop-target'); };
+dropPanel.ondrop = event => {
+  if (!fileDragged(event)) return;
+  event.preventDefault(); dropPanel.classList.remove('drop-target');
+  loadRecording(recordingFile(event.dataTransfer.files));
+};
+// One dropped beside the panel must not make the browser leave the page to open it
+for (const type of ['dragover','drop']) window.addEventListener(type,event=>{ if (fileDragged(event)) event.preventDefault(); });
+async function loadRecording(file) {
   if (!file) return;
   try {
     if (file.size > 32*1024*1024) throw Error('Telemetry file exceeds 32 MB');
@@ -1148,7 +1163,7 @@ $('telemetry-file').onchange = async () => {
     if (replay.checkpoint) message('Loaded checkpoint: earlier motion and inferred geometry are unavailable.');
   } catch(error) { message(error.message,true); }
   finally { $('telemetry-file').value=''; }
-};
+}
 
 function updateSource(records, reset=false) {
   const selectedSeq=store.events[currentIndex()]?.seq;

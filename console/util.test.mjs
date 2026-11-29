@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {syncChildren, brightness, spanArrow} from './util.js';
+import {syncChildren, brightness, spanArrow, recordingFile} from './util.js';
 
 // The few DOM calls syncChildren makes, with a count of the nodes it moved
 function parentOf(names) {
@@ -52,4 +52,10 @@ test('the spool spacing setting of 10 to 60 scales to 45 to 75 pixels',async()=>
  assert.equal(spoolSpacingPixels(25),54);
  assert.equal(spoolSpacingPixels(60),75);
  assert.equal(spoolSpacingPixels(99),75);
+});
+test('of the files dropped on the Connection panel the recording is loaded, whatever else came with it',()=>{
+ const named=name=>({name});
+ assert.equal(recordingFile([named('notes.txt'),named('happy-hare-status (2).jsonl')]).name,'happy-hare-status (2).jsonl');
+ assert.equal(recordingFile([named('capture.LOG')]).name,'capture.LOG');
+ assert.equal(recordingFile([]),undefined);
 });

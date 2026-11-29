@@ -2,7 +2,7 @@
 import {SceneModel} from './scene-state.js';
 import {liveMachine,qualifySensors} from './live-config.js';
 import {short as sensorName, DEFAULT_COLOR, clamp} from './util.js';
-import {duration, playbackFrame, purgeColor, purgeOutletColor, OUTLET_FLUSH_MM, gateTransition, gateTransitionMs, gateTransitionFrame, withGate} from './playback.js';
+import {duration, playbackFrame, purgeColor, purgeOutletColor, gateTransition, gateTransitionMs, gateTransitionFrame, withGate} from './playback.js';
 import {resolveTip} from './live-tip.js';
 const clone=value=>structuredClone(value);
 const rgb=value=>Array.isArray(value) ? value.slice(0,3).map(v=>Math.round(v*255).toString(16).padStart(2,'0')).join('') : String(value || DEFAULT_COLOR).replace(/^#/,'').slice(0,6);
@@ -72,7 +72,7 @@ export class LiveState {
       if (parked!==null && m.filament_pos===10) model.shapes[m.gate]='cone';
       // A cut leaves the filament's end at the blade
       const blade=s.cutters.find(cutter=>cutter.kind==='toolhead' && !cutter.before_extruder)?.position;
-      this.purge=purged(this.purge,status,retracted,s.filament.retained_color,s.filament.fragment_mm,s.filament.residual_mm);
+      this.purge=purged(this.purge,status,retracted,s.filament.retained_color,s.filament.fragment_mm,s.filament.incoming_color);
       // A load stops short of the melt left in the nozzle, and of a fragment behind it: the purge is what pushes
       // the filament through them
       const pushed=this.purge.loaded===null ? Infinity : this.purge.extruded-this.purge.loaded;
@@ -90,11 +90,21 @@ export class LiveState {
         {calibrated,nozzle:s.layout.nozzle});
       this.tip=resolved.memory;
       model.tips[m.gate]=resolved.tip;
+      // A cut leaves its fragment at the blade and pushes it on by the pushback: there it stays until the next
+      // filament pushes it up to the melt
+      const left=!kept && model.fragments[s.filament.extruder];
+      const cutVars=macros[machine.form_tip_macro+'_VARS'] || macros[machine.form_tip_macro] || {};
+      if (left && Number.isFinite(blade) && Number.isFinite(cutVars.pushback_length) && Number.isFinite(cutVars.retract_length)) {
+        const pushback=Math.max(0,Math.min(cutVars.pushback_length,cutVars.retract_length-s.filament.residual_mm-retracted));
+        const start=Math.min(left.start,Math.max(blade+pushback,resolved.tip)), length=left.end-left.start;
+        Object.assign(left,{start,end:start+length});
+      }
       warnings=resolved.warnings; followed=Boolean(resolved.memory.frame);
       const hotend=model.hotends[s.filament.extruder];
       hotend.extruded=this.purge.extruded; hotend.base=this.purge.base;
       if (hotend.plan) {
-        Object.assign(hotend.plan,{start_mm:this.purge.start,old_color:this.purge.old});
+        // A filament that is not loaded has purged nothing: the nozzle holds what was left in it
+        Object.assign(hotend.plan,{start_mm:Math.max(this.purge.start,this.purge.loaded ?? -Infinity),old_color:this.purge.old});
         hotend.nozzle=purgeColor({purge_transition:hotend.plan},hotend.extruded);
         // Pushed right through, the filament has reached the nozzle's outlet, which fades to what was there until that is flushed
         if (this.purge.loaded!==null && hotend.extruded-this.purge.loaded>=hotend.plan.retained_mm) {
@@ -143,13 +153,12 @@ export class LiveState {
 // filament is retracted to park, or leaves. Happy Hare reports the loaded filament as what remains in the nozzle before
 // it has purged, so the colour that was there is kept until the filament leaves, or a print carries on without a purge.
 // Status is sampled, so a purge's first and last movement fall between updates: it is measured from where the load
-// was commanded to end, and a park retraction already made by the update that ends it is added back. Its furthest
-// feed can be missed too, so a purge that has ended counts at least what pushes the filament through the nozzle.
+// was commanded to end, and a park retraction already made by the update that ends it is added back.
 const round=mm=>Math.round(mm*1e4)/1e4;
 const FILAMENT_AREA=Math.PI*(1.75/2)**2;
 const newPurge=()=>({extruded:0,base:0,start:0,active:false,from:0,amount:0,position:null,commanded:null,origin:null,old:null,loaded:null,fragment:0});
 const START_MM=10;
-export function purged(memory,status,retracted=0,remaining=null,fragment=0,residual=0) {
+export function purged(memory,status,retracted=0,remaining=null,fragment=0,incoming=null) {
   const p={...memory}, purging=status.action==='Purging';
   const position=Number.isFinite(status.filament_position_live) ? status.filament_position_live : null;
   const commanded=Number.isFinite(status.filament_position) ? status.filament_position : null;
@@ -163,14 +172,17 @@ export function purged(memory,status,retracted=0,remaining=null,fragment=0,resid
   if (p.active && reached!==null && p.origin!==null) p.extruded=Math.max(p.extruded,round(p.from+reached-p.origin));
   if (purging) p.amount=Math.max(p.amount,(Number(status.toolchange_purge_volume) || 0)/FILAMENT_AREA);
   if (p.active && p.origin===null && (!purging || memory.active) && p.extruded===p.from) p.extruded=p.from+p.amount;
-  // Happy Hare has the new filament in the nozzle once a purge ends: updates that missed how far it fed still show that
-  if (p.active && !purging && status.filament_pos===10 && Number.isFinite(p.loaded)) p.extruded=Math.max(p.extruded,p.loaded+residual+p.fragment+OUTLET_FLUSH_MM);
   if (!purging) {
     p.active=false;
     if (status.filament_pos!==10 || retracted>0) p.base=p.extruded;
   }
   const printed=!purging && p.extruded===p.base && status.print_state==='printing' && status.action==='Idle';
-  if (status.filament_pos!==10 || printed || !p.old) p.old=remaining;
+  // Happy Hare names the loaded filament as what remains once it has purged it through: the nozzle is then all that
+  // colour, however much of the purge was counted
+  if (status.filament_pos!==10) p.flushed=false;
+  else if (memory.seenPos===10 && memory.seenRemaining && memory.seenRemaining!==remaining && remaining===incoming) p.flushed=true;
+  p.seenPos=status.filament_pos; p.seenRemaining=remaining;
+  if (status.filament_pos!==10 || printed || p.flushed || !p.old) p.old=remaining;
   if (status.filament_pos!==10) { p.loaded=p.extruded; p.fragment=fragment; }
   else if (printed) { p.loaded=null; p.fragment=0; }
   p.position=position;

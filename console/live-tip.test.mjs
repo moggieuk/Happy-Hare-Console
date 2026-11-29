@@ -81,6 +81,11 @@ test('a position that restarts from zero keeps the tip and carries on from it',(
  const old={unit:'u',gate:0,pos:3,filamentPosition:100,tip:350};
  assert.equal(resolveTip(old,{filament_pos:3,filament_position_live:110,filament_direction:1},scene(),at,0,frame).tip,360);
 });
+test('a position Happy Hare re-sets as the filament homes in the extruder places the tip at that sensor, and it is followed on',()=>{
+ // Homed at the toolhead sensor, the position drops from 753 to 702: the tip is at the sensor, not thrown to the nozzle
+ const tips=follow([[4,730],[4,753],[8,702],[8,712],[8,725]]).map(r=>r.tip);
+ assert.deepEqual(tips,[700,700,730,740,750]);
+});
 test('an uncalibrated gate, and a status with no live position, are resolved as they were',()=>{
  const steps=[{filament_pos:2,filament_position_live:0},{filament_pos:3,filament_position_live:300},{filament_pos:6,filament_position_live:710}];
  const plain=run(steps);
