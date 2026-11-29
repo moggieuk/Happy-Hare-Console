@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {TelemetryReplay,parseTelemetry,applyDelta} from './telemetry.js';
 import {spoolPercentage} from './scene-state.js';
+import {positionLabel} from './util.js';
 import {EJECT_TAIL_MS,EJECT_WITHDRAW_MS,EJECT_FADE_MS,orderedSteps,visibleSteps,interpolate,playbackFrame,purgeOutletColor,constrainFilament,duration,selectorNotice,selectorSummary,traceText,annotatedStep} from './playback.js';
 const fixture=name=>JSON.parse(fs.readFileSync(new URL(`./fixtures/${name}.json`,import.meta.url)));
 const header=()=>structuredClone(fixture('ercf-vvd')[0]);
@@ -43,6 +44,15 @@ function move(r,d,fields={}) {
  event(r,'movement_outcome',{move_id:1,actual_mm:d,elapsed_s:0,status:'submitted',...fields.outcome});
  return r.events.at(-1);
 }
+test('the header position is Happy Hare\'s filament position, followed through a move',()=>{
+ const r=stream(), fields={position_reference:'filament_drive',position_mm:0,outcome:{position_mm:10}};
+ const e=move(r,10,fields);
+ assert.equal(positionLabel(e.before),'position 0.0 mm');
+ assert.equal(positionLabel(interpolate(e,.5)),'position 5.0 mm');
+ assert.equal(positionLabel(e.state),'position 10.0 mm');
+ assert.equal(positionLabel({filament_position_live:3.14,filament_position:9}),'position 3.1 mm');
+ assert.equal(positionLabel({}),'');
+});
 test('selector actuator diagnostics never become filament movement',()=>{
  const r=stream(),before=r.snapshot();
  for(const actuator of ['stepper','servo']) {

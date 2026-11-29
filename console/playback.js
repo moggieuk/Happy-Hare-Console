@@ -180,6 +180,7 @@ export function interpolate(event, fraction) {
   s.sensor_conflicts = (b.sensor_conflicts || []).filter(warning =>
     !reverseHome || warning !== `${event.endstop}: movement past a clear sensor`);
   for (const key of ['tips','tails']) s[key] = a[key].map((x,i)=>mix(x,b[key][i]));
+  s.filament_position = mix(a.filament_position,b.filament_position);
   if (event.raw_before && event.raw_state && !event.homing_anchor) {
     // Reach a physical stop at commanded pace, then hold while gears keep feeding.
     s.tips = a.tips.map((tip, i) => {
@@ -867,11 +868,13 @@ export function retractionLabel(state) {
 }
 
 // Deposited strand color depends only on extrusion, never the timed nozzle fill.
+// Purged past the nozzle's melt, the new colour takes this much more to clear the outlet
+export const OUTLET_FLUSH_MM=2;
 export function purgeOutletColor(state, deposited) {
   const plan=state.purge_transition;
   if (!plan) return purgeColor(state,deposited);
   const arrival=plan.nozzle_arrival_mm ?? plan.start_mm+plan.retained_mm;
-  return purgeColor({...state,purge_transition:{...plan,start_mm:arrival,retained_mm:2,mix_mm:2}},deposited);
+  return purgeColor({...state,purge_transition:{...plan,start_mm:arrival,retained_mm:OUTLET_FLUSH_MM,mix_mm:OUTLET_FLUSH_MM}},deposited);
 }
 
 // Equal volume of round 1.75mm feedstock and a round nozzle-sized strand.

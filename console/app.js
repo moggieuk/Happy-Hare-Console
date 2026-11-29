@@ -15,7 +15,7 @@ import {parameterCommand, macroCommand, editorParameters, macroCatalog, editorMa
 import {TelemetryReplay, parseRecords, checkTelemetry} from './telemetry.js';
 import {timelineMarkers, scanMove} from './playback.js';
 import {selectorNotice, orderedSteps, homingHold, holdsAfterStep, arrowKeySteps, nozzleArrivalTime, playbackFrame, isInternalUpdate, changeRows, visibleSteps, toolchangeIndex, annotatedStep, interpolate, duration, CommandHistory, traceText, homingPulse, configurationLabel} from './playback.js';
-import {$, options, syncChildren, spoolSpacingPixels} from './util.js';
+import {$, options, syncChildren, spoolSpacingPixels, positionLabel} from './util.js';
 import {consoleLine, consoleEndsWith, scrollConsoleToEnd} from './console-log.js';
 import {captureStatus, captureRows, clearStatusCapture, highlightCapture, statusRow} from './status-capture.js';
 import {StatusReplay} from './status-replay.js';
@@ -816,7 +816,6 @@ function currentView() {
   const e = store.viewMode==='live' ? {state:store.displayed,seq:0,kind:'state'} : store.live ? (store.playing?.event || store.events.find(e=>e.seq===store.played) || store.events.at(-1)) : store.events[store.cursor];
   const s = idleOverlay() || (store.live && store.displayed ? store.displayed : (e.settled_state || e.state)),
     gate = s.gate >= 0 ? s.gate : 0;
-  const tip = s.visual_tips?.[gate] ?? s.tips[gate] ?? -1000;
   const eventIndex = store.events.indexOf(e), eventsBehind = store.events.length - 1 - eventIndex;
   if (store.live && !store.paused && !store.playing && eventsBehind === 0) store.replayingHistory = false;
   const modeLabel = store.paused || !store.live ? 'Paused' : store.playing || eventsBehind>0 ? 'Playing' : store.offline ? 'End of recording' : 'Following stream';
@@ -831,9 +830,7 @@ function currentView() {
     previousToolchange:toolchangeIndex(store.events, index, -1) >= 0, nextToolchange:toolchangeIndex(store.events, index, 1) >= 0,
     modeText: store.viewMode==='live' ? `Live view · ${connected ? s.action || s.filament_pos_name : 'Disconnected'}`
       : `Telemetry playback · ${modeLabel} · event ${annotatedEvent.seq}` + (moveReason ? ` · ${moveReason}` : ''),
-    // A subscription reports Happy Hare's own filament position; telemetry has only the modelled tip
-    positionText: `Gate ${gate} · ${s.filament_pos_name || "Unknown state"} · ` + (store.viewMode==='live' && Number.isFinite(s.filament_position_live)
-      ? `position ${s.filament_position_live.toFixed(1)} mm` : `tip ${tip.toFixed(2)} mm`),
+    positionText: [`Gate ${gate}`, s.filament_pos_name || "Unknown state", positionLabel(s)].filter(Boolean).join(' · '),
     timelineValue: store.live ? eventIndex : store.cursor,
     atLatest: store.viewMode==='live' || (store.live && !store.paused && !store.playing && store.played >= store.events.at(-1)?.seq),
     ...(store.viewMode==='live' ? statusControls(s,connected) : {})};
@@ -1210,6 +1207,13 @@ function updateLiveIndicator() {
   $('console-live').classList.toggle('active',active);
   $('console-live').setAttribute('aria-label',active ? 'Live' : 'Not live');
 }
+// The reported action plays for as long as it lasts, live or replayed
+function actionPlayed(action,now) {
+  if (store.liveAction?.name!==action) store.liveAction={name:action,start:now};
+  store.liveMotion=settleMotion(store.liveMotion || {},actionMotion(action,now-store.liveAction.start),now-(store.liveMotionAt ?? now));
+  store.liveMotionAt=now;
+  return store.liveMotion;
+}
 function drawFrame() {
   updateLiveIndicator();
   const now=animationNow();
@@ -1222,18 +1226,15 @@ function drawFrame() {
   const replayed=store.viewMode==='live' ? store.replay.frame(now) : null;
   if (replayed) {
     // A step of the recorded status, not the printer as it is now
-    if (replayed!==store.displayed || replayed.homing) draw();
-    store.displayed=replayed;
+    const shown=withMotion(replayed,actionPlayed(store.replay.action,now));
+    if (shown!==store.displayed || replayed.homing) draw();
+    store.displayed=shown;
     if (store.replay.homed) store.sensorPulse={...store.replay.homed,start:now};
     store.replay.homed=null;
     if (!followed && store.replay.following) followStatus(true);   // Played to the end
   } else if (store.viewMode==='live' && store.liveTarget) {
     const progress=liveProgress(now-store.liveStart,store.liveDuration,store.liveSettled);
-    // The reported action plays for as long as it lasts
-    if (store.liveAction?.name!==store.liveTarget.action) store.liveAction={name:store.liveTarget.action,start:now};
-    store.liveMotion=settleMotion(store.liveMotion || {},actionMotion(store.liveAction.name,now-store.liveAction.start),now-(store.liveMotionAt ?? now));
-    store.liveMotionAt=now;
-    store.displayed=withMotion(liveFrame(store.liveFrom,store.liveTarget,progress.fraction),store.liveMotion);
+    store.displayed=withMotion(liveFrame(store.liveFrom,store.liveTarget,progress.fraction),actionPlayed(store.liveTarget.action,now));
     if (progress.draw || store.sceneDirty || store.liveTarget.homing || motionActive(store.liveMotion)) draw();
     store.liveSettled=progress.settled;
   }

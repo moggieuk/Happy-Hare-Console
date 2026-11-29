@@ -134,3 +134,10 @@ test('a step played backward is the forward step run backward, and is named by t
  assert.equal(back.extruded_mm,replay.frame(duration*.75).extruded_mm);   // The purge goes back in as it came out
  assert.ok(back.extruded_mm>0 && back.extruded_mm<5);
 });
+test('a step being played reports the action of the update it applies, and a paused replay none',()=>{
+ const r=new StatusReplay();
+ r.record(state(0,{action:'Idle'}),10);r.record(state(0,{action:'Cutting Tip'}),10.25);r.record(state(0,{action:'Idle'}),11);
+ r.seek(0);assert.equal(r.action,null);
+ r.play(0,{once:true});assert.equal(r.action,'Cutting Tip');
+ r.frame(1500);assert.equal(r.action,null);
+});

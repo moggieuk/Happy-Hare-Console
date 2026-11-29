@@ -107,7 +107,7 @@ test('sensors hold the tip and a state they contradict is reported',()=>{
   ['IN BOWDEN but the toolhead sensor is triggered','presence sensors disagree']);
  assert.deepEqual(run([{filament_pos:-1}])[0].warnings,['filament position is unknown']);
  assert.deepEqual(run([{filament_pos:3}],scene({},{gate_status:[0]}))[0].warnings,['IN BOWDEN but the gate is marked empty']);
- assert.deepEqual(run([{filament_pos:6,bowden_progress:40}])[0].warnings,['EXTRUDER ENTRY but Bowden progress is reported']);
+ assert.deepEqual(run([{filament_pos:6,bowden_progress:40}])[0].warnings,['AT EXTRUDER GEAR but Bowden progress is reported']);
 });
 test('a gate sensor the gate does not home on has no known place, so only its being clear is evidence',()=>{
  const shared={encoder_reference:{endstop:'unit0:mmu_shared_exit'}};

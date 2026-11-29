@@ -2,7 +2,7 @@
 import {SceneModel} from './scene-state.js';
 import {liveMachine,qualifySensors} from './live-config.js';
 import {short as sensorName, DEFAULT_COLOR, clamp} from './util.js';
-import {duration, playbackFrame, purgeColor, purgeOutletColor, gateTransition, gateTransitionMs, gateTransitionFrame, withGate} from './playback.js';
+import {duration, playbackFrame, purgeColor, purgeOutletColor, OUTLET_FLUSH_MM, gateTransition, gateTransitionMs, gateTransitionFrame, withGate} from './playback.js';
 import {resolveTip} from './live-tip.js';
 const clone=value=>structuredClone(value);
 const rgb=value=>Array.isArray(value) ? value.slice(0,3).map(v=>Math.round(v*255).toString(16).padStart(2,'0')).join('') : String(value || DEFAULT_COLOR).replace(/^#/,'').slice(0,6);
@@ -72,7 +72,7 @@ export class LiveState {
       if (parked!==null && m.filament_pos===10) model.shapes[m.gate]='cone';
       // A cut leaves the filament's end at the blade
       const blade=s.cutters.find(cutter=>cutter.kind==='toolhead' && !cutter.before_extruder)?.position;
-      this.purge=purged(this.purge,status,retracted,s.filament.retained_color,s.filament.fragment_mm);
+      this.purge=purged(this.purge,status,retracted,s.filament.retained_color,s.filament.fragment_mm,s.filament.residual_mm);
       // A load stops short of the melt left in the nozzle, and of a fragment behind it: the purge is what pushes
       // the filament through them
       const pushed=this.purge.loaded===null ? Infinity : this.purge.extruded-this.purge.loaded;
@@ -128,6 +128,7 @@ export class LiveState {
     s.action=status.action;
     s.num_toolchanges=status.num_toolchanges;
     s.next_tool=status.next_tool;
+    s.filament_position=status.filament_position;
     s.filament_position_live=status.filament_position_live;
     s.tip_resolved=true;
     s.tip_followed=followed;
@@ -142,12 +143,13 @@ export class LiveState {
 // filament is retracted to park, or leaves. Happy Hare reports the loaded filament as what remains in the nozzle before
 // it has purged, so the colour that was there is kept until the filament leaves, or a print carries on without a purge.
 // Status is sampled, so a purge's first and last movement fall between updates: it is measured from where the load
-// was commanded to end, and a park retraction already made by the update that ends it is added back.
+// was commanded to end, and a park retraction already made by the update that ends it is added back. Its furthest
+// feed can be missed too, so a purge that has ended counts at least what pushes the filament through the nozzle.
 const round=mm=>Math.round(mm*1e4)/1e4;
 const FILAMENT_AREA=Math.PI*(1.75/2)**2;
 const newPurge=()=>({extruded:0,base:0,start:0,active:false,from:0,amount:0,position:null,commanded:null,origin:null,old:null,loaded:null,fragment:0});
 const START_MM=10;
-export function purged(memory,status,retracted=0,remaining=null,fragment=0) {
+export function purged(memory,status,retracted=0,remaining=null,fragment=0,residual=0) {
   const p={...memory}, purging=status.action==='Purging';
   const position=Number.isFinite(status.filament_position_live) ? status.filament_position_live : null;
   const commanded=Number.isFinite(status.filament_position) ? status.filament_position : null;
@@ -161,6 +163,8 @@ export function purged(memory,status,retracted=0,remaining=null,fragment=0) {
   if (p.active && reached!==null && p.origin!==null) p.extruded=Math.max(p.extruded,round(p.from+reached-p.origin));
   if (purging) p.amount=Math.max(p.amount,(Number(status.toolchange_purge_volume) || 0)/FILAMENT_AREA);
   if (p.active && p.origin===null && (!purging || memory.active) && p.extruded===p.from) p.extruded=p.from+p.amount;
+  // Happy Hare has the new filament in the nozzle once a purge ends: updates that missed how far it fed still show that
+  if (p.active && !purging && status.filament_pos===10 && Number.isFinite(p.loaded)) p.extruded=Math.max(p.extruded,p.loaded+residual+p.fragment+OUTLET_FLUSH_MM);
   if (!purging) {
     p.active=false;
     if (status.filament_pos!==10 || retracted>0) p.base=p.extruded;

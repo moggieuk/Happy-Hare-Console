@@ -151,6 +151,7 @@ export class TelemetryReplay extends SceneModel {
       return;
     }
     if (record.event === 'movement_start') {
+      this.drivePosition(record,record);
       this.pending.set(record.move_id, {start:copy(record), before:this.snapshot()});
       this.emit(record,'pending_move',record.label || 'Movement',{internal:true,telemetry:record});
       return;
@@ -162,6 +163,7 @@ export class TelemetryReplay extends SceneModel {
         throw Error(`Movement ${record.move_id} has no start record`);
       }
       this.pending.delete(record.move_id);
+      this.drivePosition(pair.start,record);
       this.move(record, pair);
       return;
     }
@@ -246,6 +248,11 @@ export class TelemetryReplay extends SceneModel {
   }
 
 
+  // Recordings made before the state carried filament_position still give it at each end of a move
+  drivePosition(start,record) {
+    if (start.position_reference === 'filament_drive' && finite(record.position_mm))
+      this.facts.printer.mmu.filament_position=record.position_mm;
+  }
   move(outcome,{start,before}) {
     const state=this.snapshot(), gate=start.gate, d=number(outcome.actual_mm);
     for (const [name,value] of Object.entries(outcome.sensors || {})) if (state.sensors[name]) state.sensors[name].state=value;
