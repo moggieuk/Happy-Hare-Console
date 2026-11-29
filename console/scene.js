@@ -780,7 +780,8 @@ function parking(c) {
       // A virtual selector's gates each run straight up their own branch, with the others fanned out beside it
       const parkY = virtual ? from.y+mmuDistanceAtY(from.y)-gateScale(position) : tube.getPointAtLength(gateScale(position)).y;
       // A second dimension from the same endstop stands beside the first
-      const first = virtual ? Math.max(...virtual.branches.map(branch=>branch.x))+28 : from.x+80, x = first+(d.endstop === previousEndstop ? 12 : 0);
+      // A sensor's name is beside it on this side; the encoder's is on the other
+      const first = virtual ? Math.max(...virtual.branches.map(branch=>branch.x))+28 : from.x+(sensor ? 80 : 30), x = first+(d.endstop === previousEndstop ? 12 : 0);
       const labelX = first+10+(dimensions.filter(other=>other.endstop === d.endstop).length > 1 ? 12 : 0);
       previousEndstop = d.endstop;
       let labelY = (from.y+parkY)/2;
@@ -816,7 +817,7 @@ function devices(c) {
       // Device positions are interpolated alongside each captured move.
       const angle = gearAngle(d.rotation ?? d.encoder_pos ?? 0, 1, 11);
       const encoderReading = lastEncoderReading(events, live && playing ? events.find(event => event.seq === played) : e, s.unit, viewMode==='live' ? s : null);
-      svg += `<g id="encoder-marker"><g transform="rotate(${angle} ${pt.x} ${pt.y})"><circle cx="${pt.x}" cy="${pt.y}" r="11" fill="#faf4d9" stroke="#9d8e52"/><path d="M${pt.x - 7} ${pt.y} H${pt.x + 7} M${pt.x} ${pt.y - 7} V${pt.y + 7}" stroke="#9d8e52"/><circle cx="${pt.x - 7}" cy="${pt.y}" r="2" fill="#9d8e52"/></g><text x="${pt.x + 25}" y="${pt.y + 4}" text-anchor="start" font-size="11" fill="var(--scene-text, #304c65)">Encoder</text>${Number.isFinite(encoderReading) ? `<text id="encoder-measurement" x="${pt.x-25}" y="${pt.y+4}" text-anchor="end" font-size="11" fill="var(--scene-text, #304c65)">${encoderReading.toFixed(1)}mm</text>` : ''}</g>`;
+      svg += `<g id="encoder-marker"><g transform="rotate(${angle} ${pt.x} ${pt.y})"><circle cx="${pt.x}" cy="${pt.y}" r="11" fill="#faf4d9" stroke="#9d8e52"/><path d="M${pt.x - 7} ${pt.y} H${pt.x + 7} M${pt.x} ${pt.y - 7} V${pt.y + 7}" stroke="#9d8e52"/><circle cx="${pt.x - 7}" cy="${pt.y}" r="2" fill="#9d8e52"/></g><text id="encoder-label" x="${pt.x - 25}" y="${pt.y + (Number.isFinite(encoderReading) ? -2 : 4)}" text-anchor="end" font-size="11" fill="var(--scene-text, #304c65)">Encoder</text>${Number.isFinite(encoderReading) ? `<text id="encoder-measurement" x="${pt.x-25}" y="${pt.y+11}" text-anchor="middle" font-size="11" fill="var(--scene-text, #304c65)">${encoderReading.toFixed(1)}mm</text>` : ''}</g>`;
     }
     if (name.endsWith(":buffer")) {
       // A different buffer on the new unit fades out and in with the Bowden (see `bufferFade` below).
@@ -1007,6 +1008,9 @@ function finish(c) {
   const encoderTitle = host.querySelector('.encoder-offset-title');
   if (encoderTitle) host.querySelector('.encoder-offset-value')
     .setAttribute('x',Number(encoderTitle.parentNode.getAttribute('x'))-encoderTitle.getComputedTextLength()/2);
+  const encoderLabel = $("encoder-label"), encoderMeasurement = $("encoder-measurement");
+  if (encoderLabel && encoderMeasurement)
+    encoderMeasurement.setAttribute('x',Number(encoderLabel.getAttribute('x'))-encoderLabel.getComputedTextLength()/2);
   for (const title of host.querySelectorAll('.parking-title'))
     title.nextSibling.setAttribute('x',Number(title.parentNode.getAttribute('x'))+title.getComputedTextLength()/2);
   return {warnings: constrained.warnings, unitSensors};
