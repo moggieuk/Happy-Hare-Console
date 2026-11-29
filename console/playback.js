@@ -692,6 +692,8 @@ export function dimensionParameter(state, label) {
     'Extruder to entry': 'toolhead_entry_to_extruder',
     'Toolhead sensor': 'toolhead_sensor_to_nozzle',
     'Encoder offset': 'gate_endstop_to_encoder',
+    'Gate parking': 'gate_parking_distance',
+    'Preload parking': 'gate_preload_parking_distance',
     'Residual': 'toolhead_residual_filament'};
   if (parameters[label]) return parameters[label];
   const variable = {'Blade':'blade_pos', 'Cooling tube position':'cooling_tube_position',
@@ -706,7 +708,7 @@ export function dimensionParameter(state, label) {
 
 // Keep the encoder parking reference through bookkeeping state changes. Fade
 // its schematic offset along the Bowden so the toolhead landmarks stay exact.
-export function encoderFilamentDistance(events, event, state, tip, pathDistance, encoderDistance) {
+export function encoderFilamentDistance(events, event, state, tip, pathDistance, encoderDistance, fallback = null) {
   let anchor = null, encoderHome=false;
   for (const item of events) {
     if (item.seq > event.seq) break;
@@ -721,6 +723,7 @@ export function encoderFilamentDistance(events, event, state, tip, pathDistance,
       encoderHome=false;
     } else if (!anchor && pos === 2) anchor = value;
   }
+  anchor ??= fallback;
   if (!anchor) return pathDistance(tip);
   const anchorTip = anchor.tips[state.gate];
   const encoder = state.layout.mmu_encoder ?? 20;
@@ -731,6 +734,27 @@ export function encoderFilamentDistance(events, event, state, tip, pathDistance,
   const position = pathDistance(tip);
   const remaining = end > start ? Math.max(0, Math.min(1, (end-position)/(end-start))) : 0;
   return position + (origin-start)*remaining;
+}
+
+// The anchor a view with no events draws an encoder gate from: its filament unloaded and parked
+export function parkedAnchor(state) {
+  const tips=[];
+  tips[state.gate]=(state.layout?.mmu_encoder ?? 20)+(state.encoder_reference?.parking || 0);
+  return {filament_pos:0,tips,encoder_reference:state.encoder_reference};
+}
+
+// The parking distances to dimension, each from its own endstop: where an unload parks the filament, and where a
+// preload leaves it if that is another place
+export function parkingDimensions(state) {
+  const a=state.encoder_reference, b=state.preload_reference;
+  const parameters=state.configuration?.parameters?.[state.units?.indexOf(state.unit) ?? 0] || {};
+  const name=endstop=>String(endstop || '').split(':').at(-1).replace(/_\d+$/,'');
+  const dimensions=[];
+  if (a && Object.hasOwn(parameters,'gate_parking_distance'))
+    dimensions.push({label:'Gate parking',endstop:name(a.endstop),distance:a.parking,preload:false});
+  if (a && b && Object.hasOwn(parameters,'gate_preload_parking_distance') && (name(b.endstop)!==name(a.endstop) || b.parking!==a.parking))
+    dimensions.push({label:'Preload parking',endstop:name(b.endstop),distance:b.parking,preload:true});
+  return dimensions;
 }
 
 // Keep schematic parking and switch homing on the same continuous path.
