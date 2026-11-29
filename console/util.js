@@ -26,6 +26,12 @@ export const short = name => name.split(':').at(-1);
 export const positions = ['UNLOADED AND PARKED', 'HOMED AT GATE', 'START OF BOWDEN', 'IN BOWDEN', 'END OF BOWDEN',
   'HOMED AT EXTRUDER SENSOR', 'AT EXTRUDER GEAR', 'PAST EXTRUDER_GEAR', 'HOMED AT TOOLHEAD SENSOR', 'IN EXTRUDER', 'LOADED IN NOZZLE'];
 
+// Happy Hare's filament position: where the stepper has got to while that is reported, else where it was commanded
+export function positionLabel(state) {
+  const position = [state.filament_position_live, state.filament_position].find(finite);
+  return position === undefined ? '' : `position ${(Math.round(position*10)/10 || 0).toFixed(1)} mm`;
+}
+
 export const escape = (s) =>
   String(s).replace(
     /[&<>"']/g,

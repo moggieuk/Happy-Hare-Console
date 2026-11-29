@@ -128,6 +128,7 @@ export class LiveState {
     s.action=status.action;
     s.num_toolchanges=status.num_toolchanges;
     s.next_tool=status.next_tool;
+    s.filament_position=status.filament_position;
     s.filament_position_live=status.filament_position_live;
     s.tip_resolved=true;
     s.tip_followed=followed;

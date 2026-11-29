@@ -180,6 +180,7 @@ export function interpolate(event, fraction) {
   s.sensor_conflicts = (b.sensor_conflicts || []).filter(warning =>
     !reverseHome || warning !== `${event.endstop}: movement past a clear sensor`);
   for (const key of ['tips','tails']) s[key] = a[key].map((x,i)=>mix(x,b[key][i]));
+  s.filament_position = mix(a.filament_position,b.filament_position);
   if (event.raw_before && event.raw_state && !event.homing_anchor) {
     // Reach a physical stop at commanded pace, then hold while gears keep feeding.
     s.tips = a.tips.map((tip, i) => {
