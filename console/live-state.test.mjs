@@ -171,6 +171,14 @@ test('a purge whose first and last movement fall between updates is still counte
  const run=steps.reduce((all,step)=>[...all,purged(all.at(-1),...step)],[start]).slice(1);
  assert.deepEqual(run.map(p=>p.extruded),[0,.3,6.6,7]);
 });
+test('a purge that has ended has pushed the filament through the nozzle, however little of it the updates caught',()=>{
+ const start={extruded:0,base:0,start:0,active:false,from:0,amount:0,position:null,commanded:null,origin:null,old:null,loaded:null,fragment:0};
+ const at=(action,filament_pos,filament_position,filament_position_live)=>({action,filament_pos,filament_position,filament_position_live});
+ // The purge reached 108 and retracted to 101 between two updates: the furthest seen was 103, short of the 5 of melt and the 2 that clear the outlet
+ const steps=[at('Loading Ext',8,100,98),at('Purging',10,100.3,100.3),at('Purging',10,103,103),at('Idle',10,101,101)];
+ const run=steps.reduce((all,step)=>[...all,purged(all.at(-1),step,0,'00bb00',0,5)],[start]).slice(1);
+ assert.deepEqual(run.map(p=>p.extruded),[0,.3,3,7]);
+});
 test('the nozzle keeps the colour that was in it until the purge, and the pile falls at the park retraction, even one reported as the purge ends',()=>{
  const area=Math.PI*(1.75/2)**2, start={extruded:0,base:0,start:0,active:false,from:0,amount:0,position:null,origin:null,old:null,loaded:null};
  const steps=[[{action:'Loading Ext',filament_pos:8},2,'aa0000'],[{action:'Purging',filament_pos:10,toolchange_purge_volume:20*area},0,'00bb00'],
@@ -194,7 +202,7 @@ test('a cut fragment left in the extruder stops the loaded filament short, and t
  assert.equal(half.tips[half.gate],nozzle-(residual+5)/2);
  assert.deepEqual([half.retained_segment.start,half.retained_segment.end],[half.tips[half.gate],nozzle]);
 });
-test('a filament purged through the nozzle leaves its colour in the outlet when it retracts, fading to what was there',()=>{
+test('a filament purged through the nozzle leaves its colour in the outlet when the purge ends',()=>{
  const r=new LiveState(), before=r.accept(status(),1);
  r.accept({mmu:{gate_color:before.gate_colors.map(()=>'00bb00')}},1);
  const started=r.accept({mmu:{filament_pos:10,action:'Purging',toolchange_purge_volume:before.filament.residual_mm*Math.PI*(1.75/2)**2,sensors:{mmu_entry:true,encoder:false,extruder:true,toolhead:true}}},2);
@@ -205,8 +213,6 @@ test('a filament purged through the nozzle leaves its colour in the outlet when 
  const parked=r.accept({mmu:{action:'Idle'},'gcode_macro _MMU_PARK':{retracted_length:4}},4);
  assert.notEqual(before.nozzle_outlet_color,'00bb00');
  assert.equal(parked.nozzle_outlet_color,parked.filament.incoming_color);
- assert.equal(liveFrame(purging,parked,.5).nozzle_outlet_color,parked.filament.incoming_color);
- assert.equal(parked.purge_transition.nozzle_arrival_mm,parked.extruded_mm);   // The outlet's fade is drawn from here
 });
 test('an eject and a preload play in the live view as they do from telemetry, and a gate marked empty just switches',async()=>{
  const {EJECT_TAIL_MS,EJECT_WITHDRAW_MS,PRELOAD_FADE_MS,PRELOAD_FEED_MS}=await import('./playback.js'), {liveSteady}=await import('./live-state.js');
