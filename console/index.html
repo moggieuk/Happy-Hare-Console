@@ -77,6 +77,11 @@
         <h2>Tool mapping</h2>
         <svg id="ttg-map" role="img" aria-label="Tools and the gates they are mapped to, with endless spool groups"></svg>
       </section>
+      <section class="card" id="sensor-readout" aria-label="Sensor and device readout" data-collapsed>
+        <h2>Sensor and device readout</h2>
+        <div id="sensors"></div>
+        <div id="devices"></div>
+      </section>
       <aside id="runtime-parameters" aria-label="Runtime parameters">
         <h2>Runtime parameters</h2>
         <label>MMU unit<select id="unit"></select></label>
@@ -124,13 +129,6 @@
             role="img"
             aria-label="Filament path from MMU through Bowden to extruder"
           ></svg>
-          </div>
-          <div class="console-readout-controls">
-          <details id="sensor-readout">
-            <summary>Sensor and device readout <span class="expand-label">Expand</span><span class="collapse-label">Collapse</span></summary>
-            <div id="sensors"></div>
-            <div id="devices"></div>
-          </details>
           </div>
         </div>
         <div class="card collapsible">

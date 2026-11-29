@@ -90,7 +90,8 @@ export function makeCollapsible(card) {
   };
   let saved;
   try { saved = localStorage.getItem(key); } catch {}
-  set(saved === '1');
+  // A panel marked data-collapsed starts closed until the user has opened it
+  set(saved === null || saved === undefined ? card.hasAttribute('data-collapsed') : saved === '1');
   toggle.onclick = () => {
     const collapsed = !card.classList.contains('collapsed');
     set(collapsed);
