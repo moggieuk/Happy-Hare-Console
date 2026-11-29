@@ -150,7 +150,7 @@ Enter Python literals (for example `52`, `True`, or `[1, 2]`). Output variables,
 saved state, and variables assigned by macro bodies are excluded from the editor.
 The value type must stay compatible with the existing value.
 
-Expand **Sensors and objects** and click a sensor to enable or disable it.
+Expand **Sensors and shared components** and click a sensor to enable or disable it.
 Sensor toggles operate at the live end of the trace; use **End — follow live**
 first when inspecting history. These use `MMU_SENSORS`, including its persistence
 within the temporary simulator session.
