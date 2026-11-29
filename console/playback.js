@@ -708,7 +708,7 @@ export function dimensionParameter(state, label) {
 
 // Keep the encoder parking reference through bookkeeping state changes. Fade
 // its schematic offset along the Bowden so the toolhead landmarks stay exact.
-export function encoderFilamentDistance(events, event, state, tip, pathDistance, encoderDistance, fallback = null) {
+export function encoderFilamentDistance(events, event, state, tip, pathDistance, encoderDistance, fallback = null, parkOffset = () => 18) {
   let anchor = null, encoderHome=false;
   for (const item of events) {
     if (item.seq > event.seq) break;
@@ -728,7 +728,7 @@ export function encoderFilamentDistance(events, event, state, tip, pathDistance,
   const anchorTip = anchor.tips[state.gate];
   const encoder = state.layout.mmu_encoder ?? 20;
   const overshoot = Math.max(0, anchor.encoder_reference?.overshoot || 0);
-  const origin = encoderDistance + (encoderHome ? pathDistance(anchorTip)-pathDistance(encoder) : anchor.filament_pos === 0 ? -18
+  const origin = encoderDistance + (encoderHome ? pathDistance(anchorTip)-pathDistance(encoder) : anchor.filament_pos === 0 ? -parkOffset(anchorTip-encoder)
     : pathDistance(encoder + overshoot) - pathDistance(encoder));
   const start = pathDistance(anchorTip), end = pathDistance(state.layout.extruder_entry);
   const position = pathDistance(tip);
@@ -737,9 +737,9 @@ export function encoderFilamentDistance(events, event, state, tip, pathDistance,
 }
 
 // The anchor a view with no events draws an encoder gate from: its filament unloaded and parked
-export function parkedAnchor(state) {
+export function parkedAnchor(state, parking = state.encoder_reference?.parking || 0) {
   const tips=[];
-  tips[state.gate]=(state.layout?.mmu_encoder ?? 20)+(state.encoder_reference?.parking || 0);
+  tips[state.gate]=(state.layout?.mmu_encoder ?? 20)+parking;
   return {filament_pos:0,tips,encoder_reference:state.encoder_reference};
 }
 
@@ -755,6 +755,12 @@ export function parkingDimensions(state) {
   if (a && b && Object.hasOwn(parameters,'gate_preload_parking_distance') && (name(b.endstop)!==name(a.endstop) || b.parking!==a.parking))
     dimensions.push({label:'Preload parking',endstop:name(b.endstop),distance:b.parking,preload:true});
   return dimensions;
+}
+
+// How far before the encoder a park is drawn: a nominal step for a short parking distance, more for a longer one,
+// and never beyond `room`, the space the scene has between the encoder and the gears
+export function encoderParkOffset(distance, room, nominal = 18) {
+  return Math.max(0,Math.min(room,nominal+Math.max(0,room-nominal)*gateSpacingScale(distance)));
 }
 
 // Where a parking dimension ends, given the endstop's height and where the scene's scale puts the park. The gate is
@@ -837,7 +843,10 @@ export function gateDevicePositions(state, sensors) {
   const endstop=state.encoder_reference?.endstop ?? params.gate_homing_endstop ?? '';
   const target=endstop.includes('shared_exit') ? 'sharedExit' : endstop.includes('exit') ? 'exit' : 'encoder';
   const homeIndex=devices.indexOf(target);
-  if (homeIndex >= 0) extra[homeIndex]+=available*gateSpacingScale(state.encoder_reference?.parking ?? params.gate_parking_distance);
+  // The home rises to make room for the longest park measured from it, a preload's included
+  const name=value=>String(value || '').split(':').at(-1).replace(/_\d+$/,''), preload=state.preload_reference;
+  const parks=[state.encoder_reference?.parking ?? params.gate_parking_distance, ...(preload && name(preload.endstop) === name(endstop) ? [preload.parking] : [])];
+  if (homeIndex >= 0) extra[homeIndex]+=available*Math.max(...parks.map(gateSpacingScale));
   if (reference && devices.includes('encoder')) {
     const refDevice=reference.name.includes('shared_exit') ? 'sharedExit' : 'exit';
     extra[Math.max(devices.indexOf(refDevice),devices.indexOf('encoder'))]+=available*gateSpacingScale(reference.offset);

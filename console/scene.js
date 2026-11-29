@@ -2,7 +2,7 @@
 // The main view: draws one scene state into the host <svg>. It reads nothing from the page outside the host and
 // changes nothing outside it; the caller passes what to draw (view) and how (settings).
 import { SpoolRenderer, renderSpool, spoolWindingRadius, espoolerActive } from './spool.js';
-import { SCENE_WIDTH, BUFFER_CENTER_X, BOWDEN_EXIT_X as EXIT, EXTRUDER_X as E, gateSelectionLit, branchFade, rackIdleReturn, spoolTooltip, parkedAnchor, parkingDimensions, parkingSpanEnd, tweenTo, virtualSelectorLayout, syncIndicatorSide, bowdenLane, rackGrid, bowdenAttachment, toolheadProgress, toolheadDrawingRange, switchFilamentDistance, syncForDisplay, encoderFilamentDistance, excessFilamentLabel, constrainFilament, gearAngle, homingTarget, bladeStroke, bowdenLengthLabel, bowdenProgressLabel, toolheadReferences, coolingTubeMeasurements, dimensionParameter, lastEncoderReading, encoderReference, gateDevicePositions, purgeOutletColor, purgeCoils, purgeStrandLength, fragmentTipShape, meltColor, retractionLabel, movingTip, visualTip, withdrawTip, drawnStart} from './playback.js';
+import { SCENE_WIDTH, BUFFER_CENTER_X, BOWDEN_EXIT_X as EXIT, EXTRUDER_X as E, gateSelectionLit, branchFade, rackIdleReturn, spoolTooltip, parkedAnchor, parkingDimensions, parkingSpanEnd, encoderParkOffset, tweenTo, virtualSelectorLayout, syncIndicatorSide, bowdenLane, rackGrid, bowdenAttachment, toolheadProgress, toolheadDrawingRange, switchFilamentDistance, syncForDisplay, encoderFilamentDistance, excessFilamentLabel, constrainFilament, gearAngle, homingTarget, bladeStroke, bowdenLengthLabel, bowdenProgressLabel, toolheadReferences, coolingTubeMeasurements, dimensionParameter, lastEncoderReading, encoderReference, gateDevicePositions, purgeOutletColor, purgeCoils, purgeStrandLength, fragmentTipShape, meltColor, retractionLabel, movingTip, visualTip, withdrawTip, drawnStart} from './playback.js';
 import {$, escape, short as sensorName, DEFAULT_COLOR, round1, clamp01, dimensionArrow, spanArrow} from './util.js';
 import {renderBuffer} from './buffer-view.js';
 import {measurePath} from './path-measure.js';
@@ -320,15 +320,20 @@ function measure(c) {
   const homeEndstop = s.encoder_reference?.endstop?.split(':').at(-1);
   const homeSensor = homeEndstop === 'encoder' ? null : unitSensors.find(([name,d]) => Number.isFinite(d.position) &&
     [homeEndstop,`${homeEndstop}_${gate}`].includes(sensorName(name)));
-  let gateScale = null;
+  let gateScale = null, encoderPark = null;
   if (homeEndstop === 'encoder' && virtual) {
     gateScale=position=>switchFilamentDistance(position,s.layout.mmu_encoder,
       s.encoder_reference.parking,sensorEntry,mmuDistanceAtY(encoderPoint().y),pathDistance,
       null,s.encoder_reference.parking<0 ? virtual.parkDistance : null);
   } else if (homeEndstop === 'encoder') {
     // Encoder loading keeps one reference across START OF BOWDEN bookkeeping. The Live view has no events to find it in
-    const parked=c.viewMode === 'live' ? parkedAnchor(s) : null;
-    gateScale=position=>encoderFilamentDistance(events,e,s,position,pathDistance,mmuDistanceAtY(encoderPoint().y),parked);
+    // from: where this gate's filament is parked, which a preload on the encoder leaves at its own distance
+    const preloaded=parkedAt(s,gate) === 'preload' && s.preload_reference.endstop?.split(':').at(-1) === 'encoder';
+    const parked=c.viewMode === 'live' ? parkedAnchor(s,preloaded ? s.preload_reference.parking : s.encoder_reference.parking) : null;
+    // Parks are drawn between the encoder and a little above the gears, however long the parking distance
+    const room=mmuDistanceAtY(encoderPoint().y)-mmuDistanceAtY(435+hardwareOffset-24);
+    encoderPark=distance=>mmuDistanceAtY(encoderPoint().y)-encoderParkOffset(distance,room);
+    gateScale=position=>encoderFilamentDistance(events,e,s,position,pathDistance,mmuDistanceAtY(encoderPoint().y),parked,distance=>encoderParkOffset(distance,room));
   } else if (homeSensor) {
     const sensor=homeSensor, endstop=homeEndstop;
     gateScale = position => switchFilamentDistance(position,sensor[1].position,
@@ -420,7 +425,7 @@ function measure(c) {
   const macroUnit=s.units?.indexOf(s.unit) ?? 0;
   const macroParams=s.configuration?.parameters?.[macroUnit] || {};
   const filamentDash = `0 ${start} ${Math.max(0, stop - start)} ${length + 1}`;
-  Object.assign(c, {gateScale, homeSensor, homeEndstop, filamentDash, spoolRequests, gate, tip, entry, end, toolheadHeight, sensorEntry, sensorGap, unitGates, previewCount, displayGates, mmuOffset, hardwareOffset, virtual, lane, guide, mmuColumn, mmuDistanceAtY, path, dimensionLink, nozzleDiameter, nozzleWidth, funnelShoulder, nozzleExit, shadowEndX, shadowEndY, nozzleFunnel, nozzleBody, nozzleEntrance, bodyTop, bowdenPath, branchOpacity, branchShade, selectionLit, branchMask, svg, parkedTips, feedFront, tube, length, mmuExitFraction, toolheadFraction, progress, pathDistance, unitSensors, parkReach, isTouchSensor, encoderAnchor, gateSlots, descentX, sensorPoint, isBufferSensor, sensorFill, encoderPoint, tipAtPathDistance, schematicDistance, schematicTip, tipScale, coneOffset, displayedSensors, presenceSensors, fragments, constrained, focus, fullTipOpacity, slidingRack, spoolTip, selectedTip, shapedTipOpacity, start, macroUnit, macroParams});
+  Object.assign(c, {gateScale, encoderPark, homeSensor, homeEndstop, filamentDash, spoolRequests, gate, tip, entry, end, toolheadHeight, sensorEntry, sensorGap, unitGates, previewCount, displayGates, mmuOffset, hardwareOffset, virtual, lane, guide, mmuColumn, mmuDistanceAtY, path, dimensionLink, nozzleDiameter, nozzleWidth, funnelShoulder, nozzleExit, shadowEndX, shadowEndY, nozzleFunnel, nozzleBody, nozzleEntrance, bodyTop, bowdenPath, branchOpacity, branchShade, selectionLit, branchMask, svg, parkedTips, feedFront, tube, length, mmuExitFraction, toolheadFraction, progress, pathDistance, unitSensors, parkReach, isTouchSensor, encoderAnchor, gateSlots, descentX, sensorPoint, isBufferSensor, sensorFill, encoderPoint, tipAtPathDistance, schematicDistance, schematicTip, tipScale, coneOffset, displayedSensors, presenceSensors, fragments, constrained, focus, fullTipOpacity, slidingRack, spoolTip, selectedTip, shapedTipOpacity, start, macroUnit, macroParams});
 }
 
 // The rack of units: enclosures, spools, gate pills and the scroll arrows
@@ -759,7 +764,7 @@ function gears(c) {
 
 // Where an unload and a preload park the filament, each measured from its own endstop
 function parking(c) {
-  let {s, gate, svg, gateScale, homeSensor, homeEndstop, unitSensors, sensorPoint, encoderPoint, tube, dimensionLink, virtual, mmuDistanceAtY}=c;
+  let {s, gate, svg, gateScale, homeSensor, homeEndstop, unitSensors, sensorPoint, encoderPoint, tube, dimensionLink, virtual, mmuDistanceAtY, encoderPark, descentX, hardwareOffset}=c;
   if (!(s.gate >= 0) || !gateScale) return;
   const home = homeEndstop === 'encoder' ? s.layout.mmu_encoder : homeSensor[1].position;
   const line = 'fill="none" stroke="var(--scene-border, #96abba)"';
@@ -783,11 +788,13 @@ function parking(c) {
     } else {
       const position = !d.preload ? home+d.distance : sensor && sensor !== homeSensor ? preloadPark(s,home,sensor[1].position) : home+d.distance;
       // A virtual selector's gates each run straight up their own branch, with the others fanned out beside it
-      const scaled = virtual ? from.y+mmuDistanceAtY(from.y)-gateScale(position) : tube.getPointAtLength(gateScale(position)).y;
+      const scaled = virtual ? from.y+mmuDistanceAtY(from.y)-gateScale(position)
+        : tube.getPointAtLength(!sensor && encoderPark ? encoderPark(d.distance) : gateScale(position)).y;
       const parkY = parkingSpanEnd(from.y,scaled,d.distance);
       // A second dimension from the same endstop stands beside the first
       // A sensor's name is beside it on this side; the encoder's is on the other
-      const first = virtual ? Math.max(...virtual.branches.map(branch=>branch.x))+28 : from.x+(sensor ? 80 : 30), x = first+(d.endstop === previousEndstop ? 12 : 0);
+      // and it stays put as the endstop climbs the slanted Bowden
+      const first = virtual ? Math.max(...virtual.branches.map(branch=>branch.x))+28 : descentX(360+hardwareOffset)+(sensor ? 80 : 30), x = first+(d.endstop === previousEndstop ? 12 : 0);
       const labelX = first+10+(dimensions.filter(other=>other.endstop === d.endstop).length > 1 ? 12 : 0);
       previousEndstop = d.endstop;
       let labelY = (from.y+parkY)/2;
