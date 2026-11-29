@@ -271,3 +271,12 @@ test('a gate on another unit is shown on that unit before Happy Hare reports the
  const moved=live.accept({mmu:{gate:other.gates[0]}},2);
  assert.equal(moved.unit,other.name);
 });
+test('the reported position reaches an update\'s value as its frame does',()=>{
+ const at=(tip,filament_position_live)=>({unit:'u',gate:0,tips:[tip],devices:{},motors:{},filament_position_live});
+ assert.equal(liveFrame(at(0,100),at(0,120),0).filament_position_live,100);
+ assert.equal(liveFrame(at(0,100),at(0,120),.5).filament_position_live,110);
+ assert.equal(liveFrame(at(0,100),at(0,120),1).filament_position_live,120);
+ assert.equal(liveFrame(at(0,null),at(0,140),.5).filament_position_live,140);
+ assert.equal(liveFrame(at(0,786),at(0,0),.5).filament_position_live,0);          // Re-set, not travelled
+ assert.equal(liveFrame(at(0,100),at(80,180),.5).filament_position_live,140);
+});

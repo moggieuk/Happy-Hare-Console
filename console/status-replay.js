@@ -85,7 +85,8 @@ export class StatusReplay {
     if (to<0) return;
     if (to>=this.count) return this.follow();   // Caught up: back to the printer
     this.following=false; this.cursor=from;
-    this.playing={from,to,start:now,once:once || reverse,duration:stepDuration(this.entries[Math.min(from,to)],this.entries[Math.max(from,to)])};
+    const [before,after]=[this.entries[Math.min(from,to)],this.entries[Math.max(from,to)]];
+    this.playing={from,to,start:now,once:once || reverse,duration:stepDuration(before,after),hold:stepHold(before,after)};
   }
   // Only a pause holds the replay on the latest update
   pause() {
@@ -106,7 +107,9 @@ export class StatusReplay {
     // A step back is the step forward run backward, so what it did is undone as it was done
     if (fraction<1) {
       const [before,after]=[Math.min(step.from,step.to),Math.max(step.from,step.to)].map(i=>this.entries[i].state);
-      const frame=liveFrame(before,after,step.to<step.from ? 1-fraction : fraction);
+      // Nothing was reported through a gap, so nothing moves in it: the movement is the end of the step
+      const at=(step.to<step.from ? 1-fraction : fraction)*step.duration, hold=step.hold || 0;
+      const frame=liveFrame(before,after,clamp((at-hold)/(step.duration-hold),0,1));
       // The update that ends a homing move is the filament reaching the sensor: it is homing until then
       return before.homing && !after.homing ? {...frame,homing:before.homing} : frame;
     }
@@ -119,3 +122,11 @@ export class StatusReplay {
 // As long as the updates were apart, within what is watchable, and long enough for a purge to come out and fall
 export const stepDuration=(a,b)=>gateChanged(a.state,b.state) || liveTransition(a.state,b.state) ? liveDuration(a.state,b.state)
   : Math.max(clamp((b.time-a.time)*1000,150,1500),purgeDuration(a.state,b.state));
+// Status is sent only when something changes, so updates further apart than it is polled had a pause between them:
+// how much of the step is that pause, before what the later update reports is played
+const GAP_MS=600, MOVE_MS=300;
+export const stepHold=(a,b)=>{
+  const gap=(b.time-a.time)*1000;
+  if (gap<=GAP_MS || gateChanged(a.state,b.state) || liveTransition(a.state,b.state) || purgeDuration(a.state,b.state)) return 0;
+  return stepDuration(a,b)-MOVE_MS;
+};

@@ -158,6 +158,7 @@ const round=mm=>Math.round(mm*1e4)/1e4;
 const FILAMENT_AREA=Math.PI*(1.75/2)**2;
 const newPurge=()=>({extruded:0,base:0,start:0,active:false,from:0,amount:0,position:null,commanded:null,origin:null,old:null,loaded:null,fragment:0});
 const START_MM=10;
+const RESET_MM=25;
 export function purged(memory,status,retracted=0,remaining=null,fragment=0,incoming=null) {
   const p={...memory}, purging=status.action==='Purging';
   const position=Number.isFinite(status.filament_position_live) ? status.filament_position_live : null;
@@ -257,6 +258,10 @@ export function liveFrame(from,to,fraction) {
   if (gateChanged(from,to)) return transition ? gateChangeWithTransition(from,to,transition,Math.max(0,fraction)) : gateChangeFrame(from,to,fraction);
   if (transition) return gateTransitionFrame(transition,from,to,Math.max(0,fraction));
   const f=Math.max(0,fraction), s={...to,tips:[...to.tips],devices:clone(to.devices)};
+  // The reported position gets there as the frame does, so it rests while nothing moves. A step far beyond what
+  // the tip moved is Happy Hare re-setting the position, which is not travel
+  const reported=to.filament_position_live-from.filament_position_live, drawn=to.gate>=0 ? (to.tips[to.gate]-from.tips?.[to.gate]) || 0 : 0;
+  if (Number.isFinite(reported) && Math.abs(reported)<=Math.abs(drawn)+RESET_MM) s.filament_position_live=from.filament_position_live+reported*f;
   if (from.unit===to.unit && from.gate===to.gate && to.gate>=0) {
     // What is still coming out is drawn before the retraction that lets the pile fall
     const out=dropped(from,to) ? purgeMs(from,to)/(purgeMs(from,to)+DROP_MS) : 1, fall=out<1 ? Math.max(0,(f-out)/(1-out)) : 0;

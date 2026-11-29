@@ -3,7 +3,7 @@ import {LiveState, liveFrame, liveDuration, liveProgress, liveSteady, liveTransi
 import {lastingWarnings} from './live-tip.js';
 import {pauseStatus} from './pause-status.js';
 import {createAlerts} from './alerts.js';
-import {actionMotion, settleMotion, withMotion, motionActive} from './live-action.js';
+import {actionMotion, actionProgress, settleMotion, withMotion, motionActive} from './live-action.js';
 import {liveMachine} from './live-config.js';
 import {simulatorApi, detectConnection, telemetryAvailable, hasMmuConfig, versionProblem} from './simulator.js';
 import {overlayAllowed, overlaySnapshot} from './overlay.js';
@@ -1224,9 +1224,11 @@ function updateLiveIndicator() {
   $('console-live').setAttribute('aria-label',active ? 'Live' : 'Not live');
 }
 // The reported action plays for as long as it lasts, live or replayed
-function actionPlayed(action,now) {
-  if (store.liveAction?.name!==action) store.liveAction={name:action,start:now};
-  store.liveMotion=settleMotion(store.liveMotion || {},actionMotion(action,now-store.liveAction.start),now-(store.liveMotionAt ?? now));
+// Where the filament is reported to be in a frame: an unloaded tip is drawn parked whatever a macro then moves
+const reportedAt=frame=>Number.isFinite(frame.filament_position_live) ? frame.filament_position_live : frame.tips?.[frame.gate];
+function actionPlayed(action,now,tip) {
+  const progress=store.liveAction=actionProgress(store.liveAction,action,tip,now);
+  store.liveMotion=settleMotion(store.liveMotion || {},actionMotion(action,now-progress.start,{moved:progress.moved,ms:now-progress.stillSince}),now-(store.liveMotionAt ?? now));
   store.liveMotionAt=now;
   return store.liveMotion;
 }
@@ -1242,7 +1244,7 @@ function drawFrame() {
   const replayed=store.viewMode==='live' ? store.replay.frame(now) : null;
   if (replayed) {
     // A step of the recorded status, not the printer as it is now
-    const shown=withMotion(replayed,actionPlayed(store.replay.action,now));
+    const shown=withMotion(replayed,actionPlayed(store.replay.action,now,reportedAt(replayed)));
     if (shown!==store.displayed || replayed.homing) draw();
     store.displayed=shown;
     if (store.replay.homed) store.sensorPulse={...store.replay.homed,start:now};
@@ -1250,7 +1252,8 @@ function drawFrame() {
     if (!followed && store.replay.following) followStatus(true);   // Played to the end
   } else if (store.viewMode==='live' && store.liveTarget) {
     const progress=liveProgress(now-store.liveStart,store.liveDuration,store.liveSettled);
-    store.displayed=withMotion(liveFrame(store.liveFrom,store.liveTarget,progress.fraction),actionPlayed(store.liveTarget.action,now));
+    const frame=liveFrame(store.liveFrom,store.liveTarget,progress.fraction);
+    store.displayed=withMotion(frame,actionPlayed(store.liveTarget.action,now,reportedAt(frame)));
     if (progress.draw || store.sceneDirty || store.liveTarget.homing || motionActive(store.liveMotion)) draw();
     store.liveSettled=progress.settled;
   }

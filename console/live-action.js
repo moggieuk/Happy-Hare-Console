@@ -2,17 +2,30 @@
 // A status subscription says what Happy Hare is doing, not each move of it. These show the reported action as a
 // repeating motion for as long as it lasts: an approximation, never a record of what moved.
 const CUT_MS=1400, FORM_MS=1100, SETTLE_MS=250;
+// Rest that counts as the filament having stopped, the blade's travel, and how long a cut waits for a move before it
+const STILL_MS=400, PRESS_MS=300, UNMOVED_MS=4000;
 export const FORM_TRAVEL=12;
 
 // The motion an action has reached `elapsed` ms after it began: blade strokes (0 clear, 1 through the filament)
 // and the tip's dip into the cooling zone (0 to 1)
-export function actionMotion(action, elapsed) {
+// The action is reported before the macro has moved the filament to the blade. `still`, where the filament is
+// followed, is whether it has moved since the action began and for how long it has been at rest: the blade comes
+// down once it has moved and stopped, and lifts as it moves again. A cut that moves nothing first strokes as before
+export function actionMotion(action, elapsed, still = null) {
   if (action==='Cutting Tip' || action==='Cutting Filament') {
+    const blade=action==='Cutting Tip' ? 'toolhead' : 'mmu';
+    if (still?.moved) return still.ms>STILL_MS ? {[blade]:Math.min(1,(still.ms-STILL_MS)/PRESS_MS)} : {};
+    if (still) { if (elapsed<UNMOVED_MS) return {}; elapsed-=UNMOVED_MS; }
     const p=(elapsed%CUT_MS)/CUT_MS;
-    return {[action==='Cutting Tip' ? 'toolhead' : 'mmu']:p<.3 ? p/.3 : p<.5 ? 1 : p<.8 ? 1-(p-.5)/.3 : 0};
+    return {[blade]:p<.3 ? p/.3 : p<.5 ? 1 : p<.8 ? 1-(p-.5)/.3 : 0};
   }
   if (action==='Forming Tip') return {tip:(1-Math.cos(2*Math.PI*elapsed/FORM_MS))/2};
   return {};
+}
+// What an action has done so far: when it began, and whether and when the tip last moved in it
+export function actionProgress(memory, action, tip, now) {
+  if (memory?.name!==action) return {name:action,start:now,tip,moved:false,stillSince:now};
+  return tip===memory.tip ? memory : {...memory,tip,moved:true,stillSince:now};
 }
 // What is drawn follows the action while it runs and eases back once it ends, so nothing snaps
 export function settleMotion(current, target, dt) {

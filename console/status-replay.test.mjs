@@ -17,7 +17,9 @@ test('status is followed until a step is chosen, and playing to the end follows 
  assert.equal(r.frame(1000+375).tips[0],100);          // Half way through a 750ms step between equal tips
  assert.equal(r.frame(1000+750),r.entries[2].state);   // That step done, the next under way
  assert.equal(r.index,2);
- assert.equal(r.frame(1000+750+750).tips[0],200);      // The 9s gap is played in 1.5s
+ // The 9s gap is played in 1.5s: nothing was reported in it, so nothing moves until the end of it
+ assert.equal(r.frame(1000+750+750).tips[0],100);
+ assert.equal(r.frame(1000+750+1350).tips[0],200);
  assert.equal(r.frame(1000+750+1500),r.entries[3].state);   // The last step done: nothing left to replay
  assert.equal(r.following,true);assert.equal(r.frame(5000),null);assert.equal(r.index,3);
 });
@@ -75,6 +77,19 @@ test('a homing move is shown until the update that ends it has played, and then 
  assert.deepEqual(r.frame(250).homing,homing);assert.equal(r.homed,null);
  assert.equal(r.frame(500).homing,null);
  assert.deepEqual(r.homed,{sensor:'toolhead',reverse:false});
+});
+test('a gap with no updates replays as a pause and then the movement, and backwards as the movement and then the pause',()=>{
+ const r=new StatusReplay();
+ r.record(state(0),10);r.record(state(100),12);r.record(state(100),12.25);r.record(state(150),12.5);
+ r.seek(0);r.play(0,{once:true});
+ assert.equal(r.playing.duration,1500);
+ assert.deepEqual([0,600,1199,1350].map(t=>r.frame(t).tips[0]),[0,0,0,50]);
+ assert.equal(r.frame(1500).tips[0],100);
+ r.play(2000,{reverse:true});
+ assert.deepEqual([2150,2400,2900].map(t=>r.frame(t).tips[0]),[50,0,0]);
+ // Updates that follow one another are one movement, as before
+ r.seek(2);r.play(5000,{once:true});
+ assert.equal(r.frame(5000+125).tips[0],125);
 });
 test('a step lasts as long as its updates were apart, within limits',()=>{
  const at=(time,tip=0)=>({time,state:state(tip)});
