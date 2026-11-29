@@ -21,7 +21,8 @@ const FED_ON={5:6,6:8,8:10};
 // formed or cut
 const FED_FROM={0:6,1:6,...FED_ON}, FED_BACK={10:6,8:6,6:5};
 // Happy Hare restarts the position from zero at the start of a load or unload without saying so: landing on zero, or
-// a step against the direction of travel larger than any tightening move, is taken to be that
+// a step against the direction of travel larger than any tightening move, is taken to be that. It also re-sets it
+// part way through a load, as the filament homes in the extruder
 const RESET_MM=25;
 
 // A load counts on from where it began. An unload that began in the extruder is re-set by Happy Hare to the distance
@@ -36,6 +37,12 @@ function positionedTip(memory,status,pos,[lo,hi,reference],at,nozzle) {
     const reset=(memory.direction ?? direction)!==direction
       || finite(last) && (p===0 && last!==0 || frame==='anchor' && (p-last)*direction<-RESET_MM);
     if (reset) { frame=direction===-1 && memory.pos>=7 ? 'nozzle' : 'anchor'; anchor=ceiling=memory.tip; }
+    // Homing in the extruder on a load re-sets the position to a calibrated one, not to zero: the tip is at the
+    // place the new state names, or where it was, and is followed on from there
+    if (reset && direction===1 && pos>=5 && p!==0) {
+      ceiling=pos!==memory.pos && lo===hi ? reference : memory.tip;
+      anchor=ceiling-p;
+    }
     tip=frame==='nozzle' ? Math.min(ceiling,nozzle+p) : anchor+p;
   }
   // Only a load carries a filament on from the gate: UNLOADED is otherwise the park, wherever the tip was last put
