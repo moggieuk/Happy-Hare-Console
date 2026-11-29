@@ -507,7 +507,7 @@ function rack(c) {
     const rowSpacing=135;
     const lastRowY=Math.max(0,grid.rows-1)*rowSpacing;
     const enclosureBottom=659+lastRowY+mmuOffset;
-    host.setAttribute('viewBox',`${-bleed} 0 ${SCENE_WIDTH+2*bleed} ${enclosureBottom+21}`);
+    host.setAttribute('viewBox',`${-bleed} 0 ${SCENE_WIDTH+2*bleed} ${enclosureBottom+8}`);
     const shells=grid.units.map(unit=>{
       const enclosureLeft=unit.left, enclosureRight=unit.right, unitLastRow=(unit.rows-1)*rowSpacing;
       const glassLeft=enclosureLeft+6, glassRight=enclosureRight-6;
