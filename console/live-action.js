@@ -22,10 +22,15 @@ export function actionMotion(action, elapsed, still = null) {
   if (action==='Forming Tip') return {tip:(1-Math.cos(2*Math.PI*elapsed/FORM_MS))/2};
   return {};
 }
-// What an action has done so far: when it began, and whether and when the tip last moved in it
-export function actionProgress(memory, action, tip, now) {
-  if (memory?.name!==action) return {name:action,start:now,tip,moved:false,stillSince:now};
-  return tip===memory.tip ? memory : {...memory,tip,moved:true,stillSince:now};
+// What an action has done so far: when it began, and whether and when the filament last moved in it. The update
+// that reports an action may also report where the one before it ended (`target`): getting there is not the action
+// moving the filament. `later` is for a live view, where a new target is a later update and so the action's doing
+export function actionProgress(memory, action, position, now, target = position, later = false) {
+  if (memory?.name!==action) return {name:action,start:now,position,base:target,arrived:position===target,moved:false,stillSince:now};
+  const changed=position!==memory.position;
+  if (!changed && !(later && target!==memory.base && !memory.moved)) return memory;
+  return {...memory,position,arrived:memory.arrived || position===memory.base,
+    moved:memory.moved || (memory.arrived && changed) || (later && target!==memory.base),stillSince:changed ? now : memory.stillSince};
 }
 // What is drawn follows the action while it runs and eases back once it ends, so nothing snaps
 export function settleMotion(current, target, dt) {

@@ -25,6 +25,13 @@ test('where the filament is followed the blade waits for it to move and then sto
  p=actionProgress(p,'Cutting Filament',40,2000); assert.deepEqual([p.moved,p.stillSince],[true,2000]);
  p=actionProgress(p,'Cutting Filament',40,2600); assert.deepEqual([p.moved,p.stillSince,p.start],[true,2000,1000]);
  p=actionProgress(p,'Unloading',40,2700); assert.deepEqual([p.moved,p.start],[false,2700]);
+ // The update that reports an action may also report where the last one ended: getting there is not the action moving it
+ p=actionProgress(null,'Unloading',-781,0,-781);
+ p=actionProgress(p,'Cutting Filament',-781,100,-788); assert.equal(p.moved,false);
+ p=actionProgress(p,'Cutting Filament',-785,200,-788); assert.equal(p.moved,false);
+ p=actionProgress(p,'Cutting Filament',-788,300,-788); assert.equal(p.moved,false);
+ p=actionProgress(p,'Cutting Filament',-788,2300,-788); assert.equal(p.moved,false);
+ p=actionProgress(p,'Cutting Filament',-775,2400,-775); assert.deepEqual([p.moved,p.stillSince],[true,2400]);
 });
 test('tip forming dips the tip and returns it, and only a filament in the nozzle is moved',()=>{
  assert.deepEqual([0,275,550,1100].map(t=>Number(actionMotion('Forming Tip',t).tip.toFixed(3))),[0,.5,1,0]);
