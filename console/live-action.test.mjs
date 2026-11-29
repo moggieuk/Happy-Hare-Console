@@ -42,6 +42,7 @@ test('the cutter at the MMU holds what it cuts off while it is down, and lets it
  held=offcutHeld(held,{mmu:.25},s);
  const lifting=withMotion(s,{mmu:.25},held); assert.equal(lifting.cutter_release,.75); assert.equal(lifting.cutter_stroke.mmu,.25);
  assert.equal(offcutHeld(held,{},s),null);
+ assert.equal(offcutHeld(null,{mmu:.2},{...s,cutters:[{kind:'mmu',position:38}]}).length,12);
  // The blade takes longer to lift than the others, for the piece to be seen falling
  assert.ok(settleMotion({mmu:1},{},250).mmu>.5); assert.equal(motionActive(settleMotion({toolhead:1},{},250)),false);
 });

@@ -1209,3 +1209,7 @@ export function toolheadProgress(state, position, range=toolheadDrawingRange(sta
 // Following the latest state there is nothing ahead to step to, but the arrow keys still step back from it
 export const arrowKeySteps=(following,key)=>!following || key==='ArrowLeft';
 export const holdsAfterStep=({stepping,held,offline,atEnd})=>offline ? stepping || atEnd : stepping && (held || !atEnd);
+
+// How long the piece cut off at the MMU is drawn, from its length as drawn at the blade: enough to be seen, and inside
+// the part of the bowden the cutter bends aside
+export const offcutSpan=(length,drawn)=>length>0 && Number.isFinite(drawn) ? Math.min(60,Math.max(4,drawn)) : 8;

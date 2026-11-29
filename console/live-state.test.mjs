@@ -100,6 +100,12 @@ test('cosmetic frames land exactly on reported state and do not mutate it',()=>{
  assert.equal(half.tips[b.gate],(a.tips[a.gate]+b.tips[b.gate])/2);
  assert.deepEqual(b,before);assert.equal(liveFrame(a,b,1),b);
 });
+test('a tip keeps its shape until the step that changes it begins to move',()=>{
+ const r=new LiveState(),a=r.accept(status(),1);
+ const b={...r.accept({mmu:{filament_position_live:1}},2),tip_shapes:a.tip_shapes.map(()=>'square')};
+ assert.equal(liveFrame(a,b,0).tip_shapes[a.gate],a.tip_shapes[a.gate]);
+ assert.equal(liveFrame(a,b,.5).tip_shapes[a.gate],'square');
+});
 
 test('proportional position remains authoritative with released gears',()=>{
  const r=new LiveState();r.accept(status(),1);

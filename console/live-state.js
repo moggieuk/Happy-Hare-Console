@@ -269,6 +269,8 @@ export function liveFrame(from,to,fraction) {
   const reported=to.filament_position_live-from.filament_position_live, drawn=to.gate>=0 ? (to.tips[to.gate]-from.tips?.[to.gate]) || 0 : 0;
   if (Number.isFinite(reported) && Math.abs(reported)<=Math.abs(drawn)+RESET_MM) s.filament_position_live=from.filament_position_live+reported*f;
   if (from.unit===to.unit && from.gate===to.gate && to.gate>=0) {
+    // Before anything moves the tip is still the shape it was
+    if (!f && from.tip_shapes) s.tip_shapes=from.tip_shapes;
     // What is still coming out is drawn before the retraction that lets the pile fall
     const out=dropped(from,to) ? purgeMs(from,to)/(purgeMs(from,to)+DROP_MS) : 1, fall=out<1 ? Math.max(0,(f-out)/(1-out)) : 0;
     s.tips[to.gate]=from.tips[to.gate]+(to.tips[to.gate]-from.tips[to.gate])*(dropped(from,to) ? fall : f);

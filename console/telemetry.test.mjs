@@ -245,6 +245,7 @@ test('a cut at the MMU holds the offcut until the release, which trims the tip a
  assert.equal(cut.state.mmu_cutter_pressed,true);
  assert.equal(cut.state.cutter_pressed,false);
  assert.equal(cut.state.mmu_offcut.gate,s.gate);
+ assert.equal(cut.state.mmu_offcut.length,10);
  event(r,'release',{cutter:'mmu',phase:'RELEASE'});
  const release=r.events.at(-1);
  assert.equal(release.cutter,'mmu');

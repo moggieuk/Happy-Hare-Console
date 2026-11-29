@@ -45,7 +45,9 @@ export const motionActive=motion=>Object.keys(motion).length>0;
 // What the cutter at the MMU has cut off, as the filament was when the blade came down, and how far down it got
 export function offcutHeld(memory, motion, s) {
   if (!(motion.mmu>0) || !(s.gate>=0)) return null;
-  const held=memory || {gate:s.gate,tip_shape:s.tip_shapes?.[s.gate],hair_length:s.hair_lengths?.[s.gate],color:s.gate_colors?.[s.gate],peak:0};
+  const past=s.tips?.[s.gate]-s.cutters?.find(cutter=>cutter.kind==='mmu')?.position;
+  const held=memory || {gate:s.gate,tip_shape:s.tip_shapes?.[s.gate],hair_length:s.hair_lengths?.[s.gate],color:s.gate_colors?.[s.gate],
+    ...(past>0 ? {length:past} : {}),peak:0};
   return motion.mmu>held.peak ? {...held,peak:motion.mmu} : held;
 }
 // The frame with that motion applied; the frame given is not changed. A tip placed by the live position already
