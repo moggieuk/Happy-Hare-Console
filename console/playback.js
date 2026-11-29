@@ -757,6 +757,15 @@ export function parkingDimensions(state) {
   return dimensions;
 }
 
+// Where a parking dimension ends, given the endstop's height and where the scene's scale puts the park. The gate is
+// drawn schematically and can put a park on its endstop or on the wrong side of it: the dimension is then given a
+// nominal length on the side its sign says, towards the Bowden (up) for a park past the endstop
+export function parkingSpanEnd(endstopY, scaledY, distance, nominal = 8) {
+  const way=Math.sign(distance), past=endstopY-scaledY;
+  if (!way) return endstopY;
+  return Math.sign(past) === way && Math.abs(past) >= 4 ? scaledY : endstopY-way*nominal;
+}
+
 // Keep schematic parking and switch homing on the same continuous path.
 export function switchFilamentDistance(tip, home, parking, entry, sensorDistance, pathDistance, encoder = null, parkedDistance = null, preload = null, gateEntry = null) {
   const knots = [[home,sensorDistance],[entry,pathDistance(entry)]];

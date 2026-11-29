@@ -2,7 +2,7 @@
 // The main view: draws one scene state into the host <svg>. It reads nothing from the page outside the host and
 // changes nothing outside it; the caller passes what to draw (view) and how (settings).
 import { SpoolRenderer, renderSpool, spoolWindingRadius, espoolerActive } from './spool.js';
-import { SCENE_WIDTH, BUFFER_CENTER_X, BOWDEN_EXIT_X as EXIT, EXTRUDER_X as E, gateSelectionLit, branchFade, rackIdleReturn, spoolTooltip, parkedAnchor, parkingDimensions, tweenTo, virtualSelectorLayout, syncIndicatorSide, bowdenLane, rackGrid, bowdenAttachment, toolheadProgress, toolheadDrawingRange, switchFilamentDistance, syncForDisplay, encoderFilamentDistance, excessFilamentLabel, constrainFilament, gearAngle, homingTarget, bladeStroke, bowdenLengthLabel, bowdenProgressLabel, toolheadReferences, coolingTubeMeasurements, dimensionParameter, lastEncoderReading, encoderReference, gateDevicePositions, purgeOutletColor, purgeCoils, purgeStrandLength, fragmentTipShape, meltColor, retractionLabel, movingTip, visualTip, withdrawTip, drawnStart} from './playback.js';
+import { SCENE_WIDTH, BUFFER_CENTER_X, BOWDEN_EXIT_X as EXIT, EXTRUDER_X as E, gateSelectionLit, branchFade, rackIdleReturn, spoolTooltip, parkedAnchor, parkingDimensions, parkingSpanEnd, tweenTo, virtualSelectorLayout, syncIndicatorSide, bowdenLane, rackGrid, bowdenAttachment, toolheadProgress, toolheadDrawingRange, switchFilamentDistance, syncForDisplay, encoderFilamentDistance, excessFilamentLabel, constrainFilament, gearAngle, homingTarget, bladeStroke, bowdenLengthLabel, bowdenProgressLabel, toolheadReferences, coolingTubeMeasurements, dimensionParameter, lastEncoderReading, encoderReference, gateDevicePositions, purgeOutletColor, purgeCoils, purgeStrandLength, fragmentTipShape, meltColor, retractionLabel, movingTip, visualTip, withdrawTip, drawnStart} from './playback.js';
 import {$, escape, short as sensorName, DEFAULT_COLOR, round1, clamp01, dimensionArrow, spanArrow} from './util.js';
 import {renderBuffer} from './buffer-view.js';
 import {measurePath} from './path-measure.js';
@@ -778,7 +778,8 @@ function parking(c) {
     } else {
       const position = !d.preload ? home+d.distance : sensor && sensor !== homeSensor ? preloadPark(s,home,sensor[1].position) : home+d.distance;
       // A virtual selector's gates each run straight up their own branch, with the others fanned out beside it
-      const parkY = virtual ? from.y+mmuDistanceAtY(from.y)-gateScale(position) : tube.getPointAtLength(gateScale(position)).y;
+      const scaled = virtual ? from.y+mmuDistanceAtY(from.y)-gateScale(position) : tube.getPointAtLength(gateScale(position)).y;
+      const parkY = parkingSpanEnd(from.y,scaled,d.distance);
       // A second dimension from the same endstop stands beside the first
       // A sensor's name is beside it on this side; the encoder's is on the other
       const first = virtual ? Math.max(...virtual.branches.map(branch=>branch.x))+28 : from.x+(sensor ? 80 : 30), x = first+(d.endstop === previousEndstop ? 12 : 0);

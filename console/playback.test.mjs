@@ -19,7 +19,7 @@ test('timeline retains ticks but omits labels at thirty operations',()=>{
    assert.ok(markers.every(marker=>marker.label===''));
  }
 });
-import { parkedAnchor, parkingDimensions, changeRows, gateTransition, virtualSelectorLayout, toolheadProgress, toolheadDrawingRange, playbackFrame, motionFraction, switchFilamentDistance, syncForDisplay, encoderFilamentDistance, visibleSteps, toolchangeIndex, annotatedStep, excessFilamentLabel, bufferSpringPath, bufferPiston, interpolate, constrainFilament, duration, gearAngle, CommandHistory, traceText, homingTarget, homingPulse, bladeStroke, bowdenLengthLabel, toolheadReferences, coolingTubeMeasurements, dimensionParameter, lastEncoderReading, encoderReference, gateDevicePositions, branchFade, purgeColor, purgeOutletColor, purgeCoils, purgeStrandLength } from './playback.js';
+import { parkedAnchor, parkingDimensions, parkingSpanEnd, changeRows, gateTransition, virtualSelectorLayout, toolheadProgress, toolheadDrawingRange, playbackFrame, motionFraction, switchFilamentDistance, syncForDisplay, encoderFilamentDistance, visibleSteps, toolchangeIndex, annotatedStep, excessFilamentLabel, bufferSpringPath, bufferPiston, interpolate, constrainFilament, duration, gearAngle, CommandHistory, traceText, homingTarget, homingPulse, bladeStroke, bowdenLengthLabel, toolheadReferences, coolingTubeMeasurements, dimensionParameter, lastEncoderReading, encoderReference, gateDevicePositions, branchFade, purgeColor, purgeOutletColor, purgeCoils, purgeStrandLength } from './playback.js';
 const state=(tip,on)=>({gate:0,tips:[tip],tails:[null],motors:{gear:tip},devices:{encoder:{distance:tip}},buffers:{},sensors:{toolhead:{state:on,position:5}}});
 test('sensor crosses at geometric position with exact endpoints',()=>{
  const e={before:state(0,false),state:state(10,true)};
@@ -523,6 +523,13 @@ test('the parking dimensions are the gate park from its homing endstop, and the 
  assert.deepEqual(parkingDimensions(state({endstop:'encoder',parking:-23},{endstop:'encoder',parking:-5},{})),[]);   // Not reported, not drawn
  assert.equal(dimensionParameter({},'Gate parking'),'gate_parking_distance');
  assert.equal(dimensionParameter({},'Preload parking'),'gate_preload_parking_distance');
+});
+test('a parking dimension lies past its endstop for a positive distance and before it for a negative one',()=>{
+ assert.equal(parkingSpanEnd(450,430,10),430);     // The scale agrees: drawn to where the park is
+ assert.equal(parkingSpanEnd(450,470,-10),470);
+ assert.equal(parkingSpanEnd(450,442,-10),458);    // The scale puts a park before the endstop past it
+ assert.equal(parkingSpanEnd(450,449,10),442);     // or on top of it
+ assert.equal(parkingSpanEnd(450,442,0),450);
 });
 test('encoder load keeps its endpoint when START OF BOWDEN reports overshoot',()=>{
  // Reduced from the reported trace: 100mm load, unchanged tip=112,
