@@ -105,6 +105,8 @@ export class LiveState {
       if (hotend.plan) {
         // A filament that is not loaded has purged nothing: the nozzle holds what was left in it
         Object.assign(hotend.plan,{start_mm:Math.max(this.purge.start,this.purge.loaded ?? -Infinity),old_color:this.purge.old});
+        // Purged through, as Happy Hare reports it: the melt is the new colour, and the outlet fades from where the count got to
+        if (this.purge.flushed) hotend.plan.start_mm=Math.min(hotend.plan.start_mm,hotend.extruded-hotend.plan.retained_mm);
         hotend.nozzle=purgeColor({purge_transition:hotend.plan},hotend.extruded);
         // Pushed right through, the filament has reached the nozzle's outlet, which fades to what was there until that is flushed
         if (this.purge.loaded!==null && hotend.extruded-this.purge.loaded>=hotend.plan.retained_mm) {
@@ -178,12 +180,12 @@ export function purged(memory,status,retracted=0,remaining=null,fragment=0,incom
     if (status.filament_pos!==10 || retracted>0) p.base=p.extruded;
   }
   const printed=!purging && p.extruded===p.base && status.print_state==='printing' && status.action==='Idle';
-  // Happy Hare names the loaded filament as what remains once it has purged it through: the nozzle is then all that
+  // Happy Hare names the loaded filament as what remains once it has purged it through: the melt is then that
   // colour, however much of the purge was counted
   if (status.filament_pos!==10) p.flushed=false;
   else if (memory.seenPos===10 && memory.seenRemaining && memory.seenRemaining!==remaining && remaining===incoming) p.flushed=true;
   p.seenPos=status.filament_pos; p.seenRemaining=remaining;
-  if (status.filament_pos!==10 || printed || p.flushed || !p.old) p.old=remaining;
+  if (status.filament_pos!==10 || printed || !p.old) p.old=remaining;
   if (status.filament_pos!==10) { p.loaded=p.extruded; p.fragment=fragment; }
   else if (printed) { p.loaded=null; p.fragment=0; }
   p.position=position;

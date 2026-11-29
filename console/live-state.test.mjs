@@ -171,13 +171,13 @@ test('a purge whose first and last movement fall between updates is still counte
  const run=steps.reduce((all,step)=>[...all,purged(all.at(-1),...step)],[start]).slice(1);
  assert.deepEqual(run.map(p=>p.extruded),[0,.3,6.6,7]);
 });
-test('the nozzle is all the loaded filament\'s colour once Happy Hare names it as what remains, and holds what was left once it unloads',()=>{
+test('Happy Hare naming the loaded filament as what remains marks it purged through, and the colour that was there is kept for the fade',()=>{
  const start={extruded:0,base:0,start:0,active:false,from:0,amount:0,position:null,commanded:null,origin:null,old:null,loaded:null,fragment:0};
  const at=(action,filament_pos,filament_position_live)=>({action,filament_pos,filament_position:filament_position_live,filament_position_live});
  // A short purge is counted as it was, not as a nozzle's worth, and the colour follows what Happy Hare reports
  const steps=[[at('Loading Ext',8,98),'aa0000'],[at('Purging',10,100.5),'aa0000'],[at('Purging',10,102),'aa0000'],[at('Idle',10,102),'00bb00'],[at('Unloading',9,60),'00bb00']];
  const run=steps.reduce((all,[step,remaining])=>[...all,purged(all.at(-1),step,0,remaining,0,'00bb00')],[start]).slice(1);
- assert.deepEqual(run.map(p=>[p.extruded,p.old,Boolean(p.flushed)]),[[0,'aa0000',false],[2.5,'aa0000',false],[4,'aa0000',false],[4,'00bb00',true],[4,'00bb00',false]]);
+ assert.deepEqual(run.map(p=>[p.extruded,p.old,Boolean(p.flushed)]),[[0,'aa0000',false],[2.5,'aa0000',false],[4,'aa0000',false],[4,'aa0000',true],[4,'00bb00',false]]);
 });
 test('the nozzle keeps the colour that was in it until the purge, and the pile falls at the park retraction, even one reported as the purge ends',()=>{
  const area=Math.PI*(1.75/2)**2, start={extruded:0,base:0,start:0,active:false,from:0,amount:0,position:null,origin:null,old:null,loaded:null};

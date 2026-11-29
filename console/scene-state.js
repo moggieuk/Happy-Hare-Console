@@ -126,12 +126,11 @@ export class SceneModel {
       hotend.plan={start_mm:hotend.extruded,retained_mm:residual+(fragment ? fragment.end-fragment.start : 0),
         old_color:hotend.nozzle,new_color:filament.incoming_color,mix_mm:Math.max(0,residual)};
     }
-    // Happy Hare names the loaded filament as what remains once it has purged it through: the nozzle is then all
-    // that colour, however small the purge
+    // Happy Hare names the loaded filament as what remains once it has purged it through: the melt is then that
+    // colour, however small the purge. The outlet keeps the fade the purge left, which Happy Hare does not model
     if (m.filament_pos === 10 && hotend.seenPos === 10 && hotend.extruded > hotend.plan.start_mm &&
         hotend.seenRemaining !== filament.retained_color && filament.retained_color === filament.incoming_color) {
-      hotend.nozzle=hotend.outlet=filament.retained_color;
-      hotend.plan.old_color=filament.retained_color;
+      hotend.nozzle=filament.retained_color;
     }
     hotend.seenPos=m.filament_pos; hotend.seenRemaining=filament.retained_color;
     const devices={}, buffers={}, object_status={};
