@@ -593,7 +593,10 @@ function rack(c) {
       const selected=index===s.gate && focus===index;
       const x=laneX+4;
       const toolLabel=settings.toolNumbers ? gateToolLabel(s.gate_map?.ttg_map,index) : '';
-      svg += `<g data-part="gate-status-pill" data-gate="${index}" data-tooltip="Gate ${index} · ${status===0 ? 'Empty' : status>0 ? 'Available' : 'Unknown'}"><rect x="${x-16}" y="${587+row*rowSpacing+mmuOffset}" width="32" height="18" rx="9" fill="${selected ? '#36ca42' : 'color-mix(in srgb, var(--scene-body, #edf2f6), black 12%)'}" stroke="${border}" stroke-width="2"/><text x="${x}" y="${596+row*rowSpacing+mmuOffset}" dominant-baseline="central" text-anchor="middle" font-size="11" font-weight="700" fill="${selected ? '#102514' : 'var(--scene-text, #304c65)'}">${index}</text>${toolLabel ? `<text data-part="gate-tool" x="${x-15}" y="${587+row*rowSpacing+mmuOffset}" text-anchor="end" font-size="8" fill="var(--scene-muted, #6e8190)">${toolLabel}</text>` : ''}</g>`;
+      // A smaller badge of the gate's own kind, without its border, at the gate badge's top left corner
+      const toolWidth=toolLabel.length*4.8+8, toolRight=x-13, toolTop=576+row*rowSpacing+mmuOffset;
+      const toolBadge=toolLabel ? `<g data-part="gate-tool"><rect x="${toolRight-toolWidth}" y="${toolTop}" width="${toolWidth}" height="11" rx="5.5" fill="color-mix(in srgb, var(--scene-body, #edf2f6), black 12%)"/><text x="${toolRight-toolWidth/2}" y="${toolTop+5.5}" dominant-baseline="central" text-anchor="middle" font-size="8" font-weight="600" fill="var(--scene-muted, #6e8190)">${toolLabel}</text></g>` : '';
+      svg += `<g data-part="gate-status-pill" data-gate="${index}" data-tooltip="Gate ${index} · ${status===0 ? 'Empty' : status>0 ? 'Available' : 'Unknown'}"><rect x="${x-16}" y="${587+row*rowSpacing+mmuOffset}" width="32" height="18" rx="9" fill="${selected ? '#36ca42' : 'color-mix(in srgb, var(--scene-body, #edf2f6), black 12%)'}" stroke="${border}" stroke-width="2"/><text x="${x}" y="${596+row*rowSpacing+mmuOffset}" dominant-baseline="central" text-anchor="middle" font-size="11" font-weight="700" fill="${selected ? '#102514' : 'var(--scene-text, #304c65)'}">${index}</text>${toolBadge}</g>`;
     }
     const dark=document.documentElement.dataset.theme==='dark';
     for (const {unit,enclosureLeft,enclosureRight,unitLastRow} of shells) {
