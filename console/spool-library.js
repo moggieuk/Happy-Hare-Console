@@ -32,7 +32,7 @@ export function libraryEntries(spools, where={}) {
     return {id:spool.id,color:hex(filament.color_hex) || hex(filament.multi_color_hexes) || DEFAULT_COLOR,
       percent:spoolPercentage(initial,remaining),material,name:filament.name || '',vendor:filament.vendor?.name || '',
       temperature:filament.settings_extruder_temp ?? null,initial,remaining,
-      caption:material ? `#${spool.id} · ${material}` : `#${spool.id}`,place:placeOf(spool,where)};
+      place:placeOf(spool,where)};
   });
 }
 
@@ -64,6 +64,6 @@ export function spoolLibraryMarkup(entries, {style, realism}) {
       : renderSpool({idPrefix:`library-${entry.id}`,style,color:entry.color,fillPercent:entry.percent ?? 100,showFillPercent:Number.isFinite(entry.percent),
         viewAngle,shadowStyle:realism ? 'blur' : 'crisp',windingLines:realism});
     return `<figure class="library-spool${entry.place ? ' library-away' : ''}" data-spool-id="${entry.id}" data-tooltip="${escape(libraryTooltip(entry))}">`
-      +`<svg viewBox="-22 -19 44 32" aria-hidden="true">${drawing}</svg><figcaption>${escape(entry.caption)}</figcaption></figure>`;
+      +`<svg viewBox="-22 -19 44 32" aria-hidden="true">${drawing}</svg><figcaption><span class="library-id">#${entry.id}</span><span class="library-material">${escape(entry.material)}</span></figcaption></figure>`;
   }).join('');
 }

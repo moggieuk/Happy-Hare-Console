@@ -10,8 +10,8 @@ const options={style:'cardboard-windowed',realism:false};
 
 test('the library lists every spool in id order with its colour, how full it is and its caption',()=>{
  const entries=libraryEntries([spool(12),spool(3,{},{filament:{material:'ABS',multi_color_hexes:'AA0000,00BB00'}})],{gateSpoolIds:[],units,hostname:'mmu-sim'});
- assert.deepEqual(entries.map(e=>[e.id,e.color,e.percent,e.caption,e.place]),
-  [[3,'aa0000',25,'#3 · ABS',null],[12,'36ad79',25,'#12 · PETG',null]]);
+ assert.deepEqual(entries.map(e=>[e.id,e.color,e.percent,e.material,e.place]),
+  [[3,'aa0000',25,'ABS',null],[12,'36ad79',25,'PETG',null]]);
  assert.match(libraryTooltip(entries[1]),/Spool ID: 12\nMaterial: PETG\nFilament: PETG Matte\nVendor: eSun\nColor: #36ad79\nTemperature: 240 °C\nWeight: 250 of 1000 g \(25%\)/);
  assert.deepEqual(spoolsQuery,{request_method:'GET',path:'/v1/spool',query:'sort=id:asc',use_v2_response:true});
 });
@@ -36,7 +36,7 @@ test('a spool Spoolman places in another printer\'s MMU is an empty place locate
 test('a spool with nothing recorded still has a place on the wall',()=>{
  const [entry]=libraryEntries([{id:4,filament:null,extra:{printer_name:'not json',mmu_gate_map:'x'},remaining_weight:null,initial_weight:null}],
   {gateSpoolIds:[],units,hostname:'mmu-sim'});
- assert.deepEqual([entry.color,entry.percent,entry.caption,entry.place],['808182',null,'#4',null]);
+ assert.deepEqual([entry.color,entry.percent,entry.material,entry.place],['808182',null,'',null]);
  assert.match(libraryTooltip(entry),/Weight: unavailable/);
  // The filament's own weight stands in for a spool with no initial weight
  assert.equal(libraryEntries([spool(5,{},{initial_weight:null,filament:{weight:500}})],{gateSpoolIds:[],units})[0].percent,50);
@@ -51,7 +51,8 @@ test('the wall has a cell for each spool: a spool on the shelf, or a dashed outl
  assert.equal(new Set(ids).size,ids.length);
  const cells=markup.split('<figure ').slice(1);
  assert.match(cells[0],/data-part="spool-fill-label"/);
- assert.match(cells[0],/<figcaption>#1 · PETG<\/figcaption>/);
+ // The shelf's label: the spool's id, and its material on a line of its own
+ assert.match(cells[0],/<figcaption><span class="library-id">#1<\/span><span class="library-material">PETG<\/span><\/figcaption>/);
  for (const cell of cells.slice(1)) {
   assert.doesNotMatch(cell,/spool-fill-label|spool-face/);
   assert.match(cell,/data-part="library-empty-place"/);
