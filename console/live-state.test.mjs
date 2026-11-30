@@ -216,7 +216,7 @@ test('a cut fragment lies where the pushback left it, as telemetry shows it, unt
  const loaded=r.accept({mmu:{filament_pos:10,action:'Purging',filament_cut_fragment:0,sensors:{mmu_entry:true,encoder:false,extruder:true,toolhead:true}}},3);
  assert.deepEqual([loaded.retained_segment.start,loaded.retained_segment.end],[nozzle-residual-5,nozzle-residual]);
 });
-test('a filament purged through the nozzle leaves its colour in the outlet when it retracts, fading to what was there',()=>{
+test('a filament purged only through the melt leaves the outlet what it was when it retracts, as telemetry draws it',()=>{
  const r=new LiveState(), before=r.accept(status(),1);
  r.accept({mmu:{gate_color:before.gate_colors.map(()=>'00bb00')}},1);
  const started=r.accept({mmu:{filament_pos:10,action:'Purging',toolchange_purge_volume:before.filament.residual_mm*Math.PI*(1.75/2)**2,sensors:{mmu_entry:true,encoder:false,extruder:true,toolhead:true}}},2);
@@ -226,8 +226,12 @@ test('a filament purged through the nozzle leaves its colour in the outlet when 
  assert.equal(liveFrame(started,purging,1).purge_transition.nozzle_arrival_mm,purging.extruded_mm);
  const parked=r.accept({mmu:{action:'Idle'},'gcode_macro _MMU_PARK':{retracted_length:4}},4);
  assert.notEqual(before.nozzle_outlet_color,'00bb00');
- assert.equal(parked.nozzle_outlet_color,parked.filament.incoming_color);
- assert.equal(liveFrame(purging,parked,.5).nozzle_outlet_color,parked.filament.incoming_color);
+ assert.equal(parked.nozzle_color,'00bb00');
+ assert.equal(parked.nozzle_outlet_color,before.nozzle_outlet_color);
+ assert.equal(liveFrame(purging,parked,.5).nozzle_outlet_color,before.nozzle_outlet_color);
+ // Unloaded, the outlet still holds it; another filament chosen, it is what the melt was
+ const unloaded=r.accept({mmu:{filament_pos:0,action:'Idle'}},5);
+ assert.equal(unloaded.nozzle_outlet_color,before.nozzle_outlet_color);
  assert.equal(parked.purge_transition.nozzle_arrival_mm,parked.extruded_mm);   // The outlet's fade is drawn from here
 });
 test('an eject and a preload play in the live view as they do from telemetry, and a gate marked empty just switches',async()=>{

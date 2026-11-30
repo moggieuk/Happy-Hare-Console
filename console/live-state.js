@@ -122,11 +122,14 @@ export class LiveState {
         // Purged through, as Happy Hare reports it: the melt is the new colour, and the outlet fades from where the count got to
         if (this.purge.flushed) hotend.plan.start_mm=Math.min(hotend.plan.start_mm,hotend.extruded-hotend.plan.retained_mm);
         hotend.nozzle=purgeColor({purge_transition:hotend.plan},hotend.extruded);
-        // Pushed right through, the filament has reached the nozzle's outlet, which fades to what was there until that is flushed
-        if (this.purge.loaded!==null && hotend.extruded-this.purge.loaded>=hotend.plan.retained_mm) {
-          hotend.outlet=s.filament.incoming_color;
-          hotend.plan.nozzle_arrival_mm=this.purge.loaded+hotend.plan.retained_mm;
-        }
+        // Pushed right through, the filament has reached the nozzle's outlet. That keeps the fade to what was there
+        // until it is flushed or another filament is chosen, through an unload and a load of the same one
+        const incoming=s.filament.incoming_color, reached=this.purge.loaded+hotend.plan.retained_mm;
+        if (this.purge.loaded!==null && hotend.extruded>=reached && (this.purge.outletFor!==incoming || this.purge.outletAt!==reached))
+          Object.assign(this.purge,{outletFor:incoming,outletAt:reached,outletOld:hotend.plan.old_color});
+        if (this.purge.outletFor!==incoming) this.purge.outletFor=null;
+        else Object.assign(hotend.plan,{nozzle_arrival_mm:this.purge.outletAt,old_color:this.purge.outletOld,
+          start_mm:Math.min(hotend.plan.start_mm,this.purge.outletAt-hotend.plan.retained_mm)});
       }
     } else this.tip=null;
     // Buffer position is reported state, never a result of integrating motor travel.
