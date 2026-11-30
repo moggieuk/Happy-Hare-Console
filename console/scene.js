@@ -2,7 +2,7 @@
 // The main view: draws one scene state into the host <svg>. It reads nothing from the page outside the host and
 // changes nothing outside it; the caller passes what to draw (view) and how (settings).
 import { SpoolRenderer, renderSpool, spoolWindingRadius, espoolerActive } from './spool.js';
-import { SCENE_WIDTH, BUFFER_CENTER_X, BOWDEN_EXIT_X as EXIT, EXTRUDER_X as E, gateSelectionLit, branchFade, rackIdleReturn, spoolTooltip, coneSeat, offcutSpan, pastHomeDistance, bladeDrawnPosition, parkedSpan, heldByGateSensors, sceneLinksActive, parkedAnchor, parkingDimensions, parkingSpanEnd, encoderParkOffset, separatedPark, sensorParkReach, preloadReach, tweenTo, virtualSelectorLayout, syncIndicatorSide, bowdenLane, rackGrid, bowdenAttachment, toolheadProgress, toolheadDrawingRange, switchFilamentDistance, syncForDisplay, encoderFilamentDistance, excessFilamentLabel, constrainFilament, gearAngle, homingTarget, bladeStroke, bowdenLengthLabel, bowdenProgressLabel, toolheadReferences, coolingTubeMeasurements, dimensionParameter, lastEncoderReading, encoderReference, gateDevicePositions, purgeOutletColor, purgeCoils, purgeStrandLength, fragmentTipShape, meltColor, retractionLabel, movingTip, visualTip, withdrawTip, drawnStart} from './playback.js';
+import { SCENE_WIDTH, BUFFER_CENTER_X, BOWDEN_EXIT_X as EXIT, EXTRUDER_X as E, gateSelectionLit, branchFade, rackIdleReturn, spoolTooltip, coneSeat, offcutSpan, pastHomeDistance, bladeDrawnPosition, parkedSpan, heldByGateSensors, sceneLinksActive, directFeedDistance, parkedAnchor, parkingDimensions, parkingSpanEnd, encoderParkOffset, separatedPark, sensorParkReach, preloadReach, tweenTo, virtualSelectorLayout, syncIndicatorSide, bowdenLane, rackGrid, bowdenAttachment, toolheadProgress, toolheadDrawingRange, switchFilamentDistance, syncForDisplay, encoderFilamentDistance, excessFilamentLabel, constrainFilament, gearAngle, homingTarget, bladeStroke, bowdenLengthLabel, bowdenProgressLabel, toolheadReferences, coolingTubeMeasurements, dimensionParameter, lastEncoderReading, encoderReference, gateDevicePositions, purgeOutletColor, purgeCoils, purgeStrandLength, fragmentTipShape, meltColor, retractionLabel, movingTip, visualTip, withdrawTip, drawnStart} from './playback.js';
 import {$, escape, short as sensorName, DEFAULT_COLOR, round1, clamp01, dimensionArrow, spanArrow} from './util.js';
 import {renderBuffer} from './buffer-view.js';
 import {measurePath} from './path-measure.js';
@@ -193,7 +193,7 @@ function measure(c) {
   const selectionLit=branchGate=>gateSelectionLit(s,branchGate);
   const branchMask=virtual ? `<defs><mask id="virtual-selection-fade" maskUnits="userSpaceOnUse" x="0" y="0" width="${SCENE_WIDTH}" height="${MASK_HEIGHT}"><rect width="${SCENE_WIDTH}" height="${MASK_HEIGHT}" fill="white"/><rect x="0" y="${virtual.joined}" width="${BUFFER_CENTER_X}" height="${MASK_HEIGHT-virtual.joined}" fill="rgb(${branchShade},${branchShade},${branchShade})"/></mask></defs>` : '';
 
-  let svg = `${branchMask}<path id="extruder-body" d="M${E-10} ${bodyTop} H${E-18} Q${E-20} ${bodyTop} ${E-20} ${bodyTop+2} V435 H${E+20} V${bodyTop+2} Q${E+20} ${bodyTop} ${E+18} ${bodyTop} H${E+10}" fill="var(--scene-body, #edf2f6)" stroke="var(--scene-border, #96abba)"/><rect x="${E-47}" y="375" width="94" height="58" rx="5" fill="var(--scene-heater, #c4d3df)"/><rect id="nozzle-collar" x="${E-20}" y="433" width="40" height="2" fill="var(--scene-nozzle, #9cafbe)"/><path id="nozzle-body" d="${nozzleBody}" fill="var(--scene-nozzle, #9cafbe)"/><path id="nozzle-bore" d="${nozzleFunnel}" fill="var(--scene-tube, #edf4f8)"/><g><g${virtual ? ' mask="url(#virtual-selection-fade)"' : ''}><path id="tube" d="${path}" fill="none" stroke="none"/><g><g${s.devices[`${s.unit}:buffer`] ? ' mask="url(#buffer-tube-gap)"' : ''}><path d="${bowdenPath}" fill="none" stroke="var(--scene-tube-border, #b1c4d2)" stroke-width="19.25"/><path d="${bowdenPath}" fill="none" stroke="var(--scene-tube, #edf4f8)" stroke-width="14.75"/></g></g><path id="nozzle-entrance" d="${nozzleEntrance}" fill="var(--scene-tube, #edf4f8)"/><path id="filament" mask="url(#bowden-end-fade)" d="${path}" fill="none" stroke="#${s.filament?.incoming_color || DEFAULT_COLOR}" stroke-width="7"/></g></g><text ${dimensionLink('Bowden')} id="bowden-length" x="${E+16}" y="60" text-anchor="start" fill="var(--scene-muted, #6e8190)" font-size="13">${bowdenLengthLabel(s).includes('Uncalibrated') ? `<tspan x="${E+16}" y="44">Bowden</tspan><tspan x="${E+16}" y="60">Uncalibrated length</tspan>` : bowdenLengthLabel(s)}${bowdenProgressLabel(s) ? `<tspan id="bowden-progress" x="${E+16}" y="73" font-size="10">${bowdenProgressLabel(s)}</tspan>` : ''}</text>`;
+  let svg = `${branchMask}<path id="extruder-body" d="M${E-10} ${bodyTop} H${E-18} Q${E-20} ${bodyTop} ${E-20} ${bodyTop+2} V435 H${E+20} V${bodyTop+2} Q${E+20} ${bodyTop} ${E+18} ${bodyTop} H${E+10}" fill="var(--scene-body, #edf2f6)" stroke="var(--scene-border, #96abba)"/><rect x="${E-47}" y="375" width="94" height="58" rx="5" fill="var(--scene-heater, #c4d3df)"/><rect id="nozzle-collar" x="${E-20}" y="433" width="40" height="2" fill="var(--scene-nozzle, #9cafbe)"/><path id="nozzle-body" d="${nozzleBody}" fill="var(--scene-nozzle, #9cafbe)"/><path id="nozzle-bore" d="${nozzleFunnel}" fill="var(--scene-tube, #edf4f8)"/><g><g${virtual ? ' mask="url(#virtual-selection-fade)"' : ''}><path id="tube" d="${path}" fill="none" stroke="none"/><g><g${s.devices[`${s.unit}:buffer`] ? ' mask="url(#buffer-tube-gap)"' : ''}><path d="${bowdenPath}" fill="none" stroke="var(--scene-tube-border, #b1c4d2)" stroke-width="19.25"/><path d="${bowdenPath}" fill="none" stroke="var(--scene-tube, #edf4f8)" stroke-width="14.75"/></g></g><path id="nozzle-entrance" d="${nozzleEntrance}" fill="var(--scene-tube, #edf4f8)"/><path id="filament" mask="url(#bowden-end-fade)" d="${path}" fill="none" stroke="#${s.filament?.incoming_color || DEFAULT_COLOR}" stroke-width="7"/></g></g><text ${dimensionLink('Bowden')} id="bowden-length" x="${E+16}" y="60" text-anchor="start" fill="var(--scene-muted, #6e8190)" font-size="13">${/Uncalibrated|No fast/.test(bowdenLengthLabel(s)) ? `<tspan x="${E+16}" y="44">Bowden</tspan><tspan x="${E+16}" y="60">${bowdenLengthLabel(s).split(' · ')[1]}</tspan>` : bowdenLengthLabel(s)}${bowdenProgressLabel(s) ? `<tspan id="bowden-progress" x="${E+16}" y="73" font-size="10">${bowdenProgressLabel(s)}</tspan>` : ''}</text>`;
   const parkedTips=[];
   // Where a gate's filament parks along its branch. One measured from the gate's exit sensor is past or before that
   // sensor as its distance says, an unload's and a preload's apart; any other is at the nominal place just past it
@@ -307,8 +307,8 @@ function measure(c) {
     return low;
   };
   // How far along its own branch an unselected gate's parked filament reaches
-  const parkReach = (gateIndex, route) => unloadedParkY !== null && s.gate_feed === undefined && parkedAt(s,gateIndex) === 'gate'
-    ? routeDistanceAtY(route,unloadedParkY) : parkAt(gateIndex);
+  const parkReach = (gateIndex, route) => directFeed && s.gate_feed === undefined ? routeDistanceAtY(route,directParkY(parkedAt(s,gateIndex)))
+    : unloadedParkY !== null && s.gate_feed === undefined && parkedAt(s,gateIndex) === 'gate' ? routeDistanceAtY(route,unloadedParkY) : parkAt(gateIndex);
   const isBufferSensor = name => /(?:^|:)filament_(compression|tension)$/.test(name);
   const sensorFill = state => state === true ? '#399b64' : state === false ? '#fff' : '#9ba5ae';
   const encoderPoint = () => { const y=gateSlots.encoder ?? 360+hardwareOffset; return {x:descentX(y), y}; };
@@ -332,6 +332,15 @@ function measure(c) {
   const homeSensor = homeEndstop === 'encoder' ? null : unitSensors.find(([name,d]) => Number.isFinite(d.position) &&
     [homeEndstop,`${homeEndstop}_${gate}`].includes(sensorName(name)));
   let gateScale = null, encoderPark = null;
+  // No bowden move: the gates home on the extruder sensor, and park back from it in their own branches
+  const directFeed = Boolean(virtual && s.no_bowden_move && homeEndstop === 'extruder' && s.encoder_reference.parking < 0);
+  // Its park is up the branch, short of where the gates merge. Where a preload parks at another distance, the one
+  // drawn further back is just above the gears and the other short of the merge
+  const directParkY = kind => {
+    const near = virtual.hub+(virtual.shoulder-virtual.hub)*.3, back = virtual.bottom-virtual.parkDistance;
+    if (samePreload === null) return near;
+    return (kind === 'preload') === (samePreload < s.encoder_reference.parking) ? back : near;
+  };
   // A preload that homes where an unload does, but parks at its own distance
   const samePreload = s.preload_reference && s.preload_reference.endstop?.split(':').at(-1).replace(/_\d+$/,'') === homeEndstop?.replace(/_\d+$/,'') &&
     s.preload_reference.parking !== s.encoder_reference.parking ? s.preload_reference.parking : null;
@@ -354,6 +363,10 @@ function measure(c) {
     };
     encoderPark=distance=>mmuDistanceAtY(encoderPoint().y)-parkOffset(distance);
     gateScale=position=>encoderFilamentDistance(events,e,s,position,pathDistance,mmuDistanceAtY(encoderPoint().y),parked,parkOffset);
+  } else if (homeSensor && directFeed) {
+    const home=homeSensor[1].position;
+    gateScale = position => directFeedDistance(position,home,s.encoder_reference.parking,entry,pathDistance(home),mmuDistanceAtY(directParkY('gate')),pathDistance,
+      samePreload,samePreload === null ? null : mmuDistanceAtY(directParkY('preload')));
   } else if (homeSensor) {
     const sensor=homeSensor, endstop=homeEndstop;
     gateScale = position => switchFilamentDistance(position,sensor[1].position,
@@ -453,7 +466,7 @@ function measure(c) {
   const macroUnit=s.units?.indexOf(s.unit) ?? 0;
   const macroParams=s.configuration?.parameters?.[macroUnit] || {};
   const filamentDash = `0 ${start} ${Math.max(0, stop - start)} ${length + 1}`;
-  Object.assign(c, {coneLead, bodyLead, pastHome, gateScale, encoderPark, homeSensor, homeEndstop, filamentDash, spoolRequests, gate, tip, entry, end, toolheadHeight, sensorEntry, sensorGap, unitGates, previewCount, displayGates, mmuOffset, hardwareOffset, virtual, lane, guide, mmuColumn, mmuDistanceAtY, path, dimensionLink, macroLink, nozzleDiameter, nozzleWidth, funnelShoulder, nozzleExit, shadowEndX, shadowEndY, nozzleFunnel, nozzleBody, nozzleEntrance, bodyTop, bowdenPath, branchOpacity, branchShade, selectionLit, branchMask, svg, parkedTips, feedFront, tube, length, mmuExitFraction, toolheadFraction, progress, pathDistance, unitSensors, parkReach, isTouchSensor, encoderAnchor, gateSlots, descentX, sensorPoint, isBufferSensor, sensorFill, encoderPoint, tipAtPathDistance, schematicDistance, schematicTip, tipScale, coneOffset, displayedSensors, presenceSensors, fragments, constrained, focus, fullTipOpacity, slidingRack, spoolTip, selectedTip, shapedTipOpacity, start, macroUnit, macroParams});
+  Object.assign(c, {directFeed, coneLead, bodyLead, pastHome, gateScale, encoderPark, homeSensor, homeEndstop, filamentDash, spoolRequests, gate, tip, entry, end, toolheadHeight, sensorEntry, sensorGap, unitGates, previewCount, displayGates, mmuOffset, hardwareOffset, virtual, lane, guide, mmuColumn, mmuDistanceAtY, path, dimensionLink, macroLink, nozzleDiameter, nozzleWidth, funnelShoulder, nozzleExit, shadowEndX, shadowEndY, nozzleFunnel, nozzleBody, nozzleEntrance, bodyTop, bowdenPath, branchOpacity, branchShade, selectionLit, branchMask, svg, parkedTips, feedFront, tube, length, mmuExitFraction, toolheadFraction, progress, pathDistance, unitSensors, parkReach, isTouchSensor, encoderAnchor, gateSlots, descentX, sensorPoint, isBufferSensor, sensorFill, encoderPoint, tipAtPathDistance, schematicDistance, schematicTip, tipScale, coneOffset, displayedSensors, presenceSensors, fragments, constrained, focus, fullTipOpacity, slidingRack, spoolTip, selectedTip, shapedTipOpacity, start, macroUnit, macroParams});
 }
 
 // The rack of units: enclosures, spools, gate pills and the scroll arrows
@@ -796,7 +809,7 @@ function gears(c) {
 
 // Where an unload and a preload park the filament, each measured from its own endstop
 function parking(c) {
-  let {s, gate, svg, gateScale, homeSensor, homeEndstop, unitSensors, sensorPoint, encoderPoint, tube, dimensionLink, virtual, mmuDistanceAtY, encoderPark, descentX, hardwareOffset, pastHome, selectedTip}=c;
+  let {s, gate, svg, gateScale, homeSensor, homeEndstop, unitSensors, sensorPoint, encoderPoint, tube, dimensionLink, virtual, mmuDistanceAtY, encoderPark, descentX, hardwareOffset, pastHome, selectedTip, directFeed}=c;
   if (!(s.gate >= 0) || !gateScale) return;
   const home = homeEndstop === 'encoder' ? s.layout.mmu_encoder : homeSensor[1].position;
   const line = 'fill="none" stroke="var(--scene-border, #96abba)"';
@@ -812,7 +825,18 @@ function parking(c) {
     const value = `${d.distance > 0 ? '+' : ''}${round1(d.distance)}mm`;
     const open = d.endstop === 'extruder';
     let shape, text;
-    if (open) {
+    if (open && directFeed) {
+      // Marked at the park, in the gate's branch: the extruder it is measured from is too far to draw to scale
+      const parkY = tube.getPointAtLength(gateScale(home+d.distance)).y, tip = parkY-26;
+      // Beside the tubes at its own height: they draw together towards the merge
+      const lean = Math.max(0,Math.min(1,(virtual.shoulder-parkY)/(virtual.shoulder-virtual.hub)));
+      const x = Math.max(...virtual.branches.map(branch=>branch.x+(EXIT-branch.x)*lean))+28;
+      let labelY = parkY-13;
+      if (Math.abs(labelY-previousLabelY) < 26) labelY = previousLabelY+28;
+      previousLabelY = labelY;
+      shape = `M${x-6} ${parkY} H${x+6} M${x} ${parkY} V${tip} M${x-3} ${tip+4} L${x} ${tip} L${x+3} ${tip+4}`;
+      text = label(d,value,x+10,labelY);
+    } else if (open) {
       // Parked back up the Bowden, far from anything drawn to scale: the arrow only shows which way
       const x = E+82, way = d.distance > 0 ? 1 : -1, tip = from.y+way*26;
       shape = `M${x-6} ${from.y} H${x+6} M${x} ${from.y} V${tip} M${x-3} ${tip-way*4} L${x} ${tip} L${x+3} ${tip-way*4}`;
@@ -888,7 +912,7 @@ function devices(c) {
 function nozzle(c) {
   let {s, gate, tip, end, mmuColumn, path, dimensionLink, nozzleExit, shadowEndX, shadowEndY, nozzleFunnel, svg, tube, length, progress, tipScale, coneOffset, shapedTipOpacity, start, shapedTip}=c;
   const excess = s.bowden_unabsorbed_mm || 0;
-  if (Number.isFinite(excess) && excess !== 0) svg += `<text id="bowden-excess" x="${E+16}" y="${bowdenLengthLabel(s).includes('Uncalibrated') ? 14 : 30}" font-size="10" fill="var(--scene-text, #304c65)"><tspan x="${EXIT-20}">Excess filament</tspan><tspan x="${EXIT-20}" dy="14">${excessFilamentLabel(excess)}</tspan></text>`;
+  if (Number.isFinite(excess) && excess !== 0) svg += `<text id="bowden-excess" x="${E+16}" y="${/Uncalibrated|No fast/.test(bowdenLengthLabel(s)) ? 14 : 30}" font-size="10" fill="var(--scene-text, #304c65)"><tspan x="${EXIT-20}">Excess filament</tspan><tspan x="${EXIT-20}" dy="14">${excessFilamentLabel(excess)}</tspan></text>`;
   const residual = s.filament?.residual_mm || 0;
   const fragment = s.filament?.fragment_mm || 0;
   const retainedColor = meltColor(s);

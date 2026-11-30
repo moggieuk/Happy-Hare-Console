@@ -93,6 +93,11 @@ export class TelemetryReplay extends SceneModel {
       this.sequence = record.sequence;
       this.checkpoint = Boolean(record.checkpoint);
       this.facts = copy(f);
+      // What the printer reports of its units but telemetry does not carry: the Console adds it to the session
+      for (const unit of Object.values(record.console_units || {})) {
+        const known = this.facts.printer.mmu_machine.units[unit?.name];
+        if (known && typeof unit.require_bowden_move === 'boolean') known.require_bowden_move ??= unit.require_bowden_move;
+      }
       this.tips = Array(machine.num_gates).fill(-20);
       this.hairLengths = Array(machine.num_gates).fill(15);
       // A unit with a cutter leaves every filament cut square, until a tip is formed on it

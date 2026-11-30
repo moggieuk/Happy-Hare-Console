@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { syncIndicatorSide, bowdenAttachment, BOWDEN_EXIT_X, EXTRUDER_X, bowdenLane, bowdenLaneOffset, gateSelectionLit, timelineMarkers, homingHold, spoolTooltip, tweenTo, rackGrid, rackIdleReturn, movingTip, drawnStart, withdrawTip, nfcScan, scanMove, pastHomeDistance, bladeDrawnPosition, parkedSpan, heldByGateSensors, sceneLinksActive} from './playback.js';
+import { syncIndicatorSide, bowdenAttachment, BOWDEN_EXIT_X, EXTRUDER_X, bowdenLane, bowdenLaneOffset, gateSelectionLit, timelineMarkers, homingHold, spoolTooltip, tweenTo, rackGrid, rackIdleReturn, movingTip, drawnStart, withdrawTip, nfcScan, scanMove, pastHomeDistance, bladeDrawnPosition, parkedSpan, heldByGateSensors, sceneLinksActive, directFeedDistance} from './playback.js';
 
 test('a position past the gate homing endstop is drawn from where that endstop is drawn',()=>{
  const path=mm=>mm*2;
@@ -1257,4 +1257,22 @@ test('scene links are offered only where a click can reach them: connected to th
  assert.equal(sceneLinksActive({offline:false,simulator:true,running:true}),false);
  assert.equal(sceneLinksActive({offline:true,simulator:true,running:false}),false);
  assert.equal(sceneLinksActive({offline:false,simulator:false,running:false}),false);
+});
+
+test('a unit with no bowden move parks in its own branch and feeds straight to the extruder sensor', ()=>{
+ const path=mm=>mm*2;   // the path's own scale, used only from the extruder entry on
+ const at=tip=>directFeedDistance(tip,692,-250,700,900,60,path);
+ assert.equal(at(442),60);            // parked: in the branch
+ assert.equal(at(692),900);           // homed: at the extruder sensor
+ assert.equal(at(567),480);           // half way, evenly
+ assert.equal(at(700),1400);          // the path's own scale from the entry
+ assert.equal(at(432),50);            // drawn back from the park
+ const preload=tip=>directFeedDistance(tip,692,-250,700,900,60,path,-200,180);
+ assert.equal(preload(492),180);      // a preload parked at another distance has its own place
+ assert.equal(preload(442),60);
+ assert.equal(preload(467),120);
+});
+test('the Bowden heading says when the unit makes no fast bowden move', ()=>{
+ assert.equal(bowdenLengthLabel({gate:0,unit:'u',no_bowden_move:true,configuration:{calibration:{u:{bowden_lengths:{0:-1}}}}}),'Bowden · No fast bowden move');
+ assert.equal(bowdenLengthLabel({gate:0,unit:'u',configuration:{calibration:{u:{bowden_lengths:{0:-1}}}}}),'Bowden · Uncalibrated length');
 });

@@ -84,14 +84,16 @@ export function unitInfo(objects, selectedGate) {
   });
 }
 
-// A recording carries no vendor or display name, so a saved file is given the units the Console knew
+// A recording carries no vendor or display name, nor whether a unit makes a bowden move, so a saved file is given
+// the units the Console knew
 export function savedUnits(machine) {
   if (!machine) return null;
   const saved = {num_units: machine.num_units ?? 1};
   for (let i = 0; i < saved.num_units; i++) {
     const unit = machine[`unit_${i}`];
     if (unit) saved[`unit_${i}`] = {name: unit.name, display_name: unit.display_name, vendor: unit.vendor,
-      first_gate: unit.first_gate, num_gates: unit.num_gates};
+      first_gate: unit.first_gate, num_gates: unit.num_gates,
+      ...(typeof unit.require_bowden_move === 'boolean' ? {require_bowden_move: unit.require_bowden_move} : {})};
   }
   return saved;
 }

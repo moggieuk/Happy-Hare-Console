@@ -91,6 +91,8 @@ export class LiveState {
       }
       // An uncalibrated Bowden is drawn at a nominal length, which the position cannot be placed along
       const calibrated=machine.units[unitName].bowden_lengths[m.gate]>0;
+      // With no bowden move the park is a known distance back from the extruder sensor, which places it as well
+      const directFeed=Boolean(s.no_bowden_move);
       // An encoder that has turned since the last update has the filament in it
       const reading=this.objects[`mmu_encoder ${machine.units[unitName].encoder?.name}`]?.encoder_pos;
       const turning=Number.isFinite(reading) && Number.isFinite(this.encoderPos) && reading!==this.encoderPos;
@@ -101,7 +103,7 @@ export class LiveState {
       const resolved=resolveTip(this.tip,status,s,pos=>pos===10 ? parked ?? s.layout.nozzle-melt
         : pos===9 && Number.isFinite(blade) ? blade : model.logicalTip(s,pos,true),
         s.layout.extruder_gears-(calibrated ? machine.units[unitName].bowden_lengths[m.gate] : 700),
-        {calibrated,bufferSlack,encoder:turning ? s.layout.mmu_encoder : undefined,nozzle:s.layout.nozzle,mmuBlade:s.cutters.find(cutter=>cutter.kind==='mmu')?.blade});
+        {calibrated:calibrated || directFeed,directFeed,bufferSlack,encoder:turning ? s.layout.mmu_encoder : undefined,nozzle:s.layout.nozzle,mmuBlade:s.cutters.find(cutter=>cutter.kind==='mmu')?.blade});
       this.tip=resolved.memory;
       if (resolved.trimmed) { this.formed.delete(m.gate); model.shapes[m.gate]='square'; }
       model.tips[m.gate]=resolved.tip;

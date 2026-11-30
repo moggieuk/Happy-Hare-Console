@@ -1184,6 +1184,9 @@ function updateSource(records, reset=false) {
   const selectedSeq=store.events[currentIndex()]?.seq;
   const newSession=reset || records.some(r=>r.event === 'session');
   if (newSession) { store.sourceReplay=new TelemetryReplay(); store.sourceRecords=[]; }
+  // A session from the printer is given the units the Console knows of it, as a saved recording is
+  const units=store.offline ? null : savedUnits(store.unitObjects.mmu_machine);
+  if (units) records=records.map(r=>r.event === 'session' && !r.console_units ? {...r,console_units:units} : r);
   store.sourceReplay.accept(records);
   store.sourceRecords.push(...records);
   renderConnectionControls();

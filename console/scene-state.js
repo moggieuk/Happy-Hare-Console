@@ -87,6 +87,8 @@ export class SceneModel {
     const sensors={};
     for (const [name,value] of Object.entries(m.sensors)) {
       const key=short(name).replace(/_\d+$/,'');
+      // With no bowden move Happy Hare reports the extruder sensor under this name as well: there is no such sensor
+      if (key === 'mmu_shared_exit' && unit.require_bowden_move === false) continue;
       const pos=key === 'extruder' ? entrySensor : key === 'toolhead' ? layout.toolhead
         : key === 'mmu_pre_gate' ? -150 : ['filament_compression','filament_tension'].includes(key) ? entry : layout[key];
       // Only the sensors the gate homes or preloads on have a known place; another gate sensor is drawn at a nominal one
@@ -179,6 +181,7 @@ export class SceneModel {
       unit_sensors:unit.sensors,devices,buffers,object_status,configuration,filament,cutters,cutter_pressed:this.cutter,mmu_cutter_pressed:this.mmuCutter,mmu_offcut:this.mmuOffcut,
       espoolers:Object.assign({},...Object.values(machine.units).map(u=>u.espooler?.operations || {})),
       extruder_target_temperature:finite(extruder.target_temperature) ? extruder.target_temperature : null,
+      no_bowden_move:unit.require_bowden_move === false,
       mmu_gripped:mmuGripped,synced:[1,3].includes(m.sync_mode),drive_motors:m.drive_motors,motors:this.motors,
       encoder_reference:{endstop:up.gate_homing_endstop,offset:up.gate_endstop_to_encoder,parking:number(up.gate_parking_distance),overshoot:this.overshoot[m.gate] || 0},
       unloaded_gates:[...this.unloaded],

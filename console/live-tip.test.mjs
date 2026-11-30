@@ -212,3 +212,20 @@ test('the Bowden label reports progress only for a status that carries it',()=>{
  assert.equal(bowdenProgressLabel({}),'');
  assert.match(bowdenLengthLabel({gate:-1}),/Uncalibrated/);
 });
+
+test('with no bowden move the live position carries the filament between its park and the extruder sensor', ()=>{
+ // Parked 250mm back from the extruder sensor it homes on, at 690
+ const direct=pos=>({0:440,1:690,2:690,5:690,6:700,8:730,10:750})[pos];
+ const steps=(list,state)=>{
+  let memory=null;
+  return list.map(([filament_pos,filament_position_live,filament_direction=1])=>{
+   const r=resolveTip(memory,{bowden_progress:-1,filament_pos,filament_position_live,filament_direction},
+    scene({extruder:[690,state]},{encoder_reference:{endstop:'extruder'}}),direct,0,{calibrated:true,directFeed:true,nozzle:750});
+   memory=r.memory;return r.tip;
+  });
+ };
+ // Fed to the sensor, and held at it until it triggers
+ assert.deepEqual(steps([[0,0],[0,100],[0,240],[0,270]],false),[440,540,680,690]);
+ // Drawn back from the sensor to the park while still reported homed at it
+ assert.deepEqual(steps([[10,330],[10,0,-1],[6,-50,-1],[5,-60,-1],[5,-200,-1],[0,-310,-1]]),[750,750,700,690,550,440]);
+});
