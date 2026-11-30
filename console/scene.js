@@ -2,7 +2,7 @@
 // The main view: draws one scene state into the host <svg>. It reads nothing from the page outside the host and
 // changes nothing outside it; the caller passes what to draw (view) and how (settings).
 import { SpoolRenderer, renderSpool, spoolWindingRadius, espoolerActive } from './spool.js';
-import { SCENE_WIDTH, BUFFER_CENTER_X, BOWDEN_EXIT_X as EXIT, EXTRUDER_X as E, gateSelectionLit, branchFade, rackIdleReturn, spoolTooltip, coneSeat, offcutSpan, pastHomeDistance, bladeDrawnPosition, parkedSpan, heldByGateSensors, parkedAnchor, parkingDimensions, parkingSpanEnd, encoderParkOffset, separatedPark, sensorParkReach, preloadReach, tweenTo, virtualSelectorLayout, syncIndicatorSide, bowdenLane, rackGrid, bowdenAttachment, toolheadProgress, toolheadDrawingRange, switchFilamentDistance, syncForDisplay, encoderFilamentDistance, excessFilamentLabel, constrainFilament, gearAngle, homingTarget, bladeStroke, bowdenLengthLabel, bowdenProgressLabel, toolheadReferences, coolingTubeMeasurements, dimensionParameter, lastEncoderReading, encoderReference, gateDevicePositions, purgeOutletColor, purgeCoils, purgeStrandLength, fragmentTipShape, meltColor, retractionLabel, movingTip, visualTip, withdrawTip, drawnStart} from './playback.js';
+import { SCENE_WIDTH, BUFFER_CENTER_X, BOWDEN_EXIT_X as EXIT, EXTRUDER_X as E, gateSelectionLit, branchFade, rackIdleReturn, spoolTooltip, coneSeat, offcutSpan, pastHomeDistance, bladeDrawnPosition, parkedSpan, heldByGateSensors, sceneLinksActive, parkedAnchor, parkingDimensions, parkingSpanEnd, encoderParkOffset, separatedPark, sensorParkReach, preloadReach, tweenTo, virtualSelectorLayout, syncIndicatorSide, bowdenLane, rackGrid, bowdenAttachment, toolheadProgress, toolheadDrawingRange, switchFilamentDistance, syncForDisplay, encoderFilamentDistance, excessFilamentLabel, constrainFilament, gearAngle, homingTarget, bladeStroke, bowdenLengthLabel, bowdenProgressLabel, toolheadReferences, coolingTubeMeasurements, dimensionParameter, lastEncoderReading, encoderReference, gateDevicePositions, purgeOutletColor, purgeCoils, purgeStrandLength, fragmentTipShape, meltColor, retractionLabel, movingTip, visualTip, withdrawTip, drawnStart} from './playback.js';
 import {$, escape, short as sensorName, DEFAULT_COLOR, round1, clamp01, dimensionArrow, spanArrow} from './util.js';
 import {renderBuffer} from './buffer-view.js';
 import {measurePath} from './path-measure.js';
@@ -166,12 +166,13 @@ function measure(c) {
     return (low+high)/2;
   };
   const path = guide.pathFrom();
+  const linked = sceneLinksActive({offline,simulator:view.simulator,running:view.running});
   const dimensionLink = label => {
     const id = dimensionParameter(s, label);
-    return id && !offline && view.simulator ? `class="editable-dimension" role="button" tabindex="0" data-parameter="${escape(id)}" data-unit="${s.units?.indexOf(s.unit) ?? 0}" aria-label="Edit ${escape(label)}"` : '';
+    return id && linked ? `class="editable-dimension" role="button" tabindex="0" data-parameter="${escape(id)}" data-unit="${s.units?.indexOf(s.unit) ?? 0}" aria-label="Edit ${escape(label)}"` : '';
   };
   // Opens a macro's variables in the editor, as the macro names beside the scene do
-  const macroLink = (macro, label) => macro && !offline && view.simulator
+  const macroLink = (macro, label) => macro && linked
     ? `class="scene-link" role="button" tabindex="0" data-parameter="macro" data-macro="${escape(macro)}" aria-label="Browse ${escape(label)} variables"` : '';
   const nozzleDiameter = settings.nozzleDiameter;
   const nozzleWidth = 7 * nozzleDiameter / 1.75;

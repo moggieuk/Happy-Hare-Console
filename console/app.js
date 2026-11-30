@@ -640,7 +640,8 @@ async function selectDimension(event) {
     message('Parameter selected. Apply to update the live configuration.');
   } catch (error) { message(error.message, true); }
 }
-$('scene').addEventListener('click', selectDimension);
+// On the press, not the click: a scene that is animating is redrawn before the button comes up
+$('scene').addEventListener('mousedown', event=>{ if (event.button === 0) selectDimension(event); });
 // The action menu on a gate's spool or number, while connected to a printer or the simulator
 const gateMenuView=createGateMenu($('scene').parentNode,{
   items:gate=>gateMenu(store.unitObjects,gate,!store.offline && store.socket?.readyState===1),

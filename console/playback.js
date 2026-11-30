@@ -795,6 +795,9 @@ export function parkingSpanEnd(endstopY, scaledY, distance, nominal = 8) {
   return Math.sign(past) === way && Math.abs(past) >= 2 ? scaledY : endstopY-way*nominal;
 }
 
+// A playing replay redraws the scene under the pointer, so nothing in it can be clicked: no link is offered then
+export const sceneLinksActive=({offline,simulator,running})=>!offline && Boolean(simulator) && !running;
+
 // Where along the path a parking dimension ends: where the scene's scale puts the park, or where the tip parked at that
 // distance is drawn if sensor readings hold it somewhere else
 export const parkedSpan=(position,tip,scaled,drawn)=>Number.isFinite(drawn) && Math.abs(tip-position) < 1e-6 ? drawn : scaled;

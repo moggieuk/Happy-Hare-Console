@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { syncIndicatorSide, bowdenAttachment, BOWDEN_EXIT_X, EXTRUDER_X, bowdenLane, bowdenLaneOffset, gateSelectionLit, timelineMarkers, homingHold, spoolTooltip, tweenTo, rackGrid, rackIdleReturn, movingTip, drawnStart, withdrawTip, nfcScan, scanMove, pastHomeDistance, bladeDrawnPosition, parkedSpan, heldByGateSensors} from './playback.js';
+import { syncIndicatorSide, bowdenAttachment, BOWDEN_EXIT_X, EXTRUDER_X, bowdenLane, bowdenLaneOffset, gateSelectionLit, timelineMarkers, homingHold, spoolTooltip, tweenTo, rackGrid, rackIdleReturn, movingTip, drawnStart, withdrawTip, nfcScan, scanMove, pastHomeDistance, bladeDrawnPosition, parkedSpan, heldByGateSensors, sceneLinksActive} from './playback.js';
 
 test('a position past the gate homing endstop is drawn from where that endstop is drawn',()=>{
  const path=mm=>mm*2;
@@ -1250,4 +1250,11 @@ test('a parked tip resolved from status is still held behind its gate\'s clear e
  const sensors=[{name:'mmu_exit_0',position:48,state:false},{name:'default:toolhead',position:30,state:false}];
  assert.equal(heldByGateSensors(120,null,sensors),48);
  assert.equal(heldByGateSensors(120,null,[{name:'mmu_exit_0',position:48,state:true}]),120);
+});
+
+test('scene links are offered only where a click can reach them: connected to the simulator, with no replay playing', ()=>{
+ assert.equal(sceneLinksActive({offline:false,simulator:true,running:false}),true);
+ assert.equal(sceneLinksActive({offline:false,simulator:true,running:true}),false);
+ assert.equal(sceneLinksActive({offline:true,simulator:true,running:false}),false);
+ assert.equal(sceneLinksActive({offline:false,simulator:false,running:false}),false);
 });
