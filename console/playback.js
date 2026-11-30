@@ -1224,6 +1224,22 @@ export const holdsAfterStep=({stepping,held,offline,atEnd})=>offline ? stepping 
 
 // How long the piece cut off at the MMU is drawn, from its length as drawn at the blade: enough to be seen, and inside
 // the part of the bowden the cutter bends aside
-// Where a position past the gate homing endstop is drawn: on the path's own scale, from where that endstop is drawn
-export const pastHomeDistance=(position,home,homeDrawn,pathDistance)=>homeDrawn+pathDistance(position)-pathDistance(home);
+// Where a position past the gate homing endstop is drawn: on the path's own scale, from where that endstop is drawn.
+// An encoder gate fades that offset out by the extruder entry, as its filament does
+export function pastHomeDistance(position, home, homeDrawn, pathDistance, fadeEnd = null) {
+  const start=pathDistance(home), at=pathDistance(position);
+  if (fadeEnd === null) return homeDrawn+at-start;
+  const end=pathDistance(fadeEnd);
+  return at+(homeDrawn-start)*(end > start ? Math.max(0,Math.min(1,(end-at)/(end-start))) : 0);
+}
+// The blade is drawn a fixed distance past the gate homing endstop, wherever it really is: a tip is drawn so that one cut
+// at the real blade ends at the drawn one, easing back to its own place further along the bowden
+export function bladeDrawnPosition(position, home, cutter, hold=15) {
+  const real=cutter?.blade-home, drawn=cutter?.position-home;
+  if (!(real > 0) || !(drawn > 0) || Math.abs(real-drawn) < 1e-9 || !(position > home)) return position;
+  if (position <= cutter.blade) return home+(position-home)*drawn/real;
+  const past=position-cutter.blade, span=Math.max(40,2*Math.abs(real-drawn));
+  if (past <= hold) return cutter.position+past;
+  return past >= hold+span ? position : cutter.position+hold+(past-hold)*(span+real-drawn)/span;
+}
 export const offcutSpan=(length,drawn)=>length>0 && Number.isFinite(drawn) ? Math.min(60,Math.max(4,drawn)) : 8;
