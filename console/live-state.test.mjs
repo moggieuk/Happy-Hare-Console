@@ -260,10 +260,11 @@ test('a unit with a cutter starts every gate with a cut tip, until a filament ha
   const o=status();
   if (cutter) o.configfile.settings['gcode_macro _mmu_sequence_vars']={variable_user_post_unload_extension:"'SERVO_CUTTER_ACTION'"};
   const r=new LiveState(), first=r.accept(o,1), loaded=r.accept({mmu:{filament_pos:10}},2), back=r.accept({mmu:{filament_pos:4}},3);
-  return [new Set(first.tip_shapes).size===1 && first.tip_shapes[0],back.tip_shapes[back.gate]];
+  return [new Set(first.tip_shapes).size===1 && first.tip_shapes[0],loaded.tip_shapes[loaded.gate],back.tip_shapes[back.gate]];
  };
- assert.deepEqual(shapes(true),['square','cone']);
- assert.deepEqual(shapes(false),['cone','cone']);
+ // Loaded, it is still the cut end: the tip is formed as it leaves
+ assert.deepEqual(shapes(true),['square','square','cone']);
+ assert.deepEqual(shapes(false),['cone','cone','cone']);
 });
 test('the blade position of a cutter at the MMU is the macro variable as it is now, else as configured',async()=>{
  const {liveMachine}=await import('./live-config.js');

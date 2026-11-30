@@ -64,10 +64,11 @@ export class LiveState {
     model.unloaded=this.unloaded;
     model.facts={printer:{mmu:m,mmu_machine:machine},macros};
     model.tips=Array(machine.num_gates).fill(-20);
-    // A unit with a cutter leaves every filament cut square: only one that has been to the nozzle since has a formed tip
+    // A unit with a cutter leaves every filament cut square: only one that has been to the nozzle since has a formed
+    // tip, once it leaves
     if (m.gate>=0 && m.filament_pos===10) this.formed.add(m.gate);
     const formsTip=!machine.form_tip_macro?.toLowerCase().includes('cut');
-    model.shapes=model.tips.map((_,g)=>formsTip && (!machine.mmu_cutter || this.formed.has(g)) ? 'cone' : 'square');
+    model.shapes=model.tips.map((_,g)=>formsTip && (!machine.mmu_cutter || this.formed.has(g) && !(g===m.gate && m.filament_pos===10)) ? 'cone' : 'square');
     model.hairLengths=model.tips.map(()=>15);
     let s=model.snapshot();
     for (const g of s.unit_gates) model.tips[g]=model.logicalTip({...s,gate:g},0,true);
