@@ -239,6 +239,11 @@ test('gates not yet selected start with their filament parked, as the Live view 
  assert.equal(s.tips[other],r.logicalTip({...s,gate:other},0,true));
  assert.notEqual(s.tips[other],-20);
 });
+test('a unit with a cutter starts every gate with a cut tip, and one without a formed tip',()=>{
+ const shapes=cutter=>{const h=header();Object.assign(h.state.printer.mmu_machine,{mmu_cutter:cutter,form_tip_macro:'_MMU_FORM_TIP'});const r=new TelemetryReplay();r.feed(h);return new Set(r.snapshot().tip_shapes);};
+ assert.deepEqual([...shapes({blade_pos:35})],['square']);
+ assert.deepEqual([...shapes(null)],['cone']);
+});
 test('a cut at the MMU holds the offcut until the release, which trims the tip at the blade',()=>{
  const h=header();h.state.printer.mmu.filament_pos=0;h.state.printer.mmu_machine.mmu_cutter={blade_pos:50};
  const r=new TelemetryReplay();r.feed(h);

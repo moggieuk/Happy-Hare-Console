@@ -255,6 +255,16 @@ test('an eject and a preload play in the live view as they do from telemetry, an
  assert.equal(liveDuration(full,marked,250),300);
  assert.equal(liveFrame(full,marked,.5).gate_eject,undefined);assert.equal(liveFrame(full,marked,.5).gate_status[0],0);
 });
+test('a unit with a cutter starts every gate with a cut tip, until a filament has been to the nozzle',()=>{
+ const shapes=cutter=>{
+  const o=status();
+  if (cutter) o.configfile.settings['gcode_macro _mmu_sequence_vars']={variable_user_post_unload_extension:"'SERVO_CUTTER_ACTION'"};
+  const r=new LiveState(), first=r.accept(o,1), loaded=r.accept({mmu:{filament_pos:10}},2), back=r.accept({mmu:{filament_pos:4}},3);
+  return [new Set(first.tip_shapes).size===1 && first.tip_shapes[0],back.tip_shapes[back.gate]];
+ };
+ assert.deepEqual(shapes(true),['square','cone']);
+ assert.deepEqual(shapes(false),['cone','cone']);
+});
 test('the blade position of a cutter at the MMU is the macro variable as it is now, else as configured',async()=>{
  const {liveMachine}=await import('./live-config.js');
  const o=status();

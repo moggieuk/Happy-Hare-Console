@@ -13,7 +13,7 @@ const rgb=value=>Array.isArray(value) ? value.slice(0,3).map(v=>Math.round(v*255
 const bufferReading=(buffer,sensors)=>buffer.proportional && Number.isFinite(buffer.value) ? Math.max(-1,Math.min(1,buffer.value))
   : sensors[`${buffer.name}:filament_compression`]?.triggered ? 1 : sensors[`${buffer.name}:filament_tension`]?.triggered ? -1 : 0;
 export class LiveState {
-  constructor() { this.objects={}; this.eventtime=-Infinity; this.tip=null; this.unloaded=new Set(); this.trimmed=new Set(); this.purge=newPurge(); }
+  constructor() { this.objects={}; this.eventtime=-Infinity; this.tip=null; this.unloaded=new Set(); this.formed=new Set(); this.purge=newPurge(); }
   accept(delta,eventtime=0) {
     if (eventtime<this.eventtime) return null;
     this.eventtime=eventtime;
@@ -21,8 +21,8 @@ export class LiveState {
     return this.snapshot();
   }
   // What a tip is resolved against: where it was last put, the gates seen unloading, and those cut square at the MMU
-  memory() { return {tip:this.tip && {...this.tip},unloaded:[...this.unloaded],trimmed:[...this.trimmed],purge:{...this.purge}}; }
-  restore(memory) { this.tip=memory?.tip || null; this.unloaded=new Set(memory?.unloaded || []); this.trimmed=new Set(memory?.trimmed || []); this.purge={...newPurge(),...memory?.purge}; }
+  memory() { return {tip:this.tip && {...this.tip},unloaded:[...this.unloaded],formed:[...this.formed],purge:{...this.purge}}; }
+  restore(memory) { this.tip=memory?.tip || null; this.unloaded=new Set(memory?.unloaded || []); this.formed=new Set(memory?.formed || []); this.purge={...newPurge(),...memory?.purge}; }
   // Startup facts carry no time of their own, so they must not be ordered against status updates
   seed(objects) { Object.assign(this.objects,clone(objects)); }
   snapshot() {
@@ -64,11 +64,11 @@ export class LiveState {
     model.unloaded=this.unloaded;
     model.facts={printer:{mmu:m,mmu_machine:machine},macros};
     model.tips=Array(machine.num_gates).fill(-20);
-    model.shapes=model.tips.map(()=>machine.form_tip_macro?.toLowerCase().includes('cut') ? 'square' : 'cone');
+    // A unit with a cutter leaves every filament cut square: only one that has been to the nozzle since has a formed tip
+    if (m.gate>=0 && m.filament_pos===10) this.formed.add(m.gate);
+    const formsTip=!machine.form_tip_macro?.toLowerCase().includes('cut');
+    model.shapes=model.tips.map((_,g)=>formsTip && (!machine.mmu_cutter || this.formed.has(g)) ? 'cone' : 'square');
     model.hairLengths=model.tips.map(()=>15);
-    // A filament cut at the MMU has a square end until it has been to the nozzle
-    if (m.gate>=0 && m.filament_pos===10) this.trimmed.delete(m.gate);
-    for (const g of this.trimmed) model.shapes[g]='square';
     let s=model.snapshot();
     for (const g of s.unit_gates) model.tips[g]=model.logicalTip({...s,gate:g},0,true);
     let warnings=[], followed=false;
@@ -102,7 +102,7 @@ export class LiveState {
         s.layout.extruder_gears-(calibrated ? machine.units[unitName].bowden_lengths[m.gate] : 700),
         {calibrated,bufferSlack,encoder:turning ? s.layout.mmu_encoder : undefined,nozzle:s.layout.nozzle,mmuBlade:s.cutters.find(cutter=>cutter.kind==='mmu')?.blade});
       this.tip=resolved.memory;
-      if (resolved.trimmed) { this.trimmed.add(m.gate); model.shapes[m.gate]='square'; }
+      if (resolved.trimmed) { this.formed.delete(m.gate); model.shapes[m.gate]='square'; }
       model.tips[m.gate]=resolved.tip;
       // A cut leaves its fragment at the blade and pushes it on by the pushback: there it stays until the next
       // filament pushes it up to the melt
