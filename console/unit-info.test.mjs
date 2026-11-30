@@ -79,6 +79,7 @@ test('a loaded recording shows the units saved with it, or its own unit names un
  const machine={num_units:1,unit_0:{name:'unit0',display_name:'Box Turtle',vendor:'BoxTurtle',first_gate:0,num_gates:4,filament_heater:'heater_generic dryer'}};
  const saved=savedUnits(machine);
  assert.deepEqual(saved,{num_units:1,unit_0:{name:'unit0',display_name:'Box Turtle',vendor:'BoxTurtle',first_gate:0,num_gates:4}});
+ assert.equal(savedUnits({num_units:1,unit_0:{name:'unit0',require_bowden_move:false}}).unit_0.require_bowden_move,false);
  const [info]=recordedUnitInfo({console_units:saved},0);
  assert.deepEqual([info.name,info.display_name,info.vendor,info.gates],['unit0','Box Turtle','BoxTurtle',[0,1,2,3]]);
  const plain=recordedUnitInfo({state:{printer:{mmu_machine:{units:{unit0:{gates:[0,1]},unit1:{gates:[2,3,4]}}}}}},0);

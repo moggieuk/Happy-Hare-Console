@@ -1200,3 +1200,11 @@ test('an eject that reports its gate empty just after its move is still an empty
  assert.deepEqual(all[emptied].gate_transition,{gate:2,kind:'ejected'});
  assert.equal(all[emptied].before.gate_status[2],1);assert.equal(all[emptied].state.gate_status[2],0);
 });
+
+test('whether a unit makes a bowden move comes from the units the Console saved with the recording', ()=>{
+ const state=h=>{const r=new TelemetryReplay(); r.feed(h); return r.events.at(-1).state;};
+ const h=header(), name=h.state.printer.mmu.unit;
+ assert.equal(state(h).no_bowden_move,false);
+ h.console_units={num_units:1,unit_0:{name,require_bowden_move:false}};
+ assert.equal(state(h).no_bowden_move,true);
+});
