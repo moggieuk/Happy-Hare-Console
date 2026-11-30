@@ -2,7 +2,7 @@
 // The main view: draws one scene state into the host <svg>. It reads nothing from the page outside the host and
 // changes nothing outside it; the caller passes what to draw (view) and how (settings).
 import { SpoolRenderer, renderSpool, spoolWindingRadius, espoolerActive } from './spool.js';
-import { SCENE_WIDTH, BUFFER_CENTER_X, BOWDEN_EXIT_X as EXIT, EXTRUDER_X as E, gateSelectionLit, branchFade, rackIdleReturn, spoolTooltip, parkedAnchor, parkingDimensions, parkingSpanEnd, encoderParkOffset, separatedPark, sensorParkReach, preloadReach, tweenTo, virtualSelectorLayout, syncIndicatorSide, bowdenLane, rackGrid, bowdenAttachment, toolheadProgress, toolheadDrawingRange, switchFilamentDistance, syncForDisplay, encoderFilamentDistance, excessFilamentLabel, constrainFilament, gearAngle, homingTarget, bladeStroke, bowdenLengthLabel, bowdenProgressLabel, toolheadReferences, coolingTubeMeasurements, dimensionParameter, lastEncoderReading, encoderReference, gateDevicePositions, purgeOutletColor, purgeCoils, purgeStrandLength, fragmentTipShape, meltColor, retractionLabel, movingTip, visualTip, withdrawTip, drawnStart} from './playback.js';
+import { SCENE_WIDTH, BUFFER_CENTER_X, BOWDEN_EXIT_X as EXIT, EXTRUDER_X as E, gateSelectionLit, branchFade, rackIdleReturn, spoolTooltip, coneSeat, offcutSpan, pastHomeDistance, parkedAnchor, parkingDimensions, parkingSpanEnd, encoderParkOffset, separatedPark, sensorParkReach, preloadReach, tweenTo, virtualSelectorLayout, syncIndicatorSide, bowdenLane, rackGrid, bowdenAttachment, toolheadProgress, toolheadDrawingRange, switchFilamentDistance, syncForDisplay, encoderFilamentDistance, excessFilamentLabel, constrainFilament, gearAngle, homingTarget, bladeStroke, bowdenLengthLabel, bowdenProgressLabel, toolheadReferences, coolingTubeMeasurements, dimensionParameter, lastEncoderReading, encoderReference, gateDevicePositions, purgeOutletColor, purgeCoils, purgeStrandLength, fragmentTipShape, meltColor, retractionLabel, movingTip, visualTip, withdrawTip, drawnStart} from './playback.js';
 import {$, escape, short as sensorName, DEFAULT_COLOR, round1, clamp01, dimensionArrow, spanArrow} from './util.js';
 import {renderBuffer} from './buffer-view.js';
 import {measurePath} from './path-measure.js';
@@ -170,6 +170,9 @@ function measure(c) {
     const id = dimensionParameter(s, label);
     return id && !offline && view.simulator ? `class="editable-dimension" role="button" tabindex="0" data-parameter="${escape(id)}" data-unit="${s.units?.indexOf(s.unit) ?? 0}" aria-label="Edit ${escape(label)}"` : '';
   };
+  // Opens a macro's variables in the editor, as the macro names beside the scene do
+  const macroLink = (macro, label) => macro && !offline && view.simulator
+    ? `class="scene-link" role="button" tabindex="0" data-parameter="macro" data-macro="${escape(macro)}" aria-label="Browse ${escape(label)} variables"` : '';
   const nozzleDiameter = settings.nozzleDiameter;
   const nozzleWidth = 7 * nozzleDiameter / 1.75;
   // Match the 2mm tip cone, truncated at the selected outlet diameter.
@@ -364,6 +367,9 @@ function measure(c) {
           sensor:{position:preloadPark(s,sensor[1].position,exitSensor[1].position)-s.preload_reference.parking,distance:mmuDistanceAtY(sensorPoint(...exitSensor).y)}} : null,
       entrySensor ? {position:entrySensor[1].position,distance:mmuDistanceAtY(sensorPoint(...entrySensor).y)} : null,samePreload);
   }
+  const homeAt = homeEndstop === 'encoder' ? s.layout.mmu_encoder : homeSensor?.[1].position;
+  const homeDrawn = homeEndstop === 'encoder' ? mmuDistanceAtY(encoderPoint().y) : homeSensor ? mmuDistanceAtY(sensorPoint(...homeSensor).y) : null;
+  const pastHome = position => homeDrawn !== null && Number.isFinite(homeAt) ? pastHomeDistance(position,homeAt,homeDrawn,pathDistance) : schematicDistance(position);
   if (s.gate >= 0 && s.filament_pos >= 0 && tip < entry && gateScale) {
     if (homeEndstop === 'encoder' && !virtual) {
       drawnAt=gateScale;
@@ -437,11 +443,14 @@ function measure(c) {
   tip = tipAtPathDistance(selectedTip);
   const ejectFade=ejecting ? 1-ejecting.fade : 1;   // The filament goes with its spool
   const shapedTipOpacity=ejectFade*fullTipOpacity*(virtual && selectedTip<virtual.distanceAtY(virtual.hub) ? branchOpacity : 1)*clamp01((selectedTip-(570-502))/28);
-  const start = s.tails[gate] === null ? 0 : pathDistance(s.tails[gate]), stop = Math.max(0,selectedTip-coneOffset);
+  // A cone coming through the melt is brought on until it sits wholly in the nozzle
+  // (a tip that is melting into the nozzle is drawn as a cone too, whatever shape it came with)
+  const coneLead = tipScale*coneSeat(tip,end,s.filament?.residual_mm || 0), bodyLead = coneOffset ? coneLead : 0;
+  const start = s.tails[gate] === null ? 0 : pathDistance(s.tails[gate]), stop = Math.max(0,selectedTip-coneOffset+bodyLead);
   const macroUnit=s.units?.indexOf(s.unit) ?? 0;
   const macroParams=s.configuration?.parameters?.[macroUnit] || {};
   const filamentDash = `0 ${start} ${Math.max(0, stop - start)} ${length + 1}`;
-  Object.assign(c, {gateScale, encoderPark, homeSensor, homeEndstop, filamentDash, spoolRequests, gate, tip, entry, end, toolheadHeight, sensorEntry, sensorGap, unitGates, previewCount, displayGates, mmuOffset, hardwareOffset, virtual, lane, guide, mmuColumn, mmuDistanceAtY, path, dimensionLink, nozzleDiameter, nozzleWidth, funnelShoulder, nozzleExit, shadowEndX, shadowEndY, nozzleFunnel, nozzleBody, nozzleEntrance, bodyTop, bowdenPath, branchOpacity, branchShade, selectionLit, branchMask, svg, parkedTips, feedFront, tube, length, mmuExitFraction, toolheadFraction, progress, pathDistance, unitSensors, parkReach, isTouchSensor, encoderAnchor, gateSlots, descentX, sensorPoint, isBufferSensor, sensorFill, encoderPoint, tipAtPathDistance, schematicDistance, schematicTip, tipScale, coneOffset, displayedSensors, presenceSensors, fragments, constrained, focus, fullTipOpacity, slidingRack, spoolTip, selectedTip, shapedTipOpacity, start, macroUnit, macroParams});
+  Object.assign(c, {coneLead, bodyLead, pastHome, gateScale, encoderPark, homeSensor, homeEndstop, filamentDash, spoolRequests, gate, tip, entry, end, toolheadHeight, sensorEntry, sensorGap, unitGates, previewCount, displayGates, mmuOffset, hardwareOffset, virtual, lane, guide, mmuColumn, mmuDistanceAtY, path, dimensionLink, macroLink, nozzleDiameter, nozzleWidth, funnelShoulder, nozzleExit, shadowEndX, shadowEndY, nozzleFunnel, nozzleBody, nozzleEntrance, bodyTop, bowdenPath, branchOpacity, branchShade, selectionLit, branchMask, svg, parkedTips, feedFront, tube, length, mmuExitFraction, toolheadFraction, progress, pathDistance, unitSensors, parkReach, isTouchSensor, encoderAnchor, gateSlots, descentX, sensorPoint, isBufferSensor, sensorFill, encoderPoint, tipAtPathDistance, schematicDistance, schematicTip, tipScale, coneOffset, displayedSensors, presenceSensors, fragments, constrained, focus, fullTipOpacity, slidingRack, spoolTip, selectedTip, shapedTipOpacity, start, macroUnit, macroParams});
 }
 
 // The rack of units: enclosures, spools, gate pills and the scroll arrows
@@ -507,7 +516,7 @@ function rack(c) {
     const rowSpacing=135;
     const lastRowY=Math.max(0,grid.rows-1)*rowSpacing;
     const enclosureBottom=659+lastRowY+mmuOffset;
-    host.setAttribute('viewBox',`${-bleed} 0 ${SCENE_WIDTH+2*bleed} ${enclosureBottom+21}`);
+    host.setAttribute('viewBox',`${-bleed} 0 ${SCENE_WIDTH+2*bleed} ${enclosureBottom+8}`);
     const shells=grid.units.map(unit=>{
       const enclosureLeft=unit.left, enclosureRight=unit.right, unitLastRow=(unit.rows-1)*rowSpacing;
       const glassLeft=enclosureLeft+6, glassRight=enclosureRight-6;
@@ -625,7 +634,7 @@ function tips(c) {
     const along = distance => route ? route.getPointAtLength(distance) : distance <= length ? tube.getPointAtLength(distance)
       : {x:E,y:Math.min(nozzleExit,449+distance-length)};
     // Keep the cone at toolhead scale even along the compressed Bowden.
-    const center=route ? position : progress(position)*length;
+    const center=(route ? position : progress(position)*length)+(part === 'attached-tip' ? c.coneLead : 0);
     const base = along(Math.max(0,center-tipScale)), nose = along(center+tipScale);
     const angle = Math.atan2(nose.y-base.y,nose.x-base.x), dx = -Math.sin(angle)*3.5, dy = Math.cos(angle)*3.5;
     // Overlap the cone slightly, then taper the surviving hair.
@@ -784,7 +793,7 @@ function gears(c) {
 
 // Where an unload and a preload park the filament, each measured from its own endstop
 function parking(c) {
-  let {s, gate, svg, gateScale, homeSensor, homeEndstop, unitSensors, sensorPoint, encoderPoint, tube, dimensionLink, virtual, mmuDistanceAtY, encoderPark, descentX, hardwareOffset}=c;
+  let {s, gate, svg, gateScale, homeSensor, homeEndstop, unitSensors, sensorPoint, encoderPoint, tube, dimensionLink, virtual, mmuDistanceAtY, encoderPark, descentX, hardwareOffset, pastHome}=c;
   if (!(s.gate >= 0) || !gateScale) return;
   const home = homeEndstop === 'encoder' ? s.layout.mmu_encoder : homeSensor[1].position;
   const line = 'fill="none" stroke="var(--scene-border, #96abba)"';
@@ -827,6 +836,17 @@ function parking(c) {
     }
     svg += `<g class="parking-dimension" data-part="parking-dimension" data-endstop="${escape(d.endstop)}"${open ? ' data-open="true"' : ''} fill="var(--scene-muted, #6e8190)" font-size="10"><path d="${shape}" ${line}/>${text}</g>`;
   }
+  // The cutter at the MMU is measured from the gate homing endstop, the other way from the parks
+  const cutter = s.cutters?.find(item => item.kind === 'mmu');
+  if (cutter && Number.isFinite(cutter.blade_pos) && (homeEndstop === 'encoder' || homeSensor)) {
+    const from = homeSensor ? sensorPoint(...homeSensor) : encoderPoint();
+    const bladeY = virtual ? from.y-(pastHome(cutter.position)-pastHome(home)) : tube.getPointAtLength(pastHome(cutter.position)).y;
+    const x = virtual ? Math.max(...virtual.branches.map(branch=>branch.x))+28 : descentX(360+hardwareOffset)+(homeSensor ? 80 : 30);
+    const span = Math.abs(bladeY-from.y), top = Math.min(from.y,bladeY), bottom = Math.max(from.y,bladeY);
+    const shape = `M${x-6} ${from.y} H${x+6} M${x-6} ${bladeY} H${x+6} ${span >= 14 ? spanArrow(x,from.y,bladeY) : dimensionArrow(x,top,bottom,-4)}`;
+    const value = `${cutter.blade_pos > 0 ? '+' : ''}${round1(cutter.blade_pos)}mm`;
+    svg += `<g class="parking-dimension" data-part="blade-dimension" fill="var(--scene-muted, #6e8190)" font-size="10"><path d="${shape}" ${line}/>${label({label:'Blade position'},value,x+10,(from.y+bladeY)/2)}</g>`;
+  }
   Object.assign(c, {svg});
 }
 
@@ -850,7 +870,7 @@ function devices(c) {
       // Device positions are interpolated alongside each captured move.
       const angle = gearAngle(d.rotation ?? d.encoder_pos ?? 0, 1, 11);
       const encoderReading = lastEncoderReading(events, live && playing ? events.find(event => event.seq === played) : e, s.unit, viewMode==='live' ? s : null);
-      svg += `<g id="encoder-marker"><g transform="rotate(${angle} ${pt.x} ${pt.y})"><circle cx="${pt.x}" cy="${pt.y}" r="11" fill="#faf4d9" stroke="#9d8e52"/><path d="M${pt.x - 7} ${pt.y} H${pt.x + 7} M${pt.x} ${pt.y - 7} V${pt.y + 7}" stroke="#9d8e52"/><circle cx="${pt.x - 7}" cy="${pt.y}" r="2" fill="#9d8e52"/></g><text id="encoder-label" x="${pt.x - 25}" y="${pt.y + (Number.isFinite(encoderReading) ? -2 : 4)}" text-anchor="end" font-size="11" fill="var(--scene-text, #304c65)">Encoder</text>${Number.isFinite(encoderReading) ? `<text id="encoder-measurement" x="${pt.x-25}" y="${pt.y+11}" text-anchor="middle" font-size="11" fill="var(--scene-text, #304c65)">${encoderReading.toFixed(1)}mm</text>` : ''}</g>`;
+      svg += `<g id="encoder-marker"><g transform="rotate(${angle} ${pt.x} ${pt.y})"><circle cx="${pt.x}" cy="${pt.y}" r="11" fill="#faf4d9" stroke="#9d8e52"/><path d="M${pt.x - 7} ${pt.y} H${pt.x + 7} M${pt.x} ${pt.y - 7} V${pt.y + 7}" stroke="#9d8e52"/><circle cx="${pt.x - 7}" cy="${pt.y}" r="2" fill="#9d8e52"/></g><text id="encoder-label" x="${pt.x - 25}" y="${pt.y + (Number.isFinite(encoderReading) ? -2 : 4)}" text-anchor="end" font-size="10" fill="var(--scene-text, #456078)">Encoder</text>${Number.isFinite(encoderReading) ? `<text id="encoder-measurement" x="${pt.x-25}" y="${pt.y+10}" text-anchor="middle" font-size="10" fill="var(--scene-text, #456078)">${encoderReading.toFixed(1)}mm</text>` : ''}</g>`;
     }
     if (name.endsWith(":buffer")) {
       // A different buffer on the new unit fades out and in with the Bowden (see `bufferFade` below).
@@ -899,7 +919,7 @@ function nozzle(c) {
   }
   // Show the incoming front inside the residual instead of hiding it under a uniform color.
   if (residual > 0 && tip > end-residual) {
-    const frontY=tube.getPointAtLength(Math.max(progress(end-residual)*length,progress(tip)*length-coneOffset)).y;
+    const frontY=tube.getPointAtLength(Math.max(progress(end-residual)*length,progress(tip)*length-coneOffset+c.bodyLead)).y;
     svg += `<path id="residual-incoming" d="M${E} ${residualTop} L${E} ${frontY}" fill="none" stroke="#${s.filament?.incoming_color || DEFAULT_COLOR}" stroke-width="7"/>`;
   }
   // A cosmetic seam keeps touching cut pieces distinct until the joint reaches the nozzle.
@@ -911,7 +931,8 @@ function nozzle(c) {
     svg += `<path id="cut-joint-gap" d="M${E-3.5} ${jointY} H${E+3.5}" stroke="var(--scene-tube, #edf4f8)" stroke-width="0.75" opacity="${jointOpacity}"/>`;
   }
   // Below the nozzle only the MMU column may show filament, so a tip never draws across the toolhead.
-  const tipClip=(id,withFunnel)=>`<clipPath id="${id}"><rect x="0" y="0" width="${SCENE_WIDTH}" height="${nozzleZero}"/><rect x="0" y="${nozzleZero}" width="${mmuColumn.right}" height="${MASK_HEIGHT-nozzleZero}"/>${withFunnel ? `<path d="${nozzleFunnel}"/>` : ''}</clipPath>`;
+  // A tip in the nozzle stays there as the fade comes down over it: taking it away first would show what it had covered
+  const tipClip=id=>`<clipPath id="${id}"><rect x="0" y="0" width="${SCENE_WIDTH}" height="${nozzleZero}"/><rect x="0" y="${nozzleZero}" width="${mmuColumn.right}" height="${MASK_HEIGHT-nozzleZero}"/><path d="${nozzleFunnel}"/></clipPath>`;
   const flooding=s.nozzle_fill_fraction != null && s.nozzle_fill_fraction < 1 && tip >= end-.001;
   if (residual > 0 || tip >= end-.01) {
     // Once the incoming end reaches zero, do not leave an old-color rim around its cone.
@@ -921,16 +942,17 @@ function nozzle(c) {
   }
   const plan=s.purge_transition;
   const meltingTip=tip >= end-.001 && plan && s.extruded_mm < plan.start_mm+plan.retained_mm+plan.mix_mm;
-  if (spoolFill(s,gate)>0 && (s.tip_shapes?.[gate] === 'cone' || meltingTip || s.cone_edge_opacity > 0)) {
-    svg += `<defs>${tipClip('tip-nozzle-clip',!flooding)}</defs><g opacity="${shapedTipOpacity}" mask="url(#bowden-end-fade)" clip-path="url(#tip-nozzle-clip)">${shapedTip(tip,s.filament?.incoming_color || DEFAULT_COLOR,'attached-tip')}</g>`;
-  }
+  // The fade comes down behind a tip that is in the nozzle, not over it
   if (tip >= end-.01 || Number.isFinite(s.purge_transition?.nozzle_arrival_mm)) {
     const fillHeight=(nozzleExit-nozzleZero)*(s.nozzle_fill_fraction ?? 1);
     const outletColor=purgeOutletColor(s,s.extruded_mm || 0);
     svg += `<defs><linearGradient id="nozzle-fill-gradient" gradientUnits="userSpaceOnUse" x1="${E}" x2="${E}" y1="${nozzleZero}" y2="${nozzleZero+Math.max(.001,fillHeight)}"><stop stop-color="#${s.filament?.incoming_color || DEFAULT_COLOR}"/><stop offset="1" stop-color="#${outletColor}"/></linearGradient><clipPath id="nozzle-fill-clip"><rect x="${E-10}" y="${nozzleZero}" width="20" height="${fillHeight}"/></clipPath></defs><path id="nozzle-fill-front" d="${nozzleFunnel}" fill="url(#nozzle-fill-gradient)" clip-path="url(#nozzle-fill-clip)"/>`;
   }
+  if (spoolFill(s,gate)>0 && (s.tip_shapes?.[gate] === 'cone' || meltingTip || s.cone_edge_opacity > 0)) {
+    svg += `<defs>${tipClip('tip-nozzle-clip')}</defs><g opacity="${shapedTipOpacity}" mask="url(#bowden-end-fade)" clip-path="url(#tip-nozzle-clip)">${shapedTip(tip,s.filament?.incoming_color || DEFAULT_COLOR,'attached-tip')}</g>`;
+  }
   // Keep the dissolving tip edge above the flood, clipped to the complete nozzle bore.
-  if (c.attachedTipEdge) svg += `<defs>${tipClip('tip-edge-clip',true)}</defs><g opacity="${shapedTipOpacity}" mask="url(#bowden-end-fade)" clip-path="url(#tip-edge-clip)">${c.attachedTipEdge}</g>`;
+  if (c.attachedTipEdge) svg += `<defs>${tipClip('tip-edge-clip')}</defs><g opacity="${shapedTipOpacity}" mask="url(#bowden-end-fade)" clip-path="url(#tip-edge-clip)">${c.attachedTipEdge}</g>`;
   svg += `<path id="nozzle-side-shadows" d="M${E-5.5} 435 Q${E-3.5} 435 ${E-3.5} 437 V449 L${E-shadowEndX} ${shadowEndY} V${nozzleExit} M${E+5.5} 435 Q${E+3.5} 435 ${E+3.5} 437 V449 L${E+shadowEndX} ${shadowEndY} V${nozzleExit}" fill="none" stroke="color-mix(in srgb, var(--scene-nozzle, #9cafbe), black 50%)" stroke-width="0.8" stroke-linecap="round"/>`;
   Object.assign(c, {excess, residual, fragment, retainedColor, residualTop, nozzleZero, cutJoint, tipClip, flooding, plan, meltingTip, svg});
 }
@@ -951,19 +973,19 @@ function purge(c) {
     const stem = Math.min(strandTip,463);
     const strand = `M${E} ${nozzleExit} V${stem}` + (strandTip>stem ? ` C${E+3} ${stem+(strandTip-stem)/3} ${E-4} ${stem+(strandTip-stem)*2/3} ${E} ${strandTip}` : '');
     waste += `<path data-part="purge-stream" d="${strand}" fill="none" stroke="#${purgeOutletColor(s,s.extruded_mm)}" stroke-width="${strandWidth}"/>`;
-    svg += `<defs><clipPath id="purge-screen"><rect x="${E-100}" y="435" width="150" height="70"/></clipPath></defs><g clip-path="url(#purge-screen)"><g id="purge-pile" transform="translate(0,${drop*75})" aria-label="Extruded filament">${waste}</g></g><text x="${E+43}" y="491" text-anchor="start" font-size="10" fill="var(--scene-muted, #6e8190)">${purgeStrandLength(s.extruded_mm, nozzleDiameter).toFixed(1)} mm strand</text>`;
+    svg += `<defs><clipPath id="purge-screen"><rect x="${E-100}" y="435" width="150" height="70"/></clipPath></defs><g clip-path="url(#purge-screen)"><g id="purge-pile" transform="translate(0,${drop*75})" aria-label="Extruded filament">${waste}</g></g><text x="${E+43}" y="491" text-anchor="start" font-size="10" fill="var(--scene-muted, #6e8190)">${purgeStrandLength((s.extruded_mm || 0)-(s.purge_base_mm || 0), nozzleDiameter).toFixed(1)} mm strand</text>`;
   }
   Object.assign(c, {coilAmount, layers, pitch, coils, drop, svg});
 }
 
 // Cutter blades, painted last
 function cutters(c) {
-  let {live, playing, s, tip, end, path, svg, tube, length, progress, schematicDistance, shapedTip}=c;
+  let {live, playing, s, tip, end, path, svg, tube, length, progress, pastHome, shapedTip, macroLink}=c;
   // Paint cutters last so they remain above attached and retained filament.
   for (const cutter of s.cutters || []) {
     const onMmu = cutter.kind === 'mmu';
-    // The MMU end of the path is schematic, so its cutter is placed on the scale the tip is drawn on there
-    const pt = tube.getPointAtLength(onMmu ? schematicDistance(cutter.position) : progress(cutter.position) * length);
+    // The MMU end of the path is schematic, so its cutter is placed from where the gate homing endstop is drawn
+    const pt = tube.getPointAtLength(onMmu ? pastHome(cutter.position) : progress(cutter.position) * length);
     const direction = onMmu ? 1 : -1;
     const bladeEvent = live ? playing?.event : null;
     // A status subscription carries its own stroke: it has no cut and release events to time one from
@@ -972,22 +994,27 @@ function cutters(c) {
       : (onMmu ? s.mmu_cutter_pressed : s.cutter_pressed) ? 1 : 0;
     if (onMmu && pressed > 0) {
       // The cutter shears by bending the end of the bowden aside with the offcut still in it; the release ejects the offcut
-      const releasing = bladeEvent?.kind === 'release' && bladeEvent.cutter === 'mmu';
+      // (a status subscription says how far the piece has fallen as its blade lifts)
+      const dropping = s.cutter_release !== undefined;
+      const releasing = dropping || (bladeEvent?.kind === 'release' && bladeEvent.cutter === 'mmu');
       const cutting = bladeEvent?.kind === 'cut' && bladeEvent.cutter === 'mmu';
-      const offcut = releasing ? bladeEvent.before?.mmu_offcut : cutting ? bladeEvent.state?.mmu_offcut : s.mmu_offcut;
-      const from = schematicDistance(cutter.position), reach = 90, slide = 26, steps = 16;
+      const offcut = dropping ? s.mmu_offcut : releasing ? bladeEvent.before?.mmu_offcut : cutting ? bladeEvent.state?.mmu_offcut : s.mmu_offcut;
+      const from = pastHome(cutter.position), reach = 90, slide = 26, steps = 16;
       const points = Array.from({length:steps+1},(_,i)=>tube.getPointAtLength(Math.min(length,from+reach*i/steps)));
       const line = list => list.map((p,i)=>`${i?'L':'M'}${p.x} ${p.y}`).join(' ');
       // Full deflection at the blade, easing to none where the bend meets the fixed bowden
       const bent = amount => line(points.map((p,i)=>({x:p.x+slide*amount*(1-i/steps)**2,y:p.y})));
-      const fall = releasing ? (playing?.fraction || 0)**2 : 0;
-      const held = measurePath(bent(releasing ? 1 : pressed)), stub = held.getPointAtLength(8), start = held.getPointAtLength(0);
-      const piece = offcut ? `<g data-part="mmu-offcut" transform="translate(0 ${fall*70})" opacity="${1-fall}"><path d="M${start.x} ${start.y} L${stub.x} ${stub.y}" fill="none" stroke="#${offcut.color || DEFAULT_COLOR}" stroke-width="7"/>${offcut.tip_shape === 'square' ? '' : shapedTip(8,offcut.color || DEFAULT_COLOR,'mmu-offcut-tip',offcut.hair_length ?? 15,held)}</g>` : '';
+      const fall = dropping ? s.cutter_release**2 : releasing ? (playing?.fraction || 0)**2 : 0;
+      const held = measurePath(bent(releasing ? 1 : pressed)), start = held.getPointAtLength(0);
+      const span = offcutSpan(offcut?.length,pastHome(cutter.position+(offcut?.length || 0))-from), stub = held.getPointAtLength(span);
+      const piece = offcut ? `<g data-part="mmu-offcut" transform="translate(0 ${fall*70})" opacity="${1-fall}"><path d="M${start.x} ${start.y} L${stub.x} ${stub.y}" fill="none" stroke="#${offcut.color || DEFAULT_COLOR}" stroke-width="7"/>${offcut.tip_shape === 'square' ? '' : shapedTip(span,offcut.color || DEFAULT_COLOR,'mmu-offcut-tip',offcut.hair_length ?? 15,held)}</g>` : '';
       svg += `<g data-part="mmu-cut-section" data-slide="${pressed}"><path d="${line(points)}" fill="none" stroke="var(--scene-background, white)" stroke-width="22"/><path d="${bent(pressed)}" fill="none" stroke="var(--scene-tube-border, #b1c4d2)" stroke-width="19.25"/><path d="${bent(pressed)}" fill="none" stroke="var(--scene-tube, #edf4f8)" stroke-width="14.75"/>${piece}</g>`;
     }
+    const formTip = s.configuration?.parameters?.[s.units?.indexOf(s.unit) ?? 0]?.form_tip_macro;
+    const link = onMmu ? macroLink('_MMU_SERVO_CUTTER','MMU servo cutter') : macroLink(formTip,'Tip-forming macro');
     // The triangle tip rests at the 20px tube's outer wall, then crosses it.
     const x = pt.x - direction * 10 + direction * 20 * pressed;
-    svg += `<g class="cutter-blade" aria-label="${onMmu ? 'MMU servo cutter' : cutter.before_extruder ? 'Cutter before extruder' : 'Cutter inside extruder'}"><path data-part="blade" data-pressed="${pressed}" d="M${x} ${pt.y} l${-direction*38} -4.5 v9 Z" fill="var(--scene-nozzle, #9cafbe)" stroke="var(--scene-spoke, #526f86)"/><g data-part="cutter-icon" transform="translate(${x-direction*53} ${pt.y}) scale(${direction} 1)" fill="none" stroke="#53b9b0" stroke-width="1.6" stroke-linecap="round"><circle cx="-5" cy="-3.6" r="2.4"/><circle cx="-5" cy="3.6" r="2.4"/><path d="M-3 -2.2 L8 3.6 M-3 2.2 L8 -3.6"/></g></g>`;
+    svg += `<g class="cutter-blade" aria-label="${onMmu ? 'MMU servo cutter' : cutter.before_extruder ? 'Cutter before extruder' : 'Cutter inside extruder'}"><path data-part="blade" data-pressed="${pressed}" d="M${x} ${pt.y} l${-direction*38} -4.5 v9 Z" fill="var(--scene-nozzle, #9cafbe)" stroke="var(--scene-spoke, #526f86)"/><g data-part="cutter-icon" ${link} transform="translate(${x-direction*53} ${pt.y}) scale(${direction} 1)" fill="none" stroke="#53b9b0" stroke-width="1.6" stroke-linecap="round"><rect x="-9" y="-7" width="19" height="14" stroke="none" fill="transparent"/><circle cx="-5" cy="-3.6" r="2.4"/><circle cx="-5" cy="3.6" r="2.4"/><path d="M-3 -2.2 L8 3.6 M-3 2.2 L8 -3.6"/></g></g>`;
   }
   Object.assign(c, {svg});
 }

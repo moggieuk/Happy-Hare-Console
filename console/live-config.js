@@ -47,8 +47,9 @@ export function liveMachine(objects) {
   }
   // As Klipper decides it: a post-unload extension that names a cutter
   const extension=settings['gcode_macro _mmu_sequence_vars']?.variable_user_post_unload_extension;
-  const feed=Number(settings['gcode_macro _mmu_servo_cutter_vars']?.variable_feed_length);
-  const mmu_cutter=String(extension || '').toLowerCase().includes('cut') ? {feed_length:Number.isFinite(feed) ? feed : null} : null;
+  // The variable as it is now, where it is subscribed to; else as configured
+  const blade=Number(objects['gcode_macro _MMU_SERVO_CUTTER_VARS']?.blade_pos ?? settings['gcode_macro _mmu_servo_cutter_vars']?.variable_blade_pos);
+  const mmu_cutter=String(extension || '').toLowerCase().includes('cut') ? {blade_pos:Number.isFinite(blade) ? blade : null} : null;
   return {num_gates:gate,units,parameters:machineParameters,mmu_cutter,
     form_tip_macro:first(machineParameters.form_tip_macro),purge_macro:first(machineParameters.purge_macro),
     park_macro:first(machineParameters.park_macro)};

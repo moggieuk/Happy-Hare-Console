@@ -139,7 +139,7 @@ test('jumping to the end of a status capture shows the latest state at once, as 
 test('a status capture played to its end goes back to the printer from its last state, not the frame before it',()=>{
  const frame=app.slice(app.indexOf('  const followed=store.viewMode'),app.indexOf("  } else if (store.viewMode==='live' && store.liveTarget)"))+'}';
  const partway={drop:.9}, last={drop:0}, from=[];
- const c=vm.createContext({now:0,draw:()=>{},withMotion:s=>s,actionPlayed:()=>({}),followStatus:()=>from.push(c.store.displayed),
+ const c=vm.createContext({now:0,draw:()=>{},withMotion:s=>s,actionPlayed:()=>({}),reportedAt:()=>0,offcutHeld:()=>null,followStatus:()=>from.push(c.store.displayed),
   store:{viewMode:'live',displayed:partway,replay:{following:false,frame(){ this.following=true; return last; }}}});
  vm.runInContext(frame,c);
  assert.deepEqual(from,[last]);

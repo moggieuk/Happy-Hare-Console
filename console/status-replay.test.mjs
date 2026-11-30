@@ -17,7 +17,9 @@ test('status is followed until a step is chosen, and playing to the end follows 
  assert.equal(r.frame(1000+375).tips[0],100);          // Half way through a 750ms step between equal tips
  assert.equal(r.frame(1000+750),r.entries[2].state);   // That step done, the next under way
  assert.equal(r.index,2);
- assert.equal(r.frame(1000+750+750).tips[0],200);      // The 9s gap is played in 1.5s
+ // The 9s gap is played in 1.5s: nothing was reported in it, so nothing moves until the end of it
+ assert.equal(r.frame(1000+750+750).tips[0],100);
+ assert.equal(r.frame(1000+750+1350).tips[0],200);
  assert.equal(r.frame(1000+750+1500),r.entries[3].state);   // The last step done: nothing left to replay
  assert.equal(r.following,true);assert.equal(r.frame(5000),null);assert.equal(r.index,3);
 });
@@ -56,6 +58,10 @@ test('a load, an unload and a toolchange are each marked where they start, label
   at('Unloading',3),at('Loading',3,{tool:2}),at('Idle',10,{tool:2,num_toolchanges:1}),                  // A toolchange
   at('Unloading',4,{tool:2,num_toolchanges:1})].forEach((s,i)=>r.record(s,i));                          // Under way
  assert.deepEqual(r.markers(),[{index:1,label:'T0'},{index:5,label:'U'},{index:10,label:'T0'},{index:12,label:'T2'},{index:15,label:'U'}]);
+ // Selecting another tool with nothing loaded is not a toolchange: the load that follows is what is marked
+ const select=new StatusReplay();
+ [at('Idle',0),at('Selecting',0),at('Idle',0,{tool:4}),at('Loading',2,{tool:4}),at('Idle',10,{tool:4})].forEach((s,i)=>select.record(s,i));
+ assert.deepEqual(select.markers(),[{index:3,label:'T4'}]);
  r.seek(6);
  assert.equal(r.toolchange(1),10);assert.equal(r.toolchange(-1),5);
  r.record(at('Loading',3,{tool:3,num_toolchanges:1}),16);
@@ -75,6 +81,19 @@ test('a homing move is shown until the update that ends it has played, and then 
  assert.deepEqual(r.frame(250).homing,homing);assert.equal(r.homed,null);
  assert.equal(r.frame(500).homing,null);
  assert.deepEqual(r.homed,{sensor:'toolhead',reverse:false});
+});
+test('a gap with no updates replays as a pause and then the movement, and backwards as the movement and then the pause',()=>{
+ const r=new StatusReplay();
+ r.record(state(0),10);r.record(state(100),12);r.record(state(100),12.25);r.record(state(150),12.5);
+ r.seek(0);r.play(0,{once:true});
+ assert.equal(r.playing.duration,1500);
+ assert.deepEqual([0,600,1199,1350].map(t=>r.frame(t).tips[0]),[0,0,0,50]);
+ assert.equal(r.frame(1500).tips[0],100);
+ r.play(2000,{reverse:true});
+ assert.deepEqual([2150,2400,2900].map(t=>r.frame(t).tips[0]),[50,0,0]);
+ // Updates that follow one another are one movement, as before
+ r.seek(2);r.play(5000,{once:true});
+ assert.equal(r.frame(5000+125).tips[0],125);
 });
 test('a step lasts as long as its updates were apart, within limits',()=>{
  const at=(time,tip=0)=>({time,state:state(tip)});
@@ -140,4 +159,26 @@ test('a step being played reports the action of the update it applies, and a pau
  r.seek(0);assert.equal(r.action,null);
  r.play(0,{once:true});assert.equal(r.action,'Cutting Tip');
  r.frame(1500);assert.equal(r.action,null);
+});
+test('a replayed step knows whether its action had moved the filament before it, and how long the filament rests in it',()=>{
+ const r=new StatusReplay(), at=(filament_position_live,action,time)=>r.record(state(0,{filament_position_live,action}),time);
+ // The unload ends as the cut is reported; a pause, the feed to the blade, a pause for the cut, the retraction
+ at(-781,'Unloading',10);at(-788,'Cutting Filament',10.25);at(-787,'Cutting Filament',12.25);at(-730,'Cutting Filament',12.5);at(-731,'Cutting Filament',14.5);
+ r.seek(0);r.play(0,{once:true});
+ assert.equal(r.still(100).moved,false);                 // Arriving where the unload ended
+ r.frame(1e6);r.play(0,{once:true});
+ assert.deepEqual(r.still(600),{moved:false,ms:600});    // The pause before the feed: nothing has moved yet
+ r.frame(1e6);r.play(0,{once:true});r.frame(1e6);
+ // Stopped before the pause the cut is made in: the blade is down there, and stays down as the step on begins
+ assert.equal(r.cutAt(),true);assert.equal(r.action,'Cutting Filament');assert.deepEqual(r.still(0),{moved:true,ms:Infinity});
+ r.play(0,{once:true});
+ assert.deepEqual(r.still(600),{moved:true,ms:Infinity});
+ assert.deepEqual(r.still(1350),{moved:true,ms:0});      // Moving again
+ r.frame(1e6);
+ assert.equal(r.still(0),null);                          // Nothing is being played
+ r.seek(2);r.play(0);r.frame(1e6);
+ assert.deepEqual(r.still(1e6+600),{moved:true,ms:600}); // Played through, the blade comes down in the pause
+ r.frame(2e6);r.seek(4);
+ r.play(0,{reverse:true});
+ assert.deepEqual(r.still(900),{moved:true,ms:600});     // Backwards the movement comes first, then the rest
 });

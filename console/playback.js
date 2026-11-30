@@ -696,6 +696,7 @@ export function dimensionParameter(state, label) {
     'Preload parking': 'gate_preload_parking_distance',
     'Residual': 'toolhead_residual_filament'};
   if (parameters[label]) return parameters[label];
+  if (label === 'Blade position') return ['macro:_MMU_SERVO_CUTTER_VARS:blade_pos'].find(key => Object.hasOwn(state.configuration?.macros || {}, key)) || null;
   const variable = {'Blade':'blade_pos', 'Cooling tube position':'cooling_tube_position',
     'Cooling tube length':'cooling_tube_length'}[label];
   if (!variable) return null;
@@ -728,6 +729,13 @@ export function encoderFilamentDistance(events, event, state, tip, pathDistance,
   const anchorTip = anchor.tips[state.gate];
   const encoder = state.layout.mmu_encoder ?? 20;
   const overshoot = Math.max(0, anchor.encoder_reference?.overshoot || 0);
+  // Homed back at the encoder, what is short of it is on the way to the park: drawn on the scale that puts the park
+  // where its dimension ends
+  const parking = state.encoder_reference?.parking;
+  if (encoderHome && parking < 0 && tip < encoder) {
+    const reach = parkOffset(parking), short = (encoder-tip)/-parking;
+    return encoderDistance - (short <= 1 ? reach*short : reach+pathDistance(encoder+parking)-pathDistance(tip));
+  }
   const origin = encoderDistance + (encoderHome ? pathDistance(anchorTip)-pathDistance(encoder) : anchor.filament_pos === 0 ? -parkOffset(anchorTip-encoder)
     : pathDistance(encoder + overshoot) - pathDistance(encoder));
   const start = pathDistance(anchorTip), end = pathDistance(state.layout.extruder_entry);
@@ -905,6 +913,13 @@ export function purgeColor(state, deposited) {
   fraction = fraction*fraction*(3-2*fraction);
   return [0,2,4].map(i=>Math.round(parseInt(plan.old_color.slice(i,i+2),16)*(1-fraction)
     +parseInt(plan.new_color.slice(i,i+2),16)*fraction).toString(16).padStart(2,'0')).join('');
+}
+
+// How far a cone tip is carried forward as it comes through the melt, 0 to 1. The cone is drawn about the tip, and
+// the nozzle is shaped to hold all of it: brought on by half its length, it sits wholly inside once the tip is there
+export function coneSeat(tip, nozzle, residual = 0) {
+  const span=Math.max(residual,1);
+  return clamp01((tip-(nozzle-span))/span);
 }
 
 // The encoder wheel turns only for the part of a move with filament over it.
@@ -1155,9 +1170,10 @@ export function playbackFrame(event, elapsed, movementMs, selectionGrip = event.
   const arrivalTime=nozzleArrivalTime(event,movementMs);
   if (arrivalTime !== null) {
     const flood=clamp01((elapsed-arrivalTime)/500);
+    // The fill comes down over what the outlet holds by then, which a purge under way may already have flushed
     state={...state,nozzle_fill_fraction:flood,
       nozzle_fill_from:event.before.filament?.residual_mm > 0
-        ? event.before.nozzle_outlet_color || event.before.filament.retained_color : null};
+        ? state.nozzle_outlet_color || event.before.nozzle_outlet_color || event.before.filament.retained_color : null};
     if (event.before?.tip_shapes?.[gate] === 'cone') state.cone_edge_opacity=1-flood;
   }
   if (event.kind === 'movement' && event.before) {
@@ -1202,3 +1218,9 @@ export function toolheadProgress(state, position, range=toolheadDrawingRange(sta
 // Following the latest state there is nothing ahead to step to, but the arrow keys still step back from it
 export const arrowKeySteps=(following,key)=>!following || key==='ArrowLeft';
 export const holdsAfterStep=({stepping,held,offline,atEnd})=>offline ? stepping || atEnd : stepping && (held || !atEnd);
+
+// How long the piece cut off at the MMU is drawn, from its length as drawn at the blade: enough to be seen, and inside
+// the part of the bowden the cutter bends aside
+// Where a position past the gate homing endstop is drawn: on the path's own scale, from where that endstop is drawn
+export const pastHomeDistance=(position,home,homeDrawn,pathDistance)=>homeDrawn+pathDistance(position)-pathDistance(home);
+export const offcutSpan=(length,drawn)=>length>0 && Number.isFinite(drawn) ? Math.min(60,Math.max(4,drawn)) : 8;

@@ -95,8 +95,11 @@ export class TelemetryReplay extends SceneModel {
       this.facts = copy(f);
       this.tips = Array(machine.num_gates).fill(-20);
       this.hairLengths = Array(machine.num_gates).fill(15);
-      this.shapes = Array(machine.num_gates).fill(machine.form_tip_macro?.toLowerCase().includes('cut') ? 'square' : 'cone');
+      // A unit with a cutter leaves every filament cut square, until a tip is formed on it
+      this.shapes = Array(machine.num_gates).fill(machine.mmu_cutter || machine.form_tip_macro?.toLowerCase().includes('cut') ? 'square' : 'cone');
       const state = this.snapshot();
+      // The unit's other gates hold their filament parked, as the Live view places them
+      for (const g of state.unit_gates || []) this.tips[g]=this.logicalTip({...state,gate:g},0,true);
       if (mmu.gate >= 0) this.tips[mmu.gate] = this.logicalTip(state, mmu.filament_pos, true);
       this.emit(record, 'session', this.checkpoint ? 'Recording checkpoint · earlier motion unavailable' : 'Session ready');
       return;
@@ -213,13 +216,13 @@ export class TelemetryReplay extends SceneModel {
       this.emit(record, 'state', 'Recording '+record.mode, {internal:true, telemetry:record});
     } else if (record.event === 'cut' && record.cutter === 'mmu') {
       // The offcut stays in the bowden, slid aside with it, until the release drops it
-      const gate = mmu.gate, blade = before.cutters.find(c=>c.kind === 'mmu')?.position;
+      const gate = mmu.gate, blade = before.cutters.find(c=>c.kind === 'mmu')?.blade;
       this.mmuCutter = true;
       this.mmuOffcut = gate >= 0 && finite(blade) && this.tips[gate] > blade
-        ? {gate,tip_shape:this.shapes[gate],hair_length:this.hairLengths[gate],color:before.gate_colors[gate]} : null;
+        ? {gate,tip_shape:this.shapes[gate],hair_length:this.hairLengths[gate],color:before.gate_colors[gate],length:this.tips[gate]-blade} : null;
       this.emit(record,'cut','MMU filament cut',{before,cutter:'mmu',telemetry:record});
     } else if (record.event === 'release' && record.cutter === 'mmu') {
-      const gate = this.mmuOffcut?.gate, blade = before.cutters.find(c=>c.kind === 'mmu')?.position;
+      const gate = this.mmuOffcut?.gate, blade = before.cutters.find(c=>c.kind === 'mmu')?.blade;
       if (gate !== undefined && finite(blade)) {
         this.tips[gate] = blade;
         this.shapes[gate] = 'square';
@@ -307,11 +310,13 @@ export class TelemetryReplay extends SceneModel {
       // Encoder reverse-homing is a series of ordinary moves; its shortfall
       // identifies clearance, using Happy Hare's 20% step threshold.
       if (start.source === 'move_filament' && /^Unloading step #\d+ from encoder$/.test(start.label || '')
-          && state.encoder_reference?.endstop === 'encoder' && d < 0
-          && finite(outcome.encoder_delta_mm) && outcome.encoder_delta_mm >= Math.abs(d)*.2) {
-        next=state.layout.mmu_encoder-outcome.encoder_delta_mm;
-        details.homing_anchor=true;
-        details.encoder_rehome=true;
+          && state.encoder_reference?.endstop === 'encoder' && d < 0 && finite(outcome.encoder_delta_mm)) {
+        if (outcome.encoder_delta_mm >= Math.abs(d)*.2) {
+          next=state.layout.mmu_encoder-outcome.encoder_delta_mm;
+          details.homing_anchor=true;
+          details.encoder_rehome=true;
+        // The encoder turned for the whole step, so the filament is still in it, wherever the tip was thought to be
+        } else if (tip >= state.layout.mmu_encoder) next=Math.max(next,state.layout.mmu_encoder);
       }
 
       const target=state.active_sensors.find(n=>n === start.endstop || short(n) === short(start.endstop || '') || short(n) === `${start.endstop}_${gate}`);

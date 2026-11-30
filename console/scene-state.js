@@ -2,6 +2,7 @@
 import {purgeOutletColor} from './playback.js';
 import {DEFAULT_COLOR, finite, number, clamp, short, positions} from './util.js';
 const copy = value => structuredClone(value);
+const MMU_BLADE = 35;
 const color = value => /^[0-9a-f]{6}$/i.test(String(value)) ? String(value) : DEFAULT_COLOR;
 
 export function spoolPercentage(initial, remaining) {
@@ -126,12 +127,11 @@ export class SceneModel {
       hotend.plan={start_mm:hotend.extruded,retained_mm:residual+(fragment ? fragment.end-fragment.start : 0),
         old_color:hotend.nozzle,new_color:filament.incoming_color,mix_mm:Math.max(0,residual)};
     }
-    // Happy Hare names the loaded filament as what remains once it has purged it through: the nozzle is then all
-    // that colour, however small the purge
+    // Happy Hare names the loaded filament as what remains once it has purged it through: the melt is then that
+    // colour, however small the purge. The outlet keeps the fade the purge left, which Happy Hare does not model
     if (m.filament_pos === 10 && hotend.seenPos === 10 && hotend.extruded > hotend.plan.start_mm &&
         hotend.seenRemaining !== filament.retained_color && filament.retained_color === filament.incoming_color) {
-      hotend.nozzle=hotend.outlet=filament.retained_color;
-      hotend.plan.old_color=filament.retained_color;
+      hotend.nozzle=filament.retained_color;
     }
     hotend.seenPos=m.filament_pos; hotend.seenRemaining=filament.retained_color;
     const devices={}, buffers={}, object_status={};
@@ -167,8 +167,9 @@ export class SceneModel {
     }
     const vars=f.macros?.[machine.form_tip_macro+'_VARS'] || f.macros?.[machine.form_tip_macro] || {};
     const cutters=finite(vars.blade_pos) ? [{kind:'toolhead',position:nozzle-vars.blade_pos,before_extruder:vars.cutter_before_extruder}] : [];
-    // The cutter at the MMU sits its feed length beyond the gate parking position (48mm is the macro's default)
-    if (machine.mmu_cutter) cutters.push({kind:'mmu',position:gateHome+number(up.gate_parking_distance)+number(machine.mmu_cutter.feed_length,48)});
+    // The cutter at the MMU is drawn a fixed distance beyond the gate homing endstop; blade is where it cuts
+    if (machine.mmu_cutter) cutters.push({kind:'mmu',position:gateHome+MMU_BLADE,blade:gateHome+number(machine.mmu_cutter.blade_pos,MMU_BLADE),
+      blade_pos:finite(machine.mmu_cutter.blade_pos) ? machine.mmu_cutter.blade_pos : null});
     return copy({unit:m.unit,units,unit_layouts:units.map(name=>({name,gates:machine.units[name].gates,selector_type:machine.units[name].selector_type || null,buffer:machine.units[name].buffer?.name ?? null})),unit_gates:unit.gates,selector_type:unit.selector_type || null,has_per_gate_heaters:unit.has_per_gate_heaters === true,tool:m.tool,gate:m.gate,filament_pos:m.filament_pos,filament_position:finite(m.filament_position) ? m.filament_position : null,filament_pos_name:positions[m.filament_pos] || 'UNKNOWN',
       tips:this.tips,tails:this.tips.map(()=>null),tip_shapes:this.shapes,hair_lengths:this.hairLengths,gate_colors:m.gate_color.map(color),gate_status:m.gate_status || [],layout,sensors,active_sensors:m.active_sensors,
       spool_percentages:m.gate_color.map((_,gate)=>spoolPercentage(m.gate_initial_weight?.[gate],m.gate_remaining_weight?.[gate])),

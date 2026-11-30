@@ -2,11 +2,13 @@
 // Replay of the status updates a subscription has delivered: the steps the Status capture panel lists, and those
 // it has since let go, each kept with the scene it produced. Nothing is recorded by the printer; this is only what this page has seen.
 import {liveDuration, liveFrame, gateChanged, liveTransition, purgeDuration, homedSensor} from './live-state.js';
+import {cuts} from './live-action.js';
 import {clamp} from './util.js';
 
-// A toolchange as status shows it: Happy Hare counts one, or the selected tool changes
+// A toolchange as status shows it: Happy Hare counts one, or the selected tool changes. Selecting another tool with
+// nothing loaded only moves the selector
 const toolchanged=(before,after)=>Boolean(before) && (after.num_toolchanges > before.num_toolchanges ||
-  (after.tool !== before.tool && before.tool >= 0 && after.tool >= 0));
+  (after.tool !== before.tool && before.tool >= 0 && after.tool >= 0 && after.filament_pos !== 0));
 const busy=state=>Boolean(state.action) && state.action!=='Idle';
 const toolLabel=state=>state.tool>=0 ? `T${state.tool}` : 'T?';
 // What an operation did, labelled as the telemetry timeline labels its commands: the tool a load or a
@@ -79,23 +81,51 @@ export class StatusReplay {
     this.cursor=at;
   }
   follow() { this.following=true; this.playing=null; }
-  // One step from the cursor, forwards or back; `once` stops after it, otherwise forward play carries on
-  play(now, {reverse=false, once=false}={}) {
+  // One step from the cursor, forwards or back; `once` stops after it, otherwise forward play carries on (`through`)
+  play(now, {reverse=false, once=false, through=false}={}) {
     const from=this.index, to=from+(reverse ? -1 : 1);
     if (to<0) return;
     if (to>=this.count) return this.follow();   // Caught up: back to the printer
+    const rested=!through && !reverse && this.cutAt(from);
     this.following=false; this.cursor=from;
-    this.playing={from,to,start:now,once:once || reverse,duration:stepDuration(this.entries[Math.min(from,to)],this.entries[Math.max(from,to)])};
+    const [before,after]=[this.entries[Math.min(from,to)],this.entries[Math.max(from,to)]];
+    this.playing={from,to,start:now,once:once || reverse,duration:stepDuration(before,after),hold:stepHold(before,after),rested};
   }
   // Only a pause holds the replay on the latest update
   pause() {
     if (this.playing) { this.playing.once=this.playing.held=true; return; }
     this.cursor=this.index; this.following=false;
   }
-  // The action reported by the update a step being played applies. Nothing is under way while paused
+  // Whether the filament had already been moved by the action an update reports, in the updates before it
+  moved(index) {
+    const action=this.entries[index].state.action, reported=i=>this.entries[i].state.filament_position_live;
+    for (let i=index;i>0 && this.entries[i-1].state.action===action;i--) if (reported(i)!==reported(i-1)) return true;
+    return false;
+  }
+  // Status has no update for a cut: it is made in the pause after the filament was fed to the blade. The update before
+  // that pause is where the replay shows it when stopped there
+  cutAt(index=this.cursor) {
+    if (this.following || this.playing) return false;
+    const entry=this.entries[index], next=this.entries[index+1];
+    return Boolean(entry && next) && cuts(entry.state.action) && next.state.action===entry.state.action && stepHold(entry,next)>0 && this.moved(index);
+  }
+  // The action reported by the update a step being played applies. Nothing is under way while paused, but a cut
+  // stopped on
   get action() {
     const step=this.playing;
-    return step ? this.entries[Math.max(step.from,step.to)].state.action || null : null;
+    if (!step) return this.cutAt() ? this.entries[this.cursor].state.action : null;
+    return this.entries[Math.max(step.from,step.to)].state.action || null;
+  }
+  // For the step being played: whether its action had already moved the filament in the updates before it, and
+  // how long the filament has been at rest in it. Read from the updates, so a step played by itself knows as much
+  // as one reached by playing through
+  still(now) {
+    const step=this.playing;
+    if (!step) return this.cutAt() ? {moved:true,ms:Infinity} : null;
+    const first=Math.min(step.from,step.to), moved=this.entries[first].state.action===this.entries[Math.max(step.from,step.to)].state.action && this.moved(first);
+    const elapsed=clamp(now-step.start,0,step.duration), at=step.to<step.from ? step.duration-elapsed : elapsed, hold=step.hold || 0;
+    // A step on from a cut the replay was stopped on begins with the blade already down
+    return {moved,ms:at<hold ? (step.rested ? Infinity : step.to<step.from ? hold-at : at) : 0};
   }
   // The scene to draw at `now`, advancing the replay as steps finish
   frame(now) {
@@ -106,16 +136,26 @@ export class StatusReplay {
     // A step back is the step forward run backward, so what it did is undone as it was done
     if (fraction<1) {
       const [before,after]=[Math.min(step.from,step.to),Math.max(step.from,step.to)].map(i=>this.entries[i].state);
-      const frame=liveFrame(before,after,step.to<step.from ? 1-fraction : fraction);
+      // Nothing was reported through a gap, so nothing moves in it: the movement is the end of the step
+      const at=(step.to<step.from ? 1-fraction : fraction)*step.duration, hold=step.hold || 0;
+      const frame=liveFrame(before,after,clamp((at-hold)/(step.duration-hold),0,1));
       // The update that ends a homing move is the filament reaching the sensor: it is homing until then
       return before.homing && !after.homing ? {...frame,homing:before.homing} : frame;
     }
     if (step.to>step.from) this.homed=homedSensor(this.entries[step.from].state,this.entries[step.to].state);
     this.cursor=step.to; this.playing=null;
-    if (!step.once || (!step.held && step.to===this.count-1)) this.play(now);
+    if (!step.once || (!step.held && step.to===this.count-1)) this.play(now,{through:true});
     return this.entries[this.cursor].state;
   }
 }
 // As long as the updates were apart, within what is watchable, and long enough for a purge to come out and fall
 export const stepDuration=(a,b)=>gateChanged(a.state,b.state) || liveTransition(a.state,b.state) ? liveDuration(a.state,b.state)
   : Math.max(clamp((b.time-a.time)*1000,150,1500),purgeDuration(a.state,b.state));
+// Status is sent only when something changes, so updates further apart than it is polled had a pause between them:
+// how much of the step is that pause, before what the later update reports is played
+const GAP_MS=600, MOVE_MS=300;
+export const stepHold=(a,b)=>{
+  const gap=(b.time-a.time)*1000;
+  if (gap<=GAP_MS || gateChanged(a.state,b.state) || liveTransition(a.state,b.state) || purgeDuration(a.state,b.state)) return 0;
+  return stepDuration(a,b)-MOVE_MS;
+};

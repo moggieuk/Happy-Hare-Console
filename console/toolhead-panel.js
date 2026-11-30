@@ -8,7 +8,8 @@ export function createToolheadPanel({rpc, action, refresh, changed}) {
   const configColumn=document.querySelector('.left-column');
   const toolheadPanel=document.createElement('aside');
   toolheadPanel.hidden=true;
-  toolheadPanel.innerHTML=`<h2>Toolhead config</h2><label>Toolhead object<select class="object-choice"></select></label><label>Parameter<select class="object-parameter"></select></label><label>Value<input class="object-value" type="number" step="any"></label><button class="object-apply">Apply</button><p class="note">Applied with MMU_TEST_CONFIG. Shared toolheads affect every listed unit.</p><p class="note object-status" role="status"></p>`;
+  toolheadPanel.dataset.collapsed='';
+  toolheadPanel.innerHTML=`<h2>Toolhead config</h2><label>Toolhead object<select class="object-choice"></select></label><label>Parameter<select class="object-parameter"></select></label><label>Value<input class="object-value" type="number" step="any"></label><button class="object-apply">Apply MMU_TEST_CONFIG</button><p class="note">Shared toolheads affect every listed unit</p><p class="note object-status" role="status"></p>`;
   configColumn.append(toolheadPanel);
   makeCollapsible(toolheadPanel);
   const toolheadField=name=>toolheadPanel.querySelector('.object-'+name);

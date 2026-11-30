@@ -100,6 +100,12 @@ test('cosmetic frames land exactly on reported state and do not mutate it',()=>{
  assert.equal(half.tips[b.gate],(a.tips[a.gate]+b.tips[b.gate])/2);
  assert.deepEqual(b,before);assert.equal(liveFrame(a,b,1),b);
 });
+test('a tip keeps its shape until the step that changes it begins to move',()=>{
+ const r=new LiveState(),a=r.accept(status(),1);
+ const b={...r.accept({mmu:{filament_position_live:1}},2),tip_shapes:a.tip_shapes.map(()=>'square')};
+ assert.equal(liveFrame(a,b,0).tip_shapes[a.gate],a.tip_shapes[a.gate]);
+ assert.equal(liveFrame(a,b,.5).tip_shapes[a.gate],'square');
+});
 
 test('proportional position remains authoritative with released gears',()=>{
  const r=new LiveState();r.accept(status(),1);
@@ -171,13 +177,13 @@ test('a purge whose first and last movement fall between updates is still counte
  const run=steps.reduce((all,step)=>[...all,purged(all.at(-1),...step)],[start]).slice(1);
  assert.deepEqual(run.map(p=>p.extruded),[0,.3,6.6,7]);
 });
-test('the nozzle is all the loaded filament\'s colour once Happy Hare names it as what remains, and holds what was left once it unloads',()=>{
+test('Happy Hare naming the loaded filament as what remains marks it purged through, and the colour that was there is kept for the fade',()=>{
  const start={extruded:0,base:0,start:0,active:false,from:0,amount:0,position:null,commanded:null,origin:null,old:null,loaded:null,fragment:0};
  const at=(action,filament_pos,filament_position_live)=>({action,filament_pos,filament_position:filament_position_live,filament_position_live});
  // A short purge is counted as it was, not as a nozzle's worth, and the colour follows what Happy Hare reports
  const steps=[[at('Loading Ext',8,98),'aa0000'],[at('Purging',10,100.5),'aa0000'],[at('Purging',10,102),'aa0000'],[at('Idle',10,102),'00bb00'],[at('Unloading',9,60),'00bb00']];
  const run=steps.reduce((all,[step,remaining])=>[...all,purged(all.at(-1),step,0,remaining,0,'00bb00')],[start]).slice(1);
- assert.deepEqual(run.map(p=>[p.extruded,p.old,Boolean(p.flushed)]),[[0,'aa0000',false],[2.5,'aa0000',false],[4,'aa0000',false],[4,'00bb00',true],[4,'00bb00',false]]);
+ assert.deepEqual(run.map(p=>[p.extruded,p.old,Boolean(p.flushed)]),[[0,'aa0000',false],[2.5,'aa0000',false],[4,'aa0000',false],[4,'aa0000',true],[4,'00bb00',false]]);
 });
 test('the nozzle keeps the colour that was in it until the purge, and the pile falls at the park retraction, even one reported as the purge ends',()=>{
  const area=Math.PI*(1.75/2)**2, start={extruded:0,base:0,start:0,active:false,from:0,amount:0,position:null,origin:null,old:null,loaded:null};
@@ -210,7 +216,7 @@ test('a cut fragment lies where the pushback left it, as telemetry shows it, unt
  const loaded=r.accept({mmu:{filament_pos:10,action:'Purging',filament_cut_fragment:0,sensors:{mmu_entry:true,encoder:false,extruder:true,toolhead:true}}},3);
  assert.deepEqual([loaded.retained_segment.start,loaded.retained_segment.end],[nozzle-residual-5,nozzle-residual]);
 });
-test('a filament purged through the nozzle leaves its colour in the outlet when it retracts, fading to what was there',()=>{
+test('a filament purged only through the melt leaves the outlet what it was when it retracts, as telemetry draws it',()=>{
  const r=new LiveState(), before=r.accept(status(),1);
  r.accept({mmu:{gate_color:before.gate_colors.map(()=>'00bb00')}},1);
  const started=r.accept({mmu:{filament_pos:10,action:'Purging',toolchange_purge_volume:before.filament.residual_mm*Math.PI*(1.75/2)**2,sensors:{mmu_entry:true,encoder:false,extruder:true,toolhead:true}}},2);
@@ -220,8 +226,12 @@ test('a filament purged through the nozzle leaves its colour in the outlet when 
  assert.equal(liveFrame(started,purging,1).purge_transition.nozzle_arrival_mm,purging.extruded_mm);
  const parked=r.accept({mmu:{action:'Idle'},'gcode_macro _MMU_PARK':{retracted_length:4}},4);
  assert.notEqual(before.nozzle_outlet_color,'00bb00');
- assert.equal(parked.nozzle_outlet_color,parked.filament.incoming_color);
- assert.equal(liveFrame(purging,parked,.5).nozzle_outlet_color,parked.filament.incoming_color);
+ assert.equal(parked.nozzle_color,'00bb00');
+ assert.equal(parked.nozzle_outlet_color,before.nozzle_outlet_color);
+ assert.equal(liveFrame(purging,parked,.5).nozzle_outlet_color,before.nozzle_outlet_color);
+ // Unloaded, the outlet still holds it; another filament chosen, it is what the melt was
+ const unloaded=r.accept({mmu:{filament_pos:0,action:'Idle'}},5);
+ assert.equal(unloaded.nozzle_outlet_color,before.nozzle_outlet_color);
  assert.equal(parked.purge_transition.nozzle_arrival_mm,parked.extruded_mm);   // The outlet's fade is drawn from here
 });
 test('an eject and a preload play in the live view as they do from telemetry, and a gate marked empty just switches',async()=>{
@@ -244,6 +254,47 @@ test('an eject and a preload play in the live view as they do from telemetry, an
  // Marked empty, its spool's weight kept
  assert.equal(liveDuration(full,marked,250),300);
  assert.equal(liveFrame(full,marked,.5).gate_eject,undefined);assert.equal(liveFrame(full,marked,.5).gate_status[0],0);
+});
+test('a unit with a cutter starts every gate with a cut tip, until a filament has been to the nozzle',()=>{
+ const shapes=cutter=>{
+  const o=status();
+  if (cutter) o.configfile.settings['gcode_macro _mmu_sequence_vars']={variable_user_post_unload_extension:"'SERVO_CUTTER_ACTION'"};
+  const r=new LiveState(), first=r.accept(o,1), loaded=r.accept({mmu:{filament_pos:10}},2), back=r.accept({mmu:{filament_pos:4}},3);
+  return [new Set(first.tip_shapes).size===1 && first.tip_shapes[0],loaded.tip_shapes[loaded.gate],back.tip_shapes[back.gate]];
+ };
+ // Loaded, it is still the cut end: the tip is formed as it leaves
+ assert.deepEqual(shapes(true),['square','square','cone']);
+ assert.deepEqual(shapes(false),['cone','cone','cone']);
+});
+test('the blade position of a cutter at the MMU is the macro variable as it is now, else as configured',async()=>{
+ const {liveMachine}=await import('./live-config.js');
+ const o=status();
+ o.configfile.settings['gcode_macro _mmu_sequence_vars']={variable_user_post_unload_extension:"'SERVO_CUTTER_ACTION'"};
+ o.configfile.settings['gcode_macro _mmu_servo_cutter_vars']={variable_blade_pos:'35'};
+ assert.equal(liveMachine(o).mmu_cutter.blade_pos,35);
+ o['gcode_macro _MMU_SERVO_CUTTER_VARS']={blade_pos:42};
+ assert.equal(liveMachine(o).mmu_cutter.blade_pos,42);
+});
+test('a purge that begins as the tip arrives comes out only once the tip has reached what the nozzle holds',()=>{
+ const at=(tip,extruded_mm)=>({unit:'u',gate:0,filament_pos:10,tips:[tip],devices:{},motors:{},extruded_mm,layout:{nozzle:805}});
+ const arriving=at(799,2), purging=at(803.4,2.4);
+ // 4mm to the residual, then 0.4mm pushed out
+ assert.equal(liveFrame(arriving,purging,.5).extruded_mm,2);
+ assert.ok(Math.abs(liveFrame(arriving,purging,4/4.4).extruded_mm-2)<1e-9);
+ assert.ok(Math.abs(liveFrame(arriving,purging,4.2/4.4).extruded_mm-2.2)<1e-9);
+ assert.ok(Math.abs(liveFrame(at(803.4,2.4),at(804,3),.5).extruded_mm-2.7)<1e-9);
+});
+test('a gate left before its filament was seen to park shows the park finish, then changes gate',async()=>{
+ const {duration}=await import('./playback.js');
+ const at=(gate,tips)=>({unit:'u',gate,filament_pos:gate ? 0 : 2,tips,devices:{},motors:{},gate_status:[1,1],gate_colors:['aa0000','00bb00']});
+ const leaving=at(0,[9,-3]), arrived=at(1,[-3,-3]);
+ const change=duration({kind:'gate_changed',before:leaving,state:arrived}), total=change+300;
+ assert.equal(liveDuration(leaving,arrived,250),total);
+ const parking=liveFrame(leaving,arrived,150/total);
+ assert.equal(parking.gate,0);assert.equal(parking.tips[0],3);assert.equal(parking.gate_slide,undefined);
+ const sliding=liveFrame(leaving,arrived,(300+change*.4)/total);
+ assert.equal(sliding.gate,0);assert.equal(sliding.tips[0],-3);assert.ok(sliding.gate_slide>0);
+ assert.equal(liveDuration(at(0,[-3,-3]),arrived,250),change);
 });
 test('a gate ejected and then left plays the eject in full before the gate changes',async()=>{
  const {EJECT_TAIL_MS,EJECT_WITHDRAW_MS,duration}=await import('./playback.js');
@@ -270,4 +321,13 @@ test('a gate on another unit is shown on that unit before Happy Hare reports the
  const other=first.unit_layouts.find(layout=>layout.name!==first.unit);
  const moved=live.accept({mmu:{gate:other.gates[0]}},2);
  assert.equal(moved.unit,other.name);
+});
+test('the reported position reaches an update\'s value as its frame does',()=>{
+ const at=(tip,filament_position_live)=>({unit:'u',gate:0,tips:[tip],devices:{},motors:{},filament_position_live});
+ assert.equal(liveFrame(at(0,100),at(0,120),0).filament_position_live,100);
+ assert.equal(liveFrame(at(0,100),at(0,120),.5).filament_position_live,110);
+ assert.equal(liveFrame(at(0,100),at(0,120),1).filament_position_live,120);
+ assert.equal(liveFrame(at(0,null),at(0,140),.5).filament_position_live,140);
+ assert.equal(liveFrame(at(0,786),at(0,0),.5).filament_position_live,0);          // Re-set, not travelled
+ assert.equal(liveFrame(at(0,100),at(80,180),.5).filament_position_live,140);
 });

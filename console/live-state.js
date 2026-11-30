@@ -9,17 +9,20 @@ const rgb=value=>Array.isArray(value) ? value.slice(0,3).map(v=>Math.round(v*255
 
 // Moonraker replaces individual status fields, including dictionary-valued fields.
 // Keep one current snapshot, never a history of subscription messages.
+// Where a sync-feedback buffer is, from its tension end (-1) to its compression end (1)
+const bufferReading=(buffer,sensors)=>buffer.proportional && Number.isFinite(buffer.value) ? Math.max(-1,Math.min(1,buffer.value))
+  : sensors[`${buffer.name}:filament_compression`]?.triggered ? 1 : sensors[`${buffer.name}:filament_tension`]?.triggered ? -1 : 0;
 export class LiveState {
-  constructor() { this.objects={}; this.eventtime=-Infinity; this.tip=null; this.unloaded=new Set(); this.purge=newPurge(); }
+  constructor() { this.objects={}; this.eventtime=-Infinity; this.tip=null; this.unloaded=new Set(); this.formed=new Set(); this.purge=newPurge(); }
   accept(delta,eventtime=0) {
     if (eventtime<this.eventtime) return null;
     this.eventtime=eventtime;
     for (const [name,fields] of Object.entries(delta)) this.objects[name]={...this.objects[name],...clone(fields)};
     return this.snapshot();
   }
-  // What a tip is resolved against: where it was last put, and the gates seen unloading
-  memory() { return {tip:this.tip && {...this.tip},unloaded:[...this.unloaded],purge:{...this.purge}}; }
-  restore(memory) { this.tip=memory?.tip || null; this.unloaded=new Set(memory?.unloaded || []); this.purge={...newPurge(),...memory?.purge}; }
+  // What a tip is resolved against: where it was last put, the gates seen unloading, and those cut square at the MMU
+  memory() { return {tip:this.tip && {...this.tip},unloaded:[...this.unloaded],formed:[...this.formed],purge:{...this.purge}}; }
+  restore(memory) { this.tip=memory?.tip || null; this.unloaded=new Set(memory?.unloaded || []); this.formed=new Set(memory?.formed || []); this.purge={...newPurge(),...memory?.purge}; }
   // Startup facts carry no time of their own, so they must not be ordered against status updates
   seed(objects) { Object.assign(this.objects,clone(objects)); }
   snapshot() {
@@ -61,7 +64,11 @@ export class LiveState {
     model.unloaded=this.unloaded;
     model.facts={printer:{mmu:m,mmu_machine:machine},macros};
     model.tips=Array(machine.num_gates).fill(-20);
-    model.shapes=model.tips.map(()=>machine.form_tip_macro?.toLowerCase().includes('cut') ? 'square' : 'cone');
+    // A unit with a cutter leaves every filament cut square: only one that has been to the nozzle since has a formed
+    // tip, once it leaves
+    if (m.gate>=0 && m.filament_pos===10) this.formed.add(m.gate);
+    const formsTip=!machine.form_tip_macro?.toLowerCase().includes('cut');
+    model.shapes=model.tips.map((_,g)=>formsTip && (!machine.mmu_cutter || this.formed.has(g) && !(g===m.gate && m.filament_pos===10)) ? 'cone' : 'square');
     model.hairLengths=model.tips.map(()=>15);
     let s=model.snapshot();
     for (const g of s.unit_gates) model.tips[g]=model.logicalTip({...s,gate:g},0,true);
@@ -84,11 +91,19 @@ export class LiveState {
       }
       // An uncalibrated Bowden is drawn at a nominal length, which the position cannot be placed along
       const calibrated=machine.units[unitName].bowden_lengths[m.gate]>0;
+      // An encoder that has turned since the last update has the filament in it
+      const reading=this.objects[`mmu_encoder ${machine.units[unitName].encoder?.name}`]?.encoder_pos;
+      const turning=Number.isFinite(reading) && Number.isFinite(this.encoderPos) && reading!==this.encoderPos;
+      this.encoderPos=reading;
+      // What a sync-feedback buffer holds beyond its tension end
+      const sprung=machine.units[unitName].buffer;
+      const bufferSlack=sprung ? (bufferReading(sprung,m.sensors)+1)*Math.min(sprung.buffer_range,sprung.buffer_maxrange)/2 : 0;
       const resolved=resolveTip(this.tip,status,s,pos=>pos===10 ? parked ?? s.layout.nozzle-melt
         : pos===9 && Number.isFinite(blade) ? blade : model.logicalTip(s,pos,true),
         s.layout.extruder_gears-(calibrated ? machine.units[unitName].bowden_lengths[m.gate] : 700),
-        {calibrated,nozzle:s.layout.nozzle});
+        {calibrated,bufferSlack,encoder:turning ? s.layout.mmu_encoder : undefined,nozzle:s.layout.nozzle,mmuBlade:s.cutters.find(cutter=>cutter.kind==='mmu')?.blade});
       this.tip=resolved.memory;
+      if (resolved.trimmed) { this.formed.delete(m.gate); model.shapes[m.gate]='square'; }
       model.tips[m.gate]=resolved.tip;
       // A cut leaves its fragment at the blade and pushes it on by the pushback: there it stays until the next
       // filament pushes it up to the melt
@@ -105,12 +120,17 @@ export class LiveState {
       if (hotend.plan) {
         // A filament that is not loaded has purged nothing: the nozzle holds what was left in it
         Object.assign(hotend.plan,{start_mm:Math.max(this.purge.start,this.purge.loaded ?? -Infinity),old_color:this.purge.old});
+        // Purged through, as Happy Hare reports it: the melt is the new colour, and the outlet fades from where the count got to
+        if (this.purge.flushed) hotend.plan.start_mm=Math.min(hotend.plan.start_mm,hotend.extruded-hotend.plan.retained_mm);
         hotend.nozzle=purgeColor({purge_transition:hotend.plan},hotend.extruded);
-        // Pushed right through, the filament has reached the nozzle's outlet, which fades to what was there until that is flushed
-        if (this.purge.loaded!==null && hotend.extruded-this.purge.loaded>=hotend.plan.retained_mm) {
-          hotend.outlet=s.filament.incoming_color;
-          hotend.plan.nozzle_arrival_mm=this.purge.loaded+hotend.plan.retained_mm;
-        }
+        // Pushed right through, the filament has reached the nozzle's outlet. That keeps the fade to what was there
+        // until it is flushed or another filament is chosen, through an unload and a load of the same one
+        const incoming=s.filament.incoming_color, reached=this.purge.loaded+hotend.plan.retained_mm;
+        if (this.purge.loaded!==null && hotend.extruded>=reached && (this.purge.outletFor!==incoming || this.purge.outletAt!==reached))
+          Object.assign(this.purge,{outletFor:incoming,outletAt:reached,outletOld:hotend.plan.old_color});
+        if (this.purge.outletFor!==incoming) this.purge.outletFor=null;
+        else Object.assign(hotend.plan,{nozzle_arrival_mm:this.purge.outletAt,old_color:this.purge.outletOld,
+          start_mm:Math.min(hotend.plan.start_mm,this.purge.outletAt-hotend.plan.retained_mm)});
       }
     } else this.tip=null;
     // Buffer position is reported state, never a result of integrating motor travel.
@@ -118,10 +138,7 @@ export class LiveState {
     const buffer=machine.units[unitName].buffer;
     if (buffer && m.gate>=0 && model.tips[m.gate]>=0) {
       const center=buffer.buffer_maxrange/2, half=Math.min(buffer.buffer_range,buffer.buffer_maxrange)/2;
-      const reading=buffer.proportional && Number.isFinite(buffer.value) ? Math.max(-1,Math.min(1,buffer.value))
-        : m.sensors[`${buffer.name}:filament_compression`]?.triggered ? 1
-        : m.sensors[`${buffer.name}:filament_tension`]?.triggered ? -1 : 0;
-      model.bufferPositions[m.gate]=center+reading*half;
+      model.bufferPositions[m.gate]=center+bufferReading(buffer,m.sensors)*half;
     }
     s=model.snapshot();
     // A released MMU grip does not invalidate a directly reported buffer position.
@@ -158,6 +175,7 @@ const round=mm=>Math.round(mm*1e4)/1e4;
 const FILAMENT_AREA=Math.PI*(1.75/2)**2;
 const newPurge=()=>({extruded:0,base:0,start:0,active:false,from:0,amount:0,position:null,commanded:null,origin:null,old:null,loaded:null,fragment:0});
 const START_MM=10;
+const RESET_MM=25;
 export function purged(memory,status,retracted=0,remaining=null,fragment=0,incoming=null) {
   const p={...memory}, purging=status.action==='Purging';
   const position=Number.isFinite(status.filament_position_live) ? status.filament_position_live : null;
@@ -177,12 +195,12 @@ export function purged(memory,status,retracted=0,remaining=null,fragment=0,incom
     if (status.filament_pos!==10 || retracted>0) p.base=p.extruded;
   }
   const printed=!purging && p.extruded===p.base && status.print_state==='printing' && status.action==='Idle';
-  // Happy Hare names the loaded filament as what remains once it has purged it through: the nozzle is then all that
+  // Happy Hare names the loaded filament as what remains once it has purged it through: the melt is then that
   // colour, however much of the purge was counted
   if (status.filament_pos!==10) p.flushed=false;
   else if (memory.seenPos===10 && memory.seenRemaining && memory.seenRemaining!==remaining && remaining===incoming) p.flushed=true;
   p.seenPos=status.filament_pos; p.seenRemaining=remaining;
-  if (status.filament_pos!==10 || printed || p.flushed || !p.old) p.old=remaining;
+  if (status.filament_pos!==10 || printed || !p.old) p.old=remaining;
   if (status.filament_pos!==10) { p.loaded=p.extruded; p.fragment=fragment; }
   else if (printed) { p.loaded=null; p.fragment=0; }
   p.position=position;
@@ -213,11 +231,20 @@ export function liveTransition(from,to) {
   const transition=gateTransition(from,to);
   return transition && working(from,to,transition.gate) ? transition : null;
 }
-const gateChangeMs=(from,to)=>duration({kind:'gate_changed',before:from,state:to});
+const PARK_MS=300;
+// A gate is only left with its filament parked: the update that would have shown it arrive is the one that changes gate
+function leftParked(from,to) {
+  const park=to.tips?.[from.gate], tip=from.tips?.[from.gate];
+  if (from.unit!==to.unit || ![0,1,2].includes(from.filament_pos) || !Number.isFinite(park) || !Number.isFinite(tip) || Math.abs(park-tip)<.05) return null;
+  return {...from,tips:from.tips.map((t,g)=>g===from.gate ? park : t)};
+}
+const gateChangeMs=(from,to)=>duration({kind:'gate_changed',before:from,state:to})+(leftParked(from,to) ? PARK_MS : 0);
 function gateChangeFrame(from,to,fraction) {
+  const parked=leftParked(from,to), event={kind:'gate_changed',before:parked || from,state:to}, ms=duration(event);
+  const at=fraction*(ms+(parked ? PARK_MS : 0))-(parked ? PARK_MS : 0);
+  if (at<0) return {...from,tips:from.tips.map((t,g)=>g===from.gate ? parked.tips[g]+(t-parked.tips[g])*-at/PARK_MS : t)};
   // Played as telemetry plays it: retract, fade out, slide, fade in, advance
-  const event={kind:'gate_changed',before:from,state:to}, ms=duration(event);
-  return playbackFrame(event,fraction*ms,ms).state;
+  return playbackFrame(event,at,ms).state;
 }
 // A gate ejected or preloaded and a gate change in one: each plays in full, the transition at the gate it
 // happened at. One at the gate arrived at follows the change; any other is over before the gate is left.
@@ -257,13 +284,22 @@ export function liveFrame(from,to,fraction) {
   if (gateChanged(from,to)) return transition ? gateChangeWithTransition(from,to,transition,Math.max(0,fraction)) : gateChangeFrame(from,to,fraction);
   if (transition) return gateTransitionFrame(transition,from,to,Math.max(0,fraction));
   const f=Math.max(0,fraction), s={...to,tips:[...to.tips],devices:clone(to.devices)};
+  // The reported position gets there as the frame does, so it rests while nothing moves. A step far beyond what
+  // the tip moved is Happy Hare re-setting the position, which is not travel
+  const reported=to.filament_position_live-from.filament_position_live, drawn=to.gate>=0 ? (to.tips[to.gate]-from.tips?.[to.gate]) || 0 : 0;
+  if (Number.isFinite(reported) && Math.abs(reported)<=Math.abs(drawn)+RESET_MM) s.filament_position_live=from.filament_position_live+reported*f;
   if (from.unit===to.unit && from.gate===to.gate && to.gate>=0) {
+    // Before anything moves the tip is still the shape it was
+    if (!f && from.tip_shapes) s.tip_shapes=from.tip_shapes;
     // What is still coming out is drawn before the retraction that lets the pile fall
     const out=dropped(from,to) ? purgeMs(from,to)/(purgeMs(from,to)+DROP_MS) : 1, fall=out<1 ? Math.max(0,(f-out)/(1-out)) : 0;
     s.tips[to.gate]=from.tips[to.gate]+(to.tips[to.gate]-from.tips[to.gate])*(dropped(from,to) ? fall : f);
     s.motors=Object.fromEntries(Object.entries(to.motors).map(([n,v])=>[n,(from.motors[n] || 0)+(v-(from.motors[n] || 0))*f]));
     if (emitted(from,to) || dropped(from,to)) {
-      s.extruded_mm=(from.extruded_mm || 0)+emitted(from,to)*(out ? Math.min(1,f/out) : 1);
+      // A tip still on its way to what the nozzle holds pushes nothing out until it gets there
+      const travel=to.tips[to.gate]-from.tips[to.gate];
+      const lead=!dropped(from,to) && !from.retained_segment && travel>emitted(from,to) ? 1-emitted(from,to)/travel : 0;
+      s.extruded_mm=(from.extruded_mm || 0)+emitted(from,to)*(lead ? Math.max(0,(f-lead)/(1-lead)) : out ? Math.min(1,f/out) : 1);
       if (dropped(from,to)) { s.purge_base_mm=from.purge_base_mm || 0; s.purge_drop=fall; }
       const segment=from.retained_segment;
       if (segment && emitted(from,to)) {

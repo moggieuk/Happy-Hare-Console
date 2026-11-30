@@ -197,13 +197,13 @@ test('G1 purge changes residual from old to new colour without a release event',
  move(r,2,{source:'mmu_gcode'});
  assert.equal(r.events.at(-1).state.extruded_mm,before);
 });
-test('the nozzle is all the loaded filament\'s colour once Happy Hare names it as what remains after a purge',()=>{
+test('the melt is the loaded filament\'s colour once Happy Hare names it as what remains after a purge, and the outlet keeps its fade',()=>{
  const r=stream();r.tips[0]=r.snapshot().layout.nozzle-2;
  const purge=move(r,2,{source:'mmu_gcode'});
  assert.notEqual(purge.state.nozzle_outlet_color,'ff0000');     // Too short a purge to clear the outlet by itself
  r.facts.printer.mmu_machine.units[r.facts.printer.mmu.unit].extruder.filament_remaining_color='ff0000';
  const after=r.snapshot();
- assert.equal(after.nozzle_color,'ff0000');assert.equal(after.nozzle_outlet_color,'ff0000');
+ assert.equal(after.nozzle_color,'ff0000');assert.equal(after.nozzle_outlet_color,purge.state.nozzle_outlet_color);
 });
 test('free gear motion cannot create excess bowden compression',()=>{
  const r=stream(3);move(r,5,{motor_mode:'gear',motors:['gear']});
@@ -232,11 +232,23 @@ test('per-move encoder measurement never overwrites absolute encoder status',()=
  assert.notEqual(e.before.devices[key].encoder_pos,123);
  assert.equal(e.state.devices[key].encoder_pos,e.before.devices[key].encoder_pos);
 });
-test('a cut at the MMU holds the offcut until the release, which trims the tip at the blade',()=>{
- const h=header();h.state.printer.mmu.filament_pos=0;h.state.printer.mmu_machine.mmu_cutter={feed_length:48};
+test('gates not yet selected start with their filament parked, as the Live view places them',()=>{
+ const h=header();h.state.printer.mmu.filament_pos=0;
  const r=new TelemetryReplay();r.feed(h);
- const s=r.snapshot(),blade=s.cutters.find(c=>c.kind==='mmu');
- assert.equal(blade.position,r.logicalTip(s,0)+48);
+ const s=r.snapshot(),other=s.unit_gates.find(g=>g!==s.gate);
+ assert.equal(s.tips[other],r.logicalTip({...s,gate:other},0,true));
+ assert.notEqual(s.tips[other],-20);
+});
+test('a unit with a cutter starts every gate with a cut tip, and one without a formed tip',()=>{
+ const shapes=cutter=>{const h=header();Object.assign(h.state.printer.mmu_machine,{mmu_cutter:cutter,form_tip_macro:'_MMU_FORM_TIP'});const r=new TelemetryReplay();r.feed(h);return new Set(r.snapshot().tip_shapes);};
+ assert.deepEqual([...shapes({blade_pos:35})],['square']);
+ assert.deepEqual([...shapes(null)],['cone']);
+});
+test('a cut at the MMU holds the offcut until the release, which trims the tip at the blade',()=>{
+ const h=header();h.state.printer.mmu.filament_pos=0;h.state.printer.mmu_machine.mmu_cutter={blade_pos:50};
+ const r=new TelemetryReplay();r.feed(h);
+ const s=r.snapshot(),cutter=s.cutters.find(c=>c.kind==='mmu'),blade={position:cutter.blade};
+ assert.equal(cutter.blade-cutter.position,15);
  r.tips[s.gate]=blade.position+10;
  event(r,'cut',{cutter:'mmu',phase:'CUT'});
  const cut=r.events.at(-1);
@@ -245,6 +257,7 @@ test('a cut at the MMU holds the offcut until the release, which trims the tip a
  assert.equal(cut.state.mmu_cutter_pressed,true);
  assert.equal(cut.state.cutter_pressed,false);
  assert.equal(cut.state.mmu_offcut.gate,s.gate);
+ assert.equal(cut.state.mmu_offcut.length,10);
  event(r,'release',{cutter:'mmu',phase:'RELEASE'});
  const release=r.events.at(-1);
  assert.equal(release.cutter,'mmu');
@@ -528,6 +541,17 @@ test('buffer excess survives the settled snapshot and small nonzero values',()=>
  }
 });
 
+
+test('the nozzle fill comes down over what the outlet holds by then, not what it held before the purge',()=>{
+ const r=stream();r.tips[0]=r.snapshot().layout.nozzle-2;
+ const unit=r.facts.printer.mmu_machine.units[r.facts.printer.mmu.unit];
+ unit.extruder.filament_remaining_color='ff0000';unit.toolhead.parameters.toolhead_residual_filament=2;
+ const purge=move(r,2,{source:'mmu_gcode'});
+ purge.before={...purge.before,nozzle_outlet_color:'00ff00'};   // Still fading from an earlier purge
+ const s=playbackFrame(purge,450,100).state;
+ assert.equal(s.nozzle_outlet_color,'ff0000');
+ assert.equal(s.nozzle_fill_from,'ff0000');
+});
 
 test('nozzle fill dissolves the tip edge without changing filament travel',()=>{
  const r=stream();r.tips[0]=r.snapshot().layout.nozzle-2;r.shapes[0]='cone';
@@ -1002,6 +1026,15 @@ test('successful encoder unloading anchors the tip behind the encoder; failed st
   outcome:{encoder_mm:14,encoder_delta_mm:1}});
  assert.equal(failed.encoder_rehome,undefined);
  assert.equal(failed.state.tips[0],e.state.tips[0]-15);
+});
+test('a filament the encoder still measures on an unloading step is not drawn out of it',()=>{
+ const r=stream(3),encoder=r.snapshot().layout.mmu_encoder;
+ r.tips[0]=encoder+9;
+ const step=n=>move(r,-15,{source:'move_filament',label:`Unloading step #${n} from encoder`,motor_mode:'gear',outcome:{encoder_mm:14.7,encoder_delta_mm:.3}});
+ assert.equal(step(1).state.tips[0],encoder);
+ assert.equal(step(2).state.tips[0],encoder);
+ const clear=move(r,-15,{source:'move_filament',label:'Unloading step #3 from encoder',motor_mode:'gear',outcome:{encoder_mm:0,encoder_delta_mm:15}});
+ assert.equal(clear.state.tips[0],encoder-15);
 });
 
 for (const residual of [0,2,10]) test(`cut preserves the existing endpoint with ${residual}mm residual`,()=>{

@@ -249,14 +249,14 @@ main > section { display: flex; flex-direction: column; gap: 16px; align-self: s
 .command-input input { flex: 1; min-width: 0; margin: 0; }
 .command-input button { flex: none; margin: 0; }
 
+
+.heading h2 { margin-bottom: 0; }
 #sensor-readout summary { cursor: pointer; color: #67788b; }
 #sensor-readout summary span { margin-left: 8px; text-decoration: underline; }
 #sensor-readout .collapse-label, #sensor-readout[open] .expand-label { display: none; }
 #sensor-readout[open] .collapse-label { display: inline; }
 [data-theme="dark"] #sensor-readout summary { color: #a5b5c5; }
 #sensor-readout summary:focus-visible { outline: 3px solid #cc5690; outline-offset: 3px; }
-
-.heading h2 { margin-bottom: 0; }
 #sensor-readout { margin-top: 6px; font-size: 12px; }
 #message:empty { display: none; }
 
@@ -306,6 +306,7 @@ h2[data-tooltip] { position: relative; width: fit-content; cursor: help; }
   overflow: auto;
   box-shadow: 0 2px 6px rgb(0 0 0 / 20%), 0 14px 36px rgb(0 0 0 / 30%);
 }
+#console-settings > .heading .playback-option { margin: 0; }
 [data-theme="dark"] .settings-menu { box-shadow: 0 2px 6px rgb(0 0 0 / 50%), 0 18px 44px rgb(0 0 0 / 75%); }
 
 :root { --sensor-clear-pulse: #8194a3; }
@@ -377,6 +378,7 @@ select option:disabled, [data-theme="dark"] select option:disabled { color: #8a9
 }
 
 .editable-dimension { cursor: pointer; }
+.scene-link { cursor: pointer; }
 .editable-dimension:hover, .editable-dimension:focus-visible { text-decoration: underline; fill: var(--scene-text, #304c65); }
 
 .scene-container { position: relative; }
@@ -482,13 +484,10 @@ select option:disabled, [data-theme="dark"] select option:disabled { color: #8a9
 [data-theme="dark"] #trace .trace-event.selected { background: #365b6a; }
 #trace .trace-event > .trace-telemetry { margin-bottom: 0; }
 
-.console-readout-controls { position: relative; }
-.dimensions-option { position: absolute; right: 0; top: 0; margin: 0; }
-.console-readout-controls summary { padding-right: 140px; }
 #scene.hide-dimensions :is(.toolhead-reference, .cooling-measurements, #encoder-offset, .parking-dimension, .buffer-dimensions) { visibility: hidden; }
 #scene:not(.hide-dimensions) #sync-buffer:has(.buffer-dimensions) .buffer-title { visibility: hidden; }
 
-.spool-settings-row { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 16px; margin: 10px 0 12px; }
+.spool-settings-row { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 16px; margin: 10px 0 18px; }
 .setting-label { font-size: 12px; margin-bottom: 4px; }
 .spool-settings-row .playback-option { margin: 8px 0 0; }
 .spool-sliders .console-setting-slider { margin: 0 0 16px; }

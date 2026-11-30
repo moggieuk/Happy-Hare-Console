@@ -1,7 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { syncIndicatorSide, bowdenAttachment, BOWDEN_EXIT_X, EXTRUDER_X, bowdenLane, bowdenLaneOffset, gateSelectionLit, timelineMarkers, homingHold, spoolTooltip, tweenTo, rackGrid, rackIdleReturn, movingTip, drawnStart, withdrawTip, nfcScan, scanMove} from './playback.js';
+import { syncIndicatorSide, bowdenAttachment, BOWDEN_EXIT_X, EXTRUDER_X, bowdenLane, bowdenLaneOffset, gateSelectionLit, timelineMarkers, homingHold, spoolTooltip, tweenTo, rackGrid, rackIdleReturn, movingTip, drawnStart, withdrawTip, nfcScan, scanMove, pastHomeDistance} from './playback.js';
 
+test('a position past the gate homing endstop is drawn from where that endstop is drawn',()=>{
+ const path=mm=>mm*2;
+ assert.equal(pastHomeDistance(55,20,300,path),370);
+ assert.equal(pastHomeDistance(20,20,300,path),300);
+});
 test('timeline labels distinguish loads, unloads and requested toolchanges',()=>{
  const marker=(command,tool,label=command)=>({kind:'toolchange',telemetry:{command,tool,label}});
  const events=[marker('MMU_LOAD',1),{kind:'movement'},marker('MMU_UNLOAD',1),
@@ -19,7 +24,7 @@ test('timeline retains ticks but omits labels at thirty operations',()=>{
    assert.ok(markers.every(marker=>marker.label===''));
  }
 });
-import { parkedAnchor, parkingDimensions, parkingSpanEnd, encoderParkOffset, separatedPark, sensorParkReach, preloadReach, changeRows, gateTransition, virtualSelectorLayout, toolheadProgress, toolheadDrawingRange, playbackFrame, motionFraction, switchFilamentDistance, syncForDisplay, encoderFilamentDistance, visibleSteps, toolchangeIndex, annotatedStep, excessFilamentLabel, bufferSpringPath, bufferPiston, interpolate, constrainFilament, duration, gearAngle, CommandHistory, traceText, homingTarget, homingPulse, bladeStroke, bowdenLengthLabel, toolheadReferences, coolingTubeMeasurements, dimensionParameter, lastEncoderReading, encoderReference, gateDevicePositions, branchFade, purgeColor, purgeOutletColor, purgeCoils, purgeStrandLength } from './playback.js';
+import { coneSeat, offcutSpan, parkedAnchor, parkingDimensions, parkingSpanEnd, encoderParkOffset, separatedPark, sensorParkReach, preloadReach, changeRows, gateTransition, virtualSelectorLayout, toolheadProgress, toolheadDrawingRange, playbackFrame, motionFraction, switchFilamentDistance, syncForDisplay, encoderFilamentDistance, visibleSteps, toolchangeIndex, annotatedStep, excessFilamentLabel, bufferSpringPath, bufferPiston, interpolate, constrainFilament, duration, gearAngle, CommandHistory, traceText, homingTarget, homingPulse, bladeStroke, bowdenLengthLabel, toolheadReferences, coolingTubeMeasurements, dimensionParameter, lastEncoderReading, encoderReference, gateDevicePositions, branchFade, purgeColor, purgeOutletColor, purgeCoils, purgeStrandLength } from './playback.js';
 const state=(tip,on)=>({gate:0,tips:[tip],tails:[null],motors:{gear:tip},devices:{encoder:{distance:tip}},buffers:{},sensors:{toolhead:{state:on,position:5}}});
 test('sensor crosses at geometric position with exact endpoints',()=>{
  const e={before:state(0,false),state:state(10,true)};
@@ -216,6 +221,9 @@ test('dimension shortcuts select the parameter or configured macro variable', ()
  s.configuration.parameters[0].form_tip_macro='_MMU_CUT_TIP';
  s.configuration.macros['macro:_MMU_CUT_TIP:blade_pos']=52;
  assert.equal(dimensionParameter(s,'Blade'),'macro:_MMU_CUT_TIP:blade_pos');
+ assert.equal(dimensionParameter(s,'Blade position'),null);
+ s.configuration.macros['macro:_MMU_SERVO_CUTTER_VARS:blade_pos']=35;
+ assert.equal(dimensionParameter(s,'Blade position'),'macro:_MMU_SERVO_CUTTER_VARS:blade_pos');
  assert.equal(dimensionParameter(s,'Cooling tube length'),null);
 });
 
@@ -558,6 +566,14 @@ test('a preload and an unload that park at different distances from one endstop 
  assert.equal(sensorParkReach(-20),-8);assert.equal(sensorParkReach(10),8);
  assert.equal(preloadReach(-10,-20),-3);assert.equal(preloadReach(-30,-20),-13);assert.equal(preloadReach(10,-20),8);
 });
+test('a cone tip is carried forward through the melt so that it sits wholly in the nozzle when it gets there',()=>{
+ assert.equal(coneSeat(700,805,2),0);
+ assert.equal(coneSeat(803,805,2),0);       // Reaching the melt
+ assert.equal(coneSeat(804,805,2),.5);
+ assert.equal(coneSeat(805,805,2),1);
+ assert.equal(coneSeat(806,805,2),1);
+ assert.equal(coneSeat(804.5,805,0),.5);    // With no melt, over the last millimetre
+});
 test('encoder load keeps its endpoint when START OF BOWDEN reports overshoot',()=>{
  // Reduced from the reported trace: 100mm load, unchanged tip=112,
  // followed by an encoder overshoot observation of 77.341mm.
@@ -583,6 +599,15 @@ test('encoder overshoot in a mid-session baseline uses the Bowden scale',()=>{
  const s={gate:0,unit:'unit0',tips:[112],filament_pos:2,layout:{mmu_encoder:20,extruder_entry:700},encoder_reference:{overshoot:77.341}};
  const e={seq:0,kind:'session',state:s},scale=p=>200+p*.5;
  assert.equal(encoderFilamentDistance([e],e,s,112,scale,210),210+77.341*.5);
+});
+
+test('a filament homed back at the encoder is parked where its parking dimension ends',()=>{
+ const state=(tip,pos)=>({gate:0,unit:'unit0',tips:[tip],filament_pos:pos,layout:{mmu_encoder:20,extruder_entry:700},encoder_reference:{endstop:'encoder',parking:-23}});
+ const homed={seq:5,kind:'movement',encoder_rehome:true,state:state(8,3)}, parked={seq:7,kind:'state',state:state(-3,0)};
+ const at=(e,tip)=>encoderFilamentDistance([{seq:0,kind:'session',state:state(-3,0)},homed,parked],e,e.state,tip,p=>200+p,210,null,()=>17);
+ assert.equal(at(parked,-3),210-17);
+ assert.equal(at(parked,-3),encoderFilamentDistance([{seq:0,kind:'session',state:state(-3,0)}],{seq:0},state(-3,0),-3,p=>200+p,210,null,()=>17));
+ assert.ok(at(homed,8)<210 && at(homed,8)>at(parked,-3));
 });
 
 test('selected homing move shows its motor mode after temporary sync is restored',()=>{
@@ -1184,4 +1209,10 @@ test('the purge pile builds at half the rate of the strand, so it falls away hal
   assert.ok(Math.abs(purgeCoils({extruded_mm:feed(38)}).amount-19)<1e-9);
   assert.ok(purgeCoils({extruded_mm:feed(70)}).drop>0);
   assert.ok(Math.abs(purgeCoils({extruded_mm:feed(74)}).amount-1)<1e-9);
+});
+test('the piece cut off at the MMU is drawn to the length cut, within what the bent bowden can show',()=>{
+ assert.equal(offcutSpan(10,22),22);
+ assert.equal(offcutSpan(30,66),60);
+ assert.equal(offcutSpan(.5,1),4);
+ assert.equal(offcutSpan(undefined,0),8);   // A cut whose length is not known
 });

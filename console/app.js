@@ -1,9 +1,9 @@
-import {TelemetryStream, recordControl, connectionControls, historyEnd, historyPending, streamKept, streamLabel, WAITING} from './telemetry-stream.js';
+import {TelemetryStream, recordControl, connectionControls, historyEnd, historyPending, streamKept, streamLabel, WAITING, connectIdle} from './telemetry-stream.js';
 import {LiveState, liveFrame, liveDuration, liveProgress, liveSteady, liveTransition, gateChanged, liveMmuFields, homedSensor} from './live-state.js';
 import {lastingWarnings} from './live-tip.js';
 import {pauseStatus} from './pause-status.js';
 import {createAlerts} from './alerts.js';
-import {actionMotion, settleMotion, withMotion, motionActive} from './live-action.js';
+import {actionMotion, actionProgress, settleMotion, withMotion, motionActive, offcutHeld} from './live-action.js';
 import {liveMachine} from './live-config.js';
 import {simulatorApi, detectConnection, telemetryAvailable, hasMmuConfig, versionProblem} from './simulator.js';
 import {overlayAllowed, overlaySnapshot} from './overlay.js';
@@ -25,7 +25,7 @@ import {initSpoolPicker} from './spool-picker.js';
 import {createScene} from './scene.js';
 import {renderControls} from './controls.js';
 import {renderMacros, renderSensors, renderDevices} from './readout.js';
-import './chrome.js';
+import {expandPanel} from './chrome.js';
 const sim = simulatorApi(rpc);
 // Everything the app knows: one object, so the views can be handed it (or watch it) instead of sharing module variables
 // The event window: how many status updates, or telemetry records, are kept for replay. The choice in Settings, remembered by the browser
@@ -80,6 +80,7 @@ function renderConnectionControls() {
   $('save-motion').hidden=!c.save;
   $('save-motion').disabled=!c.saveEnabled;
   $('simulator-controls').hidden=!c.simulator;
+  $('connect-printer').disabled=connectIdle({offline:store.offline,connected:store.socket?.readyState===1,typed:$('printer-url').value,url:store.connectionUrl});
 }
 function sourceMode() {
   renderRecordControl();
@@ -605,6 +606,7 @@ async function selectDimension(event) {
   if (!target) return;
   if (event.type === 'keydown' && !['Enter', ' '].includes(event.key)) return;
   event.preventDefault();
+  expandPanel($('runtime-parameters'));
   try {
     if (target.dataset.macro) {
       $('filter').value='';
@@ -1223,9 +1225,12 @@ function updateLiveIndicator() {
   $('console-live').setAttribute('aria-label',active ? 'Live' : 'Not live');
 }
 // The reported action plays for as long as it lasts, live or replayed
-function actionPlayed(action,now) {
-  if (store.liveAction?.name!==action) store.liveAction={name:action,start:now};
-  store.liveMotion=settleMotion(store.liveMotion || {},actionMotion(action,now-store.liveAction.start),now-(store.liveMotionAt ?? now));
+// Where the filament is reported to be in a frame: an unloaded tip is drawn parked whatever a macro then moves
+const reportedAt=frame=>Number.isFinite(frame?.filament_position_live) ? frame.filament_position_live : frame?.tips?.[frame.gate];
+// `still`, for a replayed step, is read from the updates; live, it is followed as the frames go by
+function actionPlayed(action,now,position,target,still=null) {
+  const progress=store.liveAction=actionProgress(store.liveAction,action,position,now,target,!still);
+  store.liveMotion=settleMotion(store.liveMotion || {},actionMotion(action,now-progress.start,still || {moved:progress.moved,ms:now-progress.stillSince}),now-(store.liveMotionAt ?? now));
   store.liveMotionAt=now;
   return store.liveMotion;
 }
@@ -1241,7 +1246,8 @@ function drawFrame() {
   const replayed=store.viewMode==='live' ? store.replay.frame(now) : null;
   if (replayed) {
     // A step of the recorded status, not the printer as it is now
-    const shown=withMotion(replayed,actionPlayed(store.replay.action,now));
+    const motion=actionPlayed(store.replay.action,now,reportedAt(replayed),undefined,store.replay.still?.(now) || {moved:false,ms:0});
+    const shown=withMotion(replayed,motion,store.liveOffcut=offcutHeld(store.liveOffcut,motion,replayed));
     if (shown!==store.displayed || replayed.homing) draw();
     store.displayed=shown;
     if (store.replay.homed) store.sensorPulse={...store.replay.homed,start:now};
@@ -1249,7 +1255,9 @@ function drawFrame() {
     if (!followed && store.replay.following) followStatus(true);   // Played to the end
   } else if (store.viewMode==='live' && store.liveTarget) {
     const progress=liveProgress(now-store.liveStart,store.liveDuration,store.liveSettled);
-    store.displayed=withMotion(liveFrame(store.liveFrom,store.liveTarget,progress.fraction),actionPlayed(store.liveTarget.action,now));
+    const frame=liveFrame(store.liveFrom,store.liveTarget,progress.fraction);
+    const motion=actionPlayed(store.liveTarget.action,now,reportedAt(frame),reportedAt(store.liveTarget));
+    store.displayed=withMotion(frame,motion,store.liveOffcut=offcutHeld(store.liveOffcut,motion,frame));
     if (progress.draw || store.sceneDirty || store.liveTarget.homing || motionActive(store.liveMotion)) draw();
     store.liveSettled=progress.settled;
   }
@@ -1317,6 +1325,7 @@ function animate() {
 const toolheadPanel=createToolheadPanel({rpc, action, refresh, changed:()=>sourceMode()});
 
 $('printer-url').value=store.connectionUrl;
+$('printer-url').oninput=renderConnectionControls;
 $('connect-printer').onclick=()=>{
   try {
     const value=$('printer-url').value.trim();

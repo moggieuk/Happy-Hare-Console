@@ -58,8 +58,8 @@ test('an unload driven by Bowden progress never moves the tip forward',()=>{
 const frame={calibrated:true,nozzle:750};
 const follow=(steps,with_=frame)=>{
  let memory=null;
- return steps.map(([filament_pos,filament_position_live,filament_direction=1])=>{
-  const r=resolveTip(memory,{bowden_progress:-1,filament_pos,filament_position_live,filament_direction},scene(),at,0,with_);
+ return steps.map(([filament_pos,filament_position_live,filament_direction=1,extra={}])=>{
+  const r=resolveTip(memory,{bowden_progress:-1,filament_pos,filament_position_live,filament_direction,...extra},scene(),at,0,with_);
   memory=r.memory;return r;
  });
 };
@@ -75,6 +75,23 @@ test('a loaded filament is drawn back and forth by the live position as its tip 
  const tips=follow([[10,757],[10,-5,-1],[10,-28,-1],[10,-16,-1],[9,-38,-1]]).map(r=>r.tip);
  assert.deepEqual(tips,[750,745,722,734,730]);
 });
+test('only the MMU gear draws a loaded filament back out of the extruder gears, a sprung buffer giving up its slack first',()=>{
+ const geared={sync_mode:1};
+ assert.deepEqual(follow([[10,757],[10,-40,-1,geared],[10,-55,-1,geared]]).map(r=>r.tip),[750,710,695]);
+ assert.deepEqual(follow([[10,757],[10,-40,-1,{sync_mode:2}],[10,-55,-1,{sync_mode:2}]]).map(r=>r.tip),[750,710,700]);   // The extruder alone
+ const steps=[[10,757],[10,-40,-1,geared],[10,-52,-1,geared],[10,-58,-1,geared],[10,-59,-1,geared]];
+ assert.deepEqual(follow(steps,{...frame,bufferSlack:6}).map(r=>r.tip),[750,710,700,698,697]);
+});
+test('a filament drawn back is kept in an encoder that is still measuring it',()=>{
+ const steps=[[3,-300,-1],[3,-640,-1],[3,-660,-1],[3,-680,-1]], encoder=20;
+ assert.deepEqual(follow(steps,{...frame,encoder}).map(r=>r.tip),[350,20,20,20]);
+ let memory=null;
+ const tips=steps.map(([filament_pos,filament_position_live,filament_direction],i)=>{
+  const r=resolveTip(memory,{bowden_progress:-1,filament_pos,filament_position_live,filament_direction},scene(),at,0,i<2 ? {...frame,encoder} : frame);
+  memory=r.memory;return r.tip;
+ });
+ assert.deepEqual(tips,[350,20,0,0]);   // Once it stops turning the tip goes on back
+});
 test('a position that restarts from zero keeps the tip and carries on from it',()=>{
  assert.deepEqual(follow([[3,200],[3,0],[3,100]]).map(r=>r.tip),[350,350,450]);
  // A tip remembered before the position placed it is moved on from where it was
@@ -85,6 +102,40 @@ test('a position Happy Hare re-sets as the filament homes in the extruder places
  // Homed at the toolhead sensor, the position drops from 753 to 702: the tip is at the sensor, not thrown to the nozzle
  const tips=follow([[4,730],[4,753],[8,702],[8,712],[8,725]]).map(r=>r.tip);
  assert.deepEqual(tips,[700,700,730,740,750]);
+});
+test('a parked filament fed to the cutter at the MMU and drawn back is followed, though it is still reported unloaded',()=>{
+ let memory=null, blade={}, trimmed=[];
+ const follow=()=>[[0,-788.6,'Unloading'],[0,-788.6,'Cutting Filament'],[0,-787.8,'Cutting Filament'],[0,-730.6,'Cutting Filament'],[0,-731.6,'Cutting Filament'],
+  [2,-742.9,'Cutting Filament'],[2,-776.6,'Cutting Filament'],[2,-786,'Cutting Filament'],[0,-787.5,'Idle']].map(([filament_pos,filament_position_live,action])=>{
+  const r=resolveTip(memory,{bowden_progress:-1,filament_pos,filament_position_live,filament_direction:-1,action},scene(),at,0,{calibrated:true,nozzle:750,...blade});
+  memory=r.memory;trimmed.push(Boolean(r.trimmed));return Math.round(r.tip*10)/10;
+ });
+ // Drawn back, it is at the start of the Bowden until it is parked again
+ assert.deepEqual(follow(),[-10,-10,-9.2,48,47,35.7,2,-7.4,-10]);
+ // Where the blade is known, what is past it is cut off as the filament is first drawn back
+ memory=null; blade={mmuBlade:38}; trimmed=[];
+ assert.deepEqual(follow(),[-10,-10,-9.2,48,37,25.7,-8,-10,-10]);
+ assert.deepEqual(trimmed,[false,false,false,false,true,false,false,false,false]);
+});
+test('a homing move that stops short of its target does not trim the filament fed to the cutter at the MMU',()=>{
+ let memory=null;
+ // Live position, then the position Happy Hare reports: the homing move aimed further than it went
+ const steps=[[0,-788.6,-788.6],[0,-740,-688.6],[2,-700,-720],[2,-710,-720],[2,-720,-720],[2,-722,-736]].map(([filament_pos,filament_position_live,filament_position])=>{
+  const r=resolveTip(memory,{bowden_progress:-1,filament_pos,filament_position_live,filament_position,filament_direction:-1,action:'Cutting Filament'},
+   scene(),at,0,{calibrated:true,nozzle:750,mmuBlade:48});
+  memory=r.memory;return [Math.round(r.tip*10)/10,Boolean(r.trimmed)];
+ });
+ assert.deepEqual(steps,[[-10,false],[38.6,false],[78.6,false],[68.6,false],[58.6,false],[46,true]]);
+});
+test('a homing move cut short between two updates does not trim the filament fed to the cutter at the MMU',()=>{
+ let memory=null;
+ // The live position is still short of the move's target when the corrected position arrives
+ const steps=[[0,-788.6,-788.6],[0,-698.1,-688.6],[2,-699.1,-720],[2,-720,-720],[2,-726.6,-736]].map(([filament_pos,filament_position_live,filament_position])=>{
+  const r=resolveTip(memory,{bowden_progress:-1,filament_pos,filament_position_live,filament_position,filament_direction:-1,action:'Cutting Filament'},
+   scene(),at,0,{calibrated:true,nozzle:750,mmuBlade:48});
+  memory=r.memory;return Boolean(r.trimmed);
+ });
+ assert.deepEqual(steps,[false,false,false,false,true]);
 });
 test('an uncalibrated gate, and a status with no live position, are resolved as they were',()=>{
  const steps=[{filament_pos:2,filament_position_live:0},{filament_pos:3,filament_position_live:300},{filament_pos:6,filament_position_live:710}];
@@ -103,6 +154,8 @@ test('sensors hold the tip and a state they contradict is reported',()=>{
  const late=run([{filament_pos:3}],scene({mmu_exit_0:[0,false]}))[0];
  assert.equal(late.tip,0);assert.deepEqual(late.warnings,['IN BOWDEN but the mmu_exit sensor is clear']);
  assert.deepEqual(run([{filament_pos:10}],scene({toolhead:[730,false]}))[0].warnings,['LOADED IN NOZZLE but the toolhead sensor is clear']);
+ // A homing move has yet to report where it has got to: the sensors it passes are not a mismatch
+ assert.deepEqual(run([{filament_pos:10,homing:{endstops:['extruder'],triggered:false}}],scene({toolhead:[730,false]}))[0].warnings,[]);
  // Homing back to a sensor leaves it clear; a parked filament says nothing; the retained fragment explains the toolhead sensor
  assert.deepEqual(run([{filament_pos:8}],scene({toolhead:[730,false]}))[0].warnings,[]);
  assert.deepEqual(run([{filament_pos:0}],scene({mmu_exit_0:[0,false]}))[0].warnings,[]);
