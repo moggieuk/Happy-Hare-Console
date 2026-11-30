@@ -255,6 +255,15 @@ test('an eject and a preload play in the live view as they do from telemetry, an
  assert.equal(liveDuration(full,marked,250),300);
  assert.equal(liveFrame(full,marked,.5).gate_eject,undefined);assert.equal(liveFrame(full,marked,.5).gate_status[0],0);
 });
+test('the blade position of a cutter at the MMU is the macro variable as it is now, else as configured',async()=>{
+ const {liveMachine}=await import('./live-config.js');
+ const o=status();
+ o.configfile.settings['gcode_macro _mmu_sequence_vars']={variable_user_post_unload_extension:"'SERVO_CUTTER_ACTION'"};
+ o.configfile.settings['gcode_macro _mmu_servo_cutter_vars']={variable_blade_pos:'35'};
+ assert.equal(liveMachine(o).mmu_cutter.blade_pos,35);
+ o['gcode_macro _MMU_SERVO_CUTTER_VARS']={blade_pos:42};
+ assert.equal(liveMachine(o).mmu_cutter.blade_pos,42);
+});
 test('a gate left before its filament was seen to park shows the park finish, then changes gate',async()=>{
  const {duration}=await import('./playback.js');
  const at=(gate,tips)=>({unit:'u',gate,filament_pos:gate ? 0 : 2,tips,devices:{},motors:{},gate_status:[1,1],gate_colors:['aa0000','00bb00']});
