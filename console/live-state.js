@@ -296,7 +296,10 @@ export function liveFrame(from,to,fraction) {
     s.tips[to.gate]=from.tips[to.gate]+(to.tips[to.gate]-from.tips[to.gate])*(dropped(from,to) ? fall : f);
     s.motors=Object.fromEntries(Object.entries(to.motors).map(([n,v])=>[n,(from.motors[n] || 0)+(v-(from.motors[n] || 0))*f]));
     if (emitted(from,to) || dropped(from,to)) {
-      s.extruded_mm=(from.extruded_mm || 0)+emitted(from,to)*(out ? Math.min(1,f/out) : 1);
+      // A tip still on its way to what the nozzle holds pushes nothing out until it gets there
+      const travel=to.tips[to.gate]-from.tips[to.gate];
+      const lead=!dropped(from,to) && !from.retained_segment && travel>emitted(from,to) ? 1-emitted(from,to)/travel : 0;
+      s.extruded_mm=(from.extruded_mm || 0)+emitted(from,to)*(lead ? Math.max(0,(f-lead)/(1-lead)) : out ? Math.min(1,f/out) : 1);
       if (dropped(from,to)) { s.purge_base_mm=from.purge_base_mm || 0; s.purge_drop=fall; }
       const segment=from.retained_segment;
       if (segment && emitted(from,to)) {

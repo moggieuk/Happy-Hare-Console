@@ -275,6 +275,15 @@ test('the blade position of a cutter at the MMU is the macro variable as it is n
  o['gcode_macro _MMU_SERVO_CUTTER_VARS']={blade_pos:42};
  assert.equal(liveMachine(o).mmu_cutter.blade_pos,42);
 });
+test('a purge that begins as the tip arrives comes out only once the tip has reached what the nozzle holds',()=>{
+ const at=(tip,extruded_mm)=>({unit:'u',gate:0,filament_pos:10,tips:[tip],devices:{},motors:{},extruded_mm,layout:{nozzle:805}});
+ const arriving=at(799,2), purging=at(803.4,2.4);
+ // 4mm to the residual, then 0.4mm pushed out
+ assert.equal(liveFrame(arriving,purging,.5).extruded_mm,2);
+ assert.ok(Math.abs(liveFrame(arriving,purging,4/4.4).extruded_mm-2)<1e-9);
+ assert.ok(Math.abs(liveFrame(arriving,purging,4.2/4.4).extruded_mm-2.2)<1e-9);
+ assert.ok(Math.abs(liveFrame(at(803.4,2.4),at(804,3),.5).extruded_mm-2.7)<1e-9);
+});
 test('a gate left before its filament was seen to park shows the park finish, then changes gate',async()=>{
  const {duration}=await import('./playback.js');
  const at=(gate,tips)=>({unit:'u',gate,filament_pos:gate ? 0 : 2,tips,devices:{},motors:{},gate_status:[1,1],gate_colors:['aa0000','00bb00']});
