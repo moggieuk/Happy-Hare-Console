@@ -651,6 +651,7 @@ export function configurationLabel(name) {
 }
 
 export function bowdenLengthLabel(state) {
+  if (state.no_bowden_move) return 'Bowden · No fast bowden move';
   const length = state.configuration?.calibration?.[state.unit]?.bowden_lengths?.[state.gate];
   return state.gate >= 0 && Number.isFinite(length) && length > 0
     ? `Bowden · ${round1(length)}mm` : 'Bowden · Uncalibrated length';
@@ -848,6 +849,20 @@ export function switchFilamentDistance(tip, home, parking, entry, sensorDistance
   if (index <= 0) index=1;
   const [a,b]=[knots[index-1],knots[index]];
   return a[1]+(b[1]-a[1])*(pathDistance(tip)-pathDistance(a[0]))/(pathDistance(b[0])-pathDistance(a[0]));
+}
+
+// A unit that makes no bowden move homes its gates on the extruder sensor and parks back from it, in the gate's own
+// branch: the park is drawn there, the sensor where it is, and the feed between them runs evenly along the path. A
+// preload parked at another distance is a step from the unload's park, on the side its distance says
+export function directFeedDistance(tip, home, parking, entry, homeDistance, parkDistance, pathDistance, preloadParking = null, gap = 10) {
+  if (tip >= entry) return pathDistance(tip);
+  const knots=[[home+parking,parkDistance],[home,homeDistance],[entry,pathDistance(entry)]];
+  if (Number.isFinite(preloadParking) && preloadParking !== parking && preloadParking < 0)
+    knots.push([home+preloadParking,Math.max(0,parkDistance+(preloadParking > parking ? gap : -gap))]);
+  knots.sort((a,b)=>a[0]-b[0]);
+  if (tip <= knots[0][0]) return Math.max(0,knots[0][1]-(knots[0][0]-tip));
+  const index=knots.findIndex(([position])=>position >= tip), [a,b]=[knots[index-1],knots[index]];
+  return a[1]+(b[1]-a[1])*(tip-a[0])/(b[0]-a[0]);
 }
 
 // Resolve the recorded endstop, never an arbitrary nearby exit sensor.

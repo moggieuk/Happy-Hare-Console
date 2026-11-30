@@ -31,6 +31,7 @@ export function liveMachine(objects) {
     const lengths=list(variables[`mmu_${name}_bowden_lengths`]);
     units[name]={
       gates,selector_type:unit.selector_type,filament_always_gripped:!!Number(unit.filament_always_gripped),
+      require_bowden_move:unit.require_bowden_move === undefined ? undefined : !!Number(unit.require_bowden_move),
       has_per_gate_heaters:heaters.length>0,heaters:heaters.length ? heaters : [unit.filament_heater || ''],
       parameters:{...unit,...effective(objects,`mmu_unit_parameters ${name}`)},
       toolhead:{name:toolhead,parameters:effective(objects,`mmu_toolhead ${toolhead}`)},

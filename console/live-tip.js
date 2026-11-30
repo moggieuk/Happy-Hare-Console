@@ -29,7 +29,7 @@ const RESET_MM=25;
 
 // A load counts on from where it began. An unload that began in the extruder is re-set by Happy Hare to the distance
 // back from the nozzle wherever it learns where the end is, so that is read from the nozzle.
-function positionedTip(memory,status,pos,[lo,hi,reference],at,nozzle,blade,bufferSlack=0) {
+function positionedTip(memory,status,pos,[lo,hi,reference],at,nozzle,blade,bufferSlack=0,directFeed=false) {
   const p=status.filament_position_live, direction=status.filament_direction===-1 ? -1 : 1;
   let frame='anchor', anchor, ceiling=Infinity, tip=reference, slack=null;
   if (memory) {
@@ -65,7 +65,8 @@ function positionedTip(memory,status,pos,[lo,hi,reference],at,nozzle,blade,buffe
   if (cutting) tip=(trimmed ? blade : memory.tip)+p-memory.filamentPosition;
   else if (pos===0 && !(loading && memory?.pos===0)) tip=reference;
   const back=gearDriven(status) ? DRAWN_BACK : FED_BACK;
-  const low=cutting ? Math.min(lo,at(0)) : direction===-1 && back[pos]!==undefined ? Math.min(lo,at(back[pos])) : lo;
+  // With no bowden move the filament is drawn back to its park while still reported homed at the extruder sensor
+  const low=cutting || directFeed && direction===-1 && pos===5 ? Math.min(lo,at(0)) : direction===-1 && back[pos]!==undefined ? Math.min(lo,at(back[pos])) : lo;
   const high=FED_FROM[pos]!==undefined && (pos>1 || loading || cutting) ? Math.max(hi,at(FED_FROM[pos])) : hi;
   return {tip:clamp(tip,low,high),frame,ceiling,direction,cutting,trimmed,slack,ahead};
 }
@@ -91,7 +92,7 @@ export function resolveTip(memory,status,s,at,bowdenStart,frame) {
   }
   const [lo,hi,reference]=range;
   const fed=live && FED_ON[pos]!==undefined, reach=fed ? Math.max(hi,at(FED_ON[pos])) : hi;
-  const followed=frame?.calibrated && live ? positionedTip(same && finite(memory.tip) ? memory : null,status,pos,range,at,frame.nozzle,frame.mmuBlade,frame.bufferSlack) : null;
+  const followed=frame?.calibrated && live ? positionedTip(same && finite(memory.tip) ? memory : null,status,pos,range,at,frame.nozzle,frame.mmuBlade,frame.bufferSlack,frame.directFeed) : null;
   let tip;
   if (followed) tip=followed.tip;
   else if (progress!==null && lo<hi) tip=clamp(bowdenStart+(at(6)-bowdenStart)*progress/100,lo,hi);
