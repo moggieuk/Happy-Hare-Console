@@ -172,7 +172,7 @@ function measure(c) {
   };
   // Opens a macro's variables in the editor, as the macro names beside the scene do
   const macroLink = (macro, label) => macro && !offline && view.simulator
-    ? `class="editable-dimension" role="button" tabindex="0" data-parameter="macro" data-macro="${escape(macro)}" aria-label="Browse ${escape(label)} variables"` : '';
+    ? `class="scene-link" role="button" tabindex="0" data-parameter="macro" data-macro="${escape(macro)}" aria-label="Browse ${escape(label)} variables"` : '';
   const nozzleDiameter = settings.nozzleDiameter;
   const nozzleWidth = 7 * nozzleDiameter / 1.75;
   // Match the 2mm tip cone, truncated at the selected outlet diameter.
@@ -973,7 +973,7 @@ function purge(c) {
     const stem = Math.min(strandTip,463);
     const strand = `M${E} ${nozzleExit} V${stem}` + (strandTip>stem ? ` C${E+3} ${stem+(strandTip-stem)/3} ${E-4} ${stem+(strandTip-stem)*2/3} ${E} ${strandTip}` : '');
     waste += `<path data-part="purge-stream" d="${strand}" fill="none" stroke="#${purgeOutletColor(s,s.extruded_mm)}" stroke-width="${strandWidth}"/>`;
-    svg += `<defs><clipPath id="purge-screen"><rect x="${E-100}" y="435" width="150" height="70"/></clipPath></defs><g clip-path="url(#purge-screen)"><g id="purge-pile" transform="translate(0,${drop*75})" aria-label="Extruded filament">${waste}</g></g><text x="${E+43}" y="491" text-anchor="start" font-size="10" fill="var(--scene-muted, #6e8190)">${purgeStrandLength(s.extruded_mm, nozzleDiameter).toFixed(1)} mm strand</text>`;
+    svg += `<defs><clipPath id="purge-screen"><rect x="${E-100}" y="435" width="150" height="70"/></clipPath></defs><g clip-path="url(#purge-screen)"><g id="purge-pile" transform="translate(0,${drop*75})" aria-label="Extruded filament">${waste}</g></g><text x="${E+43}" y="491" text-anchor="start" font-size="10" fill="var(--scene-muted, #6e8190)">${purgeStrandLength((s.extruded_mm || 0)-(s.purge_base_mm || 0), nozzleDiameter).toFixed(1)} mm strand</text>`;
   }
   Object.assign(c, {coilAmount, layers, pitch, coils, drop, svg});
 }
