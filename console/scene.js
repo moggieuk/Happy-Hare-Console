@@ -827,15 +827,15 @@ function parking(c) {
     let shape, text;
     if (open && directFeed) {
       // Marked at the park, in the gate's branch: the extruder it is measured from is too far to draw to scale
-      const beside = dimensions.filter(other=>other.endstop === d.endstop).length > 1 ? 12 : 0;
-      const first = Math.max(...virtual.branches.map(branch=>branch.x))+28, x = first+(d.endstop === previousEndstop ? 12 : 0);
       const parkY = tube.getPointAtLength(gateScale(home+d.distance)).y, tip = parkY-26;
-      previousEndstop = d.endstop;
+      // Beside the tubes at its own height: they draw together towards the merge
+      const lean = Math.max(0,Math.min(1,(virtual.shoulder-parkY)/(virtual.shoulder-virtual.hub)));
+      const x = Math.max(...virtual.branches.map(branch=>branch.x+(EXIT-branch.x)*lean))+28;
       let labelY = parkY-13;
       if (Math.abs(labelY-previousLabelY) < 26) labelY = previousLabelY+28;
       previousLabelY = labelY;
       shape = `M${x-6} ${parkY} H${x+6} M${x} ${parkY} V${tip} M${x-3} ${tip+4} L${x} ${tip} L${x+3} ${tip+4}`;
-      text = label(d,value,first+10+beside,labelY);
+      text = label(d,value,x+10,labelY);
     } else if (open) {
       // Parked back up the Bowden, far from anything drawn to scale: the arrow only shows which way
       const x = E+82, way = d.distance > 0 ? 1 : -1, tip = from.y+way*26;
