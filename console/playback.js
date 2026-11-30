@@ -729,16 +729,19 @@ export function encoderFilamentDistance(events, event, state, tip, pathDistance,
   const anchorTip = anchor.tips[state.gate];
   const encoder = state.layout.mmu_encoder ?? 20;
   const overshoot = Math.max(0, anchor.encoder_reference?.overshoot || 0);
-  // Homed back at the encoder, what is short of it is on the way to the park: drawn on the scale that puts the park
-  // where its dimension ends
+  // Homed back at the encoder, or parked its parking distance before it, the encoder is where it is drawn: what is
+  // short of it is on the way to the park, drawn on the scale that puts the park where its dimension ends
   const parking = state.encoder_reference?.parking;
+  const parkedHome = !encoderHome && anchor.filament_pos === 0 && parking < 0 && Math.abs(anchorTip-(encoder+parking)) < 1e-6;
+  const homeTip = parkedHome ? encoder : anchorTip;
+  if (parkedHome) encoderHome=true;
   if (encoderHome && parking < 0 && tip < encoder) {
     const reach = parkOffset(parking), short = (encoder-tip)/-parking;
     return encoderDistance - (short <= 1 ? reach*short : reach+pathDistance(encoder+parking)-pathDistance(tip));
   }
-  const origin = encoderDistance + (encoderHome ? pathDistance(anchorTip)-pathDistance(encoder) : anchor.filament_pos === 0 ? -parkOffset(anchorTip-encoder)
+  const origin = encoderDistance + (encoderHome ? pathDistance(homeTip)-pathDistance(encoder) : anchor.filament_pos === 0 ? -parkOffset(anchorTip-encoder)
     : pathDistance(encoder + overshoot) - pathDistance(encoder));
-  const start = pathDistance(anchorTip), end = pathDistance(state.layout.extruder_entry);
+  const start = pathDistance(homeTip), end = pathDistance(state.layout.extruder_entry);
   const position = pathDistance(tip);
   const remaining = end > start ? Math.max(0, Math.min(1, (end-position)/(end-start))) : 0;
   return position + (origin-start)*remaining;
