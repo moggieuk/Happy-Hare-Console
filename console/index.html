@@ -25,14 +25,15 @@
         <label class="playback-option"><input id="unit-names" type="checkbox" checked>Show unit names</label>
         <label class="playback-option"><input id="tool-numbers" type="checkbox" checked>Show tool numbers</label>
         <label class="playback-option"><input id="show-dimensions" type="checkbox" checked>Show dimensions</label>
-        <label class="playback-option"><input id="compress-bowden" type="checkbox">Speed up Bowden playback time (x4)</label>
-        <label class="playback-option"><input id="compress-purge" type="checkbox">Speed up purge playback time (x4)</label>
         <label class="nozzle-control setting-select" for="status-history">Event window size
           <select id="status-history" aria-label="Events kept for replay">
             <option value="500">500 events</option><option value="1000">1,000 events</option><option value="2500">2,500 events</option>
             <option value="5000" selected>5,000 events</option><option value="10000">10,000 events</option>
           </select>
         </label>
+        <div class="settings-divider" role="separator" aria-label="Telemetry playback">Telemetry playback</div>
+        <label class="playback-option"><input id="compress-bowden" type="checkbox">x4 Bowden speed</label>
+        <label class="playback-option"><input id="compress-purge" type="checkbox">x4 purge speed</label>
         <div id="debug-settings">
         <div class="settings-divider" role="separator" aria-label="Debug controls">Debug (temporary)</div>
         <label class="nozzle-control" for="nozzle-diameter">Nozzle size
@@ -77,7 +78,7 @@
         <h2>Tool mapping</h2>
         <svg id="ttg-map" role="img" aria-label="Tools and the gates they are mapped to, with endless spool groups"></svg>
       </section>
-      <aside id="runtime-parameters" aria-label="Runtime parameters">
+      <aside id="runtime-parameters" aria-label="Runtime parameters" data-collapsed>
         <h2>Runtime parameters</h2>
         <label>MMU unit<select id="unit"></select></label>
         <div class="parameter-filter"><input
