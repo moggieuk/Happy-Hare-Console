@@ -100,7 +100,7 @@ export class LiveState {
       const resolved=resolveTip(this.tip,status,s,pos=>pos===10 ? parked ?? s.layout.nozzle-melt
         : pos===9 && Number.isFinite(blade) ? blade : model.logicalTip(s,pos,true),
         s.layout.extruder_gears-(calibrated ? machine.units[unitName].bowden_lengths[m.gate] : 700),
-        {calibrated,bufferSlack,encoder:turning ? s.layout.mmu_encoder : undefined,nozzle:s.layout.nozzle,mmuBlade:s.cutters.find(cutter=>cutter.kind==='mmu')?.position});
+        {calibrated,bufferSlack,encoder:turning ? s.layout.mmu_encoder : undefined,nozzle:s.layout.nozzle,mmuBlade:s.cutters.find(cutter=>cutter.kind==='mmu')?.blade});
       this.tip=resolved.memory;
       if (resolved.trimmed) { this.trimmed.add(m.gate); model.shapes[m.gate]='square'; }
       model.tips[m.gate]=resolved.tip;

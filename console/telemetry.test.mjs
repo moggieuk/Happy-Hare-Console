@@ -240,10 +240,10 @@ test('gates not yet selected start with their filament parked, as the Live view 
  assert.notEqual(s.tips[other],-20);
 });
 test('a cut at the MMU holds the offcut until the release, which trims the tip at the blade',()=>{
- const h=header();h.state.printer.mmu.filament_pos=0;h.state.printer.mmu_machine.mmu_cutter={feed_length:48};
+ const h=header();h.state.printer.mmu.filament_pos=0;h.state.printer.mmu_machine.mmu_cutter={blade_pos:50};
  const r=new TelemetryReplay();r.feed(h);
- const s=r.snapshot(),blade=s.cutters.find(c=>c.kind==='mmu');
- assert.equal(blade.position,r.logicalTip(s,0)+48);
+ const s=r.snapshot(),cutter=s.cutters.find(c=>c.kind==='mmu'),blade={position:cutter.blade};
+ assert.equal(cutter.blade-cutter.position,15);
  r.tips[s.gate]=blade.position+10;
  event(r,'cut',{cutter:'mmu',phase:'CUT'});
  const cut=r.events.at(-1);
