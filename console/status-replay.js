@@ -2,11 +2,13 @@
 // Replay of the status updates a subscription has delivered: the steps the Status capture panel lists, and those
 // it has since let go, each kept with the scene it produced. Nothing is recorded by the printer; this is only what this page has seen.
 import {liveDuration, liveFrame, gateChanged, liveTransition, purgeDuration, homedSensor} from './live-state.js';
+import {cuts} from './live-action.js';
 import {clamp} from './util.js';
 
-// A toolchange as status shows it: Happy Hare counts one, or the selected tool changes
+// A toolchange as status shows it: Happy Hare counts one, or the selected tool changes. Selecting another tool with
+// nothing loaded only moves the selector
 const toolchanged=(before,after)=>Boolean(before) && (after.num_toolchanges > before.num_toolchanges ||
-  (after.tool !== before.tool && before.tool >= 0 && after.tool >= 0));
+  (after.tool !== before.tool && before.tool >= 0 && after.tool >= 0 && after.filament_pos !== 0));
 const busy=state=>Boolean(state.action) && state.action!=='Idle';
 const toolLabel=state=>state.tool>=0 ? `T${state.tool}` : 'T?';
 // What an operation did, labelled as the telemetry timeline labels its commands: the tool a load or a
@@ -79,37 +81,51 @@ export class StatusReplay {
     this.cursor=at;
   }
   follow() { this.following=true; this.playing=null; }
-  // One step from the cursor, forwards or back; `once` stops after it, otherwise forward play carries on
-  play(now, {reverse=false, once=false}={}) {
+  // One step from the cursor, forwards or back; `once` stops after it, otherwise forward play carries on (`through`)
+  play(now, {reverse=false, once=false, through=false}={}) {
     const from=this.index, to=from+(reverse ? -1 : 1);
     if (to<0) return;
     if (to>=this.count) return this.follow();   // Caught up: back to the printer
+    const rested=!through && !reverse && this.cutAt(from);
     this.following=false; this.cursor=from;
     const [before,after]=[this.entries[Math.min(from,to)],this.entries[Math.max(from,to)]];
-    this.playing={from,to,start:now,once:once || reverse,duration:stepDuration(before,after),hold:stepHold(before,after)};
+    this.playing={from,to,start:now,once:once || reverse,duration:stepDuration(before,after),hold:stepHold(before,after),rested};
   }
   // Only a pause holds the replay on the latest update
   pause() {
     if (this.playing) { this.playing.once=this.playing.held=true; return; }
     this.cursor=this.index; this.following=false;
   }
-  // The action reported by the update a step being played applies. Nothing is under way while paused
+  // Whether the filament had already been moved by the action an update reports, in the updates before it
+  moved(index) {
+    const action=this.entries[index].state.action, reported=i=>this.entries[i].state.filament_position_live;
+    for (let i=index;i>0 && this.entries[i-1].state.action===action;i--) if (reported(i)!==reported(i-1)) return true;
+    return false;
+  }
+  // Status has no update for a cut: it is made in the pause after the filament was fed to the blade. The update before
+  // that pause is where the replay shows it when stopped there
+  cutAt(index=this.cursor) {
+    if (this.following || this.playing) return false;
+    const entry=this.entries[index], next=this.entries[index+1];
+    return Boolean(entry && next) && cuts(entry.state.action) && next.state.action===entry.state.action && stepHold(entry,next)>0 && this.moved(index);
+  }
+  // The action reported by the update a step being played applies. Nothing is under way while paused, but a cut
+  // stopped on
   get action() {
     const step=this.playing;
-    return step ? this.entries[Math.max(step.from,step.to)].state.action || null : null;
+    if (!step) return this.cutAt() ? this.entries[this.cursor].state.action : null;
+    return this.entries[Math.max(step.from,step.to)].state.action || null;
   }
   // For the step being played: whether its action had already moved the filament in the updates before it, and
   // how long the filament has been at rest in it. Read from the updates, so a step played by itself knows as much
   // as one reached by playing through
   still(now) {
     const step=this.playing;
-    if (!step) return null;
-    const first=Math.min(step.from,step.to), action=this.entries[Math.max(step.from,step.to)].state.action;
-    const reported=i=>this.entries[i].state.filament_position_live;
-    let moved=false;
-    for (let i=first;i>0 && this.entries[i-1].state.action===action && !moved;i--) moved=reported(i)!==reported(i-1);
+    if (!step) return this.cutAt() ? {moved:true,ms:Infinity} : null;
+    const first=Math.min(step.from,step.to), moved=this.entries[first].state.action===this.entries[Math.max(step.from,step.to)].state.action && this.moved(first);
     const elapsed=clamp(now-step.start,0,step.duration), at=step.to<step.from ? step.duration-elapsed : elapsed, hold=step.hold || 0;
-    return {moved,ms:at<hold ? (step.to<step.from ? hold-at : at) : 0};
+    // A step on from a cut the replay was stopped on begins with the blade already down
+    return {moved,ms:at<hold ? (step.rested ? Infinity : step.to<step.from ? hold-at : at) : 0};
   }
   // The scene to draw at `now`, advancing the replay as steps finish
   frame(now) {
@@ -128,7 +144,7 @@ export class StatusReplay {
     }
     if (step.to>step.from) this.homed=homedSensor(this.entries[step.from].state,this.entries[step.to].state);
     this.cursor=step.to; this.playing=null;
-    if (!step.once || (!step.held && step.to===this.count-1)) this.play(now);
+    if (!step.once || (!step.held && step.to===this.count-1)) this.play(now,{through:true});
     return this.entries[this.cursor].state;
   }
 }

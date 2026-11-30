@@ -11,8 +11,9 @@ export const FORM_TRAVEL=12;
 // The action is reported before the macro has moved the filament to the blade. `still`, where the filament is
 // followed, is whether it has moved since the action began and for how long it has been at rest: the blade comes
 // down once it has moved and stopped, and lifts as it moves again. A cut that moves nothing first strokes as before
+export const cuts=action=>action==='Cutting Tip' || action==='Cutting Filament';
 export function actionMotion(action, elapsed, still = null) {
-  if (action==='Cutting Tip' || action==='Cutting Filament') {
+  if (cuts(action)) {
     const blade=action==='Cutting Tip' ? 'toolhead' : 'mmu';
     if (still?.moved) return still.ms>STILL_MS ? {[blade]:Math.min(1,(still.ms-STILL_MS)/PRESS_MS)} : {};
     if (still) { if (elapsed<UNMOVED_MS) return {}; elapsed-=UNMOVED_MS; }

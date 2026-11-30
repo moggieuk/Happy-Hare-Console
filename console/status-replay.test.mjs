@@ -58,6 +58,10 @@ test('a load, an unload and a toolchange are each marked where they start, label
   at('Unloading',3),at('Loading',3,{tool:2}),at('Idle',10,{tool:2,num_toolchanges:1}),                  // A toolchange
   at('Unloading',4,{tool:2,num_toolchanges:1})].forEach((s,i)=>r.record(s,i));                          // Under way
  assert.deepEqual(r.markers(),[{index:1,label:'T0'},{index:5,label:'U'},{index:10,label:'T0'},{index:12,label:'T2'},{index:15,label:'U'}]);
+ // Selecting another tool with nothing loaded is not a toolchange: the load that follows is what is marked
+ const select=new StatusReplay();
+ [at('Idle',0),at('Selecting',0),at('Idle',0,{tool:4}),at('Loading',2,{tool:4}),at('Idle',10,{tool:4})].forEach((s,i)=>select.record(s,i));
+ assert.deepEqual(select.markers(),[{index:3,label:'T4'}]);
  r.seek(6);
  assert.equal(r.toolchange(1),10);assert.equal(r.toolchange(-1),5);
  r.record(at('Loading',3,{tool:3,num_toolchanges:1}),16);
@@ -164,11 +168,17 @@ test('a replayed step knows whether its action had moved the filament before it,
  assert.equal(r.still(100).moved,false);                 // Arriving where the unload ended
  r.frame(1e6);r.play(0,{once:true});
  assert.deepEqual(r.still(600),{moved:false,ms:600});    // The pause before the feed: nothing has moved yet
- r.frame(1e6);r.play(0,{once:true});r.frame(1e6);r.play(0,{once:true});
- assert.deepEqual(r.still(600),{moved:true,ms:600});     // The pause after it: the cut, however the step was reached
+ r.frame(1e6);r.play(0,{once:true});r.frame(1e6);
+ // Stopped before the pause the cut is made in: the blade is down there, and stays down as the step on begins
+ assert.equal(r.cutAt(),true);assert.equal(r.action,'Cutting Filament');assert.deepEqual(r.still(0),{moved:true,ms:Infinity});
+ r.play(0,{once:true});
+ assert.deepEqual(r.still(600),{moved:true,ms:Infinity});
  assert.deepEqual(r.still(1350),{moved:true,ms:0});      // Moving again
  r.frame(1e6);
  assert.equal(r.still(0),null);                          // Nothing is being played
+ r.seek(2);r.play(0);r.frame(1e6);
+ assert.deepEqual(r.still(1e6+600),{moved:true,ms:600}); // Played through, the blade comes down in the pause
+ r.frame(2e6);r.seek(4);
  r.play(0,{reverse:true});
  assert.deepEqual(r.still(900),{moved:true,ms:600});     // Backwards the movement comes first, then the rest
 });
