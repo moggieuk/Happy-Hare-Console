@@ -114,6 +114,8 @@ export function resolveTip(memory,status,s,at,bowdenStart,frame) {
     // UNLOADED says nothing about a filament being there, and homing back to a sensor ends with it clear
     if (!d.state && pos>0 && lo>=d.position && !(lo===hi && lo===d.position)) warnings.push(`${name} but the ${label} sensor is clear`);
   }
+  // Drawn back, a filament the encoder still measures has not left it, wherever the position puts the tip
+  if (finite(frame?.encoder) && status.filament_direction===-1 && same && memory.tip>=frame.encoder) lower=Math.max(lower,frame.encoder);
   if (lower>upper) warnings.push('presence sensors disagree');
   else tip=clamp(tip,lower,upper);
   if (pos>0 && s.gate_status?.[s.gate]===0) warnings.push(`${name} but the gate is marked empty`);

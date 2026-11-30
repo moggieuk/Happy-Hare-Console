@@ -1015,6 +1015,15 @@ test('successful encoder unloading anchors the tip behind the encoder; failed st
  assert.equal(failed.encoder_rehome,undefined);
  assert.equal(failed.state.tips[0],e.state.tips[0]-15);
 });
+test('a filament the encoder still measures on an unloading step is not drawn out of it',()=>{
+ const r=stream(3),encoder=r.snapshot().layout.mmu_encoder;
+ r.tips[0]=encoder+9;
+ const step=n=>move(r,-15,{source:'move_filament',label:`Unloading step #${n} from encoder`,motor_mode:'gear',outcome:{encoder_mm:14.7,encoder_delta_mm:.3}});
+ assert.equal(step(1).state.tips[0],encoder);
+ assert.equal(step(2).state.tips[0],encoder);
+ const clear=move(r,-15,{source:'move_filament',label:'Unloading step #3 from encoder',motor_mode:'gear',outcome:{encoder_mm:0,encoder_delta_mm:15}});
+ assert.equal(clear.state.tips[0],encoder-15);
+});
 
 for (const residual of [0,2,10]) test(`cut preserves the existing endpoint with ${residual}mm residual`,()=>{
  const r=stream(),unit=r.facts.printer.mmu_machine.units[r.snapshot().unit];

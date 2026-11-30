@@ -82,6 +82,16 @@ test('only the MMU gear draws a loaded filament back out of the extruder gears, 
  const steps=[[10,757],[10,-40,-1,geared],[10,-52,-1,geared],[10,-58,-1,geared],[10,-59,-1,geared]];
  assert.deepEqual(follow(steps,{...frame,bufferSlack:6}).map(r=>r.tip),[750,710,700,698,697]);
 });
+test('a filament drawn back is kept in an encoder that is still measuring it',()=>{
+ const steps=[[3,-300,-1],[3,-640,-1],[3,-660,-1],[3,-680,-1]], encoder=20;
+ assert.deepEqual(follow(steps,{...frame,encoder}).map(r=>r.tip),[350,20,20,20]);
+ let memory=null;
+ const tips=steps.map(([filament_pos,filament_position_live,filament_direction],i)=>{
+  const r=resolveTip(memory,{bowden_progress:-1,filament_pos,filament_position_live,filament_direction},scene(),at,0,i<2 ? {...frame,encoder} : frame);
+  memory=r.memory;return r.tip;
+ });
+ assert.deepEqual(tips,[350,20,0,0]);   // Once it stops turning the tip goes on back
+});
 test('a position that restarts from zero keeps the tip and carries on from it',()=>{
  assert.deepEqual(follow([[3,200],[3,0],[3,100]]).map(r=>r.tip),[350,350,450]);
  // A tip remembered before the position placed it is moved on from where it was

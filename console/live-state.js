@@ -90,13 +90,17 @@ export class LiveState {
       }
       // An uncalibrated Bowden is drawn at a nominal length, which the position cannot be placed along
       const calibrated=machine.units[unitName].bowden_lengths[m.gate]>0;
+      // An encoder that has turned since the last update has the filament in it
+      const reading=this.objects[`mmu_encoder ${machine.units[unitName].encoder?.name}`]?.encoder_pos;
+      const turning=Number.isFinite(reading) && Number.isFinite(this.encoderPos) && reading!==this.encoderPos;
+      this.encoderPos=reading;
       // What a sync-feedback buffer holds beyond its tension end
       const sprung=machine.units[unitName].buffer;
       const bufferSlack=sprung ? (bufferReading(sprung,m.sensors)+1)*Math.min(sprung.buffer_range,sprung.buffer_maxrange)/2 : 0;
       const resolved=resolveTip(this.tip,status,s,pos=>pos===10 ? parked ?? s.layout.nozzle-melt
         : pos===9 && Number.isFinite(blade) ? blade : model.logicalTip(s,pos,true),
         s.layout.extruder_gears-(calibrated ? machine.units[unitName].bowden_lengths[m.gate] : 700),
-        {calibrated,bufferSlack,nozzle:s.layout.nozzle,mmuBlade:s.cutters.find(cutter=>cutter.kind==='mmu')?.position});
+        {calibrated,bufferSlack,encoder:turning ? s.layout.mmu_encoder : undefined,nozzle:s.layout.nozzle,mmuBlade:s.cutters.find(cutter=>cutter.kind==='mmu')?.position});
       this.tip=resolved.memory;
       if (resolved.trimmed) { this.trimmed.add(m.gate); model.shapes[m.gate]='square'; }
       model.tips[m.gate]=resolved.tip;

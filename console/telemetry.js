@@ -307,11 +307,13 @@ export class TelemetryReplay extends SceneModel {
       // Encoder reverse-homing is a series of ordinary moves; its shortfall
       // identifies clearance, using Happy Hare's 20% step threshold.
       if (start.source === 'move_filament' && /^Unloading step #\d+ from encoder$/.test(start.label || '')
-          && state.encoder_reference?.endstop === 'encoder' && d < 0
-          && finite(outcome.encoder_delta_mm) && outcome.encoder_delta_mm >= Math.abs(d)*.2) {
-        next=state.layout.mmu_encoder-outcome.encoder_delta_mm;
-        details.homing_anchor=true;
-        details.encoder_rehome=true;
+          && state.encoder_reference?.endstop === 'encoder' && d < 0 && finite(outcome.encoder_delta_mm)) {
+        if (outcome.encoder_delta_mm >= Math.abs(d)*.2) {
+          next=state.layout.mmu_encoder-outcome.encoder_delta_mm;
+          details.homing_anchor=true;
+          details.encoder_rehome=true;
+        // The encoder turned for the whole step, so the filament is still in it, wherever the tip was thought to be
+        } else if (tip >= state.layout.mmu_encoder) next=Math.max(next,state.layout.mmu_encoder);
       }
 
       const target=state.active_sensors.find(n=>n === start.endstop || short(n) === short(start.endstop || '') || short(n) === `${start.endstop}_${gate}`);
