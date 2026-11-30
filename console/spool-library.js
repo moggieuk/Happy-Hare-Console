@@ -48,10 +48,14 @@ export function libraryTooltip(entry) {
   return lines.join('\n');
 }
 
+// The wall is seen from one angle, whatever the scene's spools are turned to
+export const LIBRARY_VIEW_ANGLE=65*Math.PI/180;
+
 // One cell for each spool, on a shelf: the spool as the MMU draws it, or where it is missing an outline of it and
-// where it has gone. The cell carries the spool's id for whatever is later done to it
-export function spoolLibraryMarkup(entries, {style, viewAngle, realism}) {
-  const width=Math.max(6,16*Math.abs(Math.sin(viewAngle)));
+// where it has gone. The shelf's board hides the foot of each, as the MMU's does. The cell carries the spool's id for
+// whatever is later done to it
+export function spoolLibraryMarkup(entries, {style, realism}) {
+  const viewAngle=LIBRARY_VIEW_ANGLE, width=16*Math.sin(viewAngle);
   return entries.map(entry=>{
     const [first,second]=locatorLines(entry.place);
     const drawing=entry.place
@@ -60,6 +64,6 @@ export function spoolLibraryMarkup(entries, {style, viewAngle, realism}) {
       : renderSpool({idPrefix:`library-${entry.id}`,style,color:entry.color,fillPercent:entry.percent ?? 100,showFillPercent:Number.isFinite(entry.percent),
         viewAngle,shadowStyle:realism ? 'blur' : 'crisp',windingLines:realism});
     return `<figure class="library-spool${entry.place ? ' library-away' : ''}" data-spool-id="${entry.id}" data-tooltip="${escape(libraryTooltip(entry))}">`
-      +`<svg viewBox="-22 -19.5 44 37" aria-hidden="true">${drawing}</svg><figcaption>${escape(entry.caption)}</figcaption></figure>`;
+      +`<svg viewBox="-22 -19 44 32" aria-hidden="true">${drawing}</svg><figcaption>${escape(entry.caption)}</figcaption></figure>`;
   }).join('');
 }

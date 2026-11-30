@@ -1,11 +1,12 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {libraryEntries, locatorLines, libraryTooltip, spoolLibraryMarkup, spoolsQuery} from './spool-library.js';
+import {libraryEntries, locatorLines, libraryTooltip, spoolLibraryMarkup, spoolsQuery, LIBRARY_VIEW_ANGLE} from './spool-library.js';
+import {renderSpool} from './spool.js';
 
 const spool=(id,extra={},over={})=>({id,filament:{name:'PETG Matte',material:'PETG',vendor:{name:'eSun'},color_hex:'36AD79FF',settings_extruder_temp:240},
  remaining_weight:250,initial_weight:1000,extra,...over});
 const units=[{display_name:'ERCF-0',gates:[0,1,2,3]},{display_name:'BoxTurtle-1',gates:[4,5,6,7]}];
-const options={style:'cardboard-windowed',viewAngle:77*Math.PI/180,realism:false};
+const options={style:'cardboard-windowed',realism:false};
 
 test('the library lists every spool in id order with its colour, how full it is and its caption',()=>{
  const entries=libraryEntries([spool(12),spool(3,{},{filament:{material:'ABS',multi_color_hexes:'AA0000,00BB00'}})],{gateSpoolIds:[],units,hostname:'mmu-sim'});
@@ -57,4 +58,11 @@ test('the wall has a cell for each spool: a spool on the shelf, or a dashed outl
  }
  assert.match(cells[1],/ERCF-0<\/tspan>.*Gate 0<\/tspan>/);
  assert.match(cells[2],/voron-24<\/tspan>.*Gate 5<\/tspan>/);
+});
+
+test('the wall is seen from 65 degrees, whatever angle the scene\'s spools are set to',()=>{
+ assert.equal(LIBRARY_VIEW_ANGLE,65*Math.PI/180);
+ const entries=libraryEntries([spool(1)],{gateSpoolIds:[],units});
+ const drawn=renderSpool({idPrefix:'library-1',style:'cardboard-windowed',color:'36ad79',fillPercent:25,showFillPercent:true,viewAngle:LIBRARY_VIEW_ANGLE,shadowStyle:'crisp',windingLines:false});
+ assert.ok(spoolLibraryMarkup(entries,{...options,viewAngle:20*Math.PI/180}).includes(drawn));
 });
