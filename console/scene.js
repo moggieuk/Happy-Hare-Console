@@ -2,7 +2,7 @@
 // The main view: draws one scene state into the host <svg>. It reads nothing from the page outside the host and
 // changes nothing outside it; the caller passes what to draw (view) and how (settings).
 import { SpoolRenderer, renderSpool, spoolWindingRadius, espoolerActive } from './spool.js';
-import { SCENE_WIDTH, BUFFER_CENTER_X, BOWDEN_EXIT_X as EXIT, EXTRUDER_X as E, gateSelectionLit, branchFade, rackIdleReturn, spoolTooltip, coneSeat, offcutSpan, pastHomeDistance, parkedAnchor, parkingDimensions, parkingSpanEnd, encoderParkOffset, separatedPark, sensorParkReach, preloadReach, tweenTo, virtualSelectorLayout, syncIndicatorSide, bowdenLane, rackGrid, bowdenAttachment, toolheadProgress, toolheadDrawingRange, switchFilamentDistance, syncForDisplay, encoderFilamentDistance, excessFilamentLabel, constrainFilament, gearAngle, homingTarget, bladeStroke, bowdenLengthLabel, bowdenProgressLabel, toolheadReferences, coolingTubeMeasurements, dimensionParameter, lastEncoderReading, encoderReference, gateDevicePositions, purgeOutletColor, purgeCoils, purgeStrandLength, fragmentTipShape, meltColor, retractionLabel, movingTip, visualTip, withdrawTip, drawnStart} from './playback.js';
+import { SCENE_WIDTH, BUFFER_CENTER_X, BOWDEN_EXIT_X as EXIT, EXTRUDER_X as E, gateSelectionLit, branchFade, rackIdleReturn, spoolTooltip, coneSeat, offcutSpan, pastHomeDistance, bladeDrawnPosition, parkedSpan, heldByGateSensors, sceneLinksActive, parkedAnchor, parkingDimensions, parkingSpanEnd, encoderParkOffset, separatedPark, sensorParkReach, preloadReach, tweenTo, virtualSelectorLayout, syncIndicatorSide, bowdenLane, rackGrid, bowdenAttachment, toolheadProgress, toolheadDrawingRange, switchFilamentDistance, syncForDisplay, encoderFilamentDistance, excessFilamentLabel, constrainFilament, gearAngle, homingTarget, bladeStroke, bowdenLengthLabel, bowdenProgressLabel, toolheadReferences, coolingTubeMeasurements, dimensionParameter, lastEncoderReading, encoderReference, gateDevicePositions, purgeOutletColor, purgeCoils, purgeStrandLength, fragmentTipShape, meltColor, retractionLabel, movingTip, visualTip, withdrawTip, drawnStart} from './playback.js';
 import {$, escape, short as sensorName, DEFAULT_COLOR, round1, clamp01, dimensionArrow, spanArrow} from './util.js';
 import {renderBuffer} from './buffer-view.js';
 import {measurePath} from './path-measure.js';
@@ -166,12 +166,13 @@ function measure(c) {
     return (low+high)/2;
   };
   const path = guide.pathFrom();
+  const linked = sceneLinksActive({offline,simulator:view.simulator,running:view.running});
   const dimensionLink = label => {
     const id = dimensionParameter(s, label);
-    return id && !offline && view.simulator ? `class="editable-dimension" role="button" tabindex="0" data-parameter="${escape(id)}" data-unit="${s.units?.indexOf(s.unit) ?? 0}" aria-label="Edit ${escape(label)}"` : '';
+    return id && linked ? `class="editable-dimension" role="button" tabindex="0" data-parameter="${escape(id)}" data-unit="${s.units?.indexOf(s.unit) ?? 0}" aria-label="Edit ${escape(label)}"` : '';
   };
   // Opens a macro's variables in the editor, as the macro names beside the scene do
-  const macroLink = (macro, label) => macro && !offline && view.simulator
+  const macroLink = (macro, label) => macro && linked
     ? `class="scene-link" role="button" tabindex="0" data-parameter="macro" data-macro="${escape(macro)}" aria-label="Browse ${escape(label)} variables"` : '';
   const nozzleDiameter = settings.nozzleDiameter;
   const nozzleWidth = 7 * nozzleDiameter / 1.75;
@@ -369,8 +370,9 @@ function measure(c) {
   }
   const homeAt = homeEndstop === 'encoder' ? s.layout.mmu_encoder : homeSensor?.[1].position;
   const homeDrawn = homeEndstop === 'encoder' ? mmuDistanceAtY(encoderPoint().y) : homeSensor ? mmuDistanceAtY(sensorPoint(...homeSensor).y) : null;
-  const pastHome = position => homeDrawn !== null && Number.isFinite(homeAt) ? pastHomeDistance(position,homeAt,homeDrawn,pathDistance) : schematicDistance(position);
+  const pastHome = position => homeDrawn !== null && Number.isFinite(homeAt) ? pastHomeDistance(position,homeAt,homeDrawn,pathDistance,homeEndstop === 'encoder' ? s.layout.extruder_entry : null) : schematicDistance(position);
   if (s.gate >= 0 && s.filament_pos >= 0 && tip < entry && gateScale) {
+    tip = bladeDrawnPosition(tip,homeAt,s.cutters?.find(cutter=>cutter.kind === 'mmu'));
     if (homeEndstop === 'encoder' && !virtual) {
       drawnAt=gateScale;
       tip = tipAtPathDistance(drawnAt(tip));
@@ -405,8 +407,9 @@ function measure(c) {
     });
   const fragments = s.retained_segment ? [{start:pathDistance(s.retained_segment.start),end:pathDistance(s.retained_segment.end)}] : [];
   const tail = s.tails[gate] === null ? null : pathDistance(s.tails[gate]);
-  // A tip resolved from status has already been held to the sensors; holding it again here would make it jump
-  const constrained = s.tip_resolved ? {tip:Math.max(0,schematicTip ?? pathDistance(tip)),warnings:[]}
+  // A tip resolved from status has already been held to the sensors; holding it again here would make it jump.
+  // Parked, only the gate's own sensors are left to hold it
+  const constrained = s.tip_resolved ? {tip:s.filament_pos === 0 ? heldByGateSensors(schematicTip ?? pathDistance(tip),tail,presenceSensors) : Math.max(0,schematicTip ?? pathDistance(tip)),warnings:[]}
     : constrainFilament(schematicTip ?? pathDistance(tip), tail, presenceSensors, fragments, s.sensor_conflicts || []);
   // The animated tip runs between the two states as the toolhead sensors allow them to be shown;
   // the frame after the move shows the settled state
@@ -793,7 +796,7 @@ function gears(c) {
 
 // Where an unload and a preload park the filament, each measured from its own endstop
 function parking(c) {
-  let {s, gate, svg, gateScale, homeSensor, homeEndstop, unitSensors, sensorPoint, encoderPoint, tube, dimensionLink, virtual, mmuDistanceAtY, encoderPark, descentX, hardwareOffset, pastHome}=c;
+  let {s, gate, svg, gateScale, homeSensor, homeEndstop, unitSensors, sensorPoint, encoderPoint, tube, dimensionLink, virtual, mmuDistanceAtY, encoderPark, descentX, hardwareOffset, pastHome, selectedTip}=c;
   if (!(s.gate >= 0) || !gateScale) return;
   const home = homeEndstop === 'encoder' ? s.layout.mmu_encoder : homeSensor[1].position;
   const line = 'fill="none" stroke="var(--scene-border, #96abba)"';
@@ -816,9 +819,10 @@ function parking(c) {
       text = label(d,value,x+8,from.y+way*13);
     } else {
       const position = !d.preload ? home+d.distance : sensor && sensor !== homeSensor ? preloadPark(s,home,sensor[1].position) : home+d.distance;
-      // A virtual selector's gates each run straight up their own branch, with the others fanned out beside it
-      const scaled = virtual ? from.y+mmuDistanceAtY(from.y)-gateScale(position)
-        : tube.getPointAtLength(!sensor && encoderPark ? encoderPark(d.distance) : gateScale(position)).y;
+      const parkedHere = s.gate_feed === undefined && parkedAt(s,gate) === (d.preload ? 'preload' : 'gate');
+      const nominal = !virtual && !sensor && encoderPark ? encoderPark(d.distance) : gateScale(position);
+      const along = parkedSpan(position,parkedHere ? s.tips[gate] : NaN,nominal,selectedTip);
+      const scaled = tube.getPointAtLength(along).y;
       const parkY = parkingSpanEnd(from.y,scaled,d.distance);
       // A second dimension from the same endstop stands beside the first
       // A sensor's name is beside it on this side; the encoder's is on the other

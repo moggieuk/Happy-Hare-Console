@@ -315,6 +315,11 @@ export function constrainFilament(tip, tail, sensors, fragments = [], reported =
   return {tip:bounded(tip), warnings:[...new Set(warnings)]};
 }
 
+// A parked tip as the gate's own sensors allow it to be shown. They are drawn at nominal places, so a tip resolved
+// from status, in millimetres, has not been held to them
+export const heldByGateSensors=(tip,tail,sensors)=>constrainFilament(tip,tail,
+  sensors.filter(sensor=>/^mmu_(?:entry|exit)(?:_\d+)?$/.test(String(sensor.name).split(':').at(-1)))).tip;
+
 // A gate's tip as the toolhead sensors allow it to be shown: at least at a triggered one, at most at a clear one
 export function visualTip(s, gate) {
   let result=s.tips[gate];
@@ -790,6 +795,13 @@ export function parkingSpanEnd(endstopY, scaledY, distance, nominal = 8) {
   return Math.sign(past) === way && Math.abs(past) >= 2 ? scaledY : endstopY-way*nominal;
 }
 
+// A playing replay redraws the scene under the pointer, so nothing in it can be clicked: no link is offered then
+export const sceneLinksActive=({offline,simulator,running})=>!offline && Boolean(simulator) && !running;
+
+// Where along the path a parking dimension ends: where the scene's scale puts the park, or where the tip parked at that
+// distance is drawn if sensor readings hold it somewhere else
+export const parkedSpan=(position,tip,scaled,drawn)=>Number.isFinite(drawn) && Math.abs(tip-position) < 1e-6 ? drawn : scaled;
+
 // How far from a gate sensor a park is drawn, past it for a positive parking distance and before it for a negative one
 export const sensorParkReach=parking=>Math.sign(parking)*(8+24*gateSpacingScale(parking));
 // The same for a preload that homes on that sensor too but parks at its own distance: on the unload's side it is
@@ -1224,6 +1236,22 @@ export const holdsAfterStep=({stepping,held,offline,atEnd})=>offline ? stepping 
 
 // How long the piece cut off at the MMU is drawn, from its length as drawn at the blade: enough to be seen, and inside
 // the part of the bowden the cutter bends aside
-// Where a position past the gate homing endstop is drawn: on the path's own scale, from where that endstop is drawn
-export const pastHomeDistance=(position,home,homeDrawn,pathDistance)=>homeDrawn+pathDistance(position)-pathDistance(home);
+// Where a position past the gate homing endstop is drawn: on the path's own scale, from where that endstop is drawn.
+// An encoder gate fades that offset out by the extruder entry, as its filament does
+export function pastHomeDistance(position, home, homeDrawn, pathDistance, fadeEnd = null) {
+  const start=pathDistance(home), at=pathDistance(position);
+  if (fadeEnd === null) return homeDrawn+at-start;
+  const end=pathDistance(fadeEnd);
+  return at+(homeDrawn-start)*(end > start ? Math.max(0,Math.min(1,(end-at)/(end-start))) : 0);
+}
+// The blade is drawn a fixed distance past the gate homing endstop, wherever it really is: a tip is drawn so that one cut
+// at the real blade ends at the drawn one, easing back to its own place further along the bowden
+export function bladeDrawnPosition(position, home, cutter, hold=15) {
+  const real=cutter?.blade-home, drawn=cutter?.position-home;
+  if (!(real > 0) || !(drawn > 0) || Math.abs(real-drawn) < 1e-9 || !(position > home)) return position;
+  if (position <= cutter.blade) return home+(position-home)*drawn/real;
+  const past=position-cutter.blade, span=Math.max(40,2*Math.abs(real-drawn));
+  if (past <= hold) return cutter.position+past;
+  return past >= hold+span ? position : cutter.position+hold+(past-hold)*(span+real-drawn)/span;
+}
 export const offcutSpan=(length,drawn)=>length>0 && Number.isFinite(drawn) ? Math.min(60,Math.max(4,drawn)) : 8;

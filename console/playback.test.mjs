@@ -1,11 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { syncIndicatorSide, bowdenAttachment, BOWDEN_EXIT_X, EXTRUDER_X, bowdenLane, bowdenLaneOffset, gateSelectionLit, timelineMarkers, homingHold, spoolTooltip, tweenTo, rackGrid, rackIdleReturn, movingTip, drawnStart, withdrawTip, nfcScan, scanMove, pastHomeDistance} from './playback.js';
+import { syncIndicatorSide, bowdenAttachment, BOWDEN_EXIT_X, EXTRUDER_X, bowdenLane, bowdenLaneOffset, gateSelectionLit, timelineMarkers, homingHold, spoolTooltip, tweenTo, rackGrid, rackIdleReturn, movingTip, drawnStart, withdrawTip, nfcScan, scanMove, pastHomeDistance, bladeDrawnPosition, parkedSpan, heldByGateSensors, sceneLinksActive} from './playback.js';
 
 test('a position past the gate homing endstop is drawn from where that endstop is drawn',()=>{
  const path=mm=>mm*2;
  assert.equal(pastHomeDistance(55,20,300,path),370);
  assert.equal(pastHomeDistance(20,20,300,path),300);
+ assert.equal(pastHomeDistance(55,20,300,path,720),357);   // faded out by the extruder entry, as an encoder gate's filament is
 });
 test('timeline labels distinguish loads, unloads and requested toolchanges',()=>{
  const marker=(command,tool,label=command)=>({kind:'toolchange',telemetry:{command,tool,label}});
@@ -1226,4 +1227,34 @@ test('the piece cut off at the MMU is drawn to the length cut, within what the b
  assert.equal(offcutSpan(30,66),60);
  assert.equal(offcutSpan(.5,1),4);
  assert.equal(offcutSpan(undefined,0),8);   // A cut whose length is not known
+});
+
+test('a tip cut at the real blade position is drawn at the blade', ()=>{
+ const cutter={kind:'mmu',position:55,blade:70};
+ assert.equal(bladeDrawnPosition(70,20,cutter),55);
+ assert.equal(bladeDrawnPosition(80,20,cutter),65);
+ assert.equal(bladeDrawnPosition(20,20,cutter),20);
+ assert.equal(bladeDrawnPosition(10,20,cutter),10);
+ assert.equal(bladeDrawnPosition(400,20,cutter),400);
+ assert.equal(bladeDrawnPosition(70,20,{kind:'mmu',position:55,blade:55}),70);
+ assert.equal(bladeDrawnPosition(40,20,{kind:'mmu',position:55,blade:40}),55);
+});
+
+test('a parking dimension reaches the tip parked at its distance, wherever that is drawn', ()=>{
+ assert.equal(parkedSpan(-140,-140,120,48),48);    // held behind a clear exit sensor
+ assert.equal(parkedSpan(-140,300,120,410),120);   // loaded: the park's own place
+ assert.equal(parkedSpan(-140,-140,120,undefined),120);
+});
+
+test('a parked tip resolved from status is still held behind its gate\'s clear exit sensor', ()=>{
+ const sensors=[{name:'mmu_exit_0',position:48,state:false},{name:'default:toolhead',position:30,state:false}];
+ assert.equal(heldByGateSensors(120,null,sensors),48);
+ assert.equal(heldByGateSensors(120,null,[{name:'mmu_exit_0',position:48,state:true}]),120);
+});
+
+test('scene links are offered only where a click can reach them: connected to the simulator, with no replay playing', ()=>{
+ assert.equal(sceneLinksActive({offline:false,simulator:true,running:false}),true);
+ assert.equal(sceneLinksActive({offline:false,simulator:true,running:true}),false);
+ assert.equal(sceneLinksActive({offline:true,simulator:true,running:false}),false);
+ assert.equal(sceneLinksActive({offline:false,simulator:false,running:false}),false);
 });
