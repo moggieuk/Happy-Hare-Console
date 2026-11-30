@@ -1267,9 +1267,10 @@ test('a unit with no bowden move parks in its own branch and feeds straight to t
  assert.equal(at(567),480);           // half way, evenly
  assert.equal(at(700),1400);          // the path's own scale from the entry
  assert.equal(at(432),50);            // drawn back from the park
- const preload=tip=>directFeedDistance(tip,692,-250,700,900,60,path,-200);
- assert.equal(preload(492),70);       // a shorter preload park is a step nearer the extruder
+ const preload=tip=>directFeedDistance(tip,692,-250,700,900,60,path,-200,180);
+ assert.equal(preload(492),180);      // a preload parked at another distance has its own place
  assert.equal(preload(442),60);
+ assert.equal(preload(467),120);
 });
 test('the Bowden heading says when the unit makes no fast bowden move', ()=>{
  assert.equal(bowdenLengthLabel({gate:0,unit:'u',no_bowden_move:true,configuration:{calibration:{u:{bowden_lengths:{0:-1}}}}}),'Bowden · No fast bowden move');

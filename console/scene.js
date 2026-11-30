@@ -307,8 +307,8 @@ function measure(c) {
     return low;
   };
   // How far along its own branch an unselected gate's parked filament reaches
-  const parkReach = (gateIndex, route) => unloadedParkY !== null && s.gate_feed === undefined && parkedAt(s,gateIndex) === 'gate'
-    ? routeDistanceAtY(route,unloadedParkY) : parkAt(gateIndex);
+  const parkReach = (gateIndex, route) => directFeed && s.gate_feed === undefined ? routeDistanceAtY(route,directParkY(parkedAt(s,gateIndex)))
+    : unloadedParkY !== null && s.gate_feed === undefined && parkedAt(s,gateIndex) === 'gate' ? routeDistanceAtY(route,unloadedParkY) : parkAt(gateIndex);
   const isBufferSensor = name => /(?:^|:)filament_(compression|tension)$/.test(name);
   const sensorFill = state => state === true ? '#399b64' : state === false ? '#fff' : '#9ba5ae';
   const encoderPoint = () => { const y=gateSlots.encoder ?? 360+hardwareOffset; return {x:descentX(y), y}; };
@@ -334,6 +334,13 @@ function measure(c) {
   let gateScale = null, encoderPark = null;
   // No bowden move: the gates home on the extruder sensor, and park back from it in their own branches
   const directFeed = Boolean(virtual && s.no_bowden_move && homeEndstop === 'extruder' && s.encoder_reference.parking < 0);
+  // Its park is up the branch, short of where the gates merge. Where a preload parks at another distance, the one
+  // drawn further back is just above the gears and the other short of the merge
+  const directParkY = kind => {
+    const near = virtual.hub+(virtual.shoulder-virtual.hub)*.3, back = virtual.bottom-virtual.parkDistance;
+    if (samePreload === null) return near;
+    return (kind === 'preload') === (samePreload < s.encoder_reference.parking) ? back : near;
+  };
   // A preload that homes where an unload does, but parks at its own distance
   const samePreload = s.preload_reference && s.preload_reference.endstop?.split(':').at(-1).replace(/_\d+$/,'') === homeEndstop?.replace(/_\d+$/,'') &&
     s.preload_reference.parking !== s.encoder_reference.parking ? s.preload_reference.parking : null;
@@ -358,7 +365,8 @@ function measure(c) {
     gateScale=position=>encoderFilamentDistance(events,e,s,position,pathDistance,mmuDistanceAtY(encoderPoint().y),parked,parkOffset);
   } else if (homeSensor && directFeed) {
     const home=homeSensor[1].position;
-    gateScale = position => directFeedDistance(position,home,s.encoder_reference.parking,entry,pathDistance(home),virtual.parkDistance,pathDistance,samePreload);
+    gateScale = position => directFeedDistance(position,home,s.encoder_reference.parking,entry,pathDistance(home),mmuDistanceAtY(directParkY('gate')),pathDistance,
+      samePreload,samePreload === null ? null : mmuDistanceAtY(directParkY('preload')));
   } else if (homeSensor) {
     const sensor=homeSensor, endstop=homeEndstop;
     gateScale = position => switchFilamentDistance(position,sensor[1].position,

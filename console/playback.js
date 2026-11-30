@@ -853,12 +853,12 @@ export function switchFilamentDistance(tip, home, parking, entry, sensorDistance
 
 // A unit that makes no bowden move homes its gates on the extruder sensor and parks back from it, in the gate's own
 // branch: the park is drawn there, the sensor where it is, and the feed between them runs evenly along the path. A
-// preload parked at another distance is a step from the unload's park, on the side its distance says
-export function directFeedDistance(tip, home, parking, entry, homeDistance, parkDistance, pathDistance, preloadParking = null, gap = 10) {
+// preload parked at another distance has its own place in the branch
+export function directFeedDistance(tip, home, parking, entry, homeDistance, parkDistance, pathDistance, preloadParking = null, preloadDistance = null) {
   if (tip >= entry) return pathDistance(tip);
   const knots=[[home+parking,parkDistance],[home,homeDistance],[entry,pathDistance(entry)]];
-  if (Number.isFinite(preloadParking) && preloadParking !== parking && preloadParking < 0)
-    knots.push([home+preloadParking,Math.max(0,parkDistance+(preloadParking > parking ? gap : -gap))]);
+  if (Number.isFinite(preloadParking) && preloadParking !== parking && preloadParking < 0 && Number.isFinite(preloadDistance))
+    knots.push([home+preloadParking,preloadDistance]);
   knots.sort((a,b)=>a[0]-b[0]);
   if (tip <= knots[0][0]) return Math.max(0,knots[0][1]-(knots[0][0]-tip));
   const index=knots.findIndex(([position])=>position >= tip), [a,b]=[knots[index-1],knots[index]];
