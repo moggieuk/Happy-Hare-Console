@@ -3,7 +3,7 @@
 // spools through Moonraker and puts the markup in the page.
 import {DEFAULT_COLOR, escape} from './util.js';
 import {spoolPercentage} from './scene-state.js';
-import {renderSpool} from './spool.js';
+import {renderSpool, translucent} from './spool.js';
 
 // Moonraker's pass-through to Spoolman: every spool that is not archived, in one reply
 export const spoolsQuery={request_method:'GET',path:'/v1/spool',query:'sort=id:asc',use_v2_response:true};
@@ -30,6 +30,7 @@ export function libraryEntries(spools, where={}) {
     const filament=spool.filament || {}, material=filament.material || '';
     const initial=spool.initial_weight ?? filament.weight ?? null, remaining=spool.remaining_weight ?? null;
     return {id:spool.id,color:hex(filament.color_hex) || hex(filament.multi_color_hexes) || DEFAULT_COLOR,
+      alpha:/^[0-9a-f]{8}$/i.test(filament.color_hex || '') ? filament.color_hex.slice(6).toLowerCase() : 'ff',
       percent:spoolPercentage(initial,remaining),material,name:filament.name || '',vendor:filament.vendor?.name || '',
       temperature:filament.settings_extruder_temp ?? null,initial,remaining,
       place:placeOf(spool,where)};
@@ -42,7 +43,7 @@ export function libraryTooltip(entry) {
   const lines=[`Spool ID: ${entry.id}`];
   const add=(label,value,unit='')=>{ if (value !== '' && value !== null && value !== undefined) lines.push(`${label}: ${value}${unit}`); };
   add('Material',entry.material); add('Filament',entry.name); add('Vendor',entry.vendor);
-  add('Color',`#${entry.color}`); add('Temperature',entry.temperature,' °C');
+  add('Color',`#${translucent(entry.color,entry.alpha)}`); add('Temperature',entry.temperature,' °C');
   lines.push(Number.isFinite(entry.percent) ? `Weight: ${entry.remaining} of ${entry.initial} g (${Math.round(entry.percent)}%)` : 'Weight: unavailable');
   if (entry.place) lines.push(`In ${locatorLines(entry.place)[0]}, gate ${entry.place.gate}`);
   return lines.join('\n');
@@ -71,7 +72,7 @@ export function spoolLibraryMarkup(entries, {style, realism}) {
     const [first,second]=locatorLines(entry.place);
     const drawing=entry.place
       ? `<ellipse data-part="library-empty-place" cx="${middle}" rx="10" ry="16" fill="none" stroke="#${entry.color}" stroke-width="1.2" stroke-dasharray="3 2.5"/>`
-      : renderSpool({idPrefix:`library-${entry.id}`,style,color:entry.color,fillPercent:entry.percent ?? 100,showFillPercent:Number.isFinite(entry.percent),
+      : renderSpool({idPrefix:`library-${entry.id}`,style,color:translucent(entry.color,entry.alpha),fillPercent:entry.percent ?? 100,showFillPercent:Number.isFinite(entry.percent),
         viewAngle,shadowStyle:realism ? 'blur' : 'crisp',windingLines:realism});
     // Where it has gone is written over the outline at a size that can be read, however small the spools are drawn
     const locator=entry.place ? `<span class="library-locator"><span>${escape(first)}</span><span>${escape(second)}</span></span>` : '';

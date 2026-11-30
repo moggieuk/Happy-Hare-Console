@@ -35,6 +35,8 @@ export class LiveState {
     machine.units[unitName].sensors=Object.keys(sensors);
     const m={...clone(status),unit:unitName, sensors,active_sensors:Object.keys(sensors),
       gate_color:(status.gate_color_rgb || status.gate_color || []).map(rgb),
+      // The colour as text carries a translucent filament's alpha; the RGB triple does not
+      gate_color_alpha:(status.gate_color || []).map(value=>/^#?[0-9a-f]{8}$/i.exec(String(value))?.[0].slice(-2) || ''),
       drive_motors:{gear:['gear'],extruder:['extruder']},sync_mode:Number.isFinite(status.sync_mode) ? status.sync_mode : status.sync_drive ? 3 : 0};
     while (m.gate_color.length<machine.num_gates) m.gate_color.push(DEFAULT_COLOR);
     const macros={};

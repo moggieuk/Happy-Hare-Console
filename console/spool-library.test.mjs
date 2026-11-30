@@ -85,3 +85,11 @@ test('a full-width wall holds sixteen spools to a shelf; narrower it holds fewer
  assert.deepEqual([narrow.unit,narrow.perRow],[2,10]);
  assert.ok(narrow.perRow*22.5*narrow.unit <= 450);
 });
+
+test('a translucent spool keeps its alpha: wound translucent, and said so in its tooltip',()=>{
+ const [entry]=libraryEntries([spool(1,{},{filament:{material:'PETG',color_hex:'36AD7980'}})],{gateSpoolIds:[],units});
+ assert.deepEqual([entry.color,entry.alpha],['36ad79','80']);
+ assert.match(libraryTooltip(entry),/Color: #36ad7980/);
+ assert.match(spoolLibraryMarkup([entry],options),/fill="#36ad7980"/);
+ assert.equal(libraryEntries([spool(2)],{gateSpoolIds:[],units})[0].alpha,'ff');
+});

@@ -93,3 +93,11 @@ test('an unloaded gate is at the preload park only when Happy Hare has it as pre
  assert.equal(model.logicalTip(s,0),-100);
  assert.equal(model.logicalTip({...s,gate:0},0),-90);
 });
+
+test('a translucent filament\'s alpha is in the scene beside its six-digit colour',()=>{
+ const r=new TelemetryReplay();
+ r.accept(JSON.parse(fs.readFileSync(new URL('./fixtures/ercf-vvd.json',import.meta.url))));
+ assert.ok(r.snapshot().gate_color_alpha.every(alpha=>alpha===''));   // A recording made before it was captured
+ r.facts.printer.mmu.gate_color_alpha=['80','','ZZ'];
+ assert.deepEqual(r.snapshot().gate_color_alpha.slice(0,3),['80','','']);
+});
