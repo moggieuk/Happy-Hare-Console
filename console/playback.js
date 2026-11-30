@@ -696,6 +696,7 @@ export function dimensionParameter(state, label) {
     'Preload parking': 'gate_preload_parking_distance',
     'Residual': 'toolhead_residual_filament'};
   if (parameters[label]) return parameters[label];
+  if (label === 'Blade position') return ['macro:_MMU_SERVO_CUTTER_VARS:blade_pos'].find(key => Object.hasOwn(state.configuration?.macros || {}, key)) || null;
   const variable = {'Blade':'blade_pos', 'Cooling tube position':'cooling_tube_position',
     'Cooling tube length':'cooling_tube_length'}[label];
   if (!variable) return null;
@@ -1220,4 +1221,6 @@ export const holdsAfterStep=({stepping,held,offline,atEnd})=>offline ? stepping 
 
 // How long the piece cut off at the MMU is drawn, from its length as drawn at the blade: enough to be seen, and inside
 // the part of the bowden the cutter bends aside
+// Where a position past the gate homing endstop is drawn: on the path's own scale, from where that endstop is drawn
+export const pastHomeDistance=(position,home,homeDrawn,pathDistance)=>homeDrawn+pathDistance(position)-pathDistance(home);
 export const offcutSpan=(length,drawn)=>length>0 && Number.isFinite(drawn) ? Math.min(60,Math.max(4,drawn)) : 8;

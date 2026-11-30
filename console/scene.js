@@ -2,7 +2,7 @@
 // The main view: draws one scene state into the host <svg>. It reads nothing from the page outside the host and
 // changes nothing outside it; the caller passes what to draw (view) and how (settings).
 import { SpoolRenderer, renderSpool, spoolWindingRadius, espoolerActive } from './spool.js';
-import { SCENE_WIDTH, BUFFER_CENTER_X, BOWDEN_EXIT_X as EXIT, EXTRUDER_X as E, gateSelectionLit, branchFade, rackIdleReturn, spoolTooltip, coneSeat, offcutSpan, parkedAnchor, parkingDimensions, parkingSpanEnd, encoderParkOffset, separatedPark, sensorParkReach, preloadReach, tweenTo, virtualSelectorLayout, syncIndicatorSide, bowdenLane, rackGrid, bowdenAttachment, toolheadProgress, toolheadDrawingRange, switchFilamentDistance, syncForDisplay, encoderFilamentDistance, excessFilamentLabel, constrainFilament, gearAngle, homingTarget, bladeStroke, bowdenLengthLabel, bowdenProgressLabel, toolheadReferences, coolingTubeMeasurements, dimensionParameter, lastEncoderReading, encoderReference, gateDevicePositions, purgeOutletColor, purgeCoils, purgeStrandLength, fragmentTipShape, meltColor, retractionLabel, movingTip, visualTip, withdrawTip, drawnStart} from './playback.js';
+import { SCENE_WIDTH, BUFFER_CENTER_X, BOWDEN_EXIT_X as EXIT, EXTRUDER_X as E, gateSelectionLit, branchFade, rackIdleReturn, spoolTooltip, coneSeat, offcutSpan, pastHomeDistance, parkedAnchor, parkingDimensions, parkingSpanEnd, encoderParkOffset, separatedPark, sensorParkReach, preloadReach, tweenTo, virtualSelectorLayout, syncIndicatorSide, bowdenLane, rackGrid, bowdenAttachment, toolheadProgress, toolheadDrawingRange, switchFilamentDistance, syncForDisplay, encoderFilamentDistance, excessFilamentLabel, constrainFilament, gearAngle, homingTarget, bladeStroke, bowdenLengthLabel, bowdenProgressLabel, toolheadReferences, coolingTubeMeasurements, dimensionParameter, lastEncoderReading, encoderReference, gateDevicePositions, purgeOutletColor, purgeCoils, purgeStrandLength, fragmentTipShape, meltColor, retractionLabel, movingTip, visualTip, withdrawTip, drawnStart} from './playback.js';
 import {$, escape, short as sensorName, DEFAULT_COLOR, round1, clamp01, dimensionArrow, spanArrow} from './util.js';
 import {renderBuffer} from './buffer-view.js';
 import {measurePath} from './path-measure.js';
@@ -364,6 +364,9 @@ function measure(c) {
           sensor:{position:preloadPark(s,sensor[1].position,exitSensor[1].position)-s.preload_reference.parking,distance:mmuDistanceAtY(sensorPoint(...exitSensor).y)}} : null,
       entrySensor ? {position:entrySensor[1].position,distance:mmuDistanceAtY(sensorPoint(...entrySensor).y)} : null,samePreload);
   }
+  const homeAt = homeEndstop === 'encoder' ? s.layout.mmu_encoder : homeSensor?.[1].position;
+  const homeDrawn = homeEndstop === 'encoder' ? mmuDistanceAtY(encoderPoint().y) : homeSensor ? mmuDistanceAtY(sensorPoint(...homeSensor).y) : null;
+  const pastHome = position => homeDrawn !== null && Number.isFinite(homeAt) ? pastHomeDistance(position,homeAt,homeDrawn,pathDistance) : schematicDistance(position);
   if (s.gate >= 0 && s.filament_pos >= 0 && tip < entry && gateScale) {
     if (homeEndstop === 'encoder' && !virtual) {
       drawnAt=gateScale;
@@ -444,7 +447,7 @@ function measure(c) {
   const macroUnit=s.units?.indexOf(s.unit) ?? 0;
   const macroParams=s.configuration?.parameters?.[macroUnit] || {};
   const filamentDash = `0 ${start} ${Math.max(0, stop - start)} ${length + 1}`;
-  Object.assign(c, {coneLead, bodyLead, gateScale, encoderPark, homeSensor, homeEndstop, filamentDash, spoolRequests, gate, tip, entry, end, toolheadHeight, sensorEntry, sensorGap, unitGates, previewCount, displayGates, mmuOffset, hardwareOffset, virtual, lane, guide, mmuColumn, mmuDistanceAtY, path, dimensionLink, nozzleDiameter, nozzleWidth, funnelShoulder, nozzleExit, shadowEndX, shadowEndY, nozzleFunnel, nozzleBody, nozzleEntrance, bodyTop, bowdenPath, branchOpacity, branchShade, selectionLit, branchMask, svg, parkedTips, feedFront, tube, length, mmuExitFraction, toolheadFraction, progress, pathDistance, unitSensors, parkReach, isTouchSensor, encoderAnchor, gateSlots, descentX, sensorPoint, isBufferSensor, sensorFill, encoderPoint, tipAtPathDistance, schematicDistance, schematicTip, tipScale, coneOffset, displayedSensors, presenceSensors, fragments, constrained, focus, fullTipOpacity, slidingRack, spoolTip, selectedTip, shapedTipOpacity, start, macroUnit, macroParams});
+  Object.assign(c, {coneLead, bodyLead, pastHome, gateScale, encoderPark, homeSensor, homeEndstop, filamentDash, spoolRequests, gate, tip, entry, end, toolheadHeight, sensorEntry, sensorGap, unitGates, previewCount, displayGates, mmuOffset, hardwareOffset, virtual, lane, guide, mmuColumn, mmuDistanceAtY, path, dimensionLink, nozzleDiameter, nozzleWidth, funnelShoulder, nozzleExit, shadowEndX, shadowEndY, nozzleFunnel, nozzleBody, nozzleEntrance, bodyTop, bowdenPath, branchOpacity, branchShade, selectionLit, branchMask, svg, parkedTips, feedFront, tube, length, mmuExitFraction, toolheadFraction, progress, pathDistance, unitSensors, parkReach, isTouchSensor, encoderAnchor, gateSlots, descentX, sensorPoint, isBufferSensor, sensorFill, encoderPoint, tipAtPathDistance, schematicDistance, schematicTip, tipScale, coneOffset, displayedSensors, presenceSensors, fragments, constrained, focus, fullTipOpacity, slidingRack, spoolTip, selectedTip, shapedTipOpacity, start, macroUnit, macroParams});
 }
 
 // The rack of units: enclosures, spools, gate pills and the scroll arrows
@@ -787,7 +790,7 @@ function gears(c) {
 
 // Where an unload and a preload park the filament, each measured from its own endstop
 function parking(c) {
-  let {s, gate, svg, gateScale, homeSensor, homeEndstop, unitSensors, sensorPoint, encoderPoint, tube, dimensionLink, virtual, mmuDistanceAtY, encoderPark, descentX, hardwareOffset}=c;
+  let {s, gate, svg, gateScale, homeSensor, homeEndstop, unitSensors, sensorPoint, encoderPoint, tube, dimensionLink, virtual, mmuDistanceAtY, encoderPark, descentX, hardwareOffset, pastHome}=c;
   if (!(s.gate >= 0) || !gateScale) return;
   const home = homeEndstop === 'encoder' ? s.layout.mmu_encoder : homeSensor[1].position;
   const line = 'fill="none" stroke="var(--scene-border, #96abba)"';
@@ -829,6 +832,17 @@ function parking(c) {
       text = label(d,value,labelX,labelY);
     }
     svg += `<g class="parking-dimension" data-part="parking-dimension" data-endstop="${escape(d.endstop)}"${open ? ' data-open="true"' : ''} fill="var(--scene-muted, #6e8190)" font-size="10"><path d="${shape}" ${line}/>${text}</g>`;
+  }
+  // The cutter at the MMU is measured from the gate homing endstop, the other way from the parks
+  const cutter = s.cutters?.find(item => item.kind === 'mmu');
+  if (cutter && Number.isFinite(cutter.blade_pos) && (homeEndstop === 'encoder' || homeSensor)) {
+    const from = homeSensor ? sensorPoint(...homeSensor) : encoderPoint();
+    const bladeY = virtual ? from.y-(pastHome(cutter.position)-pastHome(home)) : tube.getPointAtLength(pastHome(cutter.position)).y;
+    const x = virtual ? Math.max(...virtual.branches.map(branch=>branch.x))+28 : descentX(360+hardwareOffset)+(homeSensor ? 80 : 30);
+    const span = Math.abs(bladeY-from.y), top = Math.min(from.y,bladeY), bottom = Math.max(from.y,bladeY);
+    const shape = `M${x-6} ${from.y} H${x+6} M${x-6} ${bladeY} H${x+6} ${span >= 14 ? spanArrow(x,from.y,bladeY) : dimensionArrow(x,top,bottom,-4)}`;
+    const value = `${cutter.blade_pos > 0 ? '+' : ''}${round1(cutter.blade_pos)}mm`;
+    svg += `<g class="parking-dimension" data-part="blade-dimension" fill="var(--scene-muted, #6e8190)" font-size="10"><path d="${shape}" ${line}/>${label({label:'Blade position'},value,x+10,(from.y+bladeY)/2)}</g>`;
   }
   Object.assign(c, {svg});
 }
@@ -963,12 +977,12 @@ function purge(c) {
 
 // Cutter blades, painted last
 function cutters(c) {
-  let {live, playing, s, tip, end, path, svg, tube, length, progress, schematicDistance, shapedTip}=c;
+  let {live, playing, s, tip, end, path, svg, tube, length, progress, pastHome, shapedTip}=c;
   // Paint cutters last so they remain above attached and retained filament.
   for (const cutter of s.cutters || []) {
     const onMmu = cutter.kind === 'mmu';
-    // The MMU end of the path is schematic, so its cutter is placed on the scale the tip is drawn on there
-    const pt = tube.getPointAtLength(onMmu ? schematicDistance(cutter.position) : progress(cutter.position) * length);
+    // The MMU end of the path is schematic, so its cutter is placed from where the gate homing endstop is drawn
+    const pt = tube.getPointAtLength(onMmu ? pastHome(cutter.position) : progress(cutter.position) * length);
     const direction = onMmu ? 1 : -1;
     const bladeEvent = live ? playing?.event : null;
     // A status subscription carries its own stroke: it has no cut and release events to time one from
@@ -982,14 +996,14 @@ function cutters(c) {
       const releasing = dropping || (bladeEvent?.kind === 'release' && bladeEvent.cutter === 'mmu');
       const cutting = bladeEvent?.kind === 'cut' && bladeEvent.cutter === 'mmu';
       const offcut = dropping ? s.mmu_offcut : releasing ? bladeEvent.before?.mmu_offcut : cutting ? bladeEvent.state?.mmu_offcut : s.mmu_offcut;
-      const from = schematicDistance(cutter.position), reach = 90, slide = 26, steps = 16;
+      const from = pastHome(cutter.position), reach = 90, slide = 26, steps = 16;
       const points = Array.from({length:steps+1},(_,i)=>tube.getPointAtLength(Math.min(length,from+reach*i/steps)));
       const line = list => list.map((p,i)=>`${i?'L':'M'}${p.x} ${p.y}`).join(' ');
       // Full deflection at the blade, easing to none where the bend meets the fixed bowden
       const bent = amount => line(points.map((p,i)=>({x:p.x+slide*amount*(1-i/steps)**2,y:p.y})));
       const fall = dropping ? s.cutter_release**2 : releasing ? (playing?.fraction || 0)**2 : 0;
       const held = measurePath(bent(releasing ? 1 : pressed)), start = held.getPointAtLength(0);
-      const span = offcutSpan(offcut?.length,schematicDistance(cutter.position+(offcut?.length || 0))-from), stub = held.getPointAtLength(span);
+      const span = offcutSpan(offcut?.length,pastHome(cutter.position+(offcut?.length || 0))-from), stub = held.getPointAtLength(span);
       const piece = offcut ? `<g data-part="mmu-offcut" transform="translate(0 ${fall*70})" opacity="${1-fall}"><path d="M${start.x} ${start.y} L${stub.x} ${stub.y}" fill="none" stroke="#${offcut.color || DEFAULT_COLOR}" stroke-width="7"/>${offcut.tip_shape === 'square' ? '' : shapedTip(span,offcut.color || DEFAULT_COLOR,'mmu-offcut-tip',offcut.hair_length ?? 15,held)}</g>` : '';
       svg += `<g data-part="mmu-cut-section" data-slide="${pressed}"><path d="${line(points)}" fill="none" stroke="var(--scene-background, white)" stroke-width="22"/><path d="${bent(pressed)}" fill="none" stroke="var(--scene-tube-border, #b1c4d2)" stroke-width="19.25"/><path d="${bent(pressed)}" fill="none" stroke="var(--scene-tube, #edf4f8)" stroke-width="14.75"/>${piece}</g>`;
     }

@@ -1,7 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { syncIndicatorSide, bowdenAttachment, BOWDEN_EXIT_X, EXTRUDER_X, bowdenLane, bowdenLaneOffset, gateSelectionLit, timelineMarkers, homingHold, spoolTooltip, tweenTo, rackGrid, rackIdleReturn, movingTip, drawnStart, withdrawTip, nfcScan, scanMove} from './playback.js';
+import { syncIndicatorSide, bowdenAttachment, BOWDEN_EXIT_X, EXTRUDER_X, bowdenLane, bowdenLaneOffset, gateSelectionLit, timelineMarkers, homingHold, spoolTooltip, tweenTo, rackGrid, rackIdleReturn, movingTip, drawnStart, withdrawTip, nfcScan, scanMove, pastHomeDistance} from './playback.js';
 
+test('a position past the gate homing endstop is drawn from where that endstop is drawn',()=>{
+ const path=mm=>mm*2;
+ assert.equal(pastHomeDistance(55,20,300,path),370);
+ assert.equal(pastHomeDistance(20,20,300,path),300);
+});
 test('timeline labels distinguish loads, unloads and requested toolchanges',()=>{
  const marker=(command,tool,label=command)=>({kind:'toolchange',telemetry:{command,tool,label}});
  const events=[marker('MMU_LOAD',1),{kind:'movement'},marker('MMU_UNLOAD',1),
@@ -216,6 +221,9 @@ test('dimension shortcuts select the parameter or configured macro variable', ()
  s.configuration.parameters[0].form_tip_macro='_MMU_CUT_TIP';
  s.configuration.macros['macro:_MMU_CUT_TIP:blade_pos']=52;
  assert.equal(dimensionParameter(s,'Blade'),'macro:_MMU_CUT_TIP:blade_pos');
+ assert.equal(dimensionParameter(s,'Blade position'),null);
+ s.configuration.macros['macro:_MMU_SERVO_CUTTER_VARS:blade_pos']=35;
+ assert.equal(dimensionParameter(s,'Blade position'),'macro:_MMU_SERVO_CUTTER_VARS:blade_pos');
  assert.equal(dimensionParameter(s,'Cooling tube length'),null);
 });
 
