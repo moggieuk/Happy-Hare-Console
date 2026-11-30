@@ -593,6 +593,15 @@ test('encoder overshoot in a mid-session baseline uses the Bowden scale',()=>{
  assert.equal(encoderFilamentDistance([e],e,s,112,scale,210),210+77.341*.5);
 });
 
+test('a filament homed back at the encoder is parked where its parking dimension ends',()=>{
+ const state=(tip,pos)=>({gate:0,unit:'unit0',tips:[tip],filament_pos:pos,layout:{mmu_encoder:20,extruder_entry:700},encoder_reference:{endstop:'encoder',parking:-23}});
+ const homed={seq:5,kind:'movement',encoder_rehome:true,state:state(8,3)}, parked={seq:7,kind:'state',state:state(-3,0)};
+ const at=(e,tip)=>encoderFilamentDistance([{seq:0,kind:'session',state:state(-3,0)},homed,parked],e,e.state,tip,p=>200+p,210,null,()=>17);
+ assert.equal(at(parked,-3),210-17);
+ assert.equal(at(parked,-3),encoderFilamentDistance([{seq:0,kind:'session',state:state(-3,0)}],{seq:0},state(-3,0),-3,p=>200+p,210,null,()=>17));
+ assert.ok(at(homed,8)<210 && at(homed,8)>at(parked,-3));
+});
+
 test('selected homing move shows its motor mode after temporary sync is restored',()=>{
  const event={kind:'movement',homing:true,telemetry:{start:{motor_mode:'gear+extruder'}}};
  const restored={synced:false};

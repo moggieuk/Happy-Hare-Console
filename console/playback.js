@@ -728,6 +728,13 @@ export function encoderFilamentDistance(events, event, state, tip, pathDistance,
   const anchorTip = anchor.tips[state.gate];
   const encoder = state.layout.mmu_encoder ?? 20;
   const overshoot = Math.max(0, anchor.encoder_reference?.overshoot || 0);
+  // Homed back at the encoder, what is short of it is on the way to the park: drawn on the scale that puts the park
+  // where its dimension ends
+  const parking = state.encoder_reference?.parking;
+  if (encoderHome && parking < 0 && tip < encoder) {
+    const reach = parkOffset(parking), short = (encoder-tip)/-parking;
+    return encoderDistance - (short <= 1 ? reach*short : reach+pathDistance(encoder+parking)-pathDistance(tip));
+  }
   const origin = encoderDistance + (encoderHome ? pathDistance(anchorTip)-pathDistance(encoder) : anchor.filament_pos === 0 ? -parkOffset(anchorTip-encoder)
     : pathDistance(encoder + overshoot) - pathDistance(encoder));
   const start = pathDistance(anchorTip), end = pathDistance(state.layout.extruder_entry);
