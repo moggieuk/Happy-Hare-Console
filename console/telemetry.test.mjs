@@ -530,6 +530,17 @@ test('buffer excess survives the settled snapshot and small nonzero values',()=>
 });
 
 
+test('the nozzle fill comes down over what the outlet holds by then, not what it held before the purge',()=>{
+ const r=stream();r.tips[0]=r.snapshot().layout.nozzle-2;
+ const unit=r.facts.printer.mmu_machine.units[r.facts.printer.mmu.unit];
+ unit.extruder.filament_remaining_color='ff0000';unit.toolhead.parameters.toolhead_residual_filament=2;
+ const purge=move(r,2,{source:'mmu_gcode'});
+ purge.before={...purge.before,nozzle_outlet_color:'00ff00'};   // Still fading from an earlier purge
+ const s=playbackFrame(purge,450,100).state;
+ assert.equal(s.nozzle_outlet_color,'ff0000');
+ assert.equal(s.nozzle_fill_from,'ff0000');
+});
+
 test('nozzle fill dissolves the tip edge without changing filament travel',()=>{
  const r=stream();r.tips[0]=r.snapshot().layout.nozzle-2;r.shapes[0]='cone';
  const unit=r.facts.printer.mmu_machine.units[r.facts.printer.mmu.unit];

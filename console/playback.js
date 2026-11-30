@@ -1169,9 +1169,10 @@ export function playbackFrame(event, elapsed, movementMs, selectionGrip = event.
   const arrivalTime=nozzleArrivalTime(event,movementMs);
   if (arrivalTime !== null) {
     const flood=clamp01((elapsed-arrivalTime)/500);
+    // The fill comes down over what the outlet holds by then, which a purge under way may already have flushed
     state={...state,nozzle_fill_fraction:flood,
       nozzle_fill_from:event.before.filament?.residual_mm > 0
-        ? event.before.nozzle_outlet_color || event.before.filament.retained_color : null};
+        ? state.nozzle_outlet_color || event.before.nozzle_outlet_color || event.before.filament.retained_color : null};
     if (event.before?.tip_shapes?.[gate] === 'cone') state.cone_edge_opacity=1-flood;
   }
   if (event.kind === 'movement' && event.before) {
