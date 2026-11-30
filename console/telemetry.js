@@ -340,19 +340,25 @@ export class TelemetryReplay extends SceneModel {
         this.facts.printer.mmu.sensors[target].triggered=forward;
         sensor.state=forward;
       }
-      const hotend=this.hotends[state.filament.extruder], segment=this.fragments[state.filament.extruder];
+      const hotend=this.hotends[state.filament.extruder], held=this.fragments[state.filament.extruder];
+      // A fragment of the same filament, pressed into the melt by it and never purged out, has fused to it by the time
+      // it is drawn back
+      const fusing=Boolean(held) && extruding && gripped && travel < 0 && held.color === state.filament.incoming_color
+        && held.end >= nozzle-state.filament.residual_mm-.001 && tip >= held.start-.001;
+      if (fusing) { next+=held.end-tip; delete this.fragments[state.filament.extruder]; }
+      const segment=fusing ? undefined : held, from=fusing ? held.end : tip;
       // Presence sensors constrain drawing, never discard recorded tip travel.
 
       if (extruding && gripped && travel < 0) {
         // Detaching from a full nozzle leaves calibrated melt behind once.
         // Further retracts preserve that contact point until the next extrusion.
-        if (!segment && tip >= nozzle-.001) {
+        if (!segment && from >= nozzle-.001) {
           details.residual_separation_mm=state.filament.residual_mm;
           next-=details.residual_separation_mm;
           details.filament_travel_mm=(details.filament_travel_mm ?? travel)-details.residual_separation_mm;
           hotend.front=nozzle-state.filament.residual_mm;
-        } else hotend.front=Math.max(hotend.front,Math.min(nozzle,tip));
-        if (tip >= nozzle-state.filament.residual_mm-.01) {
+        } else hotend.front=Math.max(hotend.front,Math.min(nozzle,from));
+        if (from >= nozzle-state.filament.residual_mm-.01) {
           if (this.shapes[gate] !== 'cone') this.hairLengths[gate]=15;
           this.shapes[gate]='cone';
         }
@@ -361,7 +367,6 @@ export class TelemetryReplay extends SceneModel {
       if (travel > 0 && next >= gears && this.shapes[gate] === 'cone')
         this.hairLengths[gate]=shortenedHair(this.hairLengths[gate],next,nozzle-state.filament.residual_mm);
       if (extruding && travel > 0) {
-        let fused=null;
         let amount=segment ? Math.max(0,next-nozzle)
           : Math.max(0,next-Math.max(tip,hotend.front));
         if (segment) {
@@ -372,11 +377,6 @@ export class TelemetryReplay extends SceneModel {
           if (segment.tip_shape === 'cone') segment.hair_length=shortenedHair(segment.hair_length ?? 15,segment.end+push,melt);
           segment.start=Math.min(nozzle,segment.start+push); segment.end=Math.min(nozzle,segment.end+push);
           if (segment.start>=segment.end) delete this.fragments[state.filament.extruder];
-          else if (segment.color === state.filament.incoming_color && segment.end >= melt-.001 && next >= segment.start-.001) {
-            // Pressed between the same filament and the melt, the fragment fuses to it
-            fused=segment.end;
-            delete this.fragments[state.filament.extruder];
-          }
         }
         details.purge_approach_mm=Math.max(0,travel-amount);
         hotend.extruded+=amount;
@@ -388,7 +388,7 @@ export class TelemetryReplay extends SceneModel {
             && state.filament.retained_color === state.filament.incoming_color) {
           hotend.outlet=state.filament.retained_color;
         }
-        next=fused ?? Math.min(next,nozzle);
+        next=Math.min(next,nozzle);
         if (next >= nozzle-.001) this.shapes[gate]='square';
       }
       if (buffered && d < 0 && (details.buffer_takeup_mm > 0 || next < gears || (!gripped && next <= gears+.001))) {
