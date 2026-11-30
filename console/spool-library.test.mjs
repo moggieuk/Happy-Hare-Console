@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {libraryEntries, locatorLines, libraryTooltip, spoolLibraryMarkup, spoolsQuery, LIBRARY_VIEW_ANGLE} from './spool-library.js';
+import {libraryEntries, locatorLines, libraryTooltip, spoolLibraryMarkup, spoolsQuery, LIBRARY_VIEW_ANGLE, rackLayout} from './spool-library.js';
 import {renderSpool} from './spool.js';
 
 const spool=(id,extra={},over={})=>({id,filament:{name:'PETG Matte',material:'PETG',vendor:{name:'eSun'},color_hex:'36AD79FF',settings_extruder_temp:240},
@@ -72,4 +72,16 @@ test('a spool stands on its shelf: its cell ends at the spool\'s foot',()=>{
  const markup=spoolLibraryMarkup(libraryEntries([spool(1)],{gateSpoolIds:[],units}),options);
  const [,,top,,height]=markup.match(/viewBox="(-?[\d.]+) (-?[\d.]+) ([\d.]+) ([\d.]+)"/).map(Number);
  assert.equal(Number(markup.match(/viewBox="-?[\d.]+ (-?[\d.]+)/)[1])+height,17);
+});
+
+test('a full-width wall holds sixteen spools to a shelf; narrower it holds fewer, down to ten, and then draws them smaller',()=>{
+ const full=rackLayout(900,900);
+ assert.deepEqual([full.unit,full.perRow],[2.5,16]);
+ // Narrower: the same size, fewer to a shelf
+ assert.deepEqual([900,800,700,600,563].map(width=>[rackLayout(width,900).unit,rackLayout(width,900).perRow]),
+  [[2.5,16],[2.5,14],[2.5,12],[2.5,10],[2.5,10]]);
+ // Narrower than ten of them: ten, drawn to fit
+ const narrow=rackLayout(450,900);
+ assert.deepEqual([narrow.unit,narrow.perRow],[2,10]);
+ assert.ok(narrow.perRow*22.5*narrow.unit <= 450);
 });

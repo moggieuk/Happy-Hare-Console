@@ -569,9 +569,9 @@ button.collapse-toggle, #sidebar-playback button.collapse-toggle { background: n
 .collapsed > .heading { margin-bottom: 0; min-height: 0; }
 
 /* The Spoolman library: open shelving, each row of spools standing on a board in front of a back wall */
-/* The back wall is what the MMU's spools stand against, so a spool of any colour shows on it as it does there. The rack
+/* The rack has no back: the card shows between its shelves. It
    is steel: each shelf a pressed rail with a bright top edge and a folded lip, between solid uprights */
-:root { --rack-wall: color-mix(in srgb, var(--scene-body, #edf2f6), black 12%); --rack-shadow: color-mix(in srgb, var(--scene-body, #edf2f6), black 30%);
+:root { --rack-wall: transparent; --rack-shadow: rgb(0 0 0 / .16);
   --rack-edge: #f4f7f9; --rack-top: #c3cbd2; --rack-bottom: #98a3ad; --rack-lip: #6c7781; --rack-upright: #a7b1ba;
   --rack-plate: rgb(255 255 255 / .55); --rack-rivet: #7b8690; --rack-label: #1c262f; }
 :root[data-theme="dark"] { --rack-edge: #a9b6c2; --rack-top: #647280; --rack-bottom: #46525e; --rack-lip: #262e36; --rack-upright: #55626e;
@@ -583,7 +583,7 @@ button.collapse-toggle, #sidebar-playback button.collapse-toggle { background: n
 #spool-library.collapsed > #library-status, #spool-library.collapsed > #spool-wall { display: none; }
 #spool-library.collapsed #library-refresh, #spool-library.collapsed #library-count { display: none; }
 #spool-wall {
-  --unit: 1.75px; --shelf: calc(36*var(--unit)); --board: 32px; --below: 10px; --rail: calc(var(--shelf) + var(--board));
+  --unit: 2.4px; --shelf: calc(36*var(--unit)); --board: 32px; --below: 10px; --rail: calc(var(--shelf) + var(--board));
   display: grid; grid-template-columns: repeat(auto-fill, calc(22.5*var(--unit))); justify-content: start; row-gap: var(--below);
   margin-top: 10px; padding: 0 6px var(--below); max-height: calc(4*(var(--rail) + var(--below)));
   overflow-y: auto; border-inline: 7px solid var(--rack-upright); border-radius: 2px;

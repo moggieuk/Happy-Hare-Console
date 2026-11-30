@@ -8,7 +8,7 @@ import {liveMachine} from './live-config.js';
 import {simulatorApi, detectConnection, telemetryAvailable, hasMmuConfig, versionProblem} from './simulator.js';
 import {overlayAllowed, overlaySnapshot} from './overlay.js';
 import {unitInfo, unitObjectFields, savedUnits, recordedUnitInfo, extruderTarget} from './unit-info.js';
-import {libraryEntries, spoolLibraryMarkup, spoolsQuery, MMU_SPOOL_SCALE, LIBRARY_SCALE} from './spool-library.js';
+import {libraryEntries, spoolLibraryMarkup, spoolsQuery, rackLayout} from './spool-library.js';
 import {gateMenu, GATE_MENU_OBJECTS} from './gate-menu.js';
 import {createGateMenu} from './gate-menu-view.js';
 import {ttgMapChart} from './ttg-map.js';
@@ -725,14 +725,22 @@ async function refreshLibrary() {
   library.version++;
   draw();
 }
+// The spools are sized to the wall: see rackLayout. What the wall would be on a page at its full width is the wall as
+// it is and the width the page has lost, while the page still has its two columns
+function sizeLibrary() {
+  const wall=$('spool-wall'), page=document.querySelector('main'), style=getComputedStyle(page);
+  const width=wall.clientWidth-parseFloat(getComputedStyle(wall).paddingLeft)-parseFloat(getComputedStyle(wall).paddingRight);
+  if (!(width > 0)) return;
+  if (style.gridTemplateColumns.trim().split(/\s+/).length > 1) library.fullWidth=width+Math.max(0,parseFloat(style.maxWidth)-parseFloat(style.width));
+  wall.style.setProperty('--unit',`${(rackLayout(width,library.fullWidth || width).unit*.999).toFixed(3)}px`);
+}
+new ResizeObserver(sizeLibrary).observe($('spool-library'));
 function renderLibrary(view) {
   const card=$('spool-library');
   card.hidden=!library.available || store.offline;
   if (card.hidden || card.classList.contains('collapsed')) return;
   const gateSpoolIds=view.state?.gate_map?.spool_id || [], units=view.unitInfo || [], settings=sceneSettings();
-  // The wall's spools are sized from what the scene is drawing the MMU's at
-  const scene=$('scene'), drawn=scene.getBoundingClientRect().width/(scene.viewBox.baseVal?.width || 0);
-  if (Number.isFinite(drawn) && drawn > 0) $('spool-wall').style.setProperty('--unit',`${(drawn*MMU_SPOOL_SCALE*LIBRARY_SCALE).toFixed(3)}px`);
+  sizeLibrary();
   const gates=gateSpoolIds.join(',');
   if (gates!==library.gates) { library.gates=gates; refreshLibrary(); }
   const style=document.querySelector('input[name=spool-style]:checked')?.value || 'cardboard-windowed';
