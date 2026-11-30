@@ -442,8 +442,7 @@ select option:disabled, [data-theme="dark"] select option:disabled { color: #8a9
 #scene-macros { display: flex; flex-wrap: wrap; gap: 0 34px; font-size: 11px; line-height: 1.5; overflow-wrap: anywhere; }
 #scene-macros .macro-label { opacity: .65; }
 #scene-macros .macro-name { display: block; }
-#scene-macros [data-parameter] { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
-#scene-macros [data-parameter]:hover { text-decoration-style: solid; }
+#scene-macros [data-parameter] { cursor: pointer; }
 .scene-alert { position: relative; box-sizing: border-box; padding: 12px 12px 10px 16px; border: 1px solid #c48b27; border-radius: 6px; background: #fff4d9; color: #65430e; font-size: 11px; line-height: 1.4; overflow-wrap: anywhere; }
 .scene-alert[hidden] { display: none; }
 .scene-alert { transition: opacity .4s; animation: alert-arrive .25s ease-out; }
