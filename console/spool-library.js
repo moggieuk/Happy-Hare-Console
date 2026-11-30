@@ -64,17 +64,15 @@ export function rackLayout(width, fullWidth, most=16, fewest=10) {
   return {unit,perRow:Math.max(fewest,Math.min(most,Math.floor(width/(LIBRARY_PITCH*unit)+1e-6)))};
 }
 
-// One cell for each spool, on a shelf: the spool as the MMU draws it, or where it is missing an outline of it and
-// where it has gone. The cell carries the spool's id for whatever is later done to it
+// One cell for each spool, on a shelf: the spool as the MMU draws it. The cell carries the spool's id for whatever is
+// later done to it
 export function spoolLibraryMarkup(entries, {style, realism}) {
-  const viewAngle=LIBRARY_VIEW_ANGLE, middle=LIBRARY_CELL.x+LIBRARY_CELL.width/2;
+  const viewAngle=LIBRARY_VIEW_ANGLE;
   return entries.map(entry=>{
     const [first,second]=locatorLines(entry.place);
-    const drawing=entry.place
-      ? `<ellipse data-part="library-empty-place" cx="${middle}" rx="10" ry="16" fill="none" stroke="#${entry.color}" stroke-width="1.2" stroke-dasharray="3 2.5"/>`
-      : renderSpool({idPrefix:`library-${entry.id}`,style,color:translucent(entry.color,entry.alpha),fillPercent:entry.percent ?? 100,showFillPercent:Number.isFinite(entry.percent),
-        viewAngle,shadowStyle:realism ? 'blur' : 'crisp',windingLines:realism});
-    // Where it has gone is written over the outline at a size that can be read, however small the spools are drawn
+    // A spool that is in an MMU is still drawn in its place, dim and without its percentage, under a badge saying where
+    const drawing=renderSpool({idPrefix:`library-${entry.id}`,style,color:translucent(entry.color,entry.alpha),fillPercent:entry.percent ?? 100,
+      showFillPercent:!entry.place && Number.isFinite(entry.percent),viewAngle,shadowStyle:realism ? 'blur' : 'crisp',windingLines:realism});
     const locator=entry.place ? `<span class="library-locator"><span>${escape(first)}</span><span>${escape(second)}</span></span>` : '';
     return `<figure class="library-spool${entry.place ? ' library-away' : ''}" data-spool-id="${entry.id}" data-tooltip="${escape(libraryTooltip(entry))}">`
       +`<svg viewBox="${LIBRARY_CELL.x} ${LIBRARY_CELL.y} ${LIBRARY_CELL.width} ${LIBRARY_CELL.height}" aria-hidden="true">${drawing}</svg>${locator}<figcaption><span class="library-id">#${entry.id}</span><span class="library-material">${escape(entry.material)}</span></figcaption></figure>`;

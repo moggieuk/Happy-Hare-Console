@@ -573,9 +573,9 @@ button.collapse-toggle, #sidebar-playback button.collapse-toggle { background: n
    is steel: each shelf a pressed rail with a bright top edge and a folded lip, between solid uprights */
 :root { --rack-wall: transparent; --rack-shadow: rgb(0 0 0 / .16);
   --rack-edge: #f4f7f9; --rack-top: #c3cbd2; --rack-bottom: #98a3ad; --rack-lip: #6c7781; --rack-upright: #a7b1ba;
-  --rack-plate: rgb(255 255 255 / .55); --rack-rivet: #7b8690; --rack-label: #1c262f; }
+  --rack-plate: rgb(255 255 255 / .55); --rack-rivet: #7b8690; --rack-label: #1c262f; --rack-badge: #ffffff; }
 :root[data-theme="dark"] { --rack-edge: #a9b6c2; --rack-top: #647280; --rack-bottom: #46525e; --rack-lip: #262e36; --rack-upright: #55626e;
-  --rack-plate: rgb(0 0 0 / .28); --rack-rivet: #2c353e; --rack-label: #e8eff5; }
+  --rack-plate: rgb(0 0 0 / .28); --rack-rivet: #2c353e; --rack-label: #e8eff5; --rack-badge: #0f1821; }
 .library-heading { gap: 10px; }
 .library-heading h2 { margin-right: auto; }
 #library-count { font-size: 12px; opacity: .7; }
@@ -602,6 +602,9 @@ button.collapse-toggle, #sidebar-playback button.collapse-toggle { background: n
 .library-spool::after { content: ""; position: absolute; left: -1.5px; top: calc(var(--shelf) + 5px); width: 3px; height: 3px; border-radius: 50%;
   background: var(--rack-rivet); box-shadow: 0 1px 0 rgb(255 255 255 / .35); }
 .library-id { font-weight: 700; font-size: 9.5px; }
-.library-locator { position: absolute; top: calc(var(--shelf)*.5); left: 50%; transform: translate(-50%,-50%); display: flex; flex-direction: column; align-items: center;
-  font-size: 7px; line-height: 9px; letter-spacing: -.2px; white-space: nowrap; color: var(--scene-text, #304c65); pointer-events: none; }
+/* A spool that is in an MMU: dim in its place, under a badge saying where it has gone */
+.library-away svg { opacity: .22; filter: saturate(.5); }
+.library-locator { position: absolute; z-index: 1; top: calc(var(--shelf)*.5); left: 50%; transform: translate(-50%,-50%); display: flex; flex-direction: column; align-items: center;
+  padding: 2px 4px; border-radius: 4px; border: 1px solid var(--scene-border, #96abba); background: var(--rack-badge); box-shadow: 0 1px 3px rgb(0 0 0 / .35);
+  font-size: 7.5px; line-height: 9.5px; font-weight: 600; white-space: nowrap; color: var(--scene-text, #304c65); pointer-events: none; }
 

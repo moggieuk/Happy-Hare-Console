@@ -42,7 +42,7 @@ test('a spool with nothing recorded still has a place on the wall',()=>{
  assert.equal(libraryEntries([spool(5,{},{initial_weight:null,filament:{weight:500}})],{gateSpoolIds:[],units})[0].percent,50);
 });
 
-test('the wall has a cell for each spool: a spool on the shelf, or a dashed outline and its locator',()=>{
+test('the wall has a cell for each spool: a spool on the shelf, or a dimmed one under a badge that locates it',()=>{
  const entries=libraryEntries([spool(1),spool(2),spool(3,{printer_name:'"voron-24"',mmu_gate_map:'5'})],{gateSpoolIds:[2],units,hostname:'mmu-sim'});
  const markup=spoolLibraryMarkup(entries,options);
  assert.equal(markup.match(/<figure /g).length,3);
@@ -54,8 +54,10 @@ test('the wall has a cell for each spool: a spool on the shelf, or a dashed outl
  // The shelf's label: the spool's id, and its material on a line of its own
  assert.match(cells[0],/<figcaption><span class="library-id">#1<\/span><span class="library-material">PETG<\/span><\/figcaption>/);
  for (const cell of cells.slice(1)) {
-  assert.doesNotMatch(cell,/spool-fill-label|spool-face/);
-  assert.match(cell,/data-part="library-empty-place"/);
+  // The spool it is, drawn dim and without its percentage, under a badge saying where it has gone
+  assert.match(cell,/^class="library-spool library-away"/);
+  assert.match(cell,/spool-face/);
+  assert.doesNotMatch(cell,/spool-fill-label/);
  }
  assert.match(cells[1],/class="library-locator"><span>ERCF-0<\/span><span>Gate 0<\/span>/);
  assert.match(cells[2],/class="library-locator"><span>voron-24<\/span><span>Gate 5<\/span>/);
