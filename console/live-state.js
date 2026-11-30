@@ -230,11 +230,20 @@ export function liveTransition(from,to) {
   const transition=gateTransition(from,to);
   return transition && working(from,to,transition.gate) ? transition : null;
 }
-const gateChangeMs=(from,to)=>duration({kind:'gate_changed',before:from,state:to});
+const PARK_MS=300;
+// A gate is only left with its filament parked: the update that would have shown it arrive is the one that changes gate
+function leftParked(from,to) {
+  const park=to.tips?.[from.gate], tip=from.tips?.[from.gate];
+  if (from.unit!==to.unit || ![0,1,2].includes(from.filament_pos) || !Number.isFinite(park) || !Number.isFinite(tip) || Math.abs(park-tip)<.05) return null;
+  return {...from,tips:from.tips.map((t,g)=>g===from.gate ? park : t)};
+}
+const gateChangeMs=(from,to)=>duration({kind:'gate_changed',before:from,state:to})+(leftParked(from,to) ? PARK_MS : 0);
 function gateChangeFrame(from,to,fraction) {
+  const parked=leftParked(from,to), event={kind:'gate_changed',before:parked || from,state:to}, ms=duration(event);
+  const at=fraction*(ms+(parked ? PARK_MS : 0))-(parked ? PARK_MS : 0);
+  if (at<0) return {...from,tips:from.tips.map((t,g)=>g===from.gate ? parked.tips[g]+(t-parked.tips[g])*-at/PARK_MS : t)};
   // Played as telemetry plays it: retract, fade out, slide, fade in, advance
-  const event={kind:'gate_changed',before:from,state:to}, ms=duration(event);
-  return playbackFrame(event,fraction*ms,ms).state;
+  return playbackFrame(event,at,ms).state;
 }
 // A gate ejected or preloaded and a gate change in one: each plays in full, the transition at the gate it
 // happened at. One at the gate arrived at follows the change; any other is over before the gate is left.

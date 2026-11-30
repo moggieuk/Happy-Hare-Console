@@ -255,6 +255,18 @@ test('an eject and a preload play in the live view as they do from telemetry, an
  assert.equal(liveDuration(full,marked,250),300);
  assert.equal(liveFrame(full,marked,.5).gate_eject,undefined);assert.equal(liveFrame(full,marked,.5).gate_status[0],0);
 });
+test('a gate left before its filament was seen to park shows the park finish, then changes gate',async()=>{
+ const {duration}=await import('./playback.js');
+ const at=(gate,tips)=>({unit:'u',gate,filament_pos:gate ? 0 : 2,tips,devices:{},motors:{},gate_status:[1,1],gate_colors:['aa0000','00bb00']});
+ const leaving=at(0,[9,-3]), arrived=at(1,[-3,-3]);
+ const change=duration({kind:'gate_changed',before:leaving,state:arrived}), total=change+300;
+ assert.equal(liveDuration(leaving,arrived,250),total);
+ const parking=liveFrame(leaving,arrived,150/total);
+ assert.equal(parking.gate,0);assert.equal(parking.tips[0],3);assert.equal(parking.gate_slide,undefined);
+ const sliding=liveFrame(leaving,arrived,(300+change*.4)/total);
+ assert.equal(sliding.gate,0);assert.equal(sliding.tips[0],-3);assert.ok(sliding.gate_slide>0);
+ assert.equal(liveDuration(at(0,[-3,-3]),arrived,250),change);
+});
 test('a gate ejected and then left plays the eject in full before the gate changes',async()=>{
  const {EJECT_TAIL_MS,EJECT_WITHDRAW_MS,duration}=await import('./playback.js');
  const at=(gate,status,percent)=>({unit:'u',gate,filament_pos:0,tips:[0,0],devices:{},motors:{},homing:{endstops:['mmu_entry_0'],triggered:false},gate_status:status,spool_percentages:percent,gate_colors:['aa0000','00bb00']});
