@@ -601,8 +601,8 @@ function value() {
       : (p.value ?? "")
     : "";
 }
-async function selectDimension(event) {
-  const target = event.target.closest('[data-parameter]');
+async function selectDimension(event, pressed = null) {
+  const target = pressed ? {dataset:pressed} : event.target.closest('[data-parameter]');
   if (!target) return;
   if (event.type === 'keydown' && !['Enter', ' '].includes(event.key)) return;
   event.preventDefault();
@@ -640,8 +640,20 @@ async function selectDimension(event) {
     message('Parameter selected. Apply to update the live configuration.');
   } catch (error) { message(error.message, true); }
 }
-// On the press, not the click: a scene that is animating is redrawn before the button comes up
-$('scene').addEventListener('mousedown', event=>{ if (event.button === 0) selectDimension(event); });
+// A scene that is animating is redrawn before the button comes up, so no click follows: the link is taken at the
+// press and followed at the release, where a picker it opens stays open
+let pressedLink=null;
+$('scene').addEventListener('mousedown', event=>{
+  const target=event.button === 0 ? event.target.closest('[data-parameter]') : null;
+  pressedLink=target ? {...target.dataset} : null;
+  if (target) event.preventDefault();
+});
+$('scene').addEventListener('mouseup', event=>{
+  const link=pressedLink;
+  pressedLink=null;
+  // after the click, if one follows: it would close the picker again
+  if (link && event.button === 0) setTimeout(()=>selectDimension(event,link));
+});
 // The action menu on a gate's spool or number, while connected to a printer or the simulator
 const gateMenuView=createGateMenu($('scene').parentNode,{
   items:gate=>gateMenu(store.unitObjects,gate,!store.offline && store.socket?.readyState===1),
