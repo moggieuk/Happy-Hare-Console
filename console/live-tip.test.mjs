@@ -75,6 +75,9 @@ test('a loaded filament is drawn back and forth by the live position as its tip 
  const tips=follow([[10,757],[10,-5,-1],[10,-28,-1],[10,-16,-1],[9,-38,-1]]).map(r=>r.tip);
  assert.deepEqual(tips,[750,745,722,734,730]);
 });
+test('a loaded filament homed back to the extruder sensor is followed past the gears',()=>{
+ assert.deepEqual(follow([[10,757],[10,-40,-1],[10,-55,-1]]).map(r=>r.tip),[750,710,695]);
+});
 test('a position that restarts from zero keeps the tip and carries on from it',()=>{
  assert.deepEqual(follow([[3,200],[3,0],[3,100]]).map(r=>r.tip),[350,350,450]);
  // A tip remembered before the position placed it is moved on from where it was
