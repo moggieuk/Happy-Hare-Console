@@ -730,9 +730,10 @@ test('a cut fragment pressed into the melt by the next load joins the filament, 
  r.tips[0]=nozzle;
  unload();
  move(r,30.5,{source:'mmu_gcode'});                    // The fragment's far end reaches the residual melt
+ assert.ok(Math.abs(r.snapshot().retained_segment.end-(nozzle-2))<1e-9);   // Still its own piece: a purge would push it out
+ move(r,-2,{source:'mmu_gcode'});                      // Never purged, it has joined the filament drawn back
  assert.equal(r.snapshot().retained_segment,null);
- assert.ok(Math.abs(r.tips[0]-(nozzle-2))<1e-9);
- move(r,-2,{source:'mmu_gcode'});
+ assert.ok(Math.abs(r.tips[0]-(nozzle-4))<1e-9);
  assert.equal(r.snapshot().tip_shapes[0],'cone');
  assert.equal(r.snapshot().hair_lengths[0],15);
  move(r,-28.5,{source:'mmu_gcode'});
@@ -740,6 +741,20 @@ test('a cut fragment pressed into the melt by the next load joins the filament, 
  const fragment=r.snapshot().retained_segment;
  assert.ok(Math.abs(fragment.end-fragment.start-5)<1e-9);
  assert.equal(fragment.tip_shape,'cone');
+});
+test('a cut fragment of the same filament is pushed out when a purge follows the load',()=>{
+ const r=stream(),nozzle=r.snapshot().layout.nozzle;
+ r.tips[0]=nozzle;
+ move(r,-2,{source:'mmu_gcode'}); move(r,-28.5,{source:'mmu_gcode'}); event(r,'cut',{blade_pos:37.5});
+ move(r,30.5,{source:'mmu_gcode'});
+ const before=r.snapshot().extruded_mm;
+ move(r,3,{source:'mmu_gcode'});
+ const pushed=r.snapshot().retained_segment;
+ assert.ok(Math.abs(pushed.end-nozzle)<1e-9);
+ assert.ok(Math.abs(pushed.end-pushed.start-4)<1e-9);
+ assert.ok(Math.abs(r.snapshot().extruded_mm-before-3)<1e-9);
+ move(r,4,{source:'mmu_gcode'});
+ assert.equal(r.snapshot().retained_segment,null);
 });
 test('a cut fragment of another colour stays its own piece until it is purged',()=>{
  const r=stream(),nozzle=r.snapshot().layout.nozzle;

@@ -377,6 +377,9 @@ select option:disabled, [data-theme="dark"] select option:disabled { color: #8a9
   #parameter option.parameter-section::checkmark { display: none; }
 }
 
+/* Scene labels are not text to select: a click on one that is not a link leaves nothing behind */
+#scene text { -webkit-user-select: none; user-select: none; }
+#scene text:not(.editable-dimension) { cursor: default; }
 .editable-dimension { cursor: pointer; }
 .scene-link { cursor: pointer; }
 .editable-dimension:hover, .editable-dimension:focus-visible { text-decoration: underline; fill: var(--scene-text, #304c65); }
