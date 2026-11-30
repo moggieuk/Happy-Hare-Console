@@ -819,11 +819,10 @@ function parking(c) {
       text = label(d,value,x+8,from.y+way*13);
     } else {
       const position = !d.preload ? home+d.distance : sensor && sensor !== homeSensor ? preloadPark(s,home,sensor[1].position) : home+d.distance;
-      // A virtual selector's gates each run straight up their own branch, with the others fanned out beside it
       const parkedHere = s.gate_feed === undefined && parkedAt(s,gate) === (d.preload ? 'preload' : 'gate');
       const nominal = !virtual && !sensor && encoderPark ? encoderPark(d.distance) : gateScale(position);
       const along = parkedSpan(position,parkedHere ? s.tips[gate] : NaN,nominal,selectedTip);
-      const scaled = virtual && along === nominal ? from.y+mmuDistanceAtY(from.y)-along : tube.getPointAtLength(along).y;
+      const scaled = tube.getPointAtLength(along).y;
       const parkY = parkingSpanEnd(from.y,scaled,d.distance);
       // A second dimension from the same endstop stands beside the first
       // A sensor's name is beside it on this side; the encoder's is on the other
