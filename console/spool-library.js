@@ -52,7 +52,7 @@ export function libraryTooltip(entry) {
 export const LIBRARY_VIEW_ANGLE=77*Math.PI/180;
 // A spool's cell in the spool's own units: as wide as the spool, and ending at its foot so that it stands on the
 // shelf. The wall's spools are three quarters the size of the MMU's, which the scene draws at MMU_SPOOL_SCALE
-export const LIBRARY_CELL={x:-7,y:-19,width:24,height:36}, MMU_SPOOL_SCALE=3.3, LIBRARY_SCALE=.75;
+export const LIBRARY_CELL={x:-6,y:-19,width:22,height:36}, MMU_SPOOL_SCALE=3.3, LIBRARY_SCALE=.75;
 
 // One cell for each spool, on a shelf: the spool as the MMU draws it, or where it is missing an outline of it and
 // where it has gone. The cell carries the spool's id for whatever is later done to it
@@ -61,7 +61,7 @@ export function spoolLibraryMarkup(entries, {style, realism}) {
   return entries.map(entry=>{
     const [first,second]=locatorLines(entry.place);
     const drawing=entry.place
-      ? `<ellipse data-part="library-empty-place" cx="${middle}" rx="11" ry="16" fill="none" stroke="#${entry.color}" stroke-width="1.2" stroke-dasharray="3 2.5"/>`
+      ? `<ellipse data-part="library-empty-place" cx="${middle}" rx="10" ry="16" fill="none" stroke="#${entry.color}" stroke-width="1.2" stroke-dasharray="3 2.5"/>`
       : renderSpool({idPrefix:`library-${entry.id}`,style,color:entry.color,fillPercent:entry.percent ?? 100,showFillPercent:Number.isFinite(entry.percent),
         viewAngle,shadowStyle:realism ? 'blur' : 'crisp',windingLines:realism});
     // Where it has gone is written over the outline at a size that can be read, however small the spools are drawn

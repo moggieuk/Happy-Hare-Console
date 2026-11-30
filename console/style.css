@@ -581,7 +581,7 @@ button.collapse-toggle, #sidebar-playback button.collapse-toggle { background: n
 #spool-library.collapsed #library-refresh, #spool-library.collapsed #library-count { display: none; }
 #spool-wall {
   --unit: 1.75px; --shelf: calc(36*var(--unit)); --board: 32px; --below: 10px;
-  display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(25*var(--unit)), 1fr)); row-gap: var(--below);
+  display: grid; grid-template-columns: repeat(auto-fill, calc(22.5*var(--unit))); justify-content: center; row-gap: var(--below);
   margin-top: 10px; padding: 0 6px var(--below); max-height: calc(4*(var(--shelf) + var(--board) + var(--below)));
   overflow-y: auto; border-inline: 5px solid var(--rack-upright); border-radius: 2px;
   background: repeating-linear-gradient(to bottom, var(--rack-wall) 0 var(--shelf), var(--rack-edge) var(--shelf) calc(var(--shelf) + 2px),
@@ -591,8 +591,8 @@ button.collapse-toggle, #sidebar-playback button.collapse-toggle { background: n
 }
 #spool-wall:empty { display: none; }
 .library-spool { margin: 0; display: flex; flex-direction: column; align-items: center; position: relative; }
-.library-spool svg { height: var(--shelf); width: calc(24*var(--unit)); }
-.library-spool figcaption { height: var(--board); padding-top: 4px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; font-size: 9px; line-height: 12px; color: var(--rack-label); white-space: nowrap; }
+.library-spool svg { height: var(--shelf); width: calc(22*var(--unit)); }
+.library-spool figcaption { height: var(--board); padding-top: 4px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; font-size: 8px; line-height: 12px; color: var(--rack-label); white-space: nowrap; }
 .library-id { font-weight: 700; font-size: 10px; }
 .library-locator { position: absolute; top: calc(var(--shelf)*.5); left: 50%; transform: translate(-50%,-50%); display: flex; flex-direction: column; align-items: center;
   font-size: 8px; line-height: 10px; white-space: nowrap; color: var(--scene-text, #304c65); pointer-events: none; }
