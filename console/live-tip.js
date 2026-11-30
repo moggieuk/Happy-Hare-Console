@@ -58,14 +58,16 @@ function positionedTip(memory,status,pos,[lo,hi,reference],at,nozzle,blade,buffe
   // A cutter at the MMU is fed the parked filament and gives it back, while it is reported unloaded and then at the
   // start of the Bowden: it is followed from the park by what it moves, whatever the position is counted from
   const cutting=status.action==='Cutting Filament' && finite(memory?.filamentPosition) && (memory.pos===0 || Boolean(memory.cutting));
-  // What was fed past the blade is cut off: it is gone when the filament is first drawn back
-  const trimmed=cutting && finite(blade) && p<memory.filamentPosition && memory.tip>blade;
+  // What was fed past the blade is cut off: it is gone when the filament is first drawn back. A homing move that
+  // stopped short of its target only brings the live position back to where the filament is
+  const ahead=finite(status.filament_position) ? p-status.filament_position : 0;
+  const trimmed=cutting && finite(blade) && p<memory.filamentPosition && memory.tip>blade && !(memory.ahead>.05);
   if (cutting) tip=(trimmed ? blade : memory.tip)+p-memory.filamentPosition;
   else if (pos===0 && !(loading && memory?.pos===0)) tip=reference;
   const back=gearDriven(status) ? DRAWN_BACK : FED_BACK;
   const low=cutting ? Math.min(lo,at(0)) : direction===-1 && back[pos]!==undefined ? Math.min(lo,at(back[pos])) : lo;
   const high=FED_FROM[pos]!==undefined && (pos>1 || loading || cutting) ? Math.max(hi,at(FED_FROM[pos])) : hi;
-  return {tip:clamp(tip,low,high),frame,ceiling,direction,cutting,trimmed,slack};
+  return {tip:clamp(tip,low,high),frame,ceiling,direction,cutting,trimmed,slack,ahead};
 }
 
 // The selected gate's tip from status alone. filament_position is the commanded position: it steps to a move's
@@ -122,7 +124,7 @@ export function resolveTip(memory,status,s,at,bowdenStart,frame) {
   else tip=clamp(tip,lower,upper);
   if (pos>0 && s.gate_status?.[s.gate]===0) warnings.push(`${name} but the gate is marked empty`);
   if (!followed && progress!==null && (pos<2 || pos>4)) warnings.push(`${name} but Bowden progress is reported`);
-  const frameMemory=followed ? {frame:followed.frame,ceiling:followed.ceiling,direction:followed.direction,cutting:followed.cutting,...(followed.slack===null ? {} : {slack:followed.slack}),
+  const frameMemory=followed ? {frame:followed.frame,ceiling:followed.ceiling,direction:followed.direction,cutting:followed.cutting,ahead:followed.ahead,...(followed.slack===null ? {} : {slack:followed.slack}),
     ...(followed.frame==='anchor' ? {anchor:tip-filamentPosition} : {})} : {};
   return {tip,warnings,...(followed?.trimmed ? {trimmed:true} : {}),memory:{unit:s.unit,gate:s.gate,pos,filamentPosition,tip,...frameMemory}};
 }

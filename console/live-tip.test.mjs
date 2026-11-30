@@ -117,6 +117,16 @@ test('a parked filament fed to the cutter at the MMU and drawn back is followed,
  assert.deepEqual(follow(),[-10,-10,-9.2,48,37,25.7,-8,-10,-10]);
  assert.deepEqual(trimmed,[false,false,false,false,true,false,false,false,false]);
 });
+test('a homing move that stops short of its target does not trim the filament fed to the cutter at the MMU',()=>{
+ let memory=null;
+ // Live position, then the position Happy Hare reports: the homing move aimed further than it went
+ const steps=[[0,-788.6,-788.6],[0,-740,-688.6],[2,-700,-720],[2,-710,-720],[2,-720,-720],[2,-722,-736]].map(([filament_pos,filament_position_live,filament_position])=>{
+  const r=resolveTip(memory,{bowden_progress:-1,filament_pos,filament_position_live,filament_position,filament_direction:-1,action:'Cutting Filament'},
+   scene(),at,0,{calibrated:true,nozzle:750,mmuBlade:48});
+  memory=r.memory;return [Math.round(r.tip*10)/10,Boolean(r.trimmed)];
+ });
+ assert.deepEqual(steps,[[-10,false],[38.6,false],[78.6,false],[68.6,false],[58.6,false],[46,true]]);
+});
 test('an uncalibrated gate, and a status with no live position, are resolved as they were',()=>{
  const steps=[{filament_pos:2,filament_position_live:0},{filament_pos:3,filament_position_live:300},{filament_pos:6,filament_position_live:710}];
  const plain=run(steps);
