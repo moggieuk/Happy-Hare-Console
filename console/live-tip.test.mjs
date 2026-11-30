@@ -134,6 +134,8 @@ test('sensors hold the tip and a state they contradict is reported',()=>{
  const late=run([{filament_pos:3}],scene({mmu_exit_0:[0,false]}))[0];
  assert.equal(late.tip,0);assert.deepEqual(late.warnings,['IN BOWDEN but the mmu_exit sensor is clear']);
  assert.deepEqual(run([{filament_pos:10}],scene({toolhead:[730,false]}))[0].warnings,['LOADED IN NOZZLE but the toolhead sensor is clear']);
+ // A homing move has yet to report where it has got to: the sensors it passes are not a mismatch
+ assert.deepEqual(run([{filament_pos:10,homing:{endstops:['extruder'],triggered:false}}],scene({toolhead:[730,false]}))[0].warnings,[]);
  // Homing back to a sensor leaves it clear; a parked filament says nothing; the retained fragment explains the toolhead sensor
  assert.deepEqual(run([{filament_pos:8}],scene({toolhead:[730,false]}))[0].warnings,[]);
  assert.deepEqual(run([{filament_pos:0}],scene({mmu_exit_0:[0,false]}))[0].warnings,[]);

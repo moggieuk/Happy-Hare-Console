@@ -110,6 +110,8 @@ export function resolveTip(memory,status,s,at,bowdenStart,frame) {
       if (!d.state) upper=Math.min(upper,d.position);
       else if (!fragment) lower=Math.max(lower,d.position);
     }
+    // A homing move reports its state only once it ends, so until then the sensors are ahead of it
+    if (homing) continue;
     if (placed && d.state && !fragment && hi<d.position) warnings.push(`${name} but the ${label} sensor is triggered`);
     // UNLOADED says nothing about a filament being there, and homing back to a sensor ends with it clear
     if (!d.state && pos>0 && lo>=d.position && !(lo===hi && lo===d.position)) warnings.push(`${name} but the ${label} sensor is clear`);
