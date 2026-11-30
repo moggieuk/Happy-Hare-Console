@@ -522,6 +522,17 @@ test('with no events to anchor it, as in the Live view, an encoder gate is drawn
  assert.equal(encoderFilamentDistance([],event,loading,300,scale,210,parkedAnchor(loading)),
   encoderFilamentDistance([{seq:0,kind:'session',state:parked}],{seq:5},loading,300,scale,210));
 });
+test('a filament fed from the park passes the encoder where the encoder is drawn, as one re-homed at it does',()=>{
+ const state=(tip,pos)=>({gate:0,unit:'unit0',tips:[tip],filament_pos:pos,
+   layout:{mmu_encoder:20,extruder_entry:700},encoder_reference:{endstop:'encoder',parking:-23,overshoot:0}});
+ const scale=p=>200+p, fed=tip=>encoderFilamentDistance([],{seq:1},state(tip,2),tip,scale,210,parkedAnchor(state(tip,2)));
+ assert.equal(fed(20),210);
+ assert.equal(fed(-3),192);
+ // Half way from the park to the encoder
+ assert.equal(fed(8.5),201);
+ const homed=[{seq:0,kind:'movement',encoder_rehome:true,state:state(20,3)}];
+ assert.equal(fed(55),encoderFilamentDistance(homed,{seq:1},state(55,2),55,scale,210));
+});
 test('the parking dimensions are the gate park from its homing endstop, and the preload park where that differs',()=>{
  const state=(a,b,parameters={gate_parking_distance:a.parking,gate_preload_parking_distance:b?.parking})=>({unit:'u',units:['u'],encoder_reference:a,preload_reference:b,configuration:{parameters:[parameters]}});
  assert.deepEqual(parkingDimensions(state({endstop:'encoder',parking:-23},{endstop:'encoder',parking:-23})),
