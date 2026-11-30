@@ -18,8 +18,10 @@ const FED_ON={5:6,6:8,8:10};
 
 // With a calibrated Bowden the live position places the tip, so it may also carry a parked or gate-homed filament
 // on, and an unloading one back, before the next state is reported: a loaded filament is drawn back as its tip is
-// formed or cut, and as far as the extruder's entry as it is homed back to the sensor there
-const FED_FROM={0:6,1:6,...FED_ON}, FED_BACK={10:5,8:5,6:5};
+// formed or cut. The extruder alone cannot move it out of its own gears: only the MMU's gear, driving or homing it,
+// draws it back from them to the extruder's entry
+const FED_FROM={0:6,1:6,...FED_ON}, FED_BACK={10:6,8:6,6:5}, DRAWN_BACK={10:5,8:5,6:5};
+const gearDriven=status=>[1,3].includes(status.sync_mode) || Boolean(status.sync_drive) || Boolean(status.homing);
 // Happy Hare restarts the position from zero at the start of a load or unload without saying so: landing on zero, or
 // a step against the direction of travel larger than any tightening move, is taken to be that. It also re-sets it
 // part way through a load, as the filament homes in the extruder
@@ -27,9 +29,9 @@ const RESET_MM=25;
 
 // A load counts on from where it began. An unload that began in the extruder is re-set by Happy Hare to the distance
 // back from the nozzle wherever it learns where the end is, so that is read from the nozzle.
-function positionedTip(memory,status,pos,[lo,hi,reference],at,nozzle,blade) {
+function positionedTip(memory,status,pos,[lo,hi,reference],at,nozzle,blade,bufferSlack=0) {
   const p=status.filament_position_live, direction=status.filament_direction===-1 ? -1 : 1;
-  let frame='anchor', anchor, ceiling=Infinity, tip=reference;
+  let frame='anchor', anchor, ceiling=Infinity, tip=reference, slack=null;
   if (memory) {
     const last=memory.filamentPosition;
     frame=memory.frame || 'anchor'; ceiling=memory.ceiling ?? Infinity;
@@ -44,6 +46,12 @@ function positionedTip(memory,status,pos,[lo,hi,reference],at,nozzle,blade) {
       anchor=ceiling-p;
     }
     tip=frame==='nozzle' ? Math.min(ceiling,nozzle+p) : anchor+p;
+    // Out of the extruder's gears, a sync-feedback buffer that is not at its tension end gives up what it holds
+    // before the tip moves: as much as it held when the tip got there
+    if (frame==='nozzle' && !reset && tip<at(6)) {
+      slack=memory.slack ?? Math.max(0,bufferSlack);
+      tip+=Math.min(at(6)-tip,slack);
+    }
   }
   // Only a load carries a filament on from the gate: UNLOADED is otherwise the park, wherever the tip was last put
   const loading=frame==='anchor' && direction===1;
@@ -54,9 +62,10 @@ function positionedTip(memory,status,pos,[lo,hi,reference],at,nozzle,blade) {
   const trimmed=cutting && finite(blade) && p<memory.filamentPosition && memory.tip>blade;
   if (cutting) tip=(trimmed ? blade : memory.tip)+p-memory.filamentPosition;
   else if (pos===0 && !(loading && memory?.pos===0)) tip=reference;
-  const low=cutting ? Math.min(lo,at(0)) : direction===-1 && FED_BACK[pos]!==undefined ? Math.min(lo,at(FED_BACK[pos])) : lo;
+  const back=gearDriven(status) ? DRAWN_BACK : FED_BACK;
+  const low=cutting ? Math.min(lo,at(0)) : direction===-1 && back[pos]!==undefined ? Math.min(lo,at(back[pos])) : lo;
   const high=FED_FROM[pos]!==undefined && (pos>1 || loading || cutting) ? Math.max(hi,at(FED_FROM[pos])) : hi;
-  return {tip:clamp(tip,low,high),frame,ceiling,direction,cutting,trimmed};
+  return {tip:clamp(tip,low,high),frame,ceiling,direction,cutting,trimmed,slack};
 }
 
 // The selected gate's tip from status alone. filament_position is the commanded position: it steps to a move's
@@ -80,7 +89,7 @@ export function resolveTip(memory,status,s,at,bowdenStart,frame) {
   }
   const [lo,hi,reference]=range;
   const fed=live && FED_ON[pos]!==undefined, reach=fed ? Math.max(hi,at(FED_ON[pos])) : hi;
-  const followed=frame?.calibrated && live ? positionedTip(same && finite(memory.tip) ? memory : null,status,pos,range,at,frame.nozzle,frame.mmuBlade) : null;
+  const followed=frame?.calibrated && live ? positionedTip(same && finite(memory.tip) ? memory : null,status,pos,range,at,frame.nozzle,frame.mmuBlade,frame.bufferSlack) : null;
   let tip;
   if (followed) tip=followed.tip;
   else if (progress!==null && lo<hi) tip=clamp(bowdenStart+(at(6)-bowdenStart)*progress/100,lo,hi);
@@ -109,7 +118,7 @@ export function resolveTip(memory,status,s,at,bowdenStart,frame) {
   else tip=clamp(tip,lower,upper);
   if (pos>0 && s.gate_status?.[s.gate]===0) warnings.push(`${name} but the gate is marked empty`);
   if (!followed && progress!==null && (pos<2 || pos>4)) warnings.push(`${name} but Bowden progress is reported`);
-  const frameMemory=followed ? {frame:followed.frame,ceiling:followed.ceiling,direction:followed.direction,cutting:followed.cutting,
+  const frameMemory=followed ? {frame:followed.frame,ceiling:followed.ceiling,direction:followed.direction,cutting:followed.cutting,...(followed.slack===null ? {} : {slack:followed.slack}),
     ...(followed.frame==='anchor' ? {anchor:tip-filamentPosition} : {})} : {};
   return {tip,warnings,...(followed?.trimmed ? {trimmed:true} : {}),memory:{unit:s.unit,gate:s.gate,pos,filamentPosition,tip,...frameMemory}};
 }

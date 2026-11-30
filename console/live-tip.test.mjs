@@ -58,8 +58,8 @@ test('an unload driven by Bowden progress never moves the tip forward',()=>{
 const frame={calibrated:true,nozzle:750};
 const follow=(steps,with_=frame)=>{
  let memory=null;
- return steps.map(([filament_pos,filament_position_live,filament_direction=1])=>{
-  const r=resolveTip(memory,{bowden_progress:-1,filament_pos,filament_position_live,filament_direction},scene(),at,0,with_);
+ return steps.map(([filament_pos,filament_position_live,filament_direction=1,extra={}])=>{
+  const r=resolveTip(memory,{bowden_progress:-1,filament_pos,filament_position_live,filament_direction,...extra},scene(),at,0,with_);
   memory=r.memory;return r;
  });
 };
@@ -75,8 +75,12 @@ test('a loaded filament is drawn back and forth by the live position as its tip 
  const tips=follow([[10,757],[10,-5,-1],[10,-28,-1],[10,-16,-1],[9,-38,-1]]).map(r=>r.tip);
  assert.deepEqual(tips,[750,745,722,734,730]);
 });
-test('a loaded filament homed back to the extruder sensor is followed past the gears',()=>{
- assert.deepEqual(follow([[10,757],[10,-40,-1],[10,-55,-1]]).map(r=>r.tip),[750,710,695]);
+test('only the MMU gear draws a loaded filament back out of the extruder gears, a sprung buffer giving up its slack first',()=>{
+ const geared={sync_mode:1};
+ assert.deepEqual(follow([[10,757],[10,-40,-1,geared],[10,-55,-1,geared]]).map(r=>r.tip),[750,710,695]);
+ assert.deepEqual(follow([[10,757],[10,-40,-1,{sync_mode:2}],[10,-55,-1,{sync_mode:2}]]).map(r=>r.tip),[750,710,700]);   // The extruder alone
+ const steps=[[10,757],[10,-40,-1,geared],[10,-52,-1,geared],[10,-58,-1,geared],[10,-59,-1,geared]];
+ assert.deepEqual(follow(steps,{...frame,bufferSlack:6}).map(r=>r.tip),[750,710,700,698,697]);
 });
 test('a position that restarts from zero keeps the tip and carries on from it',()=>{
  assert.deepEqual(follow([[3,200],[3,0],[3,100]]).map(r=>r.tip),[350,350,450]);

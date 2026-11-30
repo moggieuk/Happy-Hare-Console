@@ -9,6 +9,9 @@ const rgb=value=>Array.isArray(value) ? value.slice(0,3).map(v=>Math.round(v*255
 
 // Moonraker replaces individual status fields, including dictionary-valued fields.
 // Keep one current snapshot, never a history of subscription messages.
+// Where a sync-feedback buffer is, from its tension end (-1) to its compression end (1)
+const bufferReading=(buffer,sensors)=>buffer.proportional && Number.isFinite(buffer.value) ? Math.max(-1,Math.min(1,buffer.value))
+  : sensors[`${buffer.name}:filament_compression`]?.triggered ? 1 : sensors[`${buffer.name}:filament_tension`]?.triggered ? -1 : 0;
 export class LiveState {
   constructor() { this.objects={}; this.eventtime=-Infinity; this.tip=null; this.unloaded=new Set(); this.trimmed=new Set(); this.purge=newPurge(); }
   accept(delta,eventtime=0) {
@@ -87,10 +90,13 @@ export class LiveState {
       }
       // An uncalibrated Bowden is drawn at a nominal length, which the position cannot be placed along
       const calibrated=machine.units[unitName].bowden_lengths[m.gate]>0;
+      // What a sync-feedback buffer holds beyond its tension end
+      const sprung=machine.units[unitName].buffer;
+      const bufferSlack=sprung ? (bufferReading(sprung,m.sensors)+1)*Math.min(sprung.buffer_range,sprung.buffer_maxrange)/2 : 0;
       const resolved=resolveTip(this.tip,status,s,pos=>pos===10 ? parked ?? s.layout.nozzle-melt
         : pos===9 && Number.isFinite(blade) ? blade : model.logicalTip(s,pos,true),
         s.layout.extruder_gears-(calibrated ? machine.units[unitName].bowden_lengths[m.gate] : 700),
-        {calibrated,nozzle:s.layout.nozzle,mmuBlade:s.cutters.find(cutter=>cutter.kind==='mmu')?.position});
+        {calibrated,bufferSlack,nozzle:s.layout.nozzle,mmuBlade:s.cutters.find(cutter=>cutter.kind==='mmu')?.position});
       this.tip=resolved.memory;
       if (resolved.trimmed) { this.trimmed.add(m.gate); model.shapes[m.gate]='square'; }
       model.tips[m.gate]=resolved.tip;
@@ -124,10 +130,7 @@ export class LiveState {
     const buffer=machine.units[unitName].buffer;
     if (buffer && m.gate>=0 && model.tips[m.gate]>=0) {
       const center=buffer.buffer_maxrange/2, half=Math.min(buffer.buffer_range,buffer.buffer_maxrange)/2;
-      const reading=buffer.proportional && Number.isFinite(buffer.value) ? Math.max(-1,Math.min(1,buffer.value))
-        : m.sensors[`${buffer.name}:filament_compression`]?.triggered ? 1
-        : m.sensors[`${buffer.name}:filament_tension`]?.triggered ? -1 : 0;
-      model.bufferPositions[m.gate]=center+reading*half;
+      model.bufferPositions[m.gate]=center+bufferReading(buffer,m.sensors)*half;
     }
     s=model.snapshot();
     // A released MMU grip does not invalidate a directly reported buffer position.
