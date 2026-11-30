@@ -127,6 +127,16 @@ test('a homing move that stops short of its target does not trim the filament fe
  });
  assert.deepEqual(steps,[[-10,false],[38.6,false],[78.6,false],[68.6,false],[58.6,false],[46,true]]);
 });
+test('a homing move cut short between two updates does not trim the filament fed to the cutter at the MMU',()=>{
+ let memory=null;
+ // The live position is still short of the move's target when the corrected position arrives
+ const steps=[[0,-788.6,-788.6],[0,-698.1,-688.6],[2,-699.1,-720],[2,-720,-720],[2,-726.6,-736]].map(([filament_pos,filament_position_live,filament_position])=>{
+  const r=resolveTip(memory,{bowden_progress:-1,filament_pos,filament_position_live,filament_position,filament_direction:-1,action:'Cutting Filament'},
+   scene(),at,0,{calibrated:true,nozzle:750,mmuBlade:48});
+  memory=r.memory;return Boolean(r.trimmed);
+ });
+ assert.deepEqual(steps,[false,false,false,false,true]);
+});
 test('an uncalibrated gate, and a status with no live position, are resolved as they were',()=>{
  const steps=[{filament_pos:2,filament_position_live:0},{filament_pos:3,filament_position_live:300},{filament_pos:6,filament_position_live:710}];
  const plain=run(steps);
