@@ -567,3 +567,29 @@ button.collapse-toggle, #sidebar-playback button.collapse-toggle { background: n
 .collapsed .collapse-toggle svg { transform: rotate(-90deg); }
 .collapsed > :not(.heading, .trace-footer, .command-row), .collapsed > .heading > :not(h2, .collapse-toggle) { display: none !important; }
 .collapsed > .heading { margin-bottom: 0; min-height: 0; }
+
+/* The Spoolman library: open shelving, each row of spools standing on a board in front of a back wall */
+:root { --rack-wall: #dfe6ec; --rack-board: #b9905f; --rack-edge: #d3ad7f; --rack-shadow: #c3ccd4; --rack-upright: #8f9aa5; --rack-label: #3b2a17; }
+:root[data-theme="dark"] { --rack-wall: #141d26; --rack-board: #6f5334; --rack-edge: #8a6a45; --rack-shadow: #0d141a; --rack-upright: #3d4b58; --rack-label: #f1e3cf; }
+.library-heading { gap: 10px; }
+.library-heading h2 { margin-right: auto; }
+#library-count { font-size: 12px; opacity: .7; }
+#library-status { margin: 8px 0 0; font-size: 12px; opacity: .8; }
+#spool-library.collapsed > #library-status, #spool-library.collapsed > #spool-wall { display: none; }
+#spool-library.collapsed #library-refresh, #spool-library.collapsed #library-count { display: none; }
+#spool-wall {
+  --shelf: 66px; --board: 17px; --below: 9px;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); row-gap: var(--below);
+  margin-top: 10px; padding: 0 6px var(--below); max-height: calc(5*(var(--shelf) + var(--board) + var(--below)));
+  overflow-y: auto; border-inline: 5px solid var(--rack-upright); border-radius: 2px;
+  background: repeating-linear-gradient(to bottom, var(--rack-wall) 0 var(--shelf), var(--rack-edge) var(--shelf) calc(var(--shelf) + 2px),
+    var(--rack-board) calc(var(--shelf) + 2px) calc(var(--shelf) + var(--board)), var(--rack-shadow) calc(var(--shelf) + var(--board)) calc(var(--shelf) + var(--board) + 4px),
+    var(--rack-wall) calc(var(--shelf) + var(--board) + 4px) calc(var(--shelf) + var(--board) + var(--below)));
+  background-attachment: local;
+}
+#spool-wall:empty { display: none; }
+.library-spool { margin: 0; display: flex; flex-direction: column; align-items: center; }
+.library-spool svg { height: var(--shelf); width: 100%; overflow: visible; }
+.library-spool figcaption { height: var(--board); line-height: var(--board); padding-top: 1px; font-size: 10px; color: var(--rack-label); white-space: nowrap; }
+.library-away text { fill: var(--scene-text, #304c65); }
+
