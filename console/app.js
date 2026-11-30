@@ -8,7 +8,7 @@ import {liveMachine} from './live-config.js';
 import {simulatorApi, detectConnection, telemetryAvailable, hasMmuConfig, versionProblem} from './simulator.js';
 import {overlayAllowed, overlaySnapshot} from './overlay.js';
 import {unitInfo, unitObjectFields, savedUnits, recordedUnitInfo, extruderTarget} from './unit-info.js';
-import {libraryEntries, spoolLibraryMarkup, spoolsQuery} from './spool-library.js';
+import {libraryEntries, spoolLibraryMarkup, spoolsQuery, MMU_SPOOL_SCALE, LIBRARY_SCALE} from './spool-library.js';
 import {gateMenu, GATE_MENU_OBJECTS} from './gate-menu.js';
 import {createGateMenu} from './gate-menu-view.js';
 import {ttgMapChart} from './ttg-map.js';
@@ -730,6 +730,9 @@ function renderLibrary(view) {
   card.hidden=!library.available || store.offline;
   if (card.hidden || card.classList.contains('collapsed')) return;
   const gateSpoolIds=view.state?.gate_map?.spool_id || [], units=view.unitInfo || [], settings=sceneSettings();
+  // The wall's spools are sized from what the scene is drawing the MMU's at
+  const scene=$('scene'), drawn=scene.getBoundingClientRect().width/(scene.viewBox.baseVal?.width || 0);
+  if (Number.isFinite(drawn) && drawn > 0) $('spool-wall').style.setProperty('--unit',`${(drawn*MMU_SPOOL_SCALE*LIBRARY_SCALE).toFixed(3)}px`);
   const gates=gateSpoolIds.join(',');
   if (gates!==library.gates) { library.gates=gates; refreshLibrary(); }
   const style=document.querySelector('input[name=spool-style]:checked')?.value || 'cardboard-windowed';

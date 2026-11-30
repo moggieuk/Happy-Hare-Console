@@ -49,21 +49,24 @@ export function libraryTooltip(entry) {
 }
 
 // The wall is seen from one angle, whatever the scene's spools are turned to
-export const LIBRARY_VIEW_ANGLE=65*Math.PI/180;
+export const LIBRARY_VIEW_ANGLE=77*Math.PI/180;
+// A spool's cell in the spool's own units: as wide as the spool, and ending at its foot so that it stands on the
+// shelf. The wall's spools are three quarters the size of the MMU's, which the scene draws at MMU_SPOOL_SCALE
+export const LIBRARY_CELL={x:-7,y:-19,width:24,height:36}, MMU_SPOOL_SCALE=3.3, LIBRARY_SCALE=.75;
 
 // One cell for each spool, on a shelf: the spool as the MMU draws it, or where it is missing an outline of it and
-// where it has gone. The shelf's board hides the foot of each, as the MMU's does. The cell carries the spool's id for
-// whatever is later done to it
+// where it has gone. The cell carries the spool's id for whatever is later done to it
 export function spoolLibraryMarkup(entries, {style, realism}) {
-  const viewAngle=LIBRARY_VIEW_ANGLE, width=16*Math.sin(viewAngle);
+  const viewAngle=LIBRARY_VIEW_ANGLE, middle=LIBRARY_CELL.x+LIBRARY_CELL.width/2;
   return entries.map(entry=>{
     const [first,second]=locatorLines(entry.place);
     const drawing=entry.place
-      ? `<g data-part="library-empty-place"><ellipse rx="${width.toFixed(1)}" ry="16" fill="none" stroke="#${entry.color}" stroke-width="1.2" stroke-dasharray="3 2.5"/>`
-        +`<text text-anchor="middle" font-size="4.6"><tspan x="0" y="-1.5">${escape(first)}</tspan><tspan x="0" y="5.5">${escape(second)}</tspan></text></g>`
+      ? `<ellipse data-part="library-empty-place" cx="${middle}" rx="11" ry="16" fill="none" stroke="#${entry.color}" stroke-width="1.2" stroke-dasharray="3 2.5"/>`
       : renderSpool({idPrefix:`library-${entry.id}`,style,color:entry.color,fillPercent:entry.percent ?? 100,showFillPercent:Number.isFinite(entry.percent),
         viewAngle,shadowStyle:realism ? 'blur' : 'crisp',windingLines:realism});
+    // Where it has gone is written over the outline at a size that can be read, however small the spools are drawn
+    const locator=entry.place ? `<span class="library-locator"><span>${escape(first)}</span><span>${escape(second)}</span></span>` : '';
     return `<figure class="library-spool${entry.place ? ' library-away' : ''}" data-spool-id="${entry.id}" data-tooltip="${escape(libraryTooltip(entry))}">`
-      +`<svg viewBox="-22 -19 44 32" aria-hidden="true">${drawing}</svg><figcaption><span class="library-id">#${entry.id}</span><span class="library-material">${escape(entry.material)}</span></figcaption></figure>`;
+      +`<svg viewBox="${LIBRARY_CELL.x} ${LIBRARY_CELL.y} ${LIBRARY_CELL.width} ${LIBRARY_CELL.height}" aria-hidden="true">${drawing}</svg>${locator}<figcaption><span class="library-id">#${entry.id}</span><span class="library-material">${escape(entry.material)}</span></figcaption></figure>`;
   }).join('');
 }

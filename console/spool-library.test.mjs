@@ -57,13 +57,19 @@ test('the wall has a cell for each spool: a spool on the shelf, or a dashed outl
   assert.doesNotMatch(cell,/spool-fill-label|spool-face/);
   assert.match(cell,/data-part="library-empty-place"/);
  }
- assert.match(cells[1],/ERCF-0<\/tspan>.*Gate 0<\/tspan>/);
- assert.match(cells[2],/voron-24<\/tspan>.*Gate 5<\/tspan>/);
+ assert.match(cells[1],/class="library-locator"><span>ERCF-0<\/span><span>Gate 0<\/span>/);
+ assert.match(cells[2],/class="library-locator"><span>voron-24<\/span><span>Gate 5<\/span>/);
 });
 
-test('the wall is seen from 65 degrees, whatever angle the scene\'s spools are set to',()=>{
- assert.equal(LIBRARY_VIEW_ANGLE,65*Math.PI/180);
+test('the wall is seen from 77 degrees, whatever angle the scene\'s spools are set to',()=>{
+ assert.equal(LIBRARY_VIEW_ANGLE,77*Math.PI/180);
  const entries=libraryEntries([spool(1)],{gateSpoolIds:[],units});
  const drawn=renderSpool({idPrefix:'library-1',style:'cardboard-windowed',color:'36ad79',fillPercent:25,showFillPercent:true,viewAngle:LIBRARY_VIEW_ANGLE,shadowStyle:'crisp',windingLines:false});
  assert.ok(spoolLibraryMarkup(entries,{...options,viewAngle:20*Math.PI/180}).includes(drawn));
+});
+
+test('a spool stands on its shelf: its cell ends at the spool\'s foot',()=>{
+ const markup=spoolLibraryMarkup(libraryEntries([spool(1)],{gateSpoolIds:[],units}),options);
+ const [,,top,,height]=markup.match(/viewBox="(-?[\d.]+) (-?[\d.]+) ([\d.]+) ([\d.]+)"/).map(Number);
+ assert.equal(Number(markup.match(/viewBox="-?[\d.]+ (-?[\d.]+)/)[1])+height,17);
 });
