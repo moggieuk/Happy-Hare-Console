@@ -67,7 +67,7 @@ document.addEventListener('pointerdown', e => {
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !settingsMenu.hidden) { showSettings(false); settingsToggle.focus(); } });
 
-// Collapsible panels remember their state in this browser
+// Collapsible panels remember their state in this browser; one marked data-collapsed starts closed until then
 export function makeCollapsible(card) {
   const title = card.querySelector(':scope > h2, :scope > .heading > h2');
   if (!title || card.querySelector('.collapse-toggle')) return;
@@ -90,11 +90,14 @@ export function makeCollapsible(card) {
   };
   let saved;
   try { saved = localStorage.getItem(key); } catch {}
-  set(saved === '1');
+  set(saved == null ? 'collapsed' in card.dataset : saved === '1');
   toggle.onclick = () => {
     const collapsed = !card.classList.contains('collapsed');
     set(collapsed);
     try { localStorage.setItem(key, collapsed ? '1' : '0'); } catch {}
   };
+}
+export function expandPanel(card) {
+  if (card?.classList.contains('collapsed')) card.querySelector('.collapse-toggle')?.click();
 }
 document.querySelectorAll('.left-column > .card, .left-column > aside, .collapsible').forEach(makeCollapsible);

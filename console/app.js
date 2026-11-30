@@ -25,7 +25,7 @@ import {initSpoolPicker} from './spool-picker.js';
 import {createScene} from './scene.js';
 import {renderControls} from './controls.js';
 import {renderMacros, renderSensors, renderDevices} from './readout.js';
-import './chrome.js';
+import {expandPanel} from './chrome.js';
 const sim = simulatorApi(rpc);
 // Everything the app knows: one object, so the views can be handed it (or watch it) instead of sharing module variables
 // The event window: how many status updates, or telemetry records, are kept for replay. The choice in Settings, remembered by the browser
@@ -606,6 +606,7 @@ async function selectDimension(event) {
   if (!target) return;
   if (event.type === 'keydown' && !['Enter', ' '].includes(event.key)) return;
   event.preventDefault();
+  expandPanel($('runtime-parameters'));
   try {
     if (target.dataset.macro) {
       $('filter').value='';
