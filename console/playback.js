@@ -315,6 +315,11 @@ export function constrainFilament(tip, tail, sensors, fragments = [], reported =
   return {tip:bounded(tip), warnings:[...new Set(warnings)]};
 }
 
+// A parked tip as the gate's own sensors allow it to be shown. They are drawn at nominal places, so a tip resolved
+// from status, in millimetres, has not been held to them
+export const heldByGateSensors=(tip,tail,sensors)=>constrainFilament(tip,tail,
+  sensors.filter(sensor=>/^mmu_(?:entry|exit)(?:_\d+)?$/.test(String(sensor.name).split(':').at(-1)))).tip;
+
 // A gate's tip as the toolhead sensors allow it to be shown: at least at a triggered one, at most at a clear one
 export function visualTip(s, gate) {
   let result=s.tips[gate];
@@ -789,6 +794,10 @@ export function parkingSpanEnd(endstopY, scaledY, distance, nominal = 8) {
   if (!way) return endstopY;
   return Math.sign(past) === way && Math.abs(past) >= 2 ? scaledY : endstopY-way*nominal;
 }
+
+// Where along the path a parking dimension ends: where the scene's scale puts the park, or where the tip parked at that
+// distance is drawn if sensor readings hold it somewhere else
+export const parkedSpan=(position,tip,scaled,drawn)=>Number.isFinite(drawn) && Math.abs(tip-position) < 1e-6 ? drawn : scaled;
 
 // How far from a gate sensor a park is drawn, past it for a positive parking distance and before it for a negative one
 export const sensorParkReach=parking=>Math.sign(parking)*(8+24*gateSpacingScale(parking));
