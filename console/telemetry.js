@@ -97,6 +97,8 @@ export class TelemetryReplay extends SceneModel {
       this.hairLengths = Array(machine.num_gates).fill(15);
       this.shapes = Array(machine.num_gates).fill(machine.form_tip_macro?.toLowerCase().includes('cut') ? 'square' : 'cone');
       const state = this.snapshot();
+      // The unit's other gates hold their filament parked, as the Live view places them
+      for (const g of state.unit_gates || []) this.tips[g]=this.logicalTip({...state,gate:g},0,true);
       if (mmu.gate >= 0) this.tips[mmu.gate] = this.logicalTip(state, mmu.filament_pos, true);
       this.emit(record, 'session', this.checkpoint ? 'Recording checkpoint · earlier motion unavailable' : 'Session ready');
       return;

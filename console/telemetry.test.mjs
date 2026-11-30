@@ -232,6 +232,13 @@ test('per-move encoder measurement never overwrites absolute encoder status',()=
  assert.notEqual(e.before.devices[key].encoder_pos,123);
  assert.equal(e.state.devices[key].encoder_pos,e.before.devices[key].encoder_pos);
 });
+test('gates not yet selected start with their filament parked, as the Live view places them',()=>{
+ const h=header();h.state.printer.mmu.filament_pos=0;
+ const r=new TelemetryReplay();r.feed(h);
+ const s=r.snapshot(),other=s.unit_gates.find(g=>g!==s.gate);
+ assert.equal(s.tips[other],r.logicalTip({...s,gate:other},0,true));
+ assert.notEqual(s.tips[other],-20);
+});
 test('a cut at the MMU holds the offcut until the release, which trims the tip at the blade',()=>{
  const h=header();h.state.printer.mmu.filament_pos=0;h.state.printer.mmu_machine.mmu_cutter={feed_length:48};
  const r=new TelemetryReplay();r.feed(h);
