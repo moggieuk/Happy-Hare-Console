@@ -48,6 +48,7 @@ export function spoolWindingRadius(percent) {
  * Angles are radians for viewAngle and degrees for rotation. The caller owns
  * placement, scale, clipping, and animation; idPrefix must be unique and SVG-safe.
  */
+// A spool with no `tag` has no target on its face, and the window the target took the place of is cut instead.
 // `windingOpacity` below 1 fades the filament off the spool: the wound spool is drawn over the empty one
 export function renderSpool(options) {
   const {windingOpacity=1}=options;
@@ -56,14 +57,14 @@ export function renderSpool(options) {
     +`<g data-part="spool-winding-fade" opacity="${windingOpacity}">${spoolMarkup(options)}</g>`;
 }
 function spoolMarkup({idPrefix, style, color, fillPercent, viewAngle,
-  rotation=0, arrowOpacity=0, direction='assist', glow=0, pulse=null, showFillPercent=false, shadowStyle='blur', windingLines=true}) {
+  rotation=0, arrowOpacity=0, direction='assist', glow=0, pulse=null, showFillPercent=false, shadowStyle='blur', windingLines=true, tag=true}) {
   const spoolStyle=style, percent=fillPercent, spoolViewAngle=viewAngle;
   const angle=rotation, fade=arrowOpacity;
   const solidSpool=style.endsWith('-solid');
   const crispWindows=shadowStyle==='crisp' && !solidSpool;
   const faceFilter=crispWindows ? '' : `filter="url(#spool-cutout-shadow-${idPrefix})"`;
-  const windowOpenings=(front=false)=>[30,90,150,210,270,330]
-    .filter(rotation=>!front || rotation!==270).map(rotation=>windowOutline(rotation)).join(' ');
+  const windows=(front=false)=>[30,90,150,210,270,330].filter(rotation=>!front || !tag || rotation!==270);
+  const windowOpenings=(front=false)=>windows(front).map(rotation=>windowOutline(rotation)).join(' ');
   const windowShadow=(front=false)=>{
     if (!crispWindows) return '';
     const face=front ? 'front-' : '';
@@ -88,14 +89,13 @@ function spoolMarkup({idPrefix, style, color, fillPercent, viewAngle,
   const rimSidewall=center=>`<path data-part="spool-rim-sidewall" d="M${center-rimDepth} -17 H${center} A17 17 0 0 1 ${center} 17 H${center-rimDepth} A17 17 0 0 0 ${center-rimDepth} -17 Z" fill="url(#spool-edge-${idPrefix})"/>`;
   // Intersect each window with the inverse of its shifted opening. Vector clips
   // avoid a separate raster mask per window; thickness stays on the spool axis.
-  const windowWalls=(front=false)=>solidSpool ? '' : [30,90,150,210,270,330]
-    .filter(rotation=>!front || rotation!==270).map(rotation=>{
+  const windowWalls=(front=false)=>solidSpool ? '' : windows(front).map(rotation=>{
       const id=`spool-window-wall-${idPrefix}-${front ? 'front' : 'rear'}-${rotation}`;
       const opening=`<path data-spool-rotation="${rotation}" transform="rotate(${angle+rotation})" d="${windowPath}"/>`;
       return `<defs><clipPath id="${id}-clip">${opening}</clipPath><clipPath id="${id}-cut"><path data-spool-window-cut="${rotation}" data-depth="${rimDepth}" clip-rule="evenodd" d="M-18 -18 H18 V18 H-18 Z ${windowOutline(angle+rotation,rimDepth)}"/></clipPath></defs><g clip-path="url(#${id}-cut)"><rect data-part="spool-window-sidewall" x="-18" y="-18" width="36" height="36" fill="url(#spool-edge-${idPrefix})" clip-path="url(#${id}-clip)"/></g>`;
     }).join('');
   // The dot lives on the front face, so its orbit and shape share the face projection.
-  const faceDot=`<g data-part="spool-rotation-dot" data-spool-rotation="0" transform="rotate(${angle})"><path d="M-18 -2.4 H-15 A2.4 2.4 0 0 1 -15 2.4 H-18 Z" fill="#fff" stroke="#fff" stroke-width=".95"/><circle cx="-15" cy="0" r="1.4375" fill="#c62828"/></g>`;
+  const faceDot=!tag ? '' : `<g data-part="spool-rotation-dot" data-spool-rotation="0" transform="rotate(${angle})"><path d="M-18 -2.4 H-15 A2.4 2.4 0 0 1 -15 2.4 H-18 Z" fill="#fff" stroke="#fff" stroke-width=".95"/><circle cx="-15" cy="0" r="1.4375" fill="#c62828"/></g>`;
   // Rings spread from the tag while it is scanned; drawn on the face, so the viewing angle makes them oval
   const tagPulse=`<g data-part="spool-tag-pulse" data-spool-rotation="0" transform="rotate(${angle})" opacity="${pulse===null ? 0 : 1}" pointer-events="none">${PULSE_RINGS.map((color,index)=>{
     const {radius,opacity}=pulseRing(pulse ?? 0,index);
@@ -111,7 +111,7 @@ function spoolMarkup({idPrefix, style, color, fillPercent, viewAngle,
     svg += `<g data-part="selected-spool-backlight" opacity="${glow}" pointer-events="none">${percent>0 ? `<ellipse data-part="spool-winding-light" cx="${spoolDepthOffset/2+windingRadius*.35}" cy="11" rx="${spoolDepthOffset*.7}" ry="7" fill="url(#spool-backlight-${idPrefix})" clip-path="url(#spool-contact-clip-${idPrefix})"/>` : ''}</g>`;
   }
   svg += `${rimSidewall(0)}<g transform="translate(${-rimDepth} 0)"><circle r="16.5" fill="none" stroke="url(#spool-edge-${idPrefix})" stroke-width="1" opacity=".3"/>${percent ? `<circle r="${windingRadius}" fill="#${color}"/>` : ''}<g clip-path="url(#spool-face-clip-${idPrefix})"><g ${faceFilter}>${windowShadow(true)}<circle r="17" fill="url(#spool-face-${idPrefix})" ${solidSpool ? '' : `clip-path="url(#spool-front-spokes-${idPrefix})"`}/>${windowWalls(true)}<circle r="${spoolHubRadius}" fill="${material}"/></g>${faceDot}</g><circle data-part="spool-core-bore" r="${spoolBoreRadius}" fill="url(#spool-bore-${idPrefix})"/></g>`;
-  svg += `<path data-part="spool-rim-mark" data-depth="${rimDepth}" d="${rimMarkPath(angle,rimDepth)}" fill="#fff"/><g transform="translate(${-rimDepth} 0)">${tagPulse}</g></g>`;
+  svg += `<path data-part="spool-rim-mark" data-depth="${rimDepth}" d="${tag ? rimMarkPath(angle,rimDepth) : ''}" fill="#fff"/><g transform="translate(${-rimDepth} 0)">${tagPulse}</g></g>`;
   if (fade>0) {
     // Keep the arrow on the near side of the full winding, independent of spool rotation.
     const arrowX=spoolDepth*Math.sin(spoolViewAngle)/2+(fullWindingRadius+.6)*Math.cos(spoolViewAngle)-.8-2/spoolScale;
@@ -148,8 +148,8 @@ export class SpoolRenderer {
   }
 
   update(options) {
-    const {idPrefix,style,color,fillPercent,viewAngle,showFillPercent,shadowStyle,windingLines,windingOpacity=1}=options;
-    const key=JSON.stringify([idPrefix,style,color,fillPercent,viewAngle,showFillPercent,shadowStyle,windingLines,windingOpacity]);
+    const {idPrefix,style,color,fillPercent,viewAngle,showFillPercent,shadowStyle,windingLines,windingOpacity=1,tag=true}=options;
+    const key=JSON.stringify([idPrefix,style,color,fillPercent,viewAngle,showFillPercent,shadowStyle,windingLines,windingOpacity,tag]);
     if (key !== this.geometryKey) {
       // Keep invisible arrow/glow nodes mounted so fading never recreates geometry.
       this.element.innerHTML=renderSpool({...options,rotation:0,arrowOpacity:1,glow:1});
@@ -159,6 +159,7 @@ export class SpoolRenderer {
         .map(node=>({node,offset:Number(node.dataset.spoolWindowCut),depth:Number(node.dataset.depth)}));
       this.rimMark=this.element.querySelector('[data-part="spool-rim-mark"]');
       this.rimMarkDepth=Number(this.rimMark.dataset.depth);
+      this.tag=tag;
       // A fading spool is drawn twice, so each of these may be
       this.arrows=[...this.element.querySelectorAll('[data-part="espooler-direction"]')];
       this.arrowPosition=this.arrows[0].getAttribute('transform').split(' scale(')[0];
@@ -174,7 +175,7 @@ export class SpoolRenderer {
   updateMotion({rotation=this.motion.rotation ?? 0, arrowOpacity=this.motion.arrowOpacity ?? 0,
     direction=this.motion.direction ?? 'assist', glow=this.motion.glow ?? 0, pulse=this.motion.pulse ?? null}) {
     if (rotation !== this.motion.rotation) {
-      this.rimMark.setAttribute('d',rimMarkPath(rotation,this.rimMarkDepth));
+      if (this.tag) this.rimMark.setAttribute('d',rimMarkPath(rotation,this.rimMarkDepth));
       for (const {node,offset} of this.rotating) node.setAttribute('transform',`rotate(${rotation+offset})`);
       for (const {node,offset,depth} of this.windowCuts)
         node.setAttribute('d',`M-18 -18 H18 V18 H-18 Z ${windowOutline(rotation+offset,depth)}`);
