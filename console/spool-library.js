@@ -16,10 +16,11 @@ export function extraValue(extra, key) {
 const hex=value=>/^[0-9a-f]{6}/i.test(value || '') ? value.slice(0,6).toLowerCase() : null;
 
 // Where a spool is. One in a gate of this printer is known from its gate map, which is current whatever Happy Hare has
-// written to Spoolman; one in another printer's MMU only from the fields Happy Hare keeps on the spool
+// written to Spoolman; one in another printer's MMU only from the fields Happy Hare keeps on the spool, which name the
+// printer and the gate but not the MMU unit
 function placeOf(spool, {gateSpoolIds=[], units=[], hostname=''}) {
   const gate=gateSpoolIds.indexOf(spool.id);
-  if (gate >= 0) return {here:true,unit:units.find(unit=>unit.gates?.includes(gate))?.display_name || 'MMU',gate};
+  if (gate >= 0) return {here:true,printer:hostname,unit:units.find(unit=>unit.gates?.includes(gate))?.display_name || 'MMU',gate};
   const printer=extraValue(spool.extra,'printer_name'), elsewhere=Number(extraValue(spool.extra,'mmu_gate_map'));
   return typeof printer === 'string' && printer && printer !== hostname && Number.isInteger(elsewhere) && elsewhere >= 0
     ? {here:false,printer,gate:elsewhere} : null;
@@ -76,7 +77,7 @@ export function filterEntries(entries, {text='', color=''}={}) {
   });
 }
 
-export const locatorLines=place=>place ? [place.here ? place.unit : place.printer,`Gate ${place.gate}`] : [];
+export const locatorLines=place=>place ? [place.printer,place.unit,`Gate ${place.gate}`].filter(Boolean) : [];
 
 export function libraryTooltip(entry) {
   const lines=[`Spool ID: ${entry.id}`];
@@ -84,7 +85,7 @@ export function libraryTooltip(entry) {
   add('Material',entry.material); add('Filament',entry.name); add('Vendor',entry.vendor);
   add('Color',`#${translucent(entry.color,entry.alpha)}`); add('Temperature',entry.temperature,' °C');
   lines.push(Number.isFinite(entry.percent) ? `Weight: ${entry.remaining} of ${entry.initial} g (${Math.round(entry.percent)}%)` : 'Weight: unavailable');
-  if (entry.place) lines.push(`In ${locatorLines(entry.place)[0]}, gate ${entry.place.gate}`);
+  if (entry.place) lines.push(`In ${locatorLines(entry.place).slice(0,-1).join(', ')}, gate ${entry.place.gate}`);
   return lines.join('\n');
 }
 
@@ -108,11 +109,10 @@ export function rackLayout(width, fullWidth, most=16, fewest=10) {
 export function spoolLibraryMarkup(entries, {style, realism}) {
   const viewAngle=LIBRARY_VIEW_ANGLE;
   return entries.map(entry=>{
-    const [first,second]=locatorLines(entry.place);
     // A spool that is in an MMU is still drawn in its place, dim and without its percentage, under a badge saying where
     const drawing=renderSpool({idPrefix:`library-${entry.id}`,style,color:translucent(entry.color,entry.alpha),fillPercent:entry.percent ?? 100,
       showFillPercent:!entry.place && Number.isFinite(entry.percent),viewAngle,shadowStyle:realism ? 'blur' : 'crisp',windingLines:realism});
-    const locator=entry.place ? `<span class="library-locator"><span>${escape(first)}</span><span>${escape(second)}</span></span>` : '';
+    const locator=entry.place ? `<span class="library-locator">${locatorLines(entry.place).map(line=>`<span>${escape(line)}</span>`).join('')}</span>` : '';
     return `<figure class="library-spool${entry.place ? ' library-away' : ''}${entry.place && !entry.place.here ? ' library-elsewhere' : ''}" data-spool-id="${entry.id}" data-tooltip="${escape(libraryTooltip(entry))}">`
       +`<svg viewBox="${LIBRARY_CELL.x} ${LIBRARY_CELL.y} ${LIBRARY_CELL.width} ${LIBRARY_CELL.height}" aria-hidden="true">${drawing}</svg>${locator}<figcaption><span class="library-id">#${entry.id}</span><span class="library-material">${escape(entry.material)}</span></figcaption></figure>`;
   }).join('');
