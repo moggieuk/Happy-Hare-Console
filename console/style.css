@@ -629,9 +629,14 @@ button.collapse-toggle, #sidebar-playback button.collapse-toggle { background: n
 #library-filter { flex: 0 1 180px; width: 180px; min-width: 80px; margin: 0; padding: 4px 8px; font-size: 12px; }
 #library-color { flex: none; width: auto; margin: 0; padding: 4px 6px; font-size: 12px; }
 /* As a drawer at the foot of the view: two shelves deep */
-/* divided from the view by a line that fades out at its ends */
-#spool-library.library-drawer { margin-top: 12px; padding-top: 10px; border-top: 1px solid transparent;
-  border-image: linear-gradient(to right, transparent, color-mix(in srgb, var(--scene-border, #b9c6d1), transparent 45%) 18%, color-mix(in srgb, var(--scene-border, #b9c6d1), transparent 45%) 82%, transparent) 1; }
+/* It is drawn as a drawer: a steel bar across its top, and the rack's uprights carried up to it either side of the
+   heading, which sits inside. Shut, the bar and sides close into a drawer front */
+#spool-library.library-drawer { margin-top: 12px; }
+#spool-library.library-drawer .library-heading { margin: 0; padding: 6px 10px 8px; border: solid var(--rack-upright); border-width: 6px 7px 0;
+  border-radius: 7px 7px 0 0; box-shadow: inset 0 1px 0 var(--rack-edge); }
+#spool-library.library-drawer.collapsed .library-heading { border-bottom-width: 6px; border-radius: 7px; padding-bottom: 6px; }
+#spool-library.library-drawer #spool-wall { margin-top: 0; }
+#spool-library.library-drawer #spool-rack { border-top-left-radius: 0; border-top-right-radius: 0; }
 #spool-library.library-drawer #spool-wall { --rows: 2; }
 /* An inner area of the view, so its title is quieter than a panel's */
 #spool-library.library-drawer h2 { font-size: 13px; font-weight: 600; }
