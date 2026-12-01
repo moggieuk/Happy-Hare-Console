@@ -116,10 +116,10 @@ test('the text filter finds spools by material, filament name or vendor, every w
 });
 
 test('the colour filter takes a spool whose colour is near any shade of the name, and names overlap',()=>{
- assert.ok(COLOR_NAMES.includes('Red') && COLOR_NAMES.includes('Grey'));
+ assert.ok(COLOR_NAMES.includes('Red') && COLOR_NAMES.includes('Gray'));
  const near=(hex,name)=>colorIsNear(hex,name);
  for (const [hex,name] of [['ff0000','Red'],['8b0000','Red'],['d62828','Red'],['90ee90','Green'],['006400','Green'],['1e90ff','Blue'],
-  ['000080','Blue'],['101010','Black'],['f8f8f8','White'],['808182','Grey'],['ffa500','Orange'],['ffd700','Yellow'],['ff69b4','Pink'],
+  ['000080','Blue'],['101010','Black'],['f8f8f8','White'],['808182','Gray'],['ffa500','Orange'],['ffd700','Yellow'],['ff69b4','Pink'],
   ['8a2be2','Purple'],['8b4513','Brown'],['008080','Teal']]) assert.ok(near(hex,name),`${hex} should be ${name}`);
  for (const [hex,name] of [['ff0000','Blue'],['00ff00','Red'],['000000','White'],['ffffff','Black'],['0000ff','Yellow']])
   assert.ok(!near(hex,name),`${hex} should not be ${name}`);

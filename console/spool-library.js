@@ -46,7 +46,7 @@ export function libraryEntries(spools, where={}) {
 const SHADES={
   Black:['000000','1c1c1c','303030'],
   White:['ffffff','f2f2f2','e4e4e4'],
-  Grey:['808080','a0a0a0','606060','c0c0c0','484848'],
+  Gray:['808080','a0a0a0','606060','c0c0c0','484848'],
   Red:['ff0000','c00000','e03030','8b0000','ff4040','b22222'],
   Orange:['ff8000','ffa500','e06000','ff6020','ff9a40'],
   Yellow:['ffff00','ffd700','e6c800','fff060','f0e68c'],
