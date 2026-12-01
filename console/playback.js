@@ -797,7 +797,8 @@ export function parkingSpanEnd(endstopY, scaledY, distance, nominal = 8) {
 }
 
 // A playing replay redraws the scene under the pointer, so nothing in it can be clicked: no link is offered then
-export const sceneLinksActive=({offline,simulator,running})=>!offline && Boolean(simulator) && !running;
+// They select a runtime parameter, which a printer has as the simulator does
+export const sceneLinksActive=({offline,connected,running})=>!offline && Boolean(connected) && !running;
 
 // Where along the path a parking dimension ends: where the scene's scale puts the park, or where the tip parked at that
 // distance is drawn if sensor readings hold it somewhere else

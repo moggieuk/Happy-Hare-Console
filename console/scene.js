@@ -166,7 +166,7 @@ function measure(c) {
     return (low+high)/2;
   };
   const path = guide.pathFrom();
-  const linked = sceneLinksActive({offline,simulator:view.simulator,running:view.running});
+  const linked = sceneLinksActive({offline,connected:view.connected,running:view.running});
   const dimensionLink = label => {
     const id = dimensionParameter(s, label);
     return id && linked ? `class="editable-dimension" role="button" tabindex="0" data-parameter="${escape(id)}" data-unit="${s.units?.indexOf(s.unit) ?? 0}" aria-label="Edit ${escape(label)}"` : '';

@@ -149,6 +149,8 @@ function message(text, error = false) {
   $("message").classList.toggle("error", error);
 }
 function isSimulator() { return store.setup?.connection_kind === 'simulator'; }
+// A simulator or a printer, once it is known which
+function isIdentified() { return ['simulator','live_machine'].includes(store.setup?.connection_kind); }
 function rpc(method, params = {}) {
   return new Promise((resolve, reject) => {
     if (store.offline) return reject(Error("Select a live source before changing the printer"));
@@ -745,7 +747,7 @@ function renderLibrary(view) {
   if (card.hidden || card.classList.contains('collapsed')) return;
   const gateSpoolIds=view.state?.gate_map?.spool_id || [], units=view.unitInfo || [], settings=sceneSettings();
   const mode=store.offline ? '' : spoolmanModeLine(store.unitObjects.mmu?.spoolman_support);
-  const modeLinked=sceneLinksActive({offline:store.offline,simulator:isSimulator(),running:false});
+  const modeLinked=sceneLinksActive({offline:store.offline,connected:isIdentified(),running:false});
   sizeLibrary();
   const gates=gateSpoolIds.join(',');
   // Read again shortly after: Happy Hare tells Spoolman of a gate's spool after the gate map has changed
@@ -970,7 +972,7 @@ function currentView() {
   return {viewMode:store.viewMode, offline:store.offline, live:store.live, paused:store.paused, playing:store.playing, played:store.played, events:store.viewMode==='live' ? [] : store.events, sensorPulse:store.sensorPulse, event:e, state:s,
     extruderTarget:store.offline ? null : extruderTarget(store.unitObjects,s.filament?.extruder),
     unitInfo:store.offline && store.viewMode==='playback' ? recordedUnitInfo(store.sourceRecords[0],s.gate) : unitInfo(store.unitObjects,s.gate),
-    homing:store.viewMode==='live' && !store.replay.following ? s.homing : store.liveTarget?.homing, simulator:isSimulator(), running, index, count:store.events.length, pauseAfterStep:store.pauseAfterStep,
+    homing:store.viewMode==='live' && !store.replay.following ? s.homing : store.liveTarget?.homing, simulator:isSimulator(), connected:isIdentified(), running, index, count:store.events.length, pauseAfterStep:store.pauseAfterStep,
     previousToolchange:toolchangeIndex(store.events, index, -1) >= 0, nextToolchange:toolchangeIndex(store.events, index, 1) >= 0,
     modeText: store.viewMode==='live' ? `Live view · ${connected ? s.action || s.filament_pos_name : 'Disconnected'}`
       : `Telemetry playback · ${modeLabel} · event ${annotatedEvent.seq}` + (moveReason ? ` · ${moveReason}` : ''),
@@ -1005,7 +1007,7 @@ function renderScene() {
   // Which spools carry a tag is known only once the library has been read
   view.taggedSpools=library.available && !store.offline && library.spools && !library.error ? library.tagged : null;
   const {warnings, unitSensors}=scene.render(view, sceneSettings());
-  renderMacros(view.state, !store.offline && isSimulator());
+  renderMacros(view.state, !store.offline && isIdentified());
   const live=store.viewMode==='live';
   renderPause();
   // A replayed step carries its own warnings; the printer's current ones are held until they have lasted

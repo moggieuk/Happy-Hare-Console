@@ -1252,11 +1252,11 @@ test('a parked tip resolved from status is still held behind its gate\'s clear e
  assert.equal(heldByGateSensors(120,null,[{name:'mmu_exit_0',position:48,state:true}]),120);
 });
 
-test('scene links are offered only where a click can reach them: connected to the simulator, with no replay playing', ()=>{
- assert.equal(sceneLinksActive({offline:false,simulator:true,running:false}),true);
- assert.equal(sceneLinksActive({offline:false,simulator:true,running:true}),false);
- assert.equal(sceneLinksActive({offline:true,simulator:true,running:false}),false);
- assert.equal(sceneLinksActive({offline:false,simulator:false,running:false}),false);
+test('scene links are offered only where a click can reach them: connected to a simulator or a printer, with no replay playing', ()=>{
+ assert.equal(sceneLinksActive({offline:false,connected:true,running:false}),true);
+ assert.equal(sceneLinksActive({offline:false,connected:true,running:true}),false);
+ assert.equal(sceneLinksActive({offline:true,connected:true,running:false}),false);
+ assert.equal(sceneLinksActive({offline:false,connected:false,running:false}),false);
 });
 
 test('a unit with no bowden move parks in its own branch and feeds straight to the extruder sensor', ()=>{
