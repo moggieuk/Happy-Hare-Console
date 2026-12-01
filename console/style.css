@@ -576,27 +576,38 @@ button.collapse-toggle, #sidebar-playback button.collapse-toggle { background: n
   --rack-plate: rgb(255 255 255 / .55); --rack-rivet: #7b8690; --rack-label: #1c262f; --rack-badge: #ffffff; }
 :root[data-theme="dark"] { --rack-edge: #a9b6c2; --rack-top: #647280; --rack-bottom: #46525e; --rack-lip: #262e36; --rack-upright: #55626e;
   --rack-plate: rgb(0 0 0 / .28); --rack-rivet: #2c353e; --rack-label: #e8eff5; --rack-badge: #0f1821; }
-.library-heading { gap: 10px; }
-.library-heading h2 { margin-right: auto; }
+/* The heading: the title, the search in the middle of the row, and the count and refresh at its end */
+.library-heading { gap: 10px; flex-wrap: nowrap; }
+.library-heading h2, .library-tools { flex: 1 1 0; min-width: 0; }
+.library-search, .library-tools { display: flex; align-items: center; gap: 8px; }
+.library-search { flex: 0 1 auto; min-width: 0; }
+.library-tools { justify-content: flex-end; }
 #library-count { font-size: 12px; opacity: .7; white-space: nowrap; }
-.library-heading { flex-wrap: nowrap; }
 #library-refresh { flex: none; padding: 4px 10px; font-size: 12px; }
 #library-status { margin: 8px 0 0; font-size: 12px; opacity: .8; }
-#library-mode { margin: 6px 0 0; font-size: 12px; opacity: .75; }
+#library-mode { margin: 8px 0 0; font-size: 12px; opacity: .75; }
 #spool-library.collapsed > #library-status, #spool-library.collapsed > #library-mode, #spool-library.collapsed > #spool-wall { display: none; }
-#spool-library.collapsed #library-refresh, #spool-library.collapsed #library-count { display: none; }
+#spool-library.collapsed .library-search, #spool-library.collapsed .library-tools { display: none; }
+/* The wall is a window on the rack: so many shelves, and the top of the next where there are more to scroll to */
 #spool-wall {
   --unit: 2.4px; --shelf: calc(36*var(--unit)); --board: 32px; --below: 10px; --rail: calc(var(--shelf) + var(--board));
-  display: grid; grid-template-columns: repeat(auto-fill, calc(22.5*var(--unit))); justify-content: start; row-gap: var(--below);
-  /* The uprights end with the bottom rail, turning into its lip */
-  margin-top: 10px; padding: 0 6px; max-height: calc(var(--rows, 4)*(var(--rail) + var(--below)) - var(--below));
-  overflow-y: auto; scroll-snap-type: y proximity; border-inline: 7px solid var(--rack-upright); border-radius: 2px 2px 9px 9px;
+  margin-top: 10px; max-height: calc(var(--rows, 4)*(var(--rail) + var(--below)) + .3*var(--rail));
+  overflow-y: auto; scroll-snap-type: y proximity;
+}
+/* The rack scrolls in it: shelves between two uprights that end with the last rail, turned into its lip */
+#spool-rack {
+  --post: 7px;
+  position: relative; overflow: hidden; display: grid; grid-template-columns: repeat(auto-fill, calc(22.5*var(--unit))); justify-content: start; row-gap: var(--below);
+  padding: 0 calc(var(--post) + 6px); border-radius: 2px 2px 9px 9px;
   background: repeating-linear-gradient(to bottom, var(--rack-wall) 0 var(--shelf), var(--rack-edge) var(--shelf) calc(var(--shelf) + 1.5px),
     var(--rack-top) calc(var(--shelf) + 1.5px), var(--rack-bottom) calc(var(--rail) - 3px), var(--rack-lip) calc(var(--rail) - 3px) var(--rail),
     var(--rack-shadow) var(--rail) calc(var(--rail) + 4px), var(--rack-wall) calc(var(--rail) + 4px) calc(var(--rail) + var(--below)));
-  background-attachment: local;
 }
-#spool-wall:empty { display: none; }
+#spool-rack::before, #spool-rack::after { content: ""; position: absolute; top: 0; bottom: 0; width: var(--post);
+  background: linear-gradient(to bottom, var(--rack-upright) calc(100% - 3px), var(--rack-lip) calc(100% - 3px)); }
+#spool-rack::before { left: 0; }
+#spool-rack::after { right: 0; }
+#spool-rack:empty { display: none; }
 .library-spool { margin: 0; display: flex; flex-direction: column; align-items: center; position: relative; scroll-snap-align: start; }
 .library-spool svg { height: var(--shelf); width: calc(22*var(--unit)); }
 /* The label sits in a holder pressed into the rail, with a rivet between each pair */
@@ -616,9 +627,8 @@ button.collapse-toggle, #sidebar-playback button.collapse-toggle { background: n
 .library-elsewhere figcaption { opacity: .45; }
 .library-elsewhere .library-locator { color: var(--scene-muted, #6e8190); border-style: dashed; }
 /* Searching the library */
-#library-filter { flex: 1 1 90px; max-width: 190px; min-width: 70px; margin: 0; padding: 4px 8px; font-size: 12px; }
+#library-filter { flex: 0 1 180px; width: 180px; min-width: 80px; margin: 0; padding: 4px 8px; font-size: 12px; }
 #library-color { flex: none; width: auto; margin: 0; padding: 4px 6px; font-size: 12px; }
-#spool-library.collapsed #library-filter, #spool-library.collapsed #library-color { display: none; }
 /* As a drawer at the foot of the view: two shelves deep */
 #spool-library.library-drawer { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--scene-border, #dae2e9); }
 #spool-library.library-drawer #spool-wall { --rows: 2; }

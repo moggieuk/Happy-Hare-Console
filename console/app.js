@@ -731,7 +731,7 @@ async function refreshLibrary() {
 // it is and the width the page has lost, while the page still has its two columns
 function sizeLibrary() {
   const wall=$('spool-wall'), page=document.querySelector('main'), style=getComputedStyle(page);
-  const width=wall.clientWidth-parseFloat(getComputedStyle(wall).paddingLeft)-parseFloat(getComputedStyle(wall).paddingRight);
+  const rack=$('spool-rack'), width=rack.clientWidth-parseFloat(getComputedStyle(rack).paddingLeft)-parseFloat(getComputedStyle(rack).paddingRight);
   if (!(width > 0)) return;
   if (style.gridTemplateColumns.trim().split(/\s+/).length > 1) library.fullWidth=width+Math.max(0,parseFloat(style.maxWidth)-parseFloat(style.width));
   wall.style.setProperty('--unit',`${(rackLayout(width,library.fullWidth || width).unit*.999).toFixed(3)}px`);
@@ -759,7 +759,7 @@ function renderLibrary(view) {
   $('library-status').hidden=!library.error;
   $('library-status').textContent=library.error;
   $('library-count').textContent=!library.spools ? '' : shown.length===entries.length ? `${entries.length} spool${entries.length===1 ? '' : 's'}` : `${shown.length} of ${entries.length} spools`;
-  $('spool-wall').innerHTML=spoolLibraryMarkup(shown,{style,realism:settings.spoolRealism});
+  $('spool-rack').innerHTML=spoolLibraryMarkup(shown,{style,realism:settings.spoolRealism});
 }
 $('library-refresh').onclick=refreshLibrary;
 $('library-color').append(...COLOR_NAMES.map(name=>new Option(name,name)));
