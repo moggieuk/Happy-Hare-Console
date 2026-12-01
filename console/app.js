@@ -768,7 +768,7 @@ $('library-refresh').onclick=refreshLibrary;
 $('library-color').append(...COLOR_NAMES.map(name=>new Option(name,name)));
 $('library-filter').oninput=draw;
 $('library-color').onchange=draw;
-// The library is a panel of its own, or a drawer at the foot of the view, two shelves deep
+// The library is a drawer at the foot of the view, two shelves deep, unless a panel of its own is chosen
 const LIBRARY_LAYOUT_KEY='hh-console-library-layout';
 function placeLibrary() {
   const card=$('spool-library'), view=$('sensor-readout').parentNode, drawer=$('library-layout').value==='drawer';
@@ -778,7 +778,7 @@ function placeLibrary() {
   sizeLibrary();
   draw();
 }
-try { if (localStorage.getItem(LIBRARY_LAYOUT_KEY)==='drawer') $('library-layout').value='drawer'; } catch {}
+try { if (localStorage.getItem(LIBRARY_LAYOUT_KEY)==='panel') $('library-layout').value='panel'; } catch {}
 $('library-layout').onchange=()=>{
   try { localStorage.setItem(LIBRARY_LAYOUT_KEY,$('library-layout').value); } catch {}
   placeLibrary();
