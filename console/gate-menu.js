@@ -2,7 +2,7 @@
 // The action menu on a gate's spool or number: which commands it offers and when each can be sent.
 // The rules are Mainsail Happy Hare Edition's, from its gate menu and its MMU control buttons.
 
-const FILAMENT_POS_UNLOADED = 0, FILAMENT_POS_LOADED = 10;
+const FILAMENT_POS_UNLOADED = 0, FILAMENT_POS_LOADED = 10, GATE_EMPTY = 0;
 
 // Material Design Icons (Apache 2.0), 24x24
 const ICONS = {
@@ -18,7 +18,7 @@ const ICONS = {
 
 // The printer objects the rules read, as a subscription: {object name: fields}
 export const GATE_MENU_OBJECTS = {print_stats: ['state'], idle_timeout: ['state']};
-export const GATE_MENU_MMU_FIELDS = ['enabled', 'gate', 'filament_pos'];
+export const GATE_MENU_MMU_FIELDS = ['enabled', 'gate', 'filament_pos', 'gate_status'];
 
 function unitOf(machine, gate) {
   for (let i = 0; i < (machine?.num_units ?? 1); i++) {
@@ -43,8 +43,12 @@ export function gateMenu(objects, gate, connected) {
   const loaded = position === FILAMENT_POS_LOADED, crossload = unit?.can_crossload ?? false;
   // A gate that is not selected can only be worked on where filament can be driven with another gate loaded
   const reachable = selected ? !loaded : crossload;
-  // A scan jogs the gate's filament past its own reader; a reader shared by the unit cannot be scanned this way
+  // A scan jogs the gate's filament past its own reader; a reader shared by the unit cannot be scanned this way.
+  // MMU_NFC_SCAN's rule: the gate holds filament and is not the loaded one, and with another gate's filament in
+  // the way it is in another unit or the unit can crossload
   const hasNfc = Boolean(unit?.nfc_readers?.[gate-unit.first_gate]);
+  const scannable = mmu.gate_status?.[gate] !== GATE_EMPTY && (selected ? !loaded
+    : position === FILAMENT_POS_UNLOADED || unit !== unitOf(objects?.mmu_machine, mmu.gate) || crossload);
   const item = (id, label, command, disabled) => ({id, label, icon: ICONS[id], command, disabled: !send || disabled});
   return [
     item('select', 'Select', `MMU_SELECT GATE=${gate}`, selected || loaded),
@@ -55,6 +59,6 @@ export function gateMenu(objects, gate, connected) {
     item('unload', 'Unload', 'MMU_UNLOAD', !selected || position === FILAMENT_POS_UNLOADED),
     item('eject', 'Eject', `MMU_EJECT GATE=${gate}`, !selected && !crossload),
     item('check', 'Check Gate', `MMU_CHECK_GATE GATE=${gate}`, false),
-    ...(hasNfc ? [item('nfc', 'Scan NFC Tag', `MMU_NFC_SCAN GATE=${gate}`, !reachable)] : []),
+    ...(hasNfc ? [item('nfc', 'Scan NFC', `MMU_NFC_SCAN GATE=${gate}`, !scannable)] : []),
   ];
 }
