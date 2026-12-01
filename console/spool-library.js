@@ -17,13 +17,14 @@ const hex=value=>/^[0-9a-f]{6}/i.test(value || '') ? value.slice(0,6).toLowerCas
 
 // Where a spool is. One in a gate of this printer is known from its gate map, which is current whatever Happy Hare has
 // written to Spoolman; one in another printer's MMU only from the fields Happy Hare keeps on the spool, which name the
-// printer and the gate but not the MMU unit
+// printer and the gate but not the MMU unit. `stored` is whether Spoolman has the place too
 function placeOf(spool, {gateSpoolIds=[], units=[], hostname=''}) {
   const gate=gateSpoolIds.indexOf(spool.id);
-  if (gate >= 0) return {here:true,printer:hostname,unit:units.find(unit=>unit.gates?.includes(gate))?.display_name || 'MMU',gate};
-  const printer=extraValue(spool.extra,'printer_name'), elsewhere=Number(extraValue(spool.extra,'mmu_gate_map'));
-  return typeof printer === 'string' && printer && printer !== hostname && Number.isInteger(elsewhere) && elsewhere >= 0
-    ? {here:false,printer,gate:elsewhere} : null;
+  const printer=extraValue(spool.extra,'printer_name'), recorded=Number(extraValue(spool.extra,'mmu_gate_map'));
+  if (gate >= 0) return {here:true,stored:Boolean(hostname) && printer === hostname && recorded === gate,printer:hostname,
+    unit:units.find(unit=>unit.gates?.includes(gate))?.display_name || 'MMU',gate};
+  return typeof printer === 'string' && printer && printer !== hostname && Number.isInteger(recorded) && recorded >= 0
+    ? {here:false,stored:true,printer,gate:recorded} : null;
 }
 
 export function libraryEntries(spools, where={}) {
@@ -85,7 +86,7 @@ export function libraryTooltip(entry) {
   add('Material',entry.material); add('Filament',entry.name); add('Vendor',entry.vendor);
   add('Color',`#${translucent(entry.color,entry.alpha)}`); add('Temperature',entry.temperature,' °C');
   lines.push(Number.isFinite(entry.percent) ? `Weight: ${entry.remaining} of ${entry.initial} g (${Math.round(entry.percent)}%)` : 'Weight: unavailable');
-  if (entry.place) lines.push(`In ${locatorLines(entry.place).slice(0,-1).join(', ')}, gate ${entry.place.gate}`);
+  if (entry.place) lines.push(`In ${locatorLines(entry.place).slice(0,-1).join(', ')}, gate ${entry.place.gate}${entry.place.stored ? '' : ' (stored locally only)'}`);
   return lines.join('\n');
 }
 
@@ -113,7 +114,7 @@ export function spoolLibraryMarkup(entries, {style, realism}) {
     const drawing=renderSpool({idPrefix:`library-${entry.id}`,style,color:translucent(entry.color,entry.alpha),fillPercent:entry.percent ?? 100,
       showFillPercent:!entry.place && Number.isFinite(entry.percent),viewAngle,shadowStyle:realism ? 'blur' : 'crisp',windingLines:realism});
     const locator=entry.place ? `<span class="library-locator">${locatorLines(entry.place).map(line=>`<span>${escape(line)}</span>`).join('')}</span>` : '';
-    return `<figure class="library-spool${entry.place ? ' library-away' : ''}${entry.place && !entry.place.here ? ' library-elsewhere' : ''}" data-spool-id="${entry.id}" data-tooltip="${escape(libraryTooltip(entry))}">`
+    return `<figure class="library-spool${entry.place ? ' library-away' : ''}${entry.place && !entry.place.here ? ' library-elsewhere' : ''}${entry.place && !entry.place.stored ? ' library-local' : ''}" data-spool-id="${entry.id}" data-tooltip="${escape(libraryTooltip(entry))}">`
       +`<svg viewBox="${LIBRARY_CELL.x} ${LIBRARY_CELL.y} ${LIBRARY_CELL.width} ${LIBRARY_CELL.height}" aria-hidden="true">${drawing}</svg>${locator}<figcaption><span class="library-id">#${entry.id}</span><span class="library-material">${escape(entry.material)}</span></figcaption></figure>`;
   }).join('');
 }

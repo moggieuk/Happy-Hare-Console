@@ -18,15 +18,19 @@ test('the library lists every spool in id order with its colour, how full it is 
 
 test('a spool in one of this printer\'s gates is an empty place located by unit and gate, whatever Spoolman says',()=>{
  const [entry]=libraryEntries([spool(12,{printer_name:'"voron-24"',mmu_gate_map:'1'})],{gateSpoolIds:[-1,-1,-1,-1,-1,12],units,hostname:'mmu-sim'});
- assert.deepEqual(entry.place,{here:true,printer:'mmu-sim',unit:'BoxTurtle-1',gate:5});
+ assert.deepEqual(entry.place,{here:true,stored:false,printer:'mmu-sim',unit:'BoxTurtle-1',gate:5});
  // The printer is not the MMU unit: the badge names both
  assert.deepEqual(locatorLines(entry.place),['mmu-sim','BoxTurtle-1','Gate 5']);
- assert.match(libraryTooltip(entry),/In mmu-sim, BoxTurtle-1, gate 5$/);
+ assert.match(libraryTooltip(entry),/In mmu-sim, BoxTurtle-1, gate 5 \(stored locally only\)$/);
+ // Spoolman has it too once it names this printer and this gate
+ const [known]=libraryEntries([spool(12,{printer_name:'"mmu-sim"',mmu_gate_map:'5'})],{gateSpoolIds:[-1,-1,-1,-1,-1,12],units,hostname:'mmu-sim'});
+ assert.equal(known.place.stored,true);
+ assert.match(libraryTooltip(known),/In mmu-sim, BoxTurtle-1, gate 5$/);
 });
 
 test('a spool Spoolman places in another printer\'s MMU is an empty place located by that printer',()=>{
  const at=extra=>libraryEntries([spool(7,extra)],{gateSpoolIds:[],units,hostname:'mmu-sim'})[0].place;
- assert.deepEqual(at({printer_name:'"voron-24"',mmu_gate_map:'5'}),{here:false,printer:'voron-24',gate:5});
+ assert.deepEqual(at({printer_name:'"voron-24"',mmu_gate_map:'5'}),{here:false,stored:true,printer:'voron-24',gate:5});
  assert.deepEqual(locatorLines(at({printer_name:'"voron-24"',mmu_gate_map:'5'})),['voron-24','Gate 5']);
  // This printer's own record is not believed over its gate map, and one with no gate or no printer is on the wall
  assert.equal(at({printer_name:'"mmu-sim"',mmu_gate_map:'2'}),null);
@@ -64,6 +68,8 @@ test('the wall has a cell for each spool: a spool on the shelf, or a dimmed one 
  assert.match(cells[2],/class="library-locator"><span>voron-24<\/span><span>Gate 5<\/span>/);
  // Only one that another printer holds is marked as not to be moved from here
  assert.deepEqual(cells.map(cell=>/library-elsewhere/.test(cell)),[false,false,true]);
+ // and only one whose place Spoolman does not have as known to this printer alone
+ assert.deepEqual(cells.map(cell=>/library-local/.test(cell)),[false,true,false]);
 });
 
 test('the wall is seen from 77 degrees, whatever angle the scene\'s spools are set to',()=>{

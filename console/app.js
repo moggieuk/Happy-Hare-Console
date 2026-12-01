@@ -752,7 +752,8 @@ function renderLibrary(view) {
   const modeLinked=sceneLinksActive({offline:store.offline,simulator:isSimulator(),running:false});
   sizeLibrary();
   const gates=gateSpoolIds.join(',');
-  if (gates!==library.gates) { library.gates=gates; refreshLibrary(); }
+  // Read again shortly after: Happy Hare tells Spoolman of a gate's spool after the gate map has changed
+  if (gates!==library.gates) { library.gates=gates; refreshLibrary(); setTimeout(refreshLibrary,3000); }
   const style=document.querySelector('input[name=spool-style]:checked')?.value || 'cardboard-windowed';
   const key=[library.version,gates,units.map(unit=>unit.display_name).join(','),library.hostname,style,settings.spoolRealism,library.error,mode,modeLinked,$('library-filter').value,$('library-color').value].join('|');
   if (key===library.shown) return;

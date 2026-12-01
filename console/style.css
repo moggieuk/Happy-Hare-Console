@@ -626,8 +626,8 @@ button.collapse-toggle, #sidebar-playback button.collapse-toggle { background: n
   padding: 2px 4px; border-radius: 4px; border: 1px solid var(--scene-border, #96abba); background: var(--rack-badge); box-shadow: 0 1px 3px rgb(0 0 0 / .35);
   font-size: 7.5px; line-height: 9.5px; font-weight: 600; white-space: nowrap; color: var(--scene-text, #304c65); pointer-events: none; }
 
-/* A spool another printer holds cannot be moved from here */
-.library-elsewhere .library-locator { border-style: dashed; }
+/* A place only this printer knows of, which Spoolman has not been told */
+.library-local .library-locator { border-style: dashed; }
 /* Searching the library */
 #library-filter { flex: 0 1 180px; width: 180px; min-width: 80px; margin: 0; padding: 4px 8px; font-size: 12px; }
 #library-color { flex: none; width: auto; margin: 0; padding: 4px 6px; font-size: 12px; }
