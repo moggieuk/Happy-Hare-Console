@@ -51,7 +51,7 @@ export function dropAction(source, target, {mode, connected, enabled, loadedGate
 
 const MODES={
   off:['off','cannot assign spools from spoolman'],
-  readonly:['read only','filament details are read from Spoolman; assignments are not written to it'],
+  readonly:['read only','filament details are read from Spoolman; gate assignments are not written to it (just stored locally)'],
   push:['push','the spool gate location is written to Spoolman'],
   pull:['pull','Spoolman decides what is in each gate'],
 };

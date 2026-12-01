@@ -68,7 +68,7 @@ test('nothing is sent when the spool id would not change, or the drop cannot be 
 
 test('the rack says which Spoolman mode this printer is in',()=>{
  assert.equal(spoolmanModeLine('off'),'Spoolman mode: off · cannot assign spools from spoolman');
- assert.match(spoolmanModeLine('readonly'),/^Spoolman mode: read only · /);
+ assert.equal(spoolmanModeLine('readonly'),'Spoolman mode: read only · filament details are read from Spoolman; gate assignments are not written to it (just stored locally)');
  assert.equal(spoolmanModeLine('push'),'Spoolman mode: push · the spool gate location is written to Spoolman');
  // The mode itself is apart from what is said of it: it is the link to the parameter
  assert.deepEqual(spoolmanModeParts('pull'),{label:'Spoolman mode: pull',note:'Spoolman decides what is in each gate'});
