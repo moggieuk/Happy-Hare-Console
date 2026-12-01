@@ -641,7 +641,7 @@ button.collapse-toggle, #sidebar-playback button.collapse-toggle { background: n
 #spool-library.library-drawer #spool-rack { border-top-left-radius: 0; border-top-right-radius: 0; }
 #spool-library.library-drawer #spool-wall { --rows: 2; }
 /* An inner area of the view, so its title is quieter than a panel's */
-#spool-library.library-drawer h2 { font-size: 13px; font-weight: 600; }
+#spool-library.library-drawer h2 { font-size: 13px; font-weight: 600; cursor: pointer; }
 
 /* Carrying a spool between the rack and a gate */
 body:not(.spools-fixed) .library-spool:not(.library-elsewhere), body:not(.spools-fixed) [data-part="espooler"][data-spool-id] { cursor: grab; }

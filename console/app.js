@@ -779,6 +779,11 @@ function placeLibrary() {
   draw();
 }
 try { if (localStorage.getItem(LIBRARY_LAYOUT_KEY)==='panel') $('library-layout').value='panel'; } catch {}
+// As a drawer its title opens and shuts it, as its arrow does
+$('spool-library').querySelector('h2').onclick=()=>{
+  const card=$('spool-library');
+  if (card.classList.contains('library-drawer')) card.querySelector('.collapse-toggle')?.click();
+};
 $('library-layout').onchange=()=>{
   try { localStorage.setItem(LIBRARY_LAYOUT_KEY,$('library-layout').value); } catch {}
   placeLibrary();
