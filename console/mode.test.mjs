@@ -151,3 +151,22 @@ test('the simulator keeps the pace it was given, whichever view is shown',()=>{
   for (const request of Object.values(api)) request();
   assert.ok(!calls.includes('sim.console.pace'));
 });
+
+test('only a source that has no simulator methods is a printer: a simulator that fails the probe is asked again',async()=>{
+ // A unit left selected from another profile: the simulator is asked for its first
+ const units=[];
+ const stale=await detectConnection(async(method,params)=>{ units.push(params.unit); if (params.unit!==0) throw Error('Unknown MMU unit'); return {units:['unit0']}; },1);
+ assert.equal(stale.connection_kind,'simulator');assert.deepEqual(units,[1,0]);
+ // A simulator that fails for a moment
+ let calls=0;
+ const sim=await detectConnection(async()=>{ if (++calls<3) throw Error('AttributeError: mmu'); return {units:[]}; },0,async()=>{});
+ assert.equal(sim.connection_kind,'simulator');assert.equal(calls,3);
+ // One that never recovers is not asked for ever
+ calls=0;
+ const broken=await detectConnection(async()=>{ calls++; throw Error('AttributeError: mmu'); },0,async()=>{});
+ assert.equal(broken.connection_kind,'live_machine');assert.equal(calls,5);
+ // A connection that has gone is not asked again: whatever is concluded is discarded with it
+ calls=0;
+ await detectConnection(async()=>{ calls++; throw Error('Console disconnected'); },0,async()=>{});
+ assert.equal(calls,1);
+});
