@@ -43,14 +43,25 @@ test('another gate can be selected or changed to, and worked on only where the u
   assert.deepEqual(enabled(objects({filament_pos:10}),2),['changeTool','check']);
 });
 
-test('a gate with its own NFC reader offers a tag scan, under the preload rule',()=>{
+test('a gate with its own NFC reader offers a tag scan, where MMU_NFC_SCAN would run',()=>{
   assert.equal(gateMenu(objects(),0,true).some(item=>item.id==='nfc'),false);
   assert.equal(gateMenu(objects({},{nfc_reader:'shared'}),0,true).some(item=>item.id==='nfc'),false);
   const perGate=objects({},{nfc_readers:['r0','','r2','']});
   assert.equal(gateMenu(perGate,1,true).some(item=>item.id==='nfc'),false);
   assert.equal(command(perGate,2,'nfc'),'MMU_NFC_SCAN GATE=2');
+  assert.equal(gateMenu(perGate,2,true).find(item=>item.id==='nfc').label,'Scan NFC');
+  // With nothing loaded any gate that holds filament can be scanned, selected or not
   assert.ok(enabled(perGate,0).includes('nfc'));
-  assert.ok(!enabled(perGate,2).includes('nfc'));
+  assert.ok(enabled(perGate,2).includes('nfc'));
+  assert.ok(!enabled(objects({gate_status:[1,1,0,1]},{nfc_readers:['r0','','r2','']}),2).includes('nfc'));
+  // Loaded: not the loaded gate, and another only where the unit can crossload or it is in another unit
+  const loaded={filament_pos:10};
+  assert.ok(!enabled(objects(loaded,{nfc_readers:['r0','','r2','']}),0).includes('nfc'));
+  assert.ok(!enabled(objects(loaded,{nfc_readers:['r0','','r2','']}),2).includes('nfc'));
+  assert.ok(enabled(objects(loaded,{nfc_readers:['r0','','r2',''],can_crossload:true}),2).includes('nfc'));
+  const two=objects(loaded);
+  two.mmu_machine={num_units:2,unit_0:{first_gate:0,num_gates:4,can_crossload:false},unit_1:{first_gate:4,num_gates:4,can_crossload:false,nfc_readers:['a','b','c','d']}};
+  assert.ok(enabled(two,5).includes('nfc'));
 });
 
 test('a gate belongs to the unit that holds it',()=>{

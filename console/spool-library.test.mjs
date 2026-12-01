@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {libraryEntries, taggedSpoolIds, locatorLines, libraryTooltip, spoolLibraryMarkup, spoolsQuery, LIBRARY_VIEW_ANGLE, rackLayout, filterEntries, colorIsNear, COLOR_NAMES} from './spool-library.js';
+import {libraryEntries, locatorLines, libraryTooltip, spoolLibraryMarkup, spoolsQuery, LIBRARY_VIEW_ANGLE, rackLayout, filterEntries, colorIsNear, COLOR_NAMES} from './spool-library.js';
 import {renderSpool} from './spool.js';
 
 const spool=(id,extra={},over={})=>({id,filament:{name:'PETG Matte',material:'PETG',vendor:{name:'eSun'},color_hex:'36AD79FF',settings_extruder_temp:240},
@@ -139,7 +139,6 @@ test('the colour filter takes a spool whose colour is near any shade of the name
 
 test('a spool has a tag when Spoolman has an RFID for it, in its extra field or as a tag of its own',()=>{
  const spools=[spool(1),spool(2,{rfid_tag:'"04A1B2C3D4E5F6"'}),spool(3,{rfid_tag:'""'}),spool(4,{},{tags:[{uid:'04AA'}]}),spool(5,{rfid_tag:'04BB'})];
- assert.deepEqual([...taggedSpoolIds(spools)],[2,4,5]);
  const entries=libraryEntries(spools,{gateSpoolIds:[],units});
  assert.deepEqual(entries.map(entry=>entry.tagged),[false,true,false,true,true]);
  // Only a tagged spool is drawn with the target; the others have their window back

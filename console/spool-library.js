@@ -27,9 +27,9 @@ function placeOf(spool, {gateSpoolIds=[], units=[], hostname=''}) {
     ? {here:false,stored:true,printer,gate:recorded} : null;
 }
 
-// Spoolman has an RFID for a spool in the extra field Happy Hare keeps, or as one of its own tags
+// Spoolman has an RFID for a spool in the extra field Happy Hare keeps, or as one of its own tags. Only the rack
+// shows which do: in a gate the tag's place is where a reader scans, so every spool there is drawn with it
 const tagged=spool=>Boolean(spool.tags?.length || String(extraValue(spool.extra,'rfid_tag') ?? spool.extra?.rfid_tag ?? '').trim());
-export const taggedSpoolIds=spools=>new Set([...spools || []].filter(tagged).map(spool=>spool.id));
 
 export function libraryEntries(spools, where={}) {
   return [...spools || []].sort((a,b)=>a.id-b.id).map(spool=>{

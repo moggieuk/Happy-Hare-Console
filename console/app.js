@@ -8,7 +8,7 @@ import {liveMachine} from './live-config.js';
 import {simulatorApi, detectConnection, telemetryAvailable, hasMmuConfig, versionProblem} from './simulator.js';
 import {overlayAllowed, overlaySnapshot} from './overlay.js';
 import {unitInfo, unitObjectFields, savedUnits, recordedUnitInfo, extruderTarget} from './unit-info.js';
-import {libraryEntries, taggedSpoolIds, spoolLibraryMarkup, spoolGhostMarkup, spoolsQuery, rackLayout, filterEntries, COLOR_NAMES} from './spool-library.js';
+import {libraryEntries, spoolLibraryMarkup, spoolGhostMarkup, spoolsQuery, rackLayout, filterEntries, COLOR_NAMES} from './spool-library.js';
 import {dropAction, dragRefusal, spoolmanModeLine, spoolmanModeParts, canAssign} from './spool-drop.js';
 import {createSpoolDrag} from './spool-drag.js';
 import {gateMenu, GATE_MENU_OBJECTS} from './gate-menu.js';
@@ -98,6 +98,7 @@ function sourceMode() {
   $('status-capture-card').hidden=store.viewMode!=='live';
   $('debug-settings').hidden=store.viewMode==='live';
   // Live status is always real time
+  $('telemetry-settings-divider').hidden=store.viewMode==='live';
   for (const id of ['compress-bowden','compress-purge']) $(id).closest('label').hidden=store.viewMode==='live';
   $('recording-name').hidden = !store.offline;
   $('connect-printer').textContent = store.offline ? 'Reconnect' : 'Connect';
@@ -149,6 +150,8 @@ function message(text, error = false) {
   $("message").classList.toggle("error", error);
 }
 function isSimulator() { return store.setup?.connection_kind === 'simulator'; }
+// A simulator or a printer, once it is known which
+function isIdentified() { return ['simulator','live_machine'].includes(store.setup?.connection_kind); }
 function rpc(method, params = {}) {
   return new Promise((resolve, reject) => {
     if (store.offline) return reject(Error("Select a live source before changing the printer"));
@@ -720,7 +723,6 @@ async function refreshLibrary() {
     library.error=!reply ? 'Spoolman is not connected.' : reply.error ? `Spoolman: ${reply.error.message || reply.error.status_code}` : '';
     library.spools=reply && !reply.error && Array.isArray(reply.response) ? reply.response : [];
   } catch (error) { library.error=error.message; library.spools=[]; }
-  library.tagged=taggedSpoolIds(library.spools);
   library.reading=false;
   library.version++;
   draw();
@@ -745,7 +747,7 @@ function renderLibrary(view) {
   if (card.hidden || card.classList.contains('collapsed')) return;
   const gateSpoolIds=view.state?.gate_map?.spool_id || [], units=view.unitInfo || [], settings=sceneSettings();
   const mode=store.offline ? '' : spoolmanModeLine(store.unitObjects.mmu?.spoolman_support);
-  const modeLinked=sceneLinksActive({offline:store.offline,simulator:isSimulator(),running:false});
+  const modeLinked=sceneLinksActive({offline:store.offline,connected:isIdentified(),running:false});
   sizeLibrary();
   const gates=gateSpoolIds.join(',');
   // Read again shortly after: Happy Hare tells Spoolman of a gate's spool after the gate map has changed
@@ -773,21 +775,21 @@ $('library-color').onchange=draw;
 // The library is a drawer at the foot of the view, two shelves deep, unless a panel of its own is chosen
 const LIBRARY_LAYOUT_KEY='hh-console-library-layout';
 function placeLibrary() {
-  const card=$('spool-library'), view=$('scene').closest('.card'), drawer=$('library-layout').value==='drawer';
+  const card=$('spool-library'), view=$('scene').closest('.card'), drawer=$('library-layout').checked;
   card.classList.toggle('card',!drawer);
   card.classList.toggle('library-drawer',drawer);
   if (drawer) view.append(card); else view.after(card);
   sizeLibrary();
   draw();
 }
-try { if (localStorage.getItem(LIBRARY_LAYOUT_KEY)==='panel') $('library-layout').value='panel'; } catch {}
+try { if (localStorage.getItem(LIBRARY_LAYOUT_KEY)==='panel') $('library-layout').checked=false; } catch {}
 // As a drawer its title opens and shuts it, as its arrow does
 $('spool-library').querySelector('h2').onclick=()=>{
   const card=$('spool-library');
   if (card.classList.contains('library-drawer')) card.querySelector('.collapse-toggle')?.click();
 };
 $('library-layout').onchange=()=>{
-  try { localStorage.setItem(LIBRARY_LAYOUT_KEY,$('library-layout').value); } catch {}
+  try { localStorage.setItem(LIBRARY_LAYOUT_KEY,$('library-layout').checked ? 'drawer' : 'panel'); } catch {}
   placeLibrary();
 };
 placeLibrary();
@@ -970,7 +972,7 @@ function currentView() {
   return {viewMode:store.viewMode, offline:store.offline, live:store.live, paused:store.paused, playing:store.playing, played:store.played, events:store.viewMode==='live' ? [] : store.events, sensorPulse:store.sensorPulse, event:e, state:s,
     extruderTarget:store.offline ? null : extruderTarget(store.unitObjects,s.filament?.extruder),
     unitInfo:store.offline && store.viewMode==='playback' ? recordedUnitInfo(store.sourceRecords[0],s.gate) : unitInfo(store.unitObjects,s.gate),
-    homing:store.viewMode==='live' && !store.replay.following ? s.homing : store.liveTarget?.homing, simulator:isSimulator(), running, index, count:store.events.length, pauseAfterStep:store.pauseAfterStep,
+    homing:store.viewMode==='live' && !store.replay.following ? s.homing : store.liveTarget?.homing, simulator:isSimulator(), connected:isIdentified(), running, index, count:store.events.length, pauseAfterStep:store.pauseAfterStep,
     previousToolchange:toolchangeIndex(store.events, index, -1) >= 0, nextToolchange:toolchangeIndex(store.events, index, 1) >= 0,
     modeText: store.viewMode==='live' ? `Live view · ${connected ? s.action || s.filament_pos_name : 'Disconnected'}`
       : `Telemetry playback · ${modeLabel} · event ${annotatedEvent.seq}` + (moveReason ? ` · ${moveReason}` : ''),
@@ -1002,10 +1004,8 @@ function renderScene() {
   } else $('live').disabled=false;
   renderToolMapping(view.state);
   renderLibrary(view);
-  // Which spools carry a tag is known only once the library has been read
-  view.taggedSpools=library.available && !store.offline && library.spools && !library.error ? library.tagged : null;
   const {warnings, unitSensors}=scene.render(view, sceneSettings());
-  renderMacros(view.state, !store.offline && isSimulator());
+  renderMacros(view.state, !store.offline && isIdentified());
   const live=store.viewMode==='live';
   renderPause();
   // A replayed step carries its own warnings; the printer's current ones are held until they have lasted
