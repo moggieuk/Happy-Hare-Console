@@ -49,6 +49,15 @@ export function dropAction(source, target, {mode, connected, enabled, loadedGate
     commands:assignCommands({mode,gate,spool,loaded:gate === loadedGate})};
 }
 
+// Why a spool cannot be picked up, to say so when it is tried: a gate's spool by its gate and spool id, one on the
+// rack by its place. Nothing is said where nothing could be sent
+export function dragRefusal({mode, connected, gate, spoolId, place}) {
+  if (!connected || !mode) return '';
+  if (!canAssign(mode)) return 'Spoolman mode is off: spools cannot be assigned';
+  if (Number.isInteger(gate)) return spoolId > 0 ? '' : `Gate ${gate} has no spool id to move`;
+  return place && !place.here ? `In use by ${place.printer}` : '';
+}
+
 const MODES={
   off:['off','cannot assign spools from spoolman'],
   readonly:['read only','filament details are read from Spoolman; gate assignments are not written to it (just stored locally)'],

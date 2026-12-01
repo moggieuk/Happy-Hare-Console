@@ -9,7 +9,7 @@ import {simulatorApi, detectConnection, telemetryAvailable, hasMmuConfig, versio
 import {overlayAllowed, overlaySnapshot} from './overlay.js';
 import {unitInfo, unitObjectFields, savedUnits, recordedUnitInfo, extruderTarget} from './unit-info.js';
 import {libraryEntries, spoolLibraryMarkup, spoolGhostMarkup, spoolsQuery, rackLayout, filterEntries, COLOR_NAMES} from './spool-library.js';
-import {dropAction, spoolmanModeLine, spoolmanModeParts, canAssign} from './spool-drop.js';
+import {dropAction, dragRefusal, spoolmanModeLine, spoolmanModeParts, canAssign} from './spool-drop.js';
 import {createSpoolDrag} from './spool-drag.js';
 import {gateMenu, GATE_MENU_OBJECTS} from './gate-menu.js';
 import {createGateMenu} from './gate-menu-view.js';
@@ -812,7 +812,13 @@ function draggedSpool(element) {
     initial:map.initial_weight?.[gate],remaining:map.remaining_weight?.[gate],percent:state.spool_percentages?.[gate] ?? null};
   return {spool:{...spool,place:{here:true,gate}},fromGate:gate};
 }
-const spoolDrag=createSpoolDrag({wall:$('spool-wall'),scene:$('scene'),sourceOf:draggedSpool,
+function refusedSpool(element) {
+  const context={mode:store.unitObjects.mmu?.spoolman_support,connected:!store.offline && store.socket?.readyState===1};
+  if (element.classList.contains('library-spool')) return dragRefusal({...context,place:library.entries?.find(entry=>entry.id===Number(element.dataset.spoolId))?.place});
+  const gate=Number(element.dataset.gate);
+  return dragRefusal({...context,gate,spoolId:library.state?.gate_map?.spool_id?.[gate]});
+}
+const spoolDrag=createSpoolDrag({wall:$('spool-wall'),scene:$('scene'),sourceOf:draggedSpool,refusal:refusedSpool,
   actionFor:(source,target)=>{
     const mmu=store.unitObjects.mmu || {};
     return dropAction(source,target,{mode:mmu.spoolman_support,connected:!store.offline && store.socket?.readyState===1,enabled:mmu.enabled,

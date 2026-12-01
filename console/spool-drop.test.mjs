@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {gcodeText, assignCommands, clearCommands, dropAction, spoolmanModeLine, spoolmanModeParts} from './spool-drop.js';
+import {gcodeText, assignCommands, clearCommands, dropAction, dragRefusal, spoolmanModeLine, spoolmanModeParts} from './spool-drop.js';
 
 const spool={id:12,color:'36ad79',alpha:'80',colored:true,material:'PETG',name:'Galaxy "Black" #2; matte',vendor:'eSun',temperature:240,initial:1000,remaining:249.6,place:null};
 const context={mode:'push',connected:true,enabled:true,loadedGate:-1,gateSpoolIds:[-1,40,-1,-1]};
@@ -64,6 +64,17 @@ test('nothing is sent when the spool id would not change, or the drop cannot be 
  assert.equal(dropAction({spool,fromGate:null},{gate:0},{...context,mode:'off'}),null);
  assert.equal(dropAction({spool,fromGate:2},{rack:true},{...held,mode:'off'}),null);
  assert.equal(dropAction({spool,fromGate:null},{gate:0},{...context,mode:undefined}),null);
+});
+
+test('a spool that cannot be dragged says why',()=>{
+ const live={mode:'push',connected:true};
+ assert.equal(dragRefusal({...live,gate:3,spoolId:-1}),'Gate 3 has no spool id to move');
+ assert.equal(dragRefusal({...live,place:{here:false,printer:'voron-24',gate:1}}),'In use by voron-24');
+ assert.equal(dragRefusal({mode:'off',connected:true,gate:3,spoolId:12}),'Spoolman mode is off: spools cannot be assigned');
+ // Nothing is said of one that can be dragged, or where nothing could be sent anyway
+ assert.equal(dragRefusal({...live,gate:3,spoolId:12}),'');
+ assert.equal(dragRefusal({...live,place:null}),'');
+ assert.equal(dragRefusal({mode:'push',connected:false,gate:3,spoolId:-1}),'');
 });
 
 test('the rack says which Spoolman mode this printer is in',()=>{

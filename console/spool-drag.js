@@ -7,8 +7,8 @@ const GATE='[data-part="espooler"],[data-part="gate-status-pill"]';
 
 // `sourceOf(element)` gives what a rack cell or a gate's spool carries, or null if it cannot be dragged;
 // `actionFor(source, target)` what dropping it on {gate} or {rack:true} does, or null; `ghost(source)` its picture;
-// `run(action)` does it
-export function createSpoolDrag({wall, scene, sourceOf, actionFor, ghost, run}) {
+// `run(action)` does it; `refusal(element)` says why one that cannot be dragged cannot, shown if it is tried
+export function createSpoolDrag({wall, scene, sourceOf, actionFor, ghost, run, refusal}) {
   let pending=null, drag=null, frame=0;
 
   const targetAt=(x,y)=>{
@@ -18,7 +18,13 @@ export function createSpoolDrag({wall, scene, sourceOf, actionFor, ghost, run}) 
     return stack.some(element=>wall.contains(element)) ? {rack:true} : null;
   };
   function place() {
-    const {x,y,source}=drag, target=targetAt(x,y), action=actionFor(source,target);
+    const {x,y,source}=drag;
+    if (drag.refused) {
+      drag.element.style.transform=`translate(${x}px,${y}px)`;
+      frame=requestAnimationFrame(place);
+      return;
+    }
+    const target=targetAt(x,y), action=actionFor(source,target);
     drag.action=action;
     drag.element.style.transform=`translate(${x}px,${y}px)`;
     drag.element.classList.toggle('accepted',Boolean(action));
@@ -41,19 +47,20 @@ export function createSpoolDrag({wall, scene, sourceOf, actionFor, ghost, run}) 
     frame=requestAnimationFrame(place);
   }
   function begin() {
-    const {source,x,y}=pending;
+    const {source,refused,x,y}=pending;
     clearTimeout(pending.timer);
     pending=null;
     const element=document.createElement('div'), ring=document.createElement('div'), hint=document.createElement('span');
-    element.className='spool-ghost';
-    element.innerHTML=ghost(source);
+    element.className=refused ? 'spool-ghost refused' : 'spool-ghost';
+    if (!refused) element.innerHTML=ghost(source);
     hint.className='spool-ghost-hint';
+    hint.textContent=refused || '';
     element.append(hint);
     ring.className='spool-drop-ring';
     ring.hidden=true;
     document.body.append(element,ring);
-    document.body.classList.add('dragging-spool');
-    drag={source,x,y,element,ring,hint,action:null,arrowSince:null};
+    document.body.classList.add(refused ? 'refusing-spool' : 'dragging-spool');
+    drag={source,refused,x,y,element,ring,hint,action:null,arrowSince:null};
     place();
   }
   function end(act) {
@@ -69,7 +76,7 @@ export function createSpoolDrag({wall, scene, sourceOf, actionFor, ghost, run}) 
     drag.ring.remove();
     drag=null;
     wall.classList.remove('drop-target');
-    document.body.classList.remove('dragging-spool');
+    document.body.classList.remove('dragging-spool','refusing-spool');
     // The press that ends a drag is not a click on whatever it ended over
     const swallow=event=>{ event.stopPropagation(); event.preventDefault(); };
     document.addEventListener('click',swallow,{capture:true,once:true});
@@ -89,9 +96,10 @@ export function createSpoolDrag({wall, scene, sourceOf, actionFor, ghost, run}) 
   function down(event) {
     if (event.button !== 0 || drag || pending) return;
     const element=event.target.closest('.library-spool,[data-part="espooler"]'), source=element && sourceOf(element);
-    if (!source) return;
+    const refused=element && !source ? refusal?.(element) : '';
+    if (!source && !refused) return;
     const touch=event.pointerType === 'touch';
-    pending={source,touch,x:event.clientX,y:event.clientY,startX:event.clientX,startY:event.clientY,timer:touch ? setTimeout(begin,TOUCH_HOLD_MS) : null};
+    pending={source,refused,touch,x:event.clientX,y:event.clientY,startX:event.clientX,startY:event.clientY,timer:touch ? setTimeout(begin,TOUCH_HOLD_MS) : null};
     document.addEventListener('pointermove',move,{passive:false});
     document.addEventListener('pointerup',up);
     document.addEventListener('pointercancel',cancel);
