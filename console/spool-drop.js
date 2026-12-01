@@ -28,11 +28,14 @@ export function clearCommands({mode, gate}) {
     : [`MMU_GATE_MAP GATE=${gate} SPOOLID=-1 NAME="" MATERIAL="" VENDOR="" COLOR="" WEIGHT=-1 INITIAL_WEIGHT=-1 QUIET=1`];
 }
 
+// Spools are assigned from Spoolman only where the printer uses it
+export const canAssign=mode=>['readonly','push','pull'].includes(mode);
+
 // What a drop does, or null where it does nothing: source is {spool, fromGate} (fromGate null for a spool taken from
 // the rack), target {gate} or {rack:true}
-export function dropAction(source, target, {mode='off', connected, enabled, loadedGate=-1, gateSpoolIds=[]}) {
+export function dropAction(source, target, {mode, connected, enabled, loadedGate=-1, gateSpoolIds=[]}) {
   const spool=source?.spool;
-  if (!spool || !target || !connected || enabled === false) return null;
+  if (!spool || !target || !connected || enabled === false || !canAssign(mode)) return null;
   if (spool.place && !spool.place.here) return null;   // Another printer has it
   const holder=gateSpoolIds.indexOf(spool.id), from=source.fromGate ?? (holder >= 0 ? holder : null);
   if (target.rack) {
@@ -47,7 +50,7 @@ export function dropAction(source, target, {mode='off', connected, enabled, load
 }
 
 const MODES={
-  off:'off · gate assignments are kept on this printer only',
+  off:'off · cannot assign spools from spoolman',
   readonly:'read only · filament details are read from Spoolman; assignments are not written to it',
   push:'push · this printer\'s gate map is written to Spoolman',
   pull:'pull · Spoolman decides what is in each gate',

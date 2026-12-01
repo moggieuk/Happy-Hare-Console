@@ -9,7 +9,7 @@ import {simulatorApi, detectConnection, telemetryAvailable, hasMmuConfig, versio
 import {overlayAllowed, overlaySnapshot} from './overlay.js';
 import {unitInfo, unitObjectFields, savedUnits, recordedUnitInfo, extruderTarget} from './unit-info.js';
 import {libraryEntries, spoolLibraryMarkup, spoolGhostMarkup, spoolsQuery, rackLayout, filterEntries, COLOR_NAMES} from './spool-library.js';
-import {dropAction, spoolmanModeLine} from './spool-drop.js';
+import {dropAction, spoolmanModeLine, canAssign} from './spool-drop.js';
 import {createSpoolDrag} from './spool-drag.js';
 import {gateMenu, GATE_MENU_OBJECTS} from './gate-menu.js';
 import {createGateMenu} from './gate-menu-view.js';
@@ -741,6 +741,9 @@ function renderLibrary(view) {
   const card=$('spool-library');
   library.state=view.state;
   card.hidden=!library.available || store.offline;
+  $('library-layout').closest('label').hidden=!library.available;
+  // Where nothing can be dragged, nothing offers to be
+  document.body.classList.toggle('spools-fixed',!canAssign(store.unitObjects.mmu?.spoolman_support));
   if (card.hidden || card.classList.contains('collapsed')) return;
   const gateSpoolIds=view.state?.gate_map?.spool_id || [], units=view.unitInfo || [], settings=sceneSettings();
   const mode=store.offline ? '' : spoolmanModeLine(store.unitObjects.mmu?.spoolman_support);
@@ -784,7 +787,7 @@ placeLibrary();
 // A spool is dragged from the rack to a gate, between gates, or from a gate back to the rack: see spool-drop.js
 const spoolStyle=()=>({style:document.querySelector('input[name=spool-style]:checked')?.value || 'cardboard-windowed',realism:sceneSettings().spoolRealism});
 function draggedSpool(element) {
-  if (store.offline || store.socket?.readyState!==1) return null;
+  if (store.offline || store.socket?.readyState!==1 || !canAssign(store.unitObjects.mmu?.spoolman_support)) return null;
   const state=library.state, map=state?.gate_map || {};
   if (element.classList.contains('library-spool')) {
     const spool=library.entries?.find(entry=>entry.id===Number(element.dataset.spoolId));

@@ -630,12 +630,14 @@ button.collapse-toggle, #sidebar-playback button.collapse-toggle { background: n
 #library-filter { flex: 0 1 180px; width: 180px; min-width: 80px; margin: 0; padding: 4px 8px; font-size: 12px; }
 #library-color { flex: none; width: auto; margin: 0; padding: 4px 6px; font-size: 12px; }
 /* As a drawer at the foot of the view: two shelves deep */
-#spool-library.library-drawer { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--scene-border, #dae2e9); }
+/* divided from the view by a line that fades out at its ends */
+#spool-library.library-drawer { margin-top: 12px; padding-top: 10px; border-top: 1px solid transparent;
+  border-image: linear-gradient(to right, transparent, color-mix(in srgb, var(--scene-border, #b9c6d1), transparent 45%) 18%, color-mix(in srgb, var(--scene-border, #b9c6d1), transparent 45%) 82%, transparent) 1; }
 #spool-library.library-drawer #spool-wall { --rows: 2; }
 #spool-library.library-drawer h2 { font-size: 15px; }
 
 /* Carrying a spool between the rack and a gate */
-.library-spool:not(.library-elsewhere), [data-part="espooler"][data-spool-id] { cursor: grab; }
+body:not(.spools-fixed) .library-spool:not(.library-elsewhere), body:not(.spools-fixed) [data-part="espooler"][data-spool-id] { cursor: grab; }
 #spool-wall { touch-action: pan-y; -webkit-user-select: none; user-select: none; }
 #spool-wall.drop-target { outline: 2px dashed #3b82c4; outline-offset: 2px; }
 body.dragging-spool, body.dragging-spool * { cursor: grabbing !important; -webkit-user-select: none; user-select: none; }

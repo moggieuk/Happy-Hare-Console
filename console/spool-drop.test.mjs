@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {gcodeText, assignCommands, clearCommands, dropAction, spoolmanModeLine} from './spool-drop.js';
 
 const spool={id:12,color:'36ad79',alpha:'80',colored:true,material:'PETG',name:'Galaxy "Black" #2; matte',vendor:'eSun',temperature:240,initial:1000,remaining:249.6,place:null};
-const context={mode:'off',connected:true,enabled:true,loadedGate:-1,gateSpoolIds:[-1,40,-1,-1]};
+const context={mode:'push',connected:true,enabled:true,loadedGate:-1,gateSpoolIds:[-1,40,-1,-1]};
 
 test('text is made safe to send inside quotes: Klipper ends a line at # or ;',()=>{
  assert.equal(gcodeText('Galaxy "Black" #2; matte\nx'),'Galaxy Black 2 matte x');
@@ -60,10 +60,14 @@ test('nothing is sent when the spool id would not change, or the drop cannot be 
  assert.equal(dropAction({spool:{...spool,place:{here:false,printer:'voron-24',gate:1}},fromGate:null},{gate:0},context),null);
  assert.equal(dropAction({spool,fromGate:null},{gate:0},{...context,connected:false}),null);
  assert.equal(dropAction({spool,fromGate:null},{gate:0},{...context,enabled:false}),null);
+ // With spoolman_support off the printer takes nothing from Spoolman: nothing can be dragged to or from the rack
+ assert.equal(dropAction({spool,fromGate:null},{gate:0},{...context,mode:'off'}),null);
+ assert.equal(dropAction({spool,fromGate:2},{rack:true},{...held,mode:'off'}),null);
+ assert.equal(dropAction({spool,fromGate:null},{gate:0},{...context,mode:undefined}),null);
 });
 
 test('the rack says which Spoolman mode this printer is in',()=>{
- assert.match(spoolmanModeLine('off'),/^Spoolman mode: off · /);
+ assert.equal(spoolmanModeLine('off'),'Spoolman mode: off · cannot assign spools from spoolman');
  assert.match(spoolmanModeLine('readonly'),/^Spoolman mode: read only · /);
  assert.match(spoolmanModeLine('push'),/^Spoolman mode: push · /);
  assert.match(spoolmanModeLine('pull'),/^Spoolman mode: pull · /);
