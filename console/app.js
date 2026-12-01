@@ -677,11 +677,6 @@ $('scene-macros').addEventListener('keydown', selectDimension);
 $('library-mode').addEventListener('click', selectDimension);
 $('library-mode').addEventListener('keydown', selectDimension);
 $("filter").oninput = filter;
-$("clear-filter").onclick = () => {
-  $("filter").value = '';
-  if (store.setup) filter();
-  $("filter").focus();
-};
 $("parameter").onchange = value;
 $("unit").onchange = () => refresh().catch((e) => message(e.message, true));
 $("apply").onclick = () =>
