@@ -142,8 +142,10 @@ svg {
   flex-wrap: wrap;
   margin-top: 12px;
 }
-#devices { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: center; gap: 6px 8px; }
+/* Each shared component's name is above what it reads, which has the panel's width */
+#devices { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
 .device-name { font-size: 11px; color: #67788b; }
+.device-name:not(:first-child) { margin-top: 6px; }
 [data-theme="dark"] .device-name { color: #a5b5c5; }
 .chip {
   font-size: 11px;
@@ -251,13 +253,8 @@ main > section { display: flex; flex-direction: column; gap: 16px; align-self: s
 
 
 .heading h2 { margin-bottom: 0; }
-#sensor-readout summary { cursor: pointer; color: #67788b; }
-#sensor-readout summary span { margin-left: 8px; text-decoration: underline; }
-#sensor-readout .collapse-label, #sensor-readout[open] .expand-label { display: none; }
-#sensor-readout[open] .collapse-label { display: inline; }
-[data-theme="dark"] #sensor-readout summary { color: #a5b5c5; }
-#sensor-readout summary:focus-visible { outline: 3px solid #cc5690; outline-offset: 3px; }
-#sensor-readout { margin-top: 6px; font-size: 12px; }
+#sensor-readout #sensors, #sensor-readout #devices { font-size: 12px; }
+#sensor-readout #sensors:first-of-type { margin-top: 0; }
 #message:empty { display: none; }
 
 .console-command { color: inherit; font-weight: 400; }

@@ -771,7 +771,7 @@ $('library-color').onchange=draw;
 // The library is a drawer at the foot of the view, two shelves deep, unless a panel of its own is chosen
 const LIBRARY_LAYOUT_KEY='hh-console-library-layout';
 function placeLibrary() {
-  const card=$('spool-library'), view=$('sensor-readout').parentNode, drawer=$('library-layout').value==='drawer';
+  const card=$('spool-library'), view=$('scene').closest('.card'), drawer=$('library-layout').value==='drawer';
   card.classList.toggle('card',!drawer);
   card.classList.toggle('library-drawer',drawer);
   if (drawer) view.append(card); else view.after(card);
