@@ -98,6 +98,7 @@ function sourceMode() {
   $('status-capture-card').hidden=store.viewMode!=='live';
   $('debug-settings').hidden=store.viewMode==='live';
   // Live status is always real time
+  $('telemetry-settings-divider').hidden=store.viewMode==='live';
   for (const id of ['compress-bowden','compress-purge']) $(id).closest('label').hidden=store.viewMode==='live';
   $('recording-name').hidden = !store.offline;
   $('connect-printer').textContent = store.offline ? 'Reconnect' : 'Connect';
@@ -775,21 +776,21 @@ $('library-color').onchange=draw;
 // The library is a drawer at the foot of the view, two shelves deep, unless a panel of its own is chosen
 const LIBRARY_LAYOUT_KEY='hh-console-library-layout';
 function placeLibrary() {
-  const card=$('spool-library'), view=$('scene').closest('.card'), drawer=$('library-layout').value==='drawer';
+  const card=$('spool-library'), view=$('scene').closest('.card'), drawer=$('library-layout').checked;
   card.classList.toggle('card',!drawer);
   card.classList.toggle('library-drawer',drawer);
   if (drawer) view.append(card); else view.after(card);
   sizeLibrary();
   draw();
 }
-try { if (localStorage.getItem(LIBRARY_LAYOUT_KEY)==='panel') $('library-layout').value='panel'; } catch {}
+try { if (localStorage.getItem(LIBRARY_LAYOUT_KEY)==='panel') $('library-layout').checked=false; } catch {}
 // As a drawer its title opens and shuts it, as its arrow does
 $('spool-library').querySelector('h2').onclick=()=>{
   const card=$('spool-library');
   if (card.classList.contains('library-drawer')) card.querySelector('.collapse-toggle')?.click();
 };
 $('library-layout').onchange=()=>{
-  try { localStorage.setItem(LIBRARY_LAYOUT_KEY,$('library-layout').value); } catch {}
+  try { localStorage.setItem(LIBRARY_LAYOUT_KEY,$('library-layout').checked ? 'drawer' : 'panel'); } catch {}
   placeLibrary();
 };
 placeLibrary();
