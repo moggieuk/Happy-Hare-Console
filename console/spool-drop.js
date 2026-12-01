@@ -61,8 +61,8 @@ export function dragRefusal({mode, connected, gate, spoolId, place}) {
 const MODES={
   off:['off','cannot assign spools from spoolman'],
   readonly:['read only','filament details are read from Spoolman; gate assignments are not written to it (just stored locally)'],
-  push:['push','the spool gate location is written to Spoolman'],
-  pull:['pull','Spoolman decides what is in each gate'],
+  push:['push','filament details are read from Spoolman; the spool gate location is written to Spoolman'],
+  pull:['pull','filament details are read from Spoolman; Spoolman decides what is in each gate'],
 };
 export const spoolmanModeParts=mode=>MODES[mode] ? {label:`Spoolman mode: ${MODES[mode][0]}`,note:MODES[mode][1]} : null;
 export function spoolmanModeLine(mode) {
