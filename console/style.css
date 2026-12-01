@@ -142,8 +142,10 @@ svg {
   flex-wrap: wrap;
   margin-top: 12px;
 }
-#devices { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: center; gap: 6px 8px; }
+/* Each shared component's name is above what it reads, which has the panel's width */
+#devices { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
 .device-name { font-size: 11px; color: #67788b; }
+.device-name:not(:first-child) { margin-top: 6px; }
 [data-theme="dark"] .device-name { color: #a5b5c5; }
 .chip {
   font-size: 11px;
@@ -186,7 +188,8 @@ select, input { max-width: 100%; }
 .chip, #trace button { overflow-wrap: anywhere; max-width: 100%; }
 .heading { flex-wrap: wrap; gap: 8px; }
 
-#sensors { gap: 4px; margin-top: 8px; }
+#sensors { gap: 3px; margin-top: 8px; }
+#sensors .chip { margin: 0; font-size: 9.5px; padding: 2px 4px; }
 .sensor-chip { color: #304c65; padding: 2px 5px; font-size: 10px; border-radius: 3px; }
 .sensor-chip.off { background: #fff; }
 .sensor-chip.disabled { background: #e7eaed; border-color: #d3d8dd; color: #596673; }
@@ -251,13 +254,8 @@ main > section { display: flex; flex-direction: column; gap: 16px; align-self: s
 
 
 .heading h2 { margin-bottom: 0; }
-#sensor-readout summary { cursor: pointer; color: #67788b; }
-#sensor-readout summary span { margin-left: 8px; text-decoration: underline; }
-#sensor-readout .collapse-label, #sensor-readout[open] .expand-label { display: none; }
-#sensor-readout[open] .collapse-label { display: inline; }
-[data-theme="dark"] #sensor-readout summary { color: #a5b5c5; }
-#sensor-readout summary:focus-visible { outline: 3px solid #cc5690; outline-offset: 3px; }
-#sensor-readout { margin-top: 6px; font-size: 12px; }
+#sensor-readout #sensors, #sensor-readout #devices { font-size: 12px; }
+#sensor-readout #sensors:first-of-type { margin-top: 0; }
 #message:empty { display: none; }
 
 .console-command { color: inherit; font-weight: 400; }
@@ -567,3 +565,94 @@ button.collapse-toggle, #sidebar-playback button.collapse-toggle { background: n
 .collapsed .collapse-toggle svg { transform: rotate(-90deg); }
 .collapsed > :not(.heading, .trace-footer, .command-row), .collapsed > .heading > :not(h2, .collapse-toggle) { display: none !important; }
 .collapsed > .heading { margin-bottom: 0; min-height: 0; }
+
+/* The Spoolman library: open shelving, each row of spools standing on a board in front of a back wall */
+/* The rack has no back: the card shows between its shelves. It
+   is steel: each shelf a pressed rail with a bright top edge and a folded lip, between solid uprights */
+:root { --rack-wall: transparent; --rack-shadow: rgb(0 0 0 / .3);
+  --rack-edge: #7c8893; --rack-top: #c3cbd2; --rack-bottom: #98a3ad; --rack-lip: #6c7781; --rack-upright: #a7b1ba;
+  --rack-plate: rgb(255 255 255 / .55); --rack-rivet: #7b8690; --rack-label: #1c262f; --rack-badge: #ffffff; }
+:root[data-theme="dark"] { --rack-edge: #a9b6c2; --rack-top: #647280; --rack-bottom: #46525e; --rack-lip: #262e36; --rack-upright: #55626e;
+  --rack-plate: rgb(0 0 0 / .28); --rack-rivet: #2c353e; --rack-label: #e8eff5; --rack-badge: #0f1821; }
+/* The heading: the title, the search in the middle of the row, and the count and refresh at its end */
+.library-heading { gap: 10px; flex-wrap: nowrap; }
+.library-heading h2, .library-tools { flex: 1 1 0; min-width: 0; }
+.library-search, .library-tools { display: flex; align-items: center; gap: 8px; }
+.library-search { flex: 0 1 auto; min-width: 0; }
+.library-tools { justify-content: flex-end; }
+#library-count { font-size: 12px; opacity: .7; white-space: nowrap; }
+/* On a narrow page the search drops to a line of its own rather than crowding the title */
+@media (max-width: 800px) { .library-heading { flex-wrap: wrap; } .library-heading h2 { flex: 1 1 auto; white-space: nowrap; } .library-tools { flex: 0 0 auto; } .library-search { order: 3; flex: 1 1 100%; } }
+#library-refresh { flex: none; padding: 4px 10px; font-size: 12px; }
+#library-status { margin: 8px 0 0; font-size: 12px; opacity: .8; }
+#library-mode { margin: 8px 0 0; font-size: 12px; opacity: .75; }
+#spool-library.collapsed > #library-status, #spool-library.collapsed > #library-mode, #spool-library.collapsed > #spool-wall { display: none; }
+#spool-library.collapsed .library-search, #spool-library.collapsed .library-tools { display: none; }
+/* The wall is a window on the rack: so many shelves, and the top of the next where there are more to scroll to */
+#spool-wall {
+  --unit: 2.4px; --shelf: calc(36*var(--unit)); --board: 32px; --below: 10px; --rail: calc(var(--shelf) + var(--board));
+  margin-top: 10px; max-height: calc(var(--rows, 4)*(var(--rail) + var(--below)) + .3*var(--rail));
+  overflow-y: auto; scroll-snap-type: y proximity;
+}
+/* The rack scrolls in it: shelves between two uprights that end with the last rail, turned into its lip */
+#spool-rack {
+  --post: 7px;
+  position: relative; overflow: hidden; display: grid; grid-template-columns: repeat(auto-fill, calc(22.5*var(--unit))); justify-content: start; row-gap: var(--below);
+  padding: 0 calc(var(--post) + 6px); border-radius: 2px 2px 9px 9px;
+  /* Under each rail one band of shadow, fading away */
+  background: repeating-linear-gradient(to bottom, var(--rack-wall) 0 var(--shelf), var(--rack-edge) var(--shelf) calc(var(--shelf) + 1.5px),
+    var(--rack-top) calc(var(--shelf) + 1.5px), var(--rack-bottom) var(--rail),
+    var(--rack-shadow) var(--rail), transparent calc(var(--rail) + 8px), var(--rack-wall) calc(var(--rail) + 8px) calc(var(--rail) + var(--below)));
+}
+#spool-rack::before, #spool-rack::after { content: ""; position: absolute; top: 0; bottom: 0; width: var(--post);
+  background: linear-gradient(to bottom, var(--rack-upright) calc(100% - var(--board)), var(--rack-bottom)); }
+#spool-rack::before { left: 0; }
+#spool-rack::after { right: 0; }
+#spool-rack:empty { display: none; }
+.library-spool { margin: 0; display: flex; flex-direction: column; align-items: center; position: relative; scroll-snap-align: start; }
+.library-spool svg { height: var(--shelf); width: calc(22*var(--unit)); }
+/* The label sits in a holder pressed into the rail, with a rivet between each pair, level with the spool's id */
+.library-spool figcaption { height: calc(var(--board) - 8px); width: calc(100% - 4px); margin: 3px 0 5px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  font-size: 8px; line-height: 10px; color: var(--rack-label); white-space: nowrap; border-radius: 2px; background: var(--rack-plate);
+  box-shadow: inset 0 1px 1.5px rgb(0 0 0 / .35), 0 1px 0 rgb(255 255 255 / .18); }
+.library-spool::after { content: ""; position: absolute; left: -1.5px; top: calc(var(--shelf) + 8.5px); width: 3px; height: 3px; border-radius: 50%;
+  background: var(--rack-rivet); box-shadow: 0 1px 0 rgb(255 255 255 / .35); }
+.library-id { font-weight: 700; font-size: 9.5px; }
+/* A spool that is in an MMU: dim in its place, under a badge saying where it has gone */
+.library-away svg { opacity: .22; filter: saturate(.5); }
+.library-locator { position: absolute; z-index: 1; top: calc(var(--shelf)*.5); left: 50%; transform: translate(-50%,-50%); display: flex; flex-direction: column; align-items: center;
+  padding: 2px 4px; border-radius: 4px; border: 1px solid var(--scene-border, #96abba); background: var(--rack-badge); box-shadow: 0 1px 3px rgb(0 0 0 / .35);
+  font-size: 7.5px; line-height: 9.5px; font-weight: 600; white-space: nowrap; color: var(--scene-text, #304c65); pointer-events: none; }
+
+/* A spool another printer holds cannot be moved from here: its label is greyed as well */
+.library-elsewhere figcaption { opacity: .45; }
+.library-elsewhere .library-locator { color: var(--scene-muted, #6e8190); border-style: dashed; }
+/* Searching the library */
+#library-filter { flex: 0 1 180px; width: 180px; min-width: 80px; margin: 0; padding: 4px 8px; font-size: 12px; }
+#library-color { flex: none; width: auto; margin: 0; padding: 4px 6px; font-size: 12px; }
+/* As a drawer at the foot of the view: two shelves deep */
+/* It is drawn as a drawer: a steel bar across its top, and the rack's uprights carried up to it either side of the
+   heading, which sits inside. Shut, the bar and sides close into a drawer front */
+#spool-library.library-drawer { margin-top: 12px; }
+#spool-library.library-drawer .library-heading { margin: 0; padding: 6px 10px 8px; border: solid var(--rack-upright); border-width: 6px 7px 0;
+  border-radius: 7px 7px 0 0; box-shadow: inset 0 1px 0 var(--rack-edge); }
+#spool-library.library-drawer.collapsed .library-heading { border-bottom-width: 6px; border-radius: 7px; padding-bottom: 6px; }
+#spool-library.library-drawer #spool-wall { margin-top: 0; }
+#spool-library.library-drawer #spool-rack { border-top-left-radius: 0; border-top-right-radius: 0; }
+#spool-library.library-drawer #spool-wall { --rows: 2; }
+/* An inner area of the view, so its title is quieter than a panel's */
+#spool-library.library-drawer h2 { font-size: 13px; font-weight: 600; cursor: pointer; }
+
+/* Carrying a spool between the rack and a gate */
+body:not(.spools-fixed) .library-spool:not(.library-elsewhere), body:not(.spools-fixed) [data-part="espooler"][data-spool-id] { cursor: grab; }
+#spool-wall { touch-action: pan-y; -webkit-user-select: none; user-select: none; }
+#spool-wall.drop-target { outline: 2px dashed #3b82c4; outline-offset: 2px; }
+body.dragging-spool, body.dragging-spool * { cursor: grabbing !important; -webkit-user-select: none; user-select: none; }
+body.dragging-spool #console-tooltip { display: none; }
+.spool-ghost { position: fixed; z-index: 30; left: 0; top: 0; margin: calc(-18*var(--ghost-unit, 2.4px)) 0 0 calc(-11*var(--ghost-unit, 2.4px)); pointer-events: none; opacity: .85; filter: drop-shadow(0 4px 6px rgb(0 0 0 / .45)); }
+.spool-ghost svg { display: block; width: calc(22*var(--ghost-unit, 2.4px)); height: calc(36*var(--ghost-unit, 2.4px)); }
+.spool-ghost:not(.accepted) { opacity: .55; }
+.spool-ghost-hint { position: absolute; left: 50%; top: 100%; transform: translateX(-50%); margin-top: 4px; padding: 2px 6px; border-radius: 4px; white-space: nowrap;
+  font-size: 11px; font-weight: 600; color: #fff; background: #2f6fb0; box-shadow: 0 1px 3px rgb(0 0 0 / .4); }
+.spool-ghost-hint:empty { display: none; }
+.spool-drop-ring { position: fixed; z-index: 29; box-sizing: border-box; border: 2px solid #3b82c4; border-radius: 10px; background: rgb(59 130 196 / .14); pointer-events: none; }

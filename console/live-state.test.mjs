@@ -331,3 +331,11 @@ test('the reported position reaches an update\'s value as its frame does',()=>{
  assert.equal(liveFrame(at(0,786),at(0,0),.5).filament_position_live,0);          // Re-set, not travelled
  assert.equal(liveFrame(at(0,100),at(80,180),.5).filament_position_live,140);
 });
+
+test('the Live view takes a translucent filament\'s alpha from the colour Happy Hare reports',()=>{
+ const r=new LiveState(), before=r.accept(status(),1);
+ const colours=before.gate_colors.map((_,gate)=>gate===0 ? 'ff000080' : gate===1 ? '0000cc' : '00bb00');
+ const after=r.accept({mmu:{gate_color:colours,gate_color_rgb:null}},2);
+ assert.deepEqual(after.gate_color_alpha.slice(0,3),['80','','']);
+ assert.equal(after.gate_colors[0],'ff0000');
+});

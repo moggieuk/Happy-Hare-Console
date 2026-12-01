@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { renderSpool } from './spool.js';
+import { renderSpool , translucent} from './spool.js';
 
 const options={idPrefix:'test',style:'cardboard-windowed',color:'24ba5e',
   fillPercent:90,viewAngle:78*Math.PI/180};
@@ -81,4 +81,15 @@ test('a scanned tag shows rings that grow from it and turn with the face',()=>{
   // The rings lie over the white marking on the rim
   const drawn=renderSpool({...options,pulse:.1});
   assert.ok(drawn.indexOf('data-part="spool-tag-pulse"')>drawn.indexOf('data-part="spool-rim-mark"'));
+});
+
+test('a translucent filament is wound in its colour with its alpha, never quite invisible',()=>{
+ assert.equal(translucent('36ad79','80'),'36ad7980');
+ assert.equal(translucent('36ad79',''),'36ad79');
+ assert.equal(translucent('36ad79','ff'),'36ad79');      // opaque needs no alpha
+ assert.equal(translucent('36ad79','05'),'36ad7940');    // still to be seen
+ assert.equal(translucent('36ad79','zz'),'36ad79');
+ const svg=renderSpool({idPrefix:'t',style:'cardboard-windowed',color:translucent('36ad79','80'),fillPercent:60,viewAngle:1.3});
+ assert.match(svg,/fill="#36ad7980"/);
+ assert.doesNotMatch(svg,/NaN/);
 });

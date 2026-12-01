@@ -34,6 +34,12 @@ function rimMarkPath(rotation,depth) {
   return `M${x1-faceDepth} ${y1} A${radius} ${radius} 0 0 1 ${x2-faceDepth} ${y2} H${x2} A${radius} ${radius} 0 0 0 ${x1} ${y1} Z`;
 }
 
+// A filament's colour as it is wound: with its alpha where it is translucent, though never so faint as to vanish
+export function translucent(color, alpha) {
+  const value=/^[0-9a-f]{2}$/i.test(alpha || '') ? parseInt(alpha,16) : 255;
+  return value >= 255 ? color : color+Math.max(0x40,value).toString(16).padStart(2,'0');
+}
+
 export function spoolWindingRadius(percent) {
   return Math.sqrt(6.4**2+(16**2-6.4**2)*Math.max(0,Math.min(100,percent))/100);
 }

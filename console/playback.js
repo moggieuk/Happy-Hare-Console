@@ -419,7 +419,7 @@ export function withGate(state, from, gate) {
   const entry=(now,then)=>Array.isArray(now) && Array.isArray(then) && now.length === then.length
     ? now.map((value,index)=>index === gate ? then[index] : value) : now;
   const s={...state};
-  for (const key of ['gate_colors','gate_status','spool_percentages']) s[key]=entry(state[key],from[key]);
+  for (const key of ['gate_colors','gate_color_alpha','gate_status','spool_percentages']) s[key]=entry(state[key],from[key]);
   if (state.gate_map && from.gate_map) s.gate_map=Object.fromEntries(Object.entries(state.gate_map)
     .map(([key,value])=>[key,key === 'ttg_map' ? value : entry(value,from.gate_map[key])]));
   if (state.gate === gate && state.filament && from.filament) {
@@ -466,7 +466,7 @@ export function spoolTooltip(state, index) {
   const lines = [`Gate ${index} · ${gateStatusNames[state.gate_status?.[index]] ?? 'Unknown'}`];
   const add = (label, value, unit = '') => { if (gateValue(value)) lines.push(`${label}: ${value}${unit}`); };
   add('Material', at('material')); add('Filament', at('filament_name')); add('Vendor', at('vendor'));
-  add('Color', state.gate_colors?.[index] && `#${state.gate_colors[index]}`);
+  add('Color', state.gate_colors?.[index] && `#${state.gate_colors[index]}${state.gate_color_alpha?.[index] || ''}`);
   add('Temperature', at('temperature'), ' °C');
   if (at('speed_override') !== 100) add('Speed override', at('speed_override'), '%');
   add('Spool ID', at('spool_id')); add('TD', at('td')); add('RFID', at('rfid'));

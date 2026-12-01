@@ -8,6 +8,9 @@ import {liveMachine} from './live-config.js';
 import {simulatorApi, detectConnection, telemetryAvailable, hasMmuConfig, versionProblem} from './simulator.js';
 import {overlayAllowed, overlaySnapshot} from './overlay.js';
 import {unitInfo, unitObjectFields, savedUnits, recordedUnitInfo, extruderTarget} from './unit-info.js';
+import {libraryEntries, spoolLibraryMarkup, spoolGhostMarkup, spoolsQuery, rackLayout, filterEntries, COLOR_NAMES} from './spool-library.js';
+import {dropAction, spoolmanModeLine, canAssign} from './spool-drop.js';
+import {createSpoolDrag} from './spool-drag.js';
 import {gateMenu, GATE_MENU_OBJECTS} from './gate-menu.js';
 import {createGateMenu} from './gate-menu-view.js';
 import {ttgMapChart} from './ttg-map.js';
@@ -192,6 +195,7 @@ function connect() {
     if (store.offline) return;
     setConnection("Connected · identifying source…", "pending");
     initializeConnection().catch((e) => message(e.message, true));
+    probeLibrary();
   };
   store.socket.onmessage = (e) => {
     if (generation!==store.connectionGeneration) return;
@@ -223,6 +227,8 @@ function connect() {
       if (store.viewMode==='live') { store.liveTarget=null; store.displayed=null; store.playing=null; store.sensorPulse=null; }
       if (data.method==='notify_klippy_ready') startView().catch(e=>message(e.message,true));
       else if (store.viewMode==='live') { $('mode').textContent='Live view · Printer unavailable'; $('scene').replaceChildren(); }
+    } else if (['notify_active_spool_set','notify_spoolman_status_changed'].includes(data.method)) {
+      refreshLibrary();
     } else if (data.method === "notify_gcode_command") {
       consoleLine(data.params[0], "command");
     } else if (data.method === "notify_gcode_response") {
@@ -697,6 +703,119 @@ $("command").addEventListener('keydown', event => {
 });
 // The tool-to-gate chart, redrawn only when what it shows changes
 let toolMappingShown='';
+// The Spoolman library: read through Moonraker, which passes on none of Spoolman's changes, so it is read again
+// when the panel opens, when the gate map's spools change, when Moonraker says something of Spoolman, and now and then
+const library={available:false,hostname:'',spools:null,error:'',version:0,gates:'',shown:'',reading:false};
+const libraryOpen=()=>library.available && !store.offline && !$('spool-library').classList.contains('collapsed');
+async function probeLibrary() {
+  Object.assign(library,{available:false,spools:null,error:'',gates:''});
+  const [info,printer]=await Promise.all([rpc('server.info').catch(()=>null),rpc('printer.info').catch(()=>null)]);
+  library.available=Boolean(info?.components?.includes('spoolman'));
+  library.hostname=printer?.hostname || '';
+  refreshLibrary();
+}
+async function refreshLibrary() {
+  if (!libraryOpen() || library.reading || store.socket?.readyState!==1) return;
+  library.reading=true;
+  try {
+    const status=await rpc('server.spoolman.status');
+    const reply=status?.spoolman_connected ? await rpc('server.spoolman.proxy',spoolsQuery) : null;
+    library.error=!reply ? 'Spoolman is not connected.' : reply.error ? `Spoolman: ${reply.error.message || reply.error.status_code}` : '';
+    library.spools=reply && !reply.error && Array.isArray(reply.response) ? reply.response : [];
+  } catch (error) { library.error=error.message; library.spools=[]; }
+  library.reading=false;
+  library.version++;
+  draw();
+}
+// The spools are sized to the wall: see rackLayout. What the wall would be on a page at its full width is the wall as
+// it is and the width the page has lost, while the page still has its two columns
+function sizeLibrary() {
+  const wall=$('spool-wall'), page=document.querySelector('main'), style=getComputedStyle(page);
+  const rack=$('spool-rack'), width=rack.clientWidth-parseFloat(getComputedStyle(rack).paddingLeft)-parseFloat(getComputedStyle(rack).paddingRight);
+  if (!(width > 0)) return;
+  if (style.gridTemplateColumns.trim().split(/\s+/).length > 1) library.fullWidth=width+Math.max(0,parseFloat(style.maxWidth)-parseFloat(style.width));
+  wall.style.setProperty('--unit',`${(rackLayout(width,library.fullWidth || width).unit*.999).toFixed(3)}px`);
+}
+new ResizeObserver(sizeLibrary).observe($('spool-library'));
+function renderLibrary(view) {
+  const card=$('spool-library');
+  library.state=view.state;
+  card.hidden=!library.available || store.offline;
+  $('library-layout').closest('label').hidden=!library.available;
+  // Where nothing can be dragged, nothing offers to be
+  document.body.classList.toggle('spools-fixed',!canAssign(store.unitObjects.mmu?.spoolman_support));
+  if (card.hidden || card.classList.contains('collapsed')) return;
+  const gateSpoolIds=view.state?.gate_map?.spool_id || [], units=view.unitInfo || [], settings=sceneSettings();
+  const mode=store.offline ? '' : spoolmanModeLine(store.unitObjects.mmu?.spoolman_support);
+  sizeLibrary();
+  const gates=gateSpoolIds.join(',');
+  if (gates!==library.gates) { library.gates=gates; refreshLibrary(); }
+  const style=document.querySelector('input[name=spool-style]:checked')?.value || 'cardboard-windowed';
+  const key=[library.version,gates,units.map(unit=>unit.display_name).join(','),library.hostname,style,settings.spoolRealism,library.error,mode,$('library-filter').value,$('library-color').value].join('|');
+  if (key===library.shown) return;
+  library.shown=key;
+  const entries=libraryEntries(library.spools,{gateSpoolIds,units,hostname:library.hostname});
+  library.entries=entries;
+  const shown=filterEntries(entries,{text:$('library-filter').value,color:$('library-color').value});
+  $('library-mode').hidden=!mode;
+  $('library-mode').textContent=mode;
+  $('library-status').hidden=!library.error;
+  $('library-status').textContent=library.error;
+  $('library-count').textContent=!library.spools ? '' : shown.length===entries.length ? `${entries.length} spool${entries.length===1 ? '' : 's'}` : `${shown.length} of ${entries.length} spools`;
+  $('spool-rack').innerHTML=spoolLibraryMarkup(shown,{style,realism:settings.spoolRealism});
+}
+$('library-refresh').onclick=refreshLibrary;
+$('library-color').append(...COLOR_NAMES.map(name=>new Option(name,name)));
+$('library-filter').oninput=draw;
+$('library-color').onchange=draw;
+// The library is a drawer at the foot of the view, two shelves deep, unless a panel of its own is chosen
+const LIBRARY_LAYOUT_KEY='hh-console-library-layout';
+function placeLibrary() {
+  const card=$('spool-library'), view=$('scene').closest('.card'), drawer=$('library-layout').value==='drawer';
+  card.classList.toggle('card',!drawer);
+  card.classList.toggle('library-drawer',drawer);
+  if (drawer) view.append(card); else view.after(card);
+  sizeLibrary();
+  draw();
+}
+try { if (localStorage.getItem(LIBRARY_LAYOUT_KEY)==='panel') $('library-layout').value='panel'; } catch {}
+// As a drawer its title opens and shuts it, as its arrow does
+$('spool-library').querySelector('h2').onclick=()=>{
+  const card=$('spool-library');
+  if (card.classList.contains('library-drawer')) card.querySelector('.collapse-toggle')?.click();
+};
+$('library-layout').onchange=()=>{
+  try { localStorage.setItem(LIBRARY_LAYOUT_KEY,$('library-layout').value); } catch {}
+  placeLibrary();
+};
+placeLibrary();
+// A spool is dragged from the rack to a gate, between gates, or from a gate back to the rack: see spool-drop.js
+const spoolStyle=()=>({style:document.querySelector('input[name=spool-style]:checked')?.value || 'cardboard-windowed',realism:sceneSettings().spoolRealism});
+function draggedSpool(element) {
+  if (store.offline || store.socket?.readyState!==1 || !canAssign(store.unitObjects.mmu?.spoolman_support)) return null;
+  const state=library.state, map=state?.gate_map || {};
+  if (element.classList.contains('library-spool')) {
+    const spool=library.entries?.find(entry=>entry.id===Number(element.dataset.spoolId));
+    return spool && !(spool.place && !spool.place.here) ? {spool,fromGate:null} : null;
+  }
+  const gate=Number(element.dataset.gate), id=map.spool_id?.[gate];
+  if (!(id > 0)) return null;
+  // A spool Spoolman has not told of is carried as the gate describes it
+  const spool=library.entries?.find(entry=>entry.id===id) || {id,color:state.gate_colors?.[gate],alpha:state.gate_color_alpha?.[gate] || 'ff',colored:true,
+    material:map.material?.[gate] || '',name:map.filament_name?.[gate] || '',vendor:map.vendor?.[gate] || '',temperature:map.temperature?.[gate],
+    initial:map.initial_weight?.[gate],remaining:map.remaining_weight?.[gate],percent:state.spool_percentages?.[gate] ?? null};
+  return {spool:{...spool,place:{here:true,gate}},fromGate:gate};
+}
+const spoolDrag=createSpoolDrag({wall:$('spool-wall'),scene:$('scene'),sourceOf:draggedSpool,
+  actionFor:(source,target)=>{
+    const mmu=store.unitObjects.mmu || {};
+    return dropAction(source,target,{mode:mmu.spoolman_support,connected:!store.offline && store.socket?.readyState===1,enabled:mmu.enabled,
+      loadedGate:mmu.filament_pos > 0 ? mmu.gate : -1,gateSpoolIds:mmu.gate_spool_id || library.state?.gate_map?.spool_id || []});
+  },
+  ghost:source=>spoolGhostMarkup(source.spool,spoolStyle()),
+  run:action=>action.commands.forEach(sendScript)});
+$('spool-library').addEventListener('click',event=>{ if (event.target.closest('.collapse-toggle')) setTimeout(()=>{ refreshLibrary(); draw(); }); });
+setInterval(refreshLibrary,30000);
 function renderToolMapping(state) {
   const map=state?.gate_map, numGates=state?.gate_colors?.length || 0;
   const inputs={numGates,ttgMap:map?.ttg_map || [],groups:map?.endless_spool_groups || [],tool:state?.tool ?? -1,gate:state?.gate ?? -1};
@@ -779,7 +898,7 @@ function animationNow() {
   return animationTime;
 }
 const scene=createScene($('scene'), {now:animationNow, requestFrame:draw,
-  rackHeld:()=>!$('console-tooltip').hidden || gateMenuView.isOpen(), rackMoved:()=>gateMenuView.close()});
+  rackHeld:()=>!$('console-tooltip').hidden || gateMenuView.isOpen() || spoolDrag.active(), rackMoved:()=>gateMenuView.close()});
 // Gate lanes and spool columns share the same spacing.
 function currentIndex() {
   return store.live ? Math.max(0, store.events.findIndex(e => e.seq === (store.playing?.event.seq || store.played))) : store.cursor;
@@ -874,6 +993,7 @@ function renderScene() {
     highlightCapture(replay.entries[replay.index]?.seq,!replay.following);
   } else $('live').disabled=false;
   renderToolMapping(view.state);
+  renderLibrary(view);
   const {warnings, unitSensors}=scene.render(view, sceneSettings());
   renderMacros(view.state, !store.offline && isSimulator());
   const live=store.viewMode==='live';
