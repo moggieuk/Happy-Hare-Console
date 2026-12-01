@@ -578,7 +578,9 @@ button.collapse-toggle, #sidebar-playback button.collapse-toggle { background: n
   --rack-plate: rgb(0 0 0 / .28); --rack-rivet: #2c353e; --rack-label: #e8eff5; --rack-badge: #0f1821; }
 .library-heading { gap: 10px; }
 .library-heading h2 { margin-right: auto; }
-#library-count { font-size: 12px; opacity: .7; }
+#library-count { font-size: 12px; opacity: .7; white-space: nowrap; }
+.library-heading { flex-wrap: nowrap; }
+#library-refresh { flex: none; padding: 4px 10px; font-size: 12px; }
 #library-status { margin: 8px 0 0; font-size: 12px; opacity: .8; }
 #library-mode { margin: 6px 0 0; font-size: 12px; opacity: .75; }
 #spool-library.collapsed > #library-status, #spool-library.collapsed > #library-mode, #spool-library.collapsed > #spool-wall { display: none; }
@@ -586,15 +588,16 @@ button.collapse-toggle, #sidebar-playback button.collapse-toggle { background: n
 #spool-wall {
   --unit: 2.4px; --shelf: calc(36*var(--unit)); --board: 32px; --below: 10px; --rail: calc(var(--shelf) + var(--board));
   display: grid; grid-template-columns: repeat(auto-fill, calc(22.5*var(--unit))); justify-content: start; row-gap: var(--below);
-  margin-top: 10px; padding: 0 6px var(--below); max-height: calc(4*(var(--rail) + var(--below)));
-  overflow-y: auto; border-inline: 7px solid var(--rack-upright); border-radius: 2px;
+  /* The uprights end with the bottom rail, turning into its lip */
+  margin-top: 10px; padding: 0 6px; max-height: calc(var(--rows, 4)*(var(--rail) + var(--below)) - var(--below));
+  overflow-y: auto; scroll-snap-type: y proximity; border-inline: 7px solid var(--rack-upright); border-radius: 2px 2px 9px 9px;
   background: repeating-linear-gradient(to bottom, var(--rack-wall) 0 var(--shelf), var(--rack-edge) var(--shelf) calc(var(--shelf) + 1.5px),
     var(--rack-top) calc(var(--shelf) + 1.5px), var(--rack-bottom) calc(var(--rail) - 3px), var(--rack-lip) calc(var(--rail) - 3px) var(--rail),
     var(--rack-shadow) var(--rail) calc(var(--rail) + 4px), var(--rack-wall) calc(var(--rail) + 4px) calc(var(--rail) + var(--below)));
   background-attachment: local;
 }
 #spool-wall:empty { display: none; }
-.library-spool { margin: 0; display: flex; flex-direction: column; align-items: center; position: relative; }
+.library-spool { margin: 0; display: flex; flex-direction: column; align-items: center; position: relative; scroll-snap-align: start; }
 .library-spool svg { height: var(--shelf); width: calc(22*var(--unit)); }
 /* The label sits in a holder pressed into the rail, with a rivet between each pair */
 .library-spool figcaption { height: calc(var(--board) - 8px); width: calc(100% - 4px); margin: 3px 0 5px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -608,6 +611,18 @@ button.collapse-toggle, #sidebar-playback button.collapse-toggle { background: n
 .library-locator { position: absolute; z-index: 1; top: calc(var(--shelf)*.5); left: 50%; transform: translate(-50%,-50%); display: flex; flex-direction: column; align-items: center;
   padding: 2px 4px; border-radius: 4px; border: 1px solid var(--scene-border, #96abba); background: var(--rack-badge); box-shadow: 0 1px 3px rgb(0 0 0 / .35);
   font-size: 7.5px; line-height: 9.5px; font-weight: 600; white-space: nowrap; color: var(--scene-text, #304c65); pointer-events: none; }
+
+/* A spool another printer holds cannot be moved from here: its label is greyed as well */
+.library-elsewhere figcaption { opacity: .45; }
+.library-elsewhere .library-locator { color: var(--scene-muted, #6e8190); border-style: dashed; }
+/* Searching the library */
+#library-filter { flex: 1 1 90px; max-width: 190px; min-width: 70px; margin: 0; padding: 4px 8px; font-size: 12px; }
+#library-color { flex: none; width: auto; margin: 0; padding: 4px 6px; font-size: 12px; }
+#spool-library.collapsed #library-filter, #spool-library.collapsed #library-color { display: none; }
+/* As a drawer at the foot of the view: two shelves deep */
+#spool-library.library-drawer { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--scene-border, #dae2e9); }
+#spool-library.library-drawer #spool-wall { --rows: 2; }
+#spool-library.library-drawer h2 { font-size: 15px; }
 
 /* Carrying a spool between the rack and a gate */
 .library-spool:not(.library-elsewhere), [data-part="espooler"][data-spool-id] { cursor: grab; }

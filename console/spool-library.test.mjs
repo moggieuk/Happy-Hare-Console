@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {libraryEntries, locatorLines, libraryTooltip, spoolLibraryMarkup, spoolsQuery, LIBRARY_VIEW_ANGLE, rackLayout} from './spool-library.js';
+import {libraryEntries, locatorLines, libraryTooltip, spoolLibraryMarkup, spoolsQuery, LIBRARY_VIEW_ANGLE, rackLayout, filterEntries, colorIsNear, COLOR_NAMES} from './spool-library.js';
 import {renderSpool} from './spool.js';
 
 const spool=(id,extra={},over={})=>({id,filament:{name:'PETG Matte',material:'PETG',vendor:{name:'eSun'},color_hex:'36AD79FF',settings_extruder_temp:240},
@@ -96,4 +96,36 @@ test('a translucent spool keeps its alpha: wound translucent, and said so in its
  assert.match(libraryTooltip(entry),/Color: #36ad7980/);
  assert.match(spoolLibraryMarkup([entry],options),/fill="#36ad7980"/);
  assert.equal(libraryEntries([spool(2)],{gateSpoolIds:[],units})[0].alpha,'ff');
+});
+
+test('a filament with no colour is the default grey, and translucent',()=>{
+ const [entry]=libraryEntries([{id:4,filament:{material:'PLA'},extra:{}}],{gateSpoolIds:[],units});
+ assert.deepEqual([entry.color,entry.alpha,entry.colored],['808182','83',false]);
+});
+
+test('the text filter finds spools by material, filament name or vendor, every word of it',()=>{
+ const entries=libraryEntries([spool(1),spool(2,{},{filament:{material:'ABS',name:'ABS Basic',vendor:{name:'Polymaker'},color_hex:'ff0000'}}),
+  spool(3,{},{filament:{material:'PETG',name:'PETG Silk',vendor:{name:'Polymaker'},color_hex:'0000ff'}})],{gateSpoolIds:[],units});
+ const ids=filter=>filterEntries(entries,filter).map(entry=>entry.id);
+ assert.deepEqual(ids({}),[1,2,3]);
+ assert.deepEqual(ids({text:'petg'}),[1,3]);
+ assert.deepEqual(ids({text:'polymaker'}),[2,3]);
+ assert.deepEqual(ids({text:'  Silk  poly '}),[3]);
+ assert.deepEqual(ids({text:'nylon'}),[]);
+ assert.deepEqual(ids({text:'petg',color:'Blue'}),[3]);
+});
+
+test('the colour filter takes a spool whose colour is near any shade of the name, and names overlap',()=>{
+ assert.ok(COLOR_NAMES.includes('Red') && COLOR_NAMES.includes('Grey'));
+ const near=(hex,name)=>colorIsNear(hex,name);
+ for (const [hex,name] of [['ff0000','Red'],['8b0000','Red'],['d62828','Red'],['90ee90','Green'],['006400','Green'],['1e90ff','Blue'],
+  ['000080','Blue'],['101010','Black'],['f8f8f8','White'],['808182','Grey'],['ffa500','Orange'],['ffd700','Yellow'],['ff69b4','Pink'],
+  ['8a2be2','Purple'],['8b4513','Brown'],['008080','Teal']]) assert.ok(near(hex,name),`${hex} should be ${name}`);
+ for (const [hex,name] of [['ff0000','Blue'],['00ff00','Red'],['000000','White'],['ffffff','Black'],['0000ff','Yellow']])
+  assert.ok(!near(hex,name),`${hex} should not be ${name}`);
+ // A colour between two names is found under both
+ assert.ok(near('ff5a1f','Red') && near('ff5a1f','Orange'));
+ assert.ok(near('20b2aa','Teal') && near('20b2aa','Green'));
+ assert.equal(near('ff0000',''),true);       // No colour chosen
+ assert.equal(near('ff0000','Mauve-ish'),false);
 });

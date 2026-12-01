@@ -1,7 +1,7 @@
 /* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
 // The Spoolman library: every spool Spoolman knows, in id order, and where each one is. Pure; the caller fetches the
 // spools through Moonraker and puts the markup in the page.
-import {DEFAULT_COLOR, escape} from './util.js';
+import {DEFAULT_COLOR, DEFAULT_ALPHA, escape} from './util.js';
 import {spoolPercentage} from './scene-state.js';
 import {renderSpool, translucent} from './spool.js';
 
@@ -31,10 +31,48 @@ export function libraryEntries(spools, where={}) {
     const initial=spool.initial_weight ?? filament.weight ?? null, remaining=spool.remaining_weight ?? null;
     return {id:spool.id,color:hex(filament.color_hex) || hex(filament.multi_color_hexes) || DEFAULT_COLOR,
       colored:Boolean(hex(filament.color_hex) || hex(filament.multi_color_hexes)),
-      alpha:/^[0-9a-f]{8}$/i.test(filament.color_hex || '') ? filament.color_hex.slice(6).toLowerCase() : 'ff',
+      alpha:/^[0-9a-f]{8}$/i.test(filament.color_hex || '') ? filament.color_hex.slice(6).toLowerCase()
+        : hex(filament.color_hex) || hex(filament.multi_color_hexes) ? 'ff' : DEFAULT_ALPHA,
       percent:spoolPercentage(initial,remaining),material,name:filament.name || '',vendor:filament.vendor?.name || '',
       temperature:filament.settings_extruder_temp ?? null,initial,remaining,
       place:placeOf(spool,where)};
+  });
+}
+
+// The colours the library can be searched by, each as the shades that go by that name. A spool is of a colour when it
+// is near any of them, by distance in RGB as Happy Hare matches colours (MmuColorUtils.find_closest_color), though with
+// the three channels weighed alike: its weights, which favour green, let a green pass for a blue. The shades are
+// spread widely, so a colour between two names is found under both
+const SHADES={
+  Black:['000000','1c1c1c','303030'],
+  White:['ffffff','f2f2f2','e4e4e4'],
+  Grey:['808080','a0a0a0','606060','c0c0c0','484848'],
+  Red:['ff0000','c00000','e03030','8b0000','ff4040','b22222'],
+  Orange:['ff8000','ffa500','e06000','ff6020','ff9a40'],
+  Yellow:['ffff00','ffd700','e6c800','fff060','f0e68c'],
+  Green:['008000','00c000','32cd32','60d060','006400','9acd32','2e8b57','90ee90','20b090'],
+  Teal:['008080','00c0c0','00ffff','40e0d0','20b2aa','5f9ea0'],
+  Blue:['0000ff','0040c0','1e90ff','4169e1','000080','87ceeb','4682b4'],
+  Purple:['800080','8a2be2','9370db','6a0dad','ba55d3','4b0082'],
+  Pink:['ffc0cb','ff69b4','ff1493','ff80c0','e75480','db7093'],
+  Brown:['8b4513','a0522d','6b4423','d2b48c','c19a6b','5c4033'],
+};
+export const COLOR_NAMES=Object.keys(SHADES);
+const NEAR=40**2;
+const channels=value=>[0,2,4].map(at=>parseInt(value.slice(at,at+2),16));
+export function colorIsNear(color, name) {
+  if (!name) return true;
+  const rgb=channels(color);
+  return (SHADES[name] || []).some(shade=>channels(shade).reduce((sum,value,at)=>sum+(value-rgb[at])**2/3,0) <= NEAR);
+}
+
+// The spools a search leaves: every word of the text is in the material, filament name or vendor, and the colour is
+// near the one named. A spool with no colour is of no colour
+export function filterEntries(entries, {text='', color=''}={}) {
+  const words=text.toLowerCase().split(/\s+/).filter(Boolean);
+  return entries.filter(entry=>{
+    const about=`${entry.material} ${entry.name} ${entry.vendor}`.toLowerCase();
+    return words.every(word=>about.includes(word)) && (!color || entry.colored && colorIsNear(entry.color,color));
   });
 }
 

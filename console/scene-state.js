@@ -1,6 +1,6 @@
 /* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
 import {purgeOutletColor} from './playback.js';
-import {DEFAULT_COLOR, finite, number, clamp, short, positions} from './util.js';
+import {DEFAULT_COLOR, DEFAULT_ALPHA, finite, number, clamp, short, positions} from './util.js';
 const copy = value => structuredClone(value);
 const MMU_BLADE = 35;
 const color = value => /^[0-9a-f]{6}$/i.test(String(value)) ? String(value) : DEFAULT_COLOR;
@@ -173,7 +173,8 @@ export class SceneModel {
     if (machine.mmu_cutter) cutters.push({kind:'mmu',position:gateHome+MMU_BLADE,blade:gateHome+number(machine.mmu_cutter.blade_pos,MMU_BLADE),
       blade_pos:finite(machine.mmu_cutter.blade_pos) ? machine.mmu_cutter.blade_pos : null});
     return copy({unit:m.unit,units,unit_layouts:units.map(name=>({name,gates:machine.units[name].gates,selector_type:machine.units[name].selector_type || null,buffer:machine.units[name].buffer?.name ?? null})),unit_gates:unit.gates,selector_type:unit.selector_type || null,has_per_gate_heaters:unit.has_per_gate_heaters === true,tool:m.tool,gate:m.gate,filament_pos:m.filament_pos,filament_position:finite(m.filament_position) ? m.filament_position : null,filament_pos_name:positions[m.filament_pos] || 'UNKNOWN',
-      tips:this.tips,tails:this.tips.map(()=>null),tip_shapes:this.shapes,hair_lengths:this.hairLengths,gate_colors:m.gate_color.map(color),gate_color_alpha:m.gate_color.map((_,gate)=>/^[0-9a-f]{2}$/i.test(m.gate_color_alpha?.[gate] || '') ? m.gate_color_alpha[gate].toLowerCase() : ''),gate_status:m.gate_status || [],layout,sensors,active_sensors:m.active_sensors,
+      tips:this.tips,tails:this.tips.map(()=>null),tip_shapes:this.shapes,hair_lengths:this.hairLengths,gate_colors:m.gate_color.map(color),gate_color_alpha:m.gate_color.map((value,gate)=>/^[0-9a-f]{2}$/i.test(m.gate_color_alpha?.[gate] || '') ? m.gate_color_alpha[gate].toLowerCase()
+        : color(value) === DEFAULT_COLOR ? DEFAULT_ALPHA : ''),gate_status:m.gate_status || [],layout,sensors,active_sensors:m.active_sensors,
       spool_percentages:m.gate_color.map((_,gate)=>spoolPercentage(m.gate_initial_weight?.[gate],m.gate_remaining_weight?.[gate])),
       gate_map:{filament_name:m.gate_filament_name,material:m.gate_material,vendor:m.gate_vendor,td:m.gate_td,temperature:m.gate_temperature,
         spool_id:m.gate_spool_id,speed_override:m.gate_speed_override,rfid:m.gate_spool_rfid,ttg_map:m.ttg_map,

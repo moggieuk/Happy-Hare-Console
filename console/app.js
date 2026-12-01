@@ -8,7 +8,7 @@ import {liveMachine} from './live-config.js';
 import {simulatorApi, detectConnection, telemetryAvailable, hasMmuConfig, versionProblem} from './simulator.js';
 import {overlayAllowed, overlaySnapshot} from './overlay.js';
 import {unitInfo, unitObjectFields, savedUnits, recordedUnitInfo, extruderTarget} from './unit-info.js';
-import {libraryEntries, spoolLibraryMarkup, spoolGhostMarkup, spoolsQuery, rackLayout} from './spool-library.js';
+import {libraryEntries, spoolLibraryMarkup, spoolGhostMarkup, spoolsQuery, rackLayout, filterEntries, COLOR_NAMES} from './spool-library.js';
 import {dropAction, spoolmanModeLine} from './spool-drop.js';
 import {createSpoolDrag} from './spool-drag.js';
 import {gateMenu, GATE_MENU_OBJECTS} from './gate-menu.js';
@@ -748,19 +748,39 @@ function renderLibrary(view) {
   const gates=gateSpoolIds.join(',');
   if (gates!==library.gates) { library.gates=gates; refreshLibrary(); }
   const style=document.querySelector('input[name=spool-style]:checked')?.value || 'cardboard-windowed';
-  const key=[library.version,gates,units.map(unit=>unit.display_name).join(','),library.hostname,style,settings.spoolRealism,library.error,mode].join('|');
+  const key=[library.version,gates,units.map(unit=>unit.display_name).join(','),library.hostname,style,settings.spoolRealism,library.error,mode,$('library-filter').value,$('library-color').value].join('|');
   if (key===library.shown) return;
   library.shown=key;
   const entries=libraryEntries(library.spools,{gateSpoolIds,units,hostname:library.hostname});
   library.entries=entries;
+  const shown=filterEntries(entries,{text:$('library-filter').value,color:$('library-color').value});
   $('library-mode').hidden=!mode;
   $('library-mode').textContent=mode;
   $('library-status').hidden=!library.error;
   $('library-status').textContent=library.error;
-  $('library-count').textContent=library.spools ? `${entries.length} spool${entries.length===1 ? '' : 's'}` : '';
-  $('spool-wall').innerHTML=spoolLibraryMarkup(entries,{style,realism:settings.spoolRealism});
+  $('library-count').textContent=!library.spools ? '' : shown.length===entries.length ? `${entries.length} spool${entries.length===1 ? '' : 's'}` : `${shown.length} of ${entries.length} spools`;
+  $('spool-wall').innerHTML=spoolLibraryMarkup(shown,{style,realism:settings.spoolRealism});
 }
 $('library-refresh').onclick=refreshLibrary;
+$('library-color').append(...COLOR_NAMES.map(name=>new Option(name,name)));
+$('library-filter').oninput=draw;
+$('library-color').onchange=draw;
+// The library is a panel of its own, or a drawer at the foot of the view, two shelves deep
+const LIBRARY_LAYOUT_KEY='hh-console-library-layout';
+function placeLibrary() {
+  const card=$('spool-library'), view=$('sensor-readout').parentNode, drawer=$('library-layout').value==='drawer';
+  card.classList.toggle('card',!drawer);
+  card.classList.toggle('library-drawer',drawer);
+  if (drawer) view.append(card); else view.after(card);
+  sizeLibrary();
+  draw();
+}
+try { if (localStorage.getItem(LIBRARY_LAYOUT_KEY)==='drawer') $('library-layout').value='drawer'; } catch {}
+$('library-layout').onchange=()=>{
+  try { localStorage.setItem(LIBRARY_LAYOUT_KEY,$('library-layout').value); } catch {}
+  placeLibrary();
+};
+placeLibrary();
 // A spool is dragged from the rack to a gate, between gates, or from a gate back to the rack: see spool-drop.js
 const spoolStyle=()=>({style:document.querySelector('input[name=spool-style]:checked')?.value || 'cardboard-windowed',realism:sceneSettings().spoolRealism});
 function draggedSpool(element) {
