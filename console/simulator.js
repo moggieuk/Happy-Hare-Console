@@ -1,6 +1,6 @@
 /* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
 // The only place that knows the simulator's sim.console.* RPCs. A printer does not provide them,
-// so the console probes on connect and treats a refused probe as a live machine.
+// so the console probes on connect and treats a probe refused as unknown as a live machine.
 const liveMachineSetup = () => ({connection_kind: 'live_machine', units: [], parameters: [], profiles: []});
 
 export const simulatorApi = rpc => ({
@@ -12,15 +12,23 @@ export const simulatorApi = rpc => ({
 // An uploaded folder is a configuration only if it holds mmu.cfg, at any depth
 export const hasMmuConfig = names => names.some(name => /(^|\/)mmu\.cfg$/.test(name));
 
-export async function detectConnection(rpc, unit = 0) {
-  for (;;) {
+const PROBE_TRIES = 5, PROBE_PAUSE_MS = 1000;
+export async function detectConnection(rpc, unit = 0, pause = () => new Promise(resolve => setTimeout(resolve, PROBE_PAUSE_MS))) {
+  for (let failures = 0;;) {
     try {
       const setup = await simulatorApi(rpc).setup(unit);
       return {...setup, connection_kind: setup.connection_kind || 'simulator'}; // Older responses are simulator-only
     } catch (error) {
-      // A printer answers that it has no such method. No answer in time says nothing: a simulator
-      // in the middle of a command or a restart is busy, so ask again.
-      if (!/timed out/.test(error?.message || '')) return liveMachineSetup();
+      const said = error?.message || '';
+      // A printer answers that it has no such method, and a connection that has gone answers nothing more
+      if (/method not found|disconnected|connection changed|offline recording|live source/i.test(said)) return liveMachineSetup();
+      // No answer in time says nothing: a simulator in the middle of a command or a restart is busy, so ask again
+      if (/timed out/.test(said)) continue;
+      // A unit left selected from another profile: every simulator has a first
+      if (/Unknown MMU unit/.test(said) && unit !== 0) { unit = 0; continue; }
+      // Anything else is a simulator that failed, which may be for a moment
+      if (++failures >= PROBE_TRIES) return liveMachineSetup();
+      await pause();
     }
   }
 }
