@@ -2,7 +2,7 @@
 // Dragging a spool between the Spoolman rack and the MMU's gates. What a drop does is decided by the caller (see
 // spool-drop.js); this follows the pointer. Pointer events rather than the browser's drag and drop: the gates are
 // SVG that is redrawn under the pointer, so targets are found by where the pointer is, not by what it entered.
-const START_PX=5, TOUCH_HOLD_MS=350, EDGE_PX=60, EDGE_STEP=14, ARROW_MS=400;
+const START_PX=5, HOLD_MS=350, EDGE_PX=60, EDGE_STEP=14, ARROW_MS=400;
 const GATE='[data-part="espooler"],[data-part="gate-status-pill"]';
 
 // `sourceOf(element)` gives what a rack cell or a gate's spool carries, or null if it cannot be dragged;
@@ -98,8 +98,9 @@ export function createSpoolDrag({wall, scene, sourceOf, actionFor, ghost, run, r
     const element=event.target.closest('.library-spool,[data-part="espooler"]'), source=element && sourceOf(element);
     const refused=element && !source ? refusal?.(element) : '';
     if (!source && !refused) return;
+    // A held press picks the spool up, as moving a mouse does; a short one is still a click
     const touch=event.pointerType === 'touch';
-    pending={source,refused,touch,x:event.clientX,y:event.clientY,startX:event.clientX,startY:event.clientY,timer:touch ? setTimeout(begin,TOUCH_HOLD_MS) : null};
+    pending={source,refused,touch,x:event.clientX,y:event.clientY,startX:event.clientX,startY:event.clientY,timer:setTimeout(begin,HOLD_MS)};
     document.addEventListener('pointermove',move,{passive:false});
     document.addEventListener('pointerup',up);
     document.addEventListener('pointercancel',cancel);
