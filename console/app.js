@@ -9,16 +9,16 @@ import {simulatorApi, detectConnection, telemetryAvailable, hasMmuConfig, versio
 import {overlayAllowed, overlaySnapshot} from './overlay.js';
 import {unitInfo, unitObjectFields, savedUnits, recordedUnitInfo, extruderTarget} from './unit-info.js';
 import {libraryEntries, spoolLibraryMarkup, spoolGhostMarkup, spoolsQuery, rackLayout, filterEntries, COLOR_NAMES} from './spool-library.js';
-import {dropAction, spoolmanModeLine, canAssign} from './spool-drop.js';
+import {dropAction, spoolmanModeLine, spoolmanModeParts, canAssign} from './spool-drop.js';
 import {createSpoolDrag} from './spool-drag.js';
 import {gateMenu, GATE_MENU_OBJECTS} from './gate-menu.js';
 import {createGateMenu} from './gate-menu-view.js';
 import {ttgMapChart} from './ttg-map.js';
 import {parameterCommand, macroCommand, editorParameters, macroCatalog, editorMacroParameters, toolheadObjects} from './editor.js';
 import {TelemetryReplay, parseRecords, checkTelemetry} from './telemetry.js';
-import {timelineMarkers, scanMove} from './playback.js';
+import {timelineMarkers, scanMove, sceneLinksActive} from './playback.js';
 import {selectorNotice, orderedSteps, homingHold, holdsAfterStep, arrowKeySteps, nozzleArrivalTime, playbackFrame, isInternalUpdate, changeRows, visibleSteps, toolchangeIndex, annotatedStep, interpolate, duration, CommandHistory, traceText, homingPulse, configurationLabel} from './playback.js';
-import {$, options, syncChildren, spoolSpacingPixels, positionLabel, recordingFile} from './util.js';
+import {$, options, syncChildren, spoolSpacingPixels, positionLabel, recordingFile, escape} from './util.js';
 import {consoleLine, consoleEndsWith, scrollConsoleToEnd} from './console-log.js';
 import {captureStatus, captureRows, clearStatusCapture, highlightCapture, statusRow} from './status-capture.js';
 import {StatusReplay} from './status-replay.js';
@@ -674,6 +674,8 @@ $('parameter').addEventListener('pointerdown',()=> $('parameter').style.removePr
 $('parameter').addEventListener('change',()=> $('parameter').style.removeProperty('--macro-picker-padding'));
 $('scene-macros').addEventListener('click', selectDimension);
 $('scene-macros').addEventListener('keydown', selectDimension);
+$('library-mode').addEventListener('click', selectDimension);
+$('library-mode').addEventListener('keydown', selectDimension);
 $("filter").oninput = filter;
 $("clear-filter").onclick = () => {
   $("filter").value = '';
@@ -747,18 +749,21 @@ function renderLibrary(view) {
   if (card.hidden || card.classList.contains('collapsed')) return;
   const gateSpoolIds=view.state?.gate_map?.spool_id || [], units=view.unitInfo || [], settings=sceneSettings();
   const mode=store.offline ? '' : spoolmanModeLine(store.unitObjects.mmu?.spoolman_support);
+  const modeLinked=sceneLinksActive({offline:store.offline,simulator:isSimulator(),running:false});
   sizeLibrary();
   const gates=gateSpoolIds.join(',');
   if (gates!==library.gates) { library.gates=gates; refreshLibrary(); }
   const style=document.querySelector('input[name=spool-style]:checked')?.value || 'cardboard-windowed';
-  const key=[library.version,gates,units.map(unit=>unit.display_name).join(','),library.hostname,style,settings.spoolRealism,library.error,mode,$('library-filter').value,$('library-color').value].join('|');
+  const key=[library.version,gates,units.map(unit=>unit.display_name).join(','),library.hostname,style,settings.spoolRealism,library.error,mode,modeLinked,$('library-filter').value,$('library-color').value].join('|');
   if (key===library.shown) return;
   library.shown=key;
   const entries=libraryEntries(library.spools,{gateSpoolIds,units,hostname:library.hostname});
   library.entries=entries;
   const shown=filterEntries(entries,{text:$('library-filter').value,color:$('library-color').value});
   $('library-mode').hidden=!mode;
-  $('library-mode').textContent=mode;
+  const parts=spoolmanModeParts(store.unitObjects.mmu?.spoolman_support);
+  $('library-mode').innerHTML=!mode ? '' : !modeLinked ? escape(mode)
+    : `<span class="library-mode-link" role="button" tabindex="0" data-parameter="spoolman_support" aria-label="Edit spoolman_support">${escape(parts.label)}</span> · ${escape(parts.note)}`;
   $('library-status').hidden=!library.error;
   $('library-status').textContent=library.error;
   $('library-count').textContent=!library.spools ? '' : shown.length===entries.length ? `${entries.length} spool${entries.length===1 ? '' : 's'}` : `${shown.length} of ${entries.length} spools`;
