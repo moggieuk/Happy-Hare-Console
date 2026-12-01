@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {libraryEntries, locatorLines, libraryTooltip, spoolLibraryMarkup, spoolsQuery, LIBRARY_VIEW_ANGLE, rackLayout, filterEntries, colorIsNear, COLOR_NAMES} from './spool-library.js';
+import {libraryEntries, taggedSpoolIds, locatorLines, libraryTooltip, spoolLibraryMarkup, spoolsQuery, LIBRARY_VIEW_ANGLE, rackLayout, filterEntries, colorIsNear, COLOR_NAMES} from './spool-library.js';
 import {renderSpool} from './spool.js';
 
 const spool=(id,extra={},over={})=>({id,filament:{name:'PETG Matte',material:'PETG',vendor:{name:'eSun'},color_hex:'36AD79FF',settings_extruder_temp:240},
@@ -75,7 +75,7 @@ test('the wall has a cell for each spool: a spool on the shelf, or a dimmed one 
 test('the wall is seen from 77 degrees, whatever angle the scene\'s spools are set to',()=>{
  assert.equal(LIBRARY_VIEW_ANGLE,77*Math.PI/180);
  const entries=libraryEntries([spool(1)],{gateSpoolIds:[],units});
- const drawn=renderSpool({idPrefix:'library-1',style:'cardboard-windowed',color:'36ad79',fillPercent:25,showFillPercent:true,viewAngle:LIBRARY_VIEW_ANGLE,shadowStyle:'crisp',windingLines:false});
+ const drawn=renderSpool({idPrefix:'library-1',style:'cardboard-windowed',color:'36ad79',fillPercent:25,showFillPercent:true,viewAngle:LIBRARY_VIEW_ANGLE,shadowStyle:'crisp',windingLines:false,tag:false});
  assert.ok(spoolLibraryMarkup(entries,{...options,viewAngle:20*Math.PI/180}).includes(drawn));
 });
 
@@ -135,4 +135,14 @@ test('the colour filter takes a spool whose colour is near any shade of the name
  assert.ok(near('20b2aa','Teal') && near('20b2aa','Green'));
  assert.equal(near('ff0000',''),true);       // No colour chosen
  assert.equal(near('ff0000','Mauve-ish'),false);
+});
+
+test('a spool has a tag when Spoolman has an RFID for it, in its extra field or as a tag of its own',()=>{
+ const spools=[spool(1),spool(2,{rfid_tag:'"04A1B2C3D4E5F6"'}),spool(3,{rfid_tag:'""'}),spool(4,{},{tags:[{uid:'04AA'}]}),spool(5,{rfid_tag:'04BB'})];
+ assert.deepEqual([...taggedSpoolIds(spools)],[2,4,5]);
+ const entries=libraryEntries(spools,{gateSpoolIds:[],units});
+ assert.deepEqual(entries.map(entry=>entry.tagged),[false,true,false,true,true]);
+ // Only a tagged spool is drawn with the target; the others have their window back
+ const cells=spoolLibraryMarkup(entries,options).split('<figure ').slice(1);
+ assert.deepEqual(cells.map(cell=>/spool-rotation-dot/.test(cell)),[false,true,false,true,true]);
 });

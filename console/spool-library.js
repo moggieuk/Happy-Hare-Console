@@ -27,6 +27,10 @@ function placeOf(spool, {gateSpoolIds=[], units=[], hostname=''}) {
     ? {here:false,stored:true,printer,gate:recorded} : null;
 }
 
+// Spoolman has an RFID for a spool in the extra field Happy Hare keeps, or as one of its own tags
+const tagged=spool=>Boolean(spool.tags?.length || String(extraValue(spool.extra,'rfid_tag') ?? spool.extra?.rfid_tag ?? '').trim());
+export const taggedSpoolIds=spools=>new Set([...spools || []].filter(tagged).map(spool=>spool.id));
+
 export function libraryEntries(spools, where={}) {
   return [...spools || []].sort((a,b)=>a.id-b.id).map(spool=>{
     const filament=spool.filament || {}, material=filament.material || '';
@@ -37,7 +41,7 @@ export function libraryEntries(spools, where={}) {
         : hex(filament.color_hex) || hex(filament.multi_color_hexes) ? 'ff' : DEFAULT_ALPHA,
       percent:spoolPercentage(initial,remaining),material,name:filament.name || '',vendor:filament.vendor?.name || '',
       temperature:filament.settings_extruder_temp ?? null,initial,remaining,
-      place:placeOf(spool,where)};
+      tagged:tagged(spool),place:placeOf(spool,where)};
   });
 }
 
@@ -112,7 +116,7 @@ export function spoolLibraryMarkup(entries, {style, realism}) {
   return entries.map(entry=>{
     // A spool that is in an MMU is still drawn in its place, dim and without its percentage, under a badge saying where
     const drawing=renderSpool({idPrefix:`library-${entry.id}`,style,color:translucent(entry.color,entry.alpha),fillPercent:entry.percent ?? 100,
-      showFillPercent:!entry.place && Number.isFinite(entry.percent),viewAngle,shadowStyle:realism ? 'blur' : 'crisp',windingLines:realism});
+      showFillPercent:!entry.place && Number.isFinite(entry.percent),tag:entry.tagged,viewAngle,shadowStyle:realism ? 'blur' : 'crisp',windingLines:realism});
     const locator=entry.place ? `<span class="library-locator">${locatorLines(entry.place).map(line=>`<span>${escape(line)}</span>`).join('')}</span>` : '';
     return `<figure class="library-spool${entry.place ? ' library-away' : ''}${entry.place && !entry.place.here ? ' library-elsewhere' : ''}${entry.place && !entry.place.stored ? ' library-local' : ''}" data-spool-id="${entry.id}" data-tooltip="${escape(libraryTooltip(entry))}">`
       +`<svg viewBox="${LIBRARY_CELL.x} ${LIBRARY_CELL.y} ${LIBRARY_CELL.width} ${LIBRARY_CELL.height}" aria-hidden="true">${drawing}</svg>${locator}<figcaption><span class="library-id">#${entry.id}</span><span class="library-material">${escape(entry.material)}</span></figcaption></figure>`;
@@ -122,6 +126,6 @@ export function spoolLibraryMarkup(entries, {style, realism}) {
 // The picture of a spool being carried between the rack and a gate
 export function spoolGhostMarkup(entry, {style, realism}) {
   return `<svg viewBox="${LIBRARY_CELL.x} ${LIBRARY_CELL.y} ${LIBRARY_CELL.width} ${LIBRARY_CELL.height}" aria-hidden="true">${renderSpool({
-    idPrefix:'spool-ghost',style,color:translucent(entry.color,entry.alpha),fillPercent:entry.percent ?? 100,showFillPercent:false,
+    idPrefix:'spool-ghost',style,color:translucent(entry.color,entry.alpha),fillPercent:entry.percent ?? 100,showFillPercent:false,tag:entry.tagged !== false,
     viewAngle:LIBRARY_VIEW_ANGLE,shadowStyle:realism ? 'blur' : 'crisp',windingLines:realism})}</svg>`;
 }

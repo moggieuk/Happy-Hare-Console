@@ -93,3 +93,12 @@ test('a translucent filament is wound in its colour with its alpha, never quite 
  assert.match(svg,/fill="#36ad7980"/);
  assert.doesNotMatch(svg,/NaN/);
 });
+
+test('a spool with no tag has no target on its face: the window it took the place of is cut instead',()=>{
+  const tagged=renderSpool(options), plain=renderSpool({...options,tag:false});
+  assert.match(tagged,/data-part="spool-rotation-dot"/);
+  assert.doesNotMatch(plain,/data-part="spool-rotation-dot"/);
+  assert.match(plain,/data-part="spool-rim-mark"[^>]* d=""/);
+  const frontWalls=svg=>(svg.match(/id="spool-window-wall-test-front-\d+-clip"/g) || []).length;
+  assert.deepEqual([frontWalls(tagged),frontWalls(plain)],[5,6]);
+});

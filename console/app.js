@@ -8,7 +8,7 @@ import {liveMachine} from './live-config.js';
 import {simulatorApi, detectConnection, telemetryAvailable, hasMmuConfig, versionProblem} from './simulator.js';
 import {overlayAllowed, overlaySnapshot} from './overlay.js';
 import {unitInfo, unitObjectFields, savedUnits, recordedUnitInfo, extruderTarget} from './unit-info.js';
-import {libraryEntries, spoolLibraryMarkup, spoolGhostMarkup, spoolsQuery, rackLayout, filterEntries, COLOR_NAMES} from './spool-library.js';
+import {libraryEntries, taggedSpoolIds, spoolLibraryMarkup, spoolGhostMarkup, spoolsQuery, rackLayout, filterEntries, COLOR_NAMES} from './spool-library.js';
 import {dropAction, dragRefusal, spoolmanModeLine, spoolmanModeParts, canAssign} from './spool-drop.js';
 import {createSpoolDrag} from './spool-drag.js';
 import {gateMenu, GATE_MENU_OBJECTS} from './gate-menu.js';
@@ -720,6 +720,7 @@ async function refreshLibrary() {
     library.error=!reply ? 'Spoolman is not connected.' : reply.error ? `Spoolman: ${reply.error.message || reply.error.status_code}` : '';
     library.spools=reply && !reply.error && Array.isArray(reply.response) ? reply.response : [];
   } catch (error) { library.error=error.message; library.spools=[]; }
+  library.tagged=taggedSpoolIds(library.spools);
   library.reading=false;
   library.version++;
   draw();
@@ -1001,6 +1002,8 @@ function renderScene() {
   } else $('live').disabled=false;
   renderToolMapping(view.state);
   renderLibrary(view);
+  // Which spools carry a tag is known only once the library has been read
+  view.taggedSpools=library.available && !store.offline && library.spools && !library.error ? library.tagged : null;
   const {warnings, unitSensors}=scene.render(view, sceneSettings());
   renderMacros(view.state, !store.offline && isSimulator());
   const live=store.viewMode==='live';
