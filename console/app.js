@@ -9,7 +9,7 @@ import {simulatorApi, detectConnection, telemetryAvailable, hasMmuConfig, versio
 import {overlayAllowed, overlaySnapshot} from './overlay.js';
 import {unitInfo, unitObjectFields, savedUnits, recordedUnitInfo, extruderTarget} from './unit-info.js';
 import {libraryEntries, spoolLibraryMarkup, spoolGhostMarkup, spoolsQuery, rackLayout, filterEntries, COLOR_NAMES} from './spool-library.js';
-import {dropAction, spoolmanModeLine, spoolmanModeParts, canAssign} from './spool-drop.js';
+import {dropAction, dragRefusal, spoolmanModeLine, spoolmanModeParts, canAssign} from './spool-drop.js';
 import {createSpoolDrag} from './spool-drag.js';
 import {gateMenu, GATE_MENU_OBJECTS} from './gate-menu.js';
 import {createGateMenu} from './gate-menu-view.js';
@@ -677,11 +677,6 @@ $('scene-macros').addEventListener('keydown', selectDimension);
 $('library-mode').addEventListener('click', selectDimension);
 $('library-mode').addEventListener('keydown', selectDimension);
 $("filter").oninput = filter;
-$("clear-filter").onclick = () => {
-  $("filter").value = '';
-  if (store.setup) filter();
-  $("filter").focus();
-};
 $("parameter").onchange = value;
 $("unit").onchange = () => refresh().catch((e) => message(e.message, true));
 $("apply").onclick = () =>
@@ -752,7 +747,8 @@ function renderLibrary(view) {
   const modeLinked=sceneLinksActive({offline:store.offline,simulator:isSimulator(),running:false});
   sizeLibrary();
   const gates=gateSpoolIds.join(',');
-  if (gates!==library.gates) { library.gates=gates; refreshLibrary(); }
+  // Read again shortly after: Happy Hare tells Spoolman of a gate's spool after the gate map has changed
+  if (gates!==library.gates) { library.gates=gates; refreshLibrary(); setTimeout(refreshLibrary,3000); }
   const style=document.querySelector('input[name=spool-style]:checked')?.value || 'cardboard-windowed';
   const key=[library.version,gates,units.map(unit=>unit.display_name).join(','),library.hostname,style,settings.spoolRealism,library.error,mode,modeLinked,$('library-filter').value,$('library-color').value].join('|');
   if (key===library.shown) return;
@@ -811,7 +807,13 @@ function draggedSpool(element) {
     initial:map.initial_weight?.[gate],remaining:map.remaining_weight?.[gate],percent:state.spool_percentages?.[gate] ?? null};
   return {spool:{...spool,place:{here:true,gate}},fromGate:gate};
 }
-const spoolDrag=createSpoolDrag({wall:$('spool-wall'),scene:$('scene'),sourceOf:draggedSpool,
+function refusedSpool(element) {
+  const context={mode:store.unitObjects.mmu?.spoolman_support,connected:!store.offline && store.socket?.readyState===1};
+  if (element.classList.contains('library-spool')) return dragRefusal({...context,place:library.entries?.find(entry=>entry.id===Number(element.dataset.spoolId))?.place});
+  const gate=Number(element.dataset.gate);
+  return dragRefusal({...context,gate,spoolId:library.state?.gate_map?.spool_id?.[gate]});
+}
+const spoolDrag=createSpoolDrag({wall:$('spool-wall'),scene:$('scene'),sourceOf:draggedSpool,refusal:refusedSpool,
   actionFor:(source,target)=>{
     const mmu=store.unitObjects.mmu || {};
     return dropAction(source,target,{mode:mmu.spoolman_support,connected:!store.offline && store.socket?.readyState===1,enabled:mmu.enabled,
