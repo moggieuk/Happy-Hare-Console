@@ -50,9 +50,13 @@ export function dropAction(source, target, {mode, connected, enabled, loadedGate
 }
 
 const MODES={
-  off:'off · cannot assign spools from spoolman',
-  readonly:'read only · filament details are read from Spoolman; assignments are not written to it',
-  push:'push · this printer\'s gate map is written to Spoolman',
-  pull:'pull · Spoolman decides what is in each gate',
+  off:['off','cannot assign spools from spoolman'],
+  readonly:['read only','filament details are read from Spoolman; assignments are not written to it'],
+  push:['push','the spool gate location is written to Spoolman'],
+  pull:['pull','Spoolman decides what is in each gate'],
 };
-export const spoolmanModeLine=mode=>MODES[mode] ? `Spoolman mode: ${MODES[mode]}` : '';
+export const spoolmanModeParts=mode=>MODES[mode] ? {label:`Spoolman mode: ${MODES[mode][0]}`,note:MODES[mode][1]} : null;
+export function spoolmanModeLine(mode) {
+  const parts=spoolmanModeParts(mode);
+  return parts ? `${parts.label} · ${parts.note}` : '';
+}

@@ -586,6 +586,8 @@ button.collapse-toggle, #sidebar-playback button.collapse-toggle { background: n
 #library-refresh { flex: none; padding: 4px 10px; font-size: 12px; }
 #library-status { margin: 8px 0 0; font-size: 12px; opacity: .8; }
 #library-mode { margin: 8px 0 0; font-size: 12px; opacity: .75; }
+.library-mode-link { cursor: pointer; }
+.library-mode-link:hover, .library-mode-link:focus-visible { text-decoration: underline; }
 #spool-library.collapsed > #library-status, #spool-library.collapsed > #library-mode, #spool-library.collapsed > #spool-wall { display: none; }
 #spool-library.collapsed .library-search, #spool-library.collapsed .library-tools { display: none; }
 /* The wall is a window on the rack: so many shelves, and the top of the next where there are more to scroll to */
