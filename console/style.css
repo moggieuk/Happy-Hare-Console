@@ -571,7 +571,7 @@ button.collapse-toggle, #sidebar-playback button.collapse-toggle { background: n
 /* The Spoolman library: open shelving, each row of spools standing on a board in front of a back wall */
 /* The rack has no back: the card shows between its shelves. It
    is steel: each shelf a pressed rail with a bright top edge and a folded lip, between solid uprights */
-:root { --rack-wall: transparent; --rack-shadow: rgb(0 0 0 / .16);
+:root { --rack-wall: transparent; --rack-shadow: rgb(0 0 0 / .3);
   --rack-edge: #f4f7f9; --rack-top: #c3cbd2; --rack-bottom: #98a3ad; --rack-lip: #6c7781; --rack-upright: #a7b1ba;
   --rack-plate: rgb(255 255 255 / .55); --rack-rivet: #7b8690; --rack-label: #1c262f; --rack-badge: #ffffff; }
 :root[data-theme="dark"] { --rack-edge: #a9b6c2; --rack-top: #647280; --rack-bottom: #46525e; --rack-lip: #262e36; --rack-upright: #55626e;
@@ -599,12 +599,13 @@ button.collapse-toggle, #sidebar-playback button.collapse-toggle { background: n
   --post: 7px;
   position: relative; overflow: hidden; display: grid; grid-template-columns: repeat(auto-fill, calc(22.5*var(--unit))); justify-content: start; row-gap: var(--below);
   padding: 0 calc(var(--post) + 6px); border-radius: 2px 2px 9px 9px;
+  /* Under each rail one band of shadow, fading away */
   background: repeating-linear-gradient(to bottom, var(--rack-wall) 0 var(--shelf), var(--rack-edge) var(--shelf) calc(var(--shelf) + 1.5px),
-    var(--rack-top) calc(var(--shelf) + 1.5px), var(--rack-bottom) calc(var(--rail) - 3px), var(--rack-lip) calc(var(--rail) - 3px) var(--rail),
-    var(--rack-shadow) var(--rail) calc(var(--rail) + 4px), var(--rack-wall) calc(var(--rail) + 4px) calc(var(--rail) + var(--below)));
+    var(--rack-top) calc(var(--shelf) + 1.5px), var(--rack-bottom) var(--rail),
+    var(--rack-shadow) var(--rail), transparent calc(var(--rail) + 8px), var(--rack-wall) calc(var(--rail) + 8px) calc(var(--rail) + var(--below)));
 }
 #spool-rack::before, #spool-rack::after { content: ""; position: absolute; top: 0; bottom: 0; width: var(--post);
-  background: linear-gradient(to bottom, var(--rack-upright) calc(100% - 3px), var(--rack-lip) calc(100% - 3px)); }
+  background: linear-gradient(to bottom, var(--rack-upright) calc(100% - var(--board)), var(--rack-bottom)); }
 #spool-rack::before { left: 0; }
 #spool-rack::after { right: 0; }
 #spool-rack:empty { display: none; }
