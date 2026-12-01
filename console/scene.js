@@ -584,7 +584,7 @@ function rack(c) {
       const title=spoolTooltip(s,index);
       const shelfY=575+row*rowSpacing+mmuOffset;
       svg += `<defs><linearGradient id="spool-shelf-edge-${index}" gradientUnits="userSpaceOnUse" x1="0" y1="${shelfY-3}" x2="0" y2="${shelfY}"><stop stop-color="white"/><stop offset="1" stop-color="black"/></linearGradient><mask id="spool-shelf-mask-${index}" maskUnits="userSpaceOnUse" x="${x-80}" y="${y-70}" width="160" height="150"><rect x="${x-80}" y="${y-70}" width="160" height="150" fill="url(#spool-shelf-edge-${index})"/></mask></defs><g mask="url(#spool-shelf-mask-${index})">`;
-      svg += `<g data-part="espooler" data-gate="${index}" data-active="${active}" data-fill-percent="${percent}" data-tooltip="${escape(title)}" transform="translate(${x} ${y}) scale(${spoolScale})" filter="url(#spool-separation-shadow)">`;
+      svg += `<g data-part="espooler" data-gate="${index}"${s.gate_map?.spool_id?.[index] > 0 ? ` data-spool-id="${s.gate_map.spool_id[index]}"` : ''} data-active="${active}" data-fill-percent="${percent}" data-tooltip="${escape(title)}" transform="translate(${x} ${y}) scale(${spoolScale})" filter="url(#spool-separation-shadow)">`;
       spoolRequests.set(index,{idPrefix:`gate-${index}`, style:spoolStyle, color:translucent(color,s.gate_color_alpha?.[index]),
         fillPercent:percent, showFillPercent:knownWeight, windingOpacity:s.gate_eject?.gate === index ? 1-s.gate_eject.fade : 1, shadowStyle:settings.spoolRealism ? 'blur' : 'crisp',windingLines:settings.spoolRealism, viewAngle:spoolViewAngle, ...spoolMotion(index,operation),
         glow:index===s.gate ? Math.max(0,1-Math.abs(index-focus)) : 0});

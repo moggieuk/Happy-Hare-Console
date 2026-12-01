@@ -580,7 +580,8 @@ button.collapse-toggle, #sidebar-playback button.collapse-toggle { background: n
 .library-heading h2 { margin-right: auto; }
 #library-count { font-size: 12px; opacity: .7; }
 #library-status { margin: 8px 0 0; font-size: 12px; opacity: .8; }
-#spool-library.collapsed > #library-status, #spool-library.collapsed > #spool-wall { display: none; }
+#library-mode { margin: 6px 0 0; font-size: 12px; opacity: .75; }
+#spool-library.collapsed > #library-status, #spool-library.collapsed > #library-mode, #spool-library.collapsed > #spool-wall { display: none; }
 #spool-library.collapsed #library-refresh, #spool-library.collapsed #library-count { display: none; }
 #spool-wall {
   --unit: 2.4px; --shelf: calc(36*var(--unit)); --board: 32px; --below: 10px; --rail: calc(var(--shelf) + var(--board));
@@ -608,3 +609,16 @@ button.collapse-toggle, #sidebar-playback button.collapse-toggle { background: n
   padding: 2px 4px; border-radius: 4px; border: 1px solid var(--scene-border, #96abba); background: var(--rack-badge); box-shadow: 0 1px 3px rgb(0 0 0 / .35);
   font-size: 7.5px; line-height: 9.5px; font-weight: 600; white-space: nowrap; color: var(--scene-text, #304c65); pointer-events: none; }
 
+/* Carrying a spool between the rack and a gate */
+.library-spool:not(.library-elsewhere), [data-part="espooler"][data-spool-id] { cursor: grab; }
+#spool-wall { touch-action: pan-y; -webkit-user-select: none; user-select: none; }
+#spool-wall.drop-target { outline: 2px dashed #3b82c4; outline-offset: 2px; }
+body.dragging-spool, body.dragging-spool * { cursor: grabbing !important; -webkit-user-select: none; user-select: none; }
+body.dragging-spool #console-tooltip { display: none; }
+.spool-ghost { position: fixed; z-index: 30; left: 0; top: 0; margin: calc(-18*var(--ghost-unit, 2.4px)) 0 0 calc(-11*var(--ghost-unit, 2.4px)); pointer-events: none; opacity: .85; filter: drop-shadow(0 4px 6px rgb(0 0 0 / .45)); }
+.spool-ghost svg { display: block; width: calc(22*var(--ghost-unit, 2.4px)); height: calc(36*var(--ghost-unit, 2.4px)); }
+.spool-ghost:not(.accepted) { opacity: .55; }
+.spool-ghost-hint { position: absolute; left: 50%; top: 100%; transform: translateX(-50%); margin-top: 4px; padding: 2px 6px; border-radius: 4px; white-space: nowrap;
+  font-size: 11px; font-weight: 600; color: #fff; background: #2f6fb0; box-shadow: 0 1px 3px rgb(0 0 0 / .4); }
+.spool-ghost-hint:empty { display: none; }
+.spool-drop-ring { position: fixed; z-index: 29; box-sizing: border-box; border: 2px solid #3b82c4; border-radius: 10px; background: rgb(59 130 196 / .14); pointer-events: none; }

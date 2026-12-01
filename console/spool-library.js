@@ -30,6 +30,7 @@ export function libraryEntries(spools, where={}) {
     const filament=spool.filament || {}, material=filament.material || '';
     const initial=spool.initial_weight ?? filament.weight ?? null, remaining=spool.remaining_weight ?? null;
     return {id:spool.id,color:hex(filament.color_hex) || hex(filament.multi_color_hexes) || DEFAULT_COLOR,
+      colored:Boolean(hex(filament.color_hex) || hex(filament.multi_color_hexes)),
       alpha:/^[0-9a-f]{8}$/i.test(filament.color_hex || '') ? filament.color_hex.slice(6).toLowerCase() : 'ff',
       percent:spoolPercentage(initial,remaining),material,name:filament.name || '',vendor:filament.vendor?.name || '',
       temperature:filament.settings_extruder_temp ?? null,initial,remaining,
@@ -74,7 +75,14 @@ export function spoolLibraryMarkup(entries, {style, realism}) {
     const drawing=renderSpool({idPrefix:`library-${entry.id}`,style,color:translucent(entry.color,entry.alpha),fillPercent:entry.percent ?? 100,
       showFillPercent:!entry.place && Number.isFinite(entry.percent),viewAngle,shadowStyle:realism ? 'blur' : 'crisp',windingLines:realism});
     const locator=entry.place ? `<span class="library-locator"><span>${escape(first)}</span><span>${escape(second)}</span></span>` : '';
-    return `<figure class="library-spool${entry.place ? ' library-away' : ''}" data-spool-id="${entry.id}" data-tooltip="${escape(libraryTooltip(entry))}">`
+    return `<figure class="library-spool${entry.place ? ' library-away' : ''}${entry.place && !entry.place.here ? ' library-elsewhere' : ''}" data-spool-id="${entry.id}" data-tooltip="${escape(libraryTooltip(entry))}">`
       +`<svg viewBox="${LIBRARY_CELL.x} ${LIBRARY_CELL.y} ${LIBRARY_CELL.width} ${LIBRARY_CELL.height}" aria-hidden="true">${drawing}</svg>${locator}<figcaption><span class="library-id">#${entry.id}</span><span class="library-material">${escape(entry.material)}</span></figcaption></figure>`;
   }).join('');
+}
+
+// The picture of a spool being carried between the rack and a gate
+export function spoolGhostMarkup(entry, {style, realism}) {
+  return `<svg viewBox="${LIBRARY_CELL.x} ${LIBRARY_CELL.y} ${LIBRARY_CELL.width} ${LIBRARY_CELL.height}" aria-hidden="true">${renderSpool({
+    idPrefix:'spool-ghost',style,color:translucent(entry.color,entry.alpha),fillPercent:entry.percent ?? 100,showFillPercent:false,
+    viewAngle:LIBRARY_VIEW_ANGLE,shadowStyle:realism ? 'blur' : 'crisp',windingLines:realism})}</svg>`;
 }

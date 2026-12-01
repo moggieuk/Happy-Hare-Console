@@ -1,0 +1,55 @@
+/* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
+// What dropping a spool does: the G-code that puts a spool from the Spoolman library in a gate, moves it between
+// gates, or takes it out. Pure; the pointer handling is in spool-drag.js.
+
+// Klipper reads parameters as a shell would and ends a line at # or ; so text goes in quotes without them
+export const gcodeText=value=>String(value ?? '').replace(/["#;\\]/g,'').replace(/\s+/g,' ').trim();
+
+const weight=value=>Number.isFinite(value) && value >= 0 ? Math.round(value) : -1;
+const UNKNOWN=' AVAILABLE=-1';
+
+// A spool in a gate. Happy Hare takes the gate's attributes from Spoolman itself except with spoolman_support off,
+// but they are sent in every mode so that the gate shows them at once. In pull mode the gate map cannot be set
+// locally: Spoolman is told, and Happy Hare takes the gate from it. The gate's status is left unknown, to be
+// checked, unless its filament is the one loaded
+export function assignCommands({mode, gate, spool, loaded=false}) {
+  const status=loaded ? '' : UNKNOWN;
+  if (mode === 'pull') return [`MMU_SPOOLMAN GATE=${gate} SPOOLID=${spool.id} QUIET=1`,
+    ...(loaded ? [] : [`MMU_GATE_MAP GATE=${gate}${status} QUIET=1`])];
+  const color=spool.colored === false ? '""' : spool.color+(spool.alpha && spool.alpha !== 'ff' ? spool.alpha : '');
+  const temperature=Number.isFinite(spool.temperature) && spool.temperature > 0 ? ` TEMP=${Math.round(spool.temperature)}` : '';
+  return [`MMU_GATE_MAP GATE=${gate} SPOOLID=${spool.id} NAME="${gcodeText(spool.name)}" MATERIAL="${gcodeText(spool.material)}" VENDOR="${gcodeText(spool.vendor)}"`
+    +` COLOR=${color}${temperature} WEIGHT=${weight(spool.remaining)} INITIAL_WEIGHT=${weight(spool.initial)}${status} QUIET=1`];
+}
+
+// A spool taken out of a gate: its id and what was known of its filament
+export function clearCommands({mode, gate}) {
+  return mode === 'pull' ? [`MMU_SPOOLMAN GATE=${gate} QUIET=1`]
+    : [`MMU_GATE_MAP GATE=${gate} SPOOLID=-1 NAME="" MATERIAL="" VENDOR="" COLOR="" WEIGHT=-1 INITIAL_WEIGHT=-1 QUIET=1`];
+}
+
+// What a drop does, or null where it does nothing: source is {spool, fromGate} (fromGate null for a spool taken from
+// the rack), target {gate} or {rack:true}
+export function dropAction(source, target, {mode='off', connected, enabled, loadedGate=-1, gateSpoolIds=[]}) {
+  const spool=source?.spool;
+  if (!spool || !target || !connected || enabled === false) return null;
+  if (spool.place && !spool.place.here) return null;   // Another printer has it
+  const holder=gateSpoolIds.indexOf(spool.id), from=source.fromGate ?? (holder >= 0 ? holder : null);
+  if (target.rack) {
+    // Only a spool taken from the gate itself is cleared by putting it back
+    return !Number.isInteger(source.fromGate) ? null : {kind:'clear',gate:from,hint:`Clear #${spool.id} from Gate ${from}`,commands:clearCommands({mode,gate:from})};
+  }
+  const gate=target.gate;
+  if (!Number.isInteger(gate) || gate < 0 || gateSpoolIds[gate] === spool.id) return null;
+  const replaced=gateSpoolIds[gate] > 0 ? ` · replaces #${gateSpoolIds[gate]}` : '';
+  return {kind:from === null ? 'assign' : 'move',gate,hint:`Gate ${gate} ← #${spool.id}${spool.material ? ` ${spool.material}` : ''}${replaced}`,
+    commands:assignCommands({mode,gate,spool,loaded:gate === loadedGate})};
+}
+
+const MODES={
+  off:'off · gate assignments are kept on this printer only',
+  readonly:'read only · filament details are read from Spoolman; assignments are not written to it',
+  push:'push · this printer\'s gate map is written to Spoolman',
+  pull:'pull · Spoolman decides what is in each gate',
+};
+export const spoolmanModeLine=mode=>MODES[mode] ? `Spoolman mode: ${MODES[mode]}` : '';

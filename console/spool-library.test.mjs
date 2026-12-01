@@ -55,12 +55,14 @@ test('the wall has a cell for each spool: a spool on the shelf, or a dimmed one 
  assert.match(cells[0],/<figcaption><span class="library-id">#1<\/span><span class="library-material">PETG<\/span><\/figcaption>/);
  for (const cell of cells.slice(1)) {
   // The spool it is, drawn dim and without its percentage, under a badge saying where it has gone
-  assert.match(cell,/^class="library-spool library-away"/);
+  assert.match(cell,/^class="library-spool library-away[ "]/);
   assert.match(cell,/spool-face/);
   assert.doesNotMatch(cell,/spool-fill-label/);
  }
  assert.match(cells[1],/class="library-locator"><span>ERCF-0<\/span><span>Gate 0<\/span>/);
  assert.match(cells[2],/class="library-locator"><span>voron-24<\/span><span>Gate 5<\/span>/);
+ // Only one that another printer holds is marked as not to be moved from here
+ assert.deepEqual(cells.map(cell=>/library-elsewhere/.test(cell)),[false,false,true]);
 });
 
 test('the wall is seen from 77 degrees, whatever angle the scene\'s spools are set to',()=>{
