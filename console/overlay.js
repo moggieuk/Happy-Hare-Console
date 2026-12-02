@@ -8,9 +8,9 @@ import {qualifySensors} from './live-config.js';
 export const overlayAllowed=({viewMode,offline,live,paused,playing,caughtUp,pendingMoves})=>
   viewMode==='playback' && !offline && live && !paused && !playing && caughtUp && pendingMoves===0;
 
-// The replay's current scene with the reported sensor readings applied. The replay's own facts are
-// left exactly as they were.
-export function overlaySnapshot(replay,sensors) {
+// The replay's current scene with the reported sensor readings applied, and those `switched` on or off from this
+// page, {name: enabled}. The replay's own facts are left exactly as they were.
+export function overlaySnapshot(replay,sensors,switched={}) {
   const mmu=replay.facts?.printer?.mmu, machine=replay.facts?.printer?.mmu_machine;
   if (!mmu || !sensors) return null;
   const reported=qualifySensors(sensors,mmu.unit,mmu.gate,machine.units[mmu.unit]?.buffer?.name,machine.units[mmu.unit]?.toolhead?.name);
@@ -18,6 +18,9 @@ export function overlaySnapshot(replay,sensors) {
   mmu.sensors={...recorded};
   for (const [name,reading] of Object.entries(reported))
     if (recorded[name]) mmu.sensors[name]={...recorded[name],triggered:reading.triggered,enabled:reading.enabled};
+  // Status reports only the selected gate's sensors: one switched on or off from here is shown as it was left
+  for (const [name,enabled] of Object.entries(switched))
+    if (recorded[name]) mmu.sensors[name]={...mmu.sensors[name],enabled,...(enabled ? {} : {triggered:null})};
   try { return replay.snapshot(); }
   finally { mmu.sensors=recorded; }
 }

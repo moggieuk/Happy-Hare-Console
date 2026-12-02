@@ -49,7 +49,7 @@ const store = {
   viewMode: 'live', modeChosen: false, viewGeneration: 0, offline: false,
   // Live status subscription
   liveState: new LiveState(), replay: newReplay(), statusLog: new StatusLog(), liveWarnings: new Map(), liveTarget: null, liveFrom: null, liveStart: 0, subscriptionGeneration: 0,
-  statusSensors: null, statusRecordMode: null, unitObjects: {}, overlayCache: {key: '', state: null},
+  statusSensors: null, statusRecordMode: null, unitObjects: {}, overlayCache: {key: '', state: null}, sensorsSwitched: {at: '', sensors: {}},
   // Telemetry: the records, their replay and the steps made from them
   sourceRecords: [], sourceReplay: new TelemetryReplay(), rawEvents: [], events: [], session: null, parameterGate: null,
   // Playback position and animation
@@ -958,12 +958,19 @@ function seek(index) {
 }
 // UI, telemetry, and animation changes share the existing frame loop.
 function draw() { store.sceneDirty=true; }
+// What was switched from here holds until the stream's next record, which says how every sensor is
+function sensorsSwitched() {
+  const at=`${store.sourceReplay.session}:${store.sourceReplay.sequence}`;
+  if (store.sensorsSwitched.at!==at) store.sensorsSwitched={at,sensors:{}};
+  return store.sensorsSwitched;
+}
 function idleOverlay() {
   const last=store.events.at(-1);
   if (!store.statusSensors || !last || !overlayAllowed({viewMode:store.viewMode,offline:store.offline,live:store.live,paused:store.paused,playing:store.playing,caughtUp:store.played>=last.seq,
       pendingMoves:store.sourceReplay.pending.size})) return null;
-  const key=`${store.sourceReplay.session}:${store.sourceReplay.sequence}:${JSON.stringify(store.statusSensors)}`;
-  if (store.overlayCache.key!==key) store.overlayCache={key,state:overlaySnapshot(store.sourceReplay,store.statusSensors)};
+  const switched=sensorsSwitched();
+  const key=`${switched.at}:${JSON.stringify(store.statusSensors)}:${JSON.stringify(switched.sensors)}`;
+  if (store.overlayCache.key!==key) store.overlayCache={key,state:overlaySnapshot(store.sourceReplay,store.statusSensors,switched.sensors)};
   return store.overlayCache.state;
 }
 function sceneSettings() {
@@ -1032,7 +1039,9 @@ function renderScene() {
     : live ? lastingWarnings(store.liveWarnings,store.liveTarget?.live_warnings || [],performance.now(),view.state.action==='Idle') : warnings, store.viewMode==='playback' ? selectorNotice(store.events, view.event, Boolean(store.playing), store.live && !store.paused) : null);
   renderSensors(unitSensors, {offline:store.offline, atLatest:view.atLatest, editable:!store.busy && isSimulator(),
     onToggle:(name, enable)=>action(async () => {
-      await sim.sensor(name, enable);
+      const {enabled}=await sim.sensor(name, enable);
+      sensorsSwitched().sensors[name]=enabled ?? enable;
+      draw();
       message(`Sensor ${name} ${enable ? 'enabled' : 'disabled'}.`);
     })});
   renderDevices(view.state);

@@ -23,6 +23,16 @@ test('reported sensor readings replace the recorded ones in the scene, and nothi
  assert.deepEqual(r.facts,facts);                       // The replay is untouched
  assert.deepEqual(r.snapshot().sensors,before.sensors);
 });
+test('a sensor switched from here is shown so although status does not report it, as another gate\'s is not',()=>{
+ const r=replay(), before=r.snapshot().sensors;
+ const other=Object.keys(before).find(name=>/^mmu_(entry|exit)_[1-9]\d*$/.test(name) && before[name].enabled !== false);
+ const off=overlaySnapshot(r,{},{[other]:false}).sensors[other];
+ assert.deepEqual([off.enabled,off.state],[false,null]);
+ const on=overlaySnapshot(r,{},{[other]:true}).sensors[other];
+ assert.deepEqual([on.enabled,on.state],[true,before[other].state]);
+ assert.deepEqual(overlaySnapshot(r,{},{nonsense:false}).sensors,before);
+ assert.deepEqual(r.snapshot().sensors,before);
+});
 test('sensors the status names but the recording does not know are ignored',()=>{
  const r=replay(), before=r.snapshot().sensors;
  assert.deepEqual(overlaySnapshot(r,{mmu_pre_gate:true,mmu_gear:true,nonsense:false}).sensors,before);
