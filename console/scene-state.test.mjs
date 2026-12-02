@@ -103,5 +103,5 @@ test('a translucent filament\'s alpha is in the scene beside its six-digit colou
  assert.deepEqual(r.snapshot().gate_color_alpha.slice(0,3),['80','','']);
  // A filament whose colour is not known is the default grey, see-through
  r.facts.printer.mmu.gate_color[1]='808182';
- assert.deepEqual([r.snapshot().gate_colors[1],r.snapshot().gate_color_alpha[1]],['808182','83']);
+ assert.deepEqual([r.snapshot().gate_colors[1],r.snapshot().gate_color_alpha[1]],['808182','e3']);
 });

@@ -107,7 +107,7 @@ test('a translucent spool keeps its alpha: wound translucent, and said so in its
 
 test('a filament with no colour is the default grey, and translucent',()=>{
  const [entry]=libraryEntries([{id:4,filament:{material:'PLA'},extra:{}}],{gateSpoolIds:[],units});
- assert.deepEqual([entry.color,entry.alpha,entry.colored],['808182','83',false]);
+ assert.deepEqual([entry.color,entry.alpha,entry.colored],['808182','e3',false]);
 });
 
 test('the text filter finds spools by material, filament name or vendor, every word of it',()=>{

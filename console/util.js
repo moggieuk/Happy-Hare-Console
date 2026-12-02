@@ -2,8 +2,8 @@
 // Small helpers shared by the console modules.
 export const $ = id => document.getElementById(id);
 export const DEFAULT_COLOR = '808182';
-// A filament whose colour is not known is drawn in that grey, see-through
-export const DEFAULT_ALPHA = '83';
+// A filament whose colour is not known is drawn in that grey, slightly see-through: Happy Hare's #808182E3
+export const DEFAULT_ALPHA = 'e3';
 export const finite = value => typeof value === 'number' && Number.isFinite(value);
 export const number = (value, fallback=0) => finite(value) ? value : fallback;
 export const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
