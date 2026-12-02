@@ -7,9 +7,10 @@ import {mappedWith, ttgEditCommands, movedTools, ttgDrop} from './ttg-map.js';
 const START_PX=5, SETTLE_MS=4000, BADGE='[data-part="ttg-tool"],[data-part="ttg-gate"]';
 const NS='http://www.w3.org/2000/svg';
 
-// `mapOf()` gives the printer's map; `editable()` whether it can be changed now; `redraw()` draws the chart again
+// `panel` is the card the chart is in: a press anywhere on it begins or keeps up the edit. `mapOf()` gives the
+// printer's map; `editable()` whether it can be changed now; `redraw()` draws the chart again
 // from state(); `run(commands)` sends them
-export function createTtgEdit({svg, mapOf, editable, redraw, run, idleMs=3000}) {
+export function createTtgEdit({svg, panel, mapOf, editable, redraw, run, idleMs=5000}) {
   let edits={}, selection=null, editing=false, timer=0, settle=0, pending=null, drag=null;
 
   const named=element=>element?.dataset.part === 'ttg-tool' ? {tool:Number(element.dataset.tool)}
@@ -89,14 +90,16 @@ export function createTtgEdit({svg, mapOf, editable, redraw, run, idleMs=3000}) 
   const up=()=>end(true), cancel=()=>end(false);
   function down(event) {
     const element=event.target.closest?.(BADGE), arrow=event.target.closest?.('path[data-tool]');
-    if (event.button !== 0 || drag || pending || !editable()) return;
+    if (event.button !== 0 || drag || pending || event.target.closest?.('button') || !editable()) return;
     pending={source:element ? named(element) : arrow ? {tool:Number(arrow.dataset.tool)} : null,element,x:event.clientX,y:event.clientY};
     event.preventDefault();
     document.addEventListener('pointermove',move,{passive:false});
     document.addEventListener('pointerup',up);
     document.addEventListener('pointercancel',cancel);
   }
-  svg.addEventListener('pointerdown',down);
+  panel.addEventListener('pointerdown',down);
+  // A press anywhere else ends the edit, sending what was changed
+  document.addEventListener('pointerdown',event=>{ if (editing && !drag && !pending && !panel.contains(event.target)) finish(true); },true);
   document.addEventListener('keydown',event=>{
     if (event.key !== 'Escape' || !(editing || drag || pending)) return;
     end(false);

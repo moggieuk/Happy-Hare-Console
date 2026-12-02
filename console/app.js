@@ -707,7 +707,7 @@ let toolMappingShown='', toolMapLive=[], toolMapState=null;
 // The map can be changed while the chart shows the printer as it is now
 const toolMapEditable=()=>!store.offline && store.socket?.readyState===1 && isIdentified() && store.unitObjects.mmu?.enabled !== false
   && (store.viewMode==='live' ? store.replay.following : store.live && !store.paused && !store.playing);
-const ttgEdit=createTtgEdit({svg:$('ttg-map'),mapOf:()=>toolMapLive,editable:toolMapEditable,
+const ttgEdit=createTtgEdit({svg:$('ttg-map'),panel:$('tool-mapping'),mapOf:()=>toolMapLive,editable:toolMapEditable,
   redraw:()=>renderToolMapping(toolMapState),run:commands=>commands.forEach(sendScript)});
 $('ttg-reset').onclick=()=>confirmAction('Reset the tool to gate map to its configured default?','Reset',()=>ttgEdit.reset());
 $('ttg-undo').onclick=()=>ttgEdit.undo();
@@ -844,10 +844,10 @@ function renderToolMapping(state) {
   if (key===toolMappingShown) return;
   toolMappingShown=key;
   $('tool-mapping').hidden=!numGates;
-  $('ttg-editing').hidden=$('ttg-undo').hidden=!edit.editing;
+  $('ttg-editing').hidden=!edit.editing;
+  $('ttg-undo').hidden=!edit.edited;
   $('ttg-reset').hidden=edit.editing;
   $('ttg-reset').disabled=!inputs.interactive;
-  $('ttg-undo').disabled=!edit.edited;
   $('ttg-map').classList.toggle('editable',inputs.interactive);
   if (!numGates) return;
   const {viewBox,markup}=ttgMapChart(inputs);
