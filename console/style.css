@@ -555,7 +555,8 @@ select option:disabled, [data-theme="dark"] select option:disabled { color: #8a9
 [data-theme="dark"] #gate-menu { border-color: #344554; background: #1a2530; }
 
 /* Tool-to-gate mapping chart */
-#ttg-map { display: block; width: 75%; height: auto; margin: 0 auto; }
+/* Room for every group there could be is part of the chart, so that a new group moves nothing under the pointer */
+#ttg-map { display: block; width: 96%; height: auto; margin: 0 0 0 4%; }
 .ttg-badge rect { fill: rgb(127 140 152 / .14); }
 .ttg-badge:not(.lit) rect { stroke: rgb(127 140 152 / .55); }
 .ttg-badge.draggable { cursor: grab; touch-action: none; }
@@ -576,8 +577,11 @@ dialog.confirm button { margin: 0; padding: 6px 12px; }
 dialog.confirm button[value="cancel"] { background: none; color: inherit; border: 1px solid rgb(127 140 152 / .55); }
 [data-theme="dark"] dialog.confirm { border-color: #344554; background: #1a2530; color: #e8eff5; }
 .ttg-badge.drop rect { stroke: #e0a030; stroke-width: 2; fill: rgb(224 160 48 / .25); }
-#ttg-map.dragging, #ttg-map.dragging .ttg-badge { cursor: grabbing; }
+body.dragging-ttg, body.dragging-ttg * { cursor: grabbing !important; }
 #ttg-map text { user-select: none; pointer-events: none; }
+.ttg-handle { cursor: grab; touch-action: none; }
+.ttg-handle rect:last-child { fill: #e0a030; transform-box: fill-box; transform-origin: center; }
+.ttg-handle:hover rect:last-child, .ttg-handle.drop rect:last-child { transform: scale(1.5); }
 .ttg-band { fill: none; stroke: #e0a030; stroke-width: 2; stroke-dasharray: 4 3; stroke-linecap: round; pointer-events: none; }
 
 button.collapse-toggle, #sidebar-playback button.collapse-toggle { background: none; color: inherit; width: auto; height: auto; padding: 2px; margin: 0 -2px 0 -4px; line-height: 0; }
