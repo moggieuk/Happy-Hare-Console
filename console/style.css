@@ -578,6 +578,9 @@ dialog.confirm button[value="cancel"] { background: none; color: inherit; border
 .ttg-badge.drop rect { stroke: #e0a030; stroke-width: 2; fill: rgb(224 160 48 / .25); }
 #ttg-map.dragging, #ttg-map.dragging .ttg-badge { cursor: grabbing; }
 #ttg-map text { user-select: none; pointer-events: none; }
+.ttg-handle { cursor: grab; touch-action: none; }
+.ttg-handle circle:last-child { fill: #e0a030; }
+.ttg-handle:hover circle:last-child, .ttg-handle.drop circle:last-child { r: 4px; }
 .ttg-band { fill: none; stroke: #e0a030; stroke-width: 2; stroke-dasharray: 4 3; stroke-linecap: round; pointer-events: none; }
 
 button.collapse-toggle, #sidebar-playback button.collapse-toggle { background: none; color: inherit; width: auto; height: auto; padding: 2px; margin: 0 -2px 0 -4px; line-height: 0; }
