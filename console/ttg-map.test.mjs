@@ -18,7 +18,7 @@ test('the chart is as wide with no groups as with every gate paired, so that a n
   // The last of eight brackets is short of the handles
   const {markup}=ttgMapChart({...chart,groups:chart.ttgMap.map(i=>i>>1),editing:true,groupsEditable:true});
   assert.match(markup,/<path data-part="ttg-spine" d="M 213 264 L 213 282"/);
-  assert.match(markup,/<circle cx="225" cy="282" r="2.5"\/>/);
+  assert.match(markup,/<rect x="222" y="279" width="6" height="6"\/>/);
 });
 
 test('each tool has a badge, a gate badge on its row and a line to its mapped gate',()=>{
@@ -126,6 +126,16 @@ test('a bracket shows the order: a square on the gate in use, arrowheads fading 
   assert.equal(tick(markup,1,3),'<path data-part="ttg-tick" data-gate="3" d="M 136 66 L 133 66" fill="none" stroke="#2ca9bc" stroke-width="2" marker-end="url(#ttg-tick-arrow-selected)" opacity="0.5"/>');
 });
 
+test('while editing, a group\'s order starts from the gate picked in the panel',()=>{
+  const chart={numGates:6,ttgMap:[0,1,2,3,4,5],groups:[0,1,2,3,4,4],tool:4,gate:4};
+  const end=(markup,gate)=>tick(markup,4,gate).match(/ttg-tick-(square|arrow)/)[1];
+  assert.deepEqual([4,5].map(gate=>end(ttgMapChart(chart).markup,gate)),['square','arrow']);
+  const picked=ttgMapChart({...chart,editing:true,selection:{gate:5}}).markup;
+  assert.deepEqual([4,5].map(gate=>end(picked,gate)),['arrow','square']);
+  // One picked in another group leaves this one starting from the printer's gate
+  assert.deepEqual([4,5].map(gate=>end(ttgMapChart({...chart,editing:true,selection:{gate:1}}).markup,gate)),['square','arrow']);
+});
+
 test('a bracket\'s line is as strong as the strongest gate it leads to, and the strongest part is drawn last',()=>{
   const {markup}=ttgMapChart({numGates:6,ttgMap:[0,1,2,3,4,5],groups:[1,1,1,1,1,5],tool:1,gate:1,gateStatus:[1,1,1,0,1,1]});
   const spine=d=>markup.match(new RegExp(`<path data-part="ttg-spine" d="${d}"[^>]*>`))[0];
@@ -138,20 +148,20 @@ test('a bracket\'s line is as strong as the strongest gate it leads to, and the 
 
 test('while the groups can be edited each gate has a handle to drag its group by',()=>{
   const chart={numGates:3,ttgMap:[0,1,2],groups:[0,1,2]};
-  assert.match(ttgMapChart({...chart,editing:true,groupsEditable:true}).markup,/<g data-part="ttg-group" data-gate="1" class="ttg-handle"><circle cx="203" cy="30" r="6" fill="transparent"\/><circle cx="203" cy="30" r="2.5"\/><\/g>/);
+  assert.match(ttgMapChart({...chart,editing:true,groupsEditable:true}).markup,/<g data-part="ttg-group" data-gate="1" class="ttg-handle"><rect x="197" y="24" width="12" height="12" fill="transparent"\/><rect x="200" y="27" width="6" height="6"\/><\/g>/);
   assert.doesNotMatch(ttgMapChart({...chart,groupsEditable:true}).markup,/ttg-group/);
   assert.doesNotMatch(ttgMapChart({...chart,editing:true}).markup,/ttg-group/);
 });
 
-test('a gate dragged onto another joins its group; dragged away it leaves for a group of its own',()=>{
+test('a gate\'s handle dragged onto another joins the two gates, or parts them where they are already together',()=>{
   const groups=[0,1,1,3];
   assert.deepEqual(groupDrop(0,2,groups),{edits:{0:1}});
   assert.deepEqual(groupDrop(1,3,groups),{edits:{1:3}});
-  assert.equal(groupDrop(1,2,groups),null);                   // Already together
+  // Already together: the dragged gate leaves, by its own number where that is free, else the lowest unused
+  assert.deepEqual(groupDrop(2,1,groups),{edits:{2:2}});
+  assert.deepEqual(groupDrop(1,2,groups),{edits:{1:2}});
   assert.equal(groupDrop(1,1,groups),null);
-  assert.deepEqual(groupDrop(2,undefined,groups),{edits:{2:2}});   // Its own number is free
-  assert.deepEqual(groupDrop(1,undefined,groups),{edits:{1:2}});   // Its own is the group's: the lowest unused
-  assert.equal(groupDrop(0,undefined,groups),null);           // Already on its own
+  assert.equal(groupDrop(1,undefined,groups),null);           // Dropped on no gate
 });
 
 test('edited groups are sent as the whole list in one command, and not at all where nothing changed',()=>{

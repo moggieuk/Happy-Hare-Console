@@ -1,8 +1,8 @@
 /* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
 // Editing the tool-to-gate map and the endless-spool groups in their chart. A click on it begins: on a gate it picks
 // the arrows that end there, on a tool or an arrow that one arrow; dragging a gate onto another takes the picked
-// arrows with it. Dragging a gate's group handle onto another gate puts it in that gate's group, and away from any
-// gate takes it out of its own. Edits are held until nothing has been done for a while, then sent together. What an
+// arrows with it. Dragging a gate's group handle onto another's joins the two gates, or parts them where they are
+// already together. Edits are held until nothing has been done for a while, then sent together. What an
 // edit means is in ttg-map.js; this follows the pointer.
 import {mappedWith, ttgEditCommands, movedTools, ttgDrop, groupDrop, groupEditCommands} from './ttg-map.js';
 
@@ -14,18 +14,19 @@ const NS='http://www.w3.org/2000/svg';
 // printer's map and `groupsOf()` its groups; `editable()` whether they can be changed now; `redraw()` draws the chart
 // again from state(); `run(commands)` sends them
 export function createTtgEdit({svg, panel, mapOf, groupsOf, editable, redraw, run, ask, idleMs=5000}) {
-  let edits={}, groupEdits={}, selection=null, editing=false, asking=false, timer=0, settle=0, pending=null, drag=null;
+  let edits={}, groupEdits={}, history=[], selection=null, editing=false, asking=false, untimed=false, timer=0, settle=0, pending=null, drag=null;
 
   const named=element=>element?.dataset.part === 'ttg-tool' ? {tool:Number(element.dataset.tool)}
     : element ? {gate:Number(element.dataset.gate)} : null;
   const under=(x,y,selector)=>document.elementsFromPoint(x,y).map(element=>element.closest?.(selector)).find(element=>element && svg.contains(element)) || null;
   const inChart=(x,y)=>new DOMPoint(x,y).matrixTransform(svg.getScreenCTM().inverse());
-  const rest=()=>{ clearTimeout(timer); clearTimeout(settle); timer=setTimeout(closeOut,idleMs); };
+  // Once more time has been asked for, the edit lasts until a press outside the panel
+  const rest=()=>{ clearTimeout(timer); clearTimeout(settle); if (!untimed) timer=setTimeout(closeOut,idleMs); };
   const pendingCommands=()=>[...ttgEditCommands(mapOf(),edits),...groupEditCommands(groupsOf(),groupEdits)];
   // What was sent stays drawn until the printer has had time to report it, so the chart does not jump back
   function leave(commands, held) {
     clearTimeout(timer); clearTimeout(settle);
-    selection=null; editing=false;
+    selection=null; editing=false; untimed=false; history=[];
     if (!held) { edits={}; groupEdits={}; }
     else settle=setTimeout(()=>{ if (!editing && !drag && !pending) { edits={}; groupEdits={}; redraw(); } },SETTLE_MS);
     redraw();
@@ -36,7 +37,7 @@ export function createTtgEdit({svg, panel, mapOf, groupsOf, editable, redraw, ru
     if (!editable() || !pendingCommands().length) return finish(true);
     clearTimeout(timer);
     asking=true;
-    ask(()=>{ asking=false; finish(true); },()=>{ asking=false; rest(); });
+    ask(()=>{ asking=false; finish(true); },()=>{ asking=false; untimed=true; rest(); });
   }
   function finish(send) {
     const commands=send && editable() ? pendingCommands() : [];
@@ -48,14 +49,14 @@ export function createTtgEdit({svg, panel, mapOf, groupsOf, editable, redraw, ru
     target?.classList.add('drop');
   }
   function follow(x,y) {
-    const target=under(x,y,drag.group === undefined ? BADGE : `[data-part="ttg-gate"],${HANDLE}`);
+    const target=under(x,y,drag.group === undefined ? BADGE : HANDLE);
     const action=drag.group === undefined ? ttgDrop(drag.tools,named(target)?.gate,mappedWith(mapOf(),edits))
       : groupDrop(drag.group,target ? Number(target.dataset.gate) : undefined,mappedWith(groupsOf(),groupEdits));
     const shown=JSON.stringify(drag.action) !== JSON.stringify(action);
     drag.action=action;
     // The arrows and brackets are drawn as the drop would leave them
     if (shown) redraw();
-    mark(action && target ? under(x,y,drag.group === undefined ? BADGE : `[data-part="ttg-gate"],${HANDLE}`) : null);
+    mark(action && target ? under(x,y,drag.group === undefined ? BADGE : HANDLE) : null);
     if (!drag.band.isConnected) svg.append(drag.band);
     const to=inChart(x,y);
     drag.band.setAttribute('d',`M ${drag.from.x} ${drag.from.y} L ${to.x} ${to.y}`);
@@ -93,6 +94,8 @@ export function createTtgEdit({svg, panel, mapOf, groupsOf, editable, redraw, ru
     drag.band.remove();
     drag=null;
     svg.classList.remove('dragging');
+    // Each change can be undone in turn
+    if (act && action) history.push({edits,groupEdits});
     if (act && action && group !== undefined) groupEdits={...groupEdits,...action.edits};
     else if (act && action) { edits={...edits,...action.edits}; selection=action.selection; }
     rest(); redraw();
@@ -124,7 +127,7 @@ export function createTtgEdit({svg, panel, mapOf, groupsOf, editable, redraw, ru
   document.addEventListener('pointerdown',event=>{
     if (!editing || asking || drag || pending || panel.contains(event.target)) return;
     if (editable() && pendingCommands().length) {
-      const swallow=click=>{ click.stopPropagation(); click.preventDefault(); };
+      const swallow=click=>{ if (!click.target.closest?.('dialog')) { click.stopPropagation(); click.preventDefault(); } };
       event.stopPropagation(); event.preventDefault();
       document.addEventListener('click',swallow,{capture:true,once:true});
       setTimeout(()=>document.removeEventListener('click',swallow,{capture:true}),400);
@@ -139,9 +142,9 @@ export function createTtgEdit({svg, panel, mapOf, groupsOf, editable, redraw, ru
   const previewed=(held,kind)=>drag?.action && (drag.group !== undefined) === kind ? {...held,...drag.action.edits} : held;
   return {
     state:()=>({editing,edits:previewed(edits,false),groupEdits:previewed(groupEdits,true),selection:drag?.action?.selection || selection,
-      edited:editing && pendingCommands().length > 0}),
-    // The map and groups as they were before the edit, which goes on
-    undo() { end(false); edits={}; groupEdits={}; selection=null; rest(); redraw(); },
+      edited:editing && history.length > 0}),
+    // The map and groups as they were before the last change; the edit goes on
+    undo() { end(false); ({edits,groupEdits}=history.pop() || {edits:{},groupEdits:{}}); selection=null; rest(); redraw(); },
     // Back to the map and groups Happy Hare is configured with, whatever was being edited
     reset() { end(false); leave(editable() ? ['MMU_TTG_MAP RESET=1 QUIET=1','MMU_ENDLESS_SPOOL RESET=1 QUIET=1'] : [],false); },
   };

@@ -55,12 +55,13 @@ export function ttgMapChart({numGates, ttgMap = [], groups = [], gateStatus = []
   // The highlighted tools are drawn last, so their lines lie over the others
   const tools = [...count.filter(i => !lit.includes(i)), ...count.filter(i => lit.includes(i))];
   const rows = tools.map(i => badge('tool', i, TOOL_BADGE, `T${i}`, lit.includes(i))+badge('gate', i, GATE_BADGE, `#${i}`, i === litGate)+line(i)).join('');
-  // Each bracket shows the order its gates are taken in: a square on the gate in use, and arrowheads on the others
+  // Each bracket shows the order its gates are taken in: a square on the gate in use, or the one picked while
+  // editing, and arrowheads on the others
   // that fade from the first to be taken. Its line is as strong as the strongest gate it leads to from the one in
   // use, and the strongest parts are drawn last, over the others
   const brackets = drawn.map(([group, gates], column) => {
     const x = GROUP_X+column*GROUP_SPACING, current = group === currentGroup, color = current ? highlight : REGULAR;
-    const start = groupStart(gates, gate, ttgMap), order = spoolOrder(groups, start, gateStatus, numGates);
+    const start = groupStart(gates, editing && gates.includes(litGate) ? litGate : gate, ttgMap), order = spoolOrder(groups, start, gateStatus, numGates);
     // An empty gate is passed over: it has no place in the order and is the dimmest
     const strength = member => member === start ? 1 : ORDER_FADE[Math.min(order.includes(member) ? order.indexOf(member) : Infinity, ORDER_FADE.length-1)];
     const faded = opacity => opacity < 1 ? ` opacity="${opacity}"` : '';
@@ -76,7 +77,7 @@ export function ttgMapChart({numGates, ttgMap = [], groups = [], gateStatus = []
   // The handles stand clear of the gates, past the last bracket there could be
   const width = GROUP_X+Math.max(FEWEST_GROUPS, numGates>>1)*GROUP_SPACING+12, handleX = width-6, bottom = START_Y+numGates*ROW;
   const handles = editing && groupsEditable ? count.map(i => `<g data-part="ttg-group" data-gate="${i}" class="ttg-handle">`
-    +`<circle cx="${handleX}" cy="${y(i)}" r="6" fill="transparent"/><circle cx="${handleX}" cy="${y(i)}" r="2.5"/></g>`).join('') : '';
+    +`<rect x="${handleX-6}" y="${y(i)-6}" width="12" height="12" fill="transparent"/><rect x="${handleX-3}" y="${y(i)-3}" width="6" height="6"/></g>`).join('') : '';
   const marker = (id, color, refX, shape) =>
     `<marker id="${id}" markerWidth="7" markerHeight="7" refX="${refX}" refY="3.5" orient="auto" markerUnits="userSpaceOnUse" fill="${color}">${shape}</marker>`;
   const smallMarker = (id, color, shape) =>
@@ -114,12 +115,12 @@ export function ttgDrop(tools, gate, ttgMap) {
   return {edits: Object.fromEntries(tools.map(tool => [tool, gate])), selection: {tools, gate}};
 }
 
-// What dropping a gate's group handle changes in `groups`, as {edits}, or null for nothing: on another gate it
-// joins that gate's group; dropped away from any (`target` undefined) it leaves for a group of its own, by its own
-// number if no other gate has that
+// What dropping a gate's group handle on another gate's changes in `groups`, as {edits}, or null for nothing: the
+// gate joins the other's group, or where they are already together leaves for a group of its own, by its own number
+// if no other gate has that
 export function groupDrop(gate, target, groups) {
-  if (target !== undefined) return target !== gate && groups[target] !== groups[gate] ? {edits: {[gate]: groups[target]}} : null;
-  if (!groups.some((group, other) => other !== gate && group === groups[gate])) return null;
+  if (target === undefined || target === gate) return null;
+  if (groups[target] !== groups[gate]) return {edits: {[gate]: groups[target]}};
   const used = groups.filter((_, other) => other !== gate);
   return {edits: {[gate]: used.includes(gate) ? groups.findIndex((_, free) => !used.includes(free)) : gate}};
 }

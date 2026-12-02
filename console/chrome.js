@@ -111,15 +111,21 @@ export function confirmAction(message, label, action, {cancel = 'Cancel', cancel
   dialog.querySelector('p').textContent = message;
   dialog.querySelector('[value="ok"]').textContent = label;
   dialog.querySelector('[value="cancel"]').textContent = cancel;
+  // Answered once, at the press itself: the dialog's own close event comes later, and also when Escape closes it
+  let answered = false;
+  const answer = choice => {
+    if (answered) return;
+    answered = true;
+    dialog.close();
+    dialog.remove();
+    if (choice === 'ok') action();
+    else cancelled?.();
+  };
   dialog.addEventListener('click', event => {
     const choice = event.target.closest('button')?.value;
-    if (choice) dialog.close(choice);
+    if (choice) answer(choice);
   });
-  dialog.addEventListener('close', () => {
-    dialog.remove();
-    if (dialog.returnValue === 'ok') action();
-    else cancelled?.();
-  });
+  dialog.addEventListener('close', () => answer('cancel'));
   document.body.append(dialog);
   dialog.showModal();
 }
