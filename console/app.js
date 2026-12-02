@@ -820,7 +820,7 @@ const spoolDrag=createSpoolDrag({wall:$('spool-wall'),scene:$('scene'),sourceOf:
   actionFor:(source,target)=>{
     const mmu=store.unitObjects.mmu || {};
     return dropAction(source,target,{mode:mmu.spoolman_support,connected:!store.offline && store.socket?.readyState===1,enabled:mmu.enabled,
-      loadedGate:mmu.filament_pos > 0 ? mmu.gate : -1,gateSpoolIds:mmu.gate_spool_id || library.state?.gate_map?.spool_id || []});
+      loadedGate:mmu.filament_pos > 0 ? mmu.gate : -1,gateSpoolIds:mmu.gate_spool_id || library.state?.gate_map?.spool_id || [],gateStatus:mmu.gate_status || []});
   },
   ghost:source=>spoolGhostMarkup(source.spool,spoolStyle()),
   run:action=>action.commands.forEach(sendScript)});

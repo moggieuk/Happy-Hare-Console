@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { syncIndicatorSide, bowdenAttachment, BOWDEN_EXIT_X, EXTRUDER_X, bowdenLane, bowdenLaneOffset, gateSelectionLit, timelineMarkers, homingHold, spoolTooltip, tweenTo, rackGrid, rackIdleReturn, movingTip, drawnStart, withdrawTip, nfcScan, scanMove, pastHomeDistance, bladeDrawnPosition, parkedSpan, heldByGateSensors, sceneLinksActive, directFeedDistance} from './playback.js';
+import { syncIndicatorSide, bowdenAttachment, BOWDEN_EXIT_X, EXTRUDER_X, bowdenLane, bowdenLaneOffset, gateSelectionLit, timelineMarkers, homingHold, spoolTooltip, tweenTo, rackGrid, rackIdleReturn, movingTip, drawnStart, withdrawTip, nfcScan, scanMove, pastHomeDistance, bladeDrawnPosition, parkedSpan, dimensionFollowsTip, heldByGateSensors, sceneLinksActive, directFeedDistance} from './playback.js';
 
 test('a position past the gate homing endstop is drawn from where that endstop is drawn',()=>{
  const path=mm=>mm*2;
@@ -1244,6 +1244,14 @@ test('a parking dimension reaches the tip parked at its distance, wherever that 
  assert.equal(parkedSpan(-140,-140,120,48),48);    // held behind a clear exit sensor
  assert.equal(parkedSpan(-140,300,120,410),120);   // loaded: the park's own place
  assert.equal(parkedSpan(-140,-140,120,undefined),120);
+});
+
+test('a parking dimension follows the tip only of a filament parked at it: an empty gate has none', ()=>{
+ assert.equal(dimensionFollowsTip({parked:'gate',preload:false}),true);
+ assert.equal(dimensionFollowsTip({parked:'preload',preload:true}),true);
+ assert.equal(dimensionFollowsTip({parked:'preload',preload:false}),false);
+ assert.equal(dimensionFollowsTip({parked:'gate',preload:false,empty:true}),false);   // its tip is drawn withdrawn to the spool
+ assert.equal(dimensionFollowsTip({parked:'gate',preload:false,feeding:true}),false);
 });
 
 test('a parked tip resolved from status is still held behind its gate\'s clear exit sensor', ()=>{
