@@ -803,6 +803,9 @@ export const sceneLinksActive=({offline,connected,running})=>!offline && Boolean
 // Where along the path a parking dimension ends: where the scene's scale puts the park, or where the tip parked at that
 // distance is drawn if sensor readings hold it somewhere else
 export const parkedSpan=(position,tip,scaled,drawn)=>Number.isFinite(drawn) && Math.abs(tip-position) < 1e-6 ? drawn : scaled;
+// Whether a dimension ends at the gate's tip: the filament is parked at that dimension's place. An empty gate has no
+// filament, and its tip is drawn withdrawn to the spool
+export const dimensionFollowsTip=({parked,preload,empty=false,feeding=false})=>!feeding && !empty && parked === (preload ? 'preload' : 'gate');
 
 // How far from a gate sensor a park is drawn, past it for a positive parking distance and before it for a negative one
 export const sensorParkReach=parking=>Math.sign(parking)*(8+24*gateSpacingScale(parking));
