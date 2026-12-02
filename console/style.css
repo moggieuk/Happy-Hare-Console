@@ -673,8 +673,9 @@ button.collapse-toggle, #sidebar-playback button.collapse-toggle { background: n
 /* Carrying a spool between the rack and a gate */
 body:not(.spools-fixed) .library-spool:not(.library-elsewhere), body:not(.spools-fixed) [data-part="espooler"][data-spool-id] { cursor: grab; }
 #spool-wall { touch-action: pan-y; -webkit-user-select: none; user-select: none; }
-/* Drawn inside the library's edge, so it is not cut off where the library is a drawer */
-#spool-library.drop-target { outline: 2px dashed #3b82c4; outline-offset: -4px; }
+/* Drawn inside the library's edge, so it is not cut off where the library is a drawer, and short of the line under the rack */
+#spool-library.drop-target { position: relative; }
+#spool-library.drop-target::after { content: ''; position: absolute; inset: 2px 2px calc(2px + var(--drop-skip, 0px)) 2px; border: 2px dashed #3b82c4; border-radius: 6px; pointer-events: none; }
 body.dragging-spool, body.dragging-spool * { cursor: grabbing !important; -webkit-user-select: none; user-select: none; }
 body.dragging-spool #console-tooltip { display: none; }
 .spool-ghost { position: fixed; z-index: 30; left: 0; top: 0; margin: calc(-18*var(--ghost-unit, 2.4px)) 0 0 calc(-11*var(--ghost-unit, 2.4px)); pointer-events: none; opacity: .85; filter: drop-shadow(0 4px 6px rgb(0 0 0 / .45)); }

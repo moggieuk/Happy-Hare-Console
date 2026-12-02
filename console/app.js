@@ -827,7 +827,7 @@ function refusedSpool(element) {
   const gate=Number(element.dataset.gate);
   return dragRefusal({...context,gate,spoolId:library.state?.gate_map?.spool_id?.[gate]});
 }
-const spoolDrag=createSpoolDrag({wall:$('spool-wall'),library:$('spool-library'),scene:$('scene'),sourceOf:draggedSpool,refusal:refusedSpool,
+const spoolDrag=createSpoolDrag({wall:$('spool-wall'),library:$('spool-library'),aside:$('library-mode'),scene:$('scene'),sourceOf:draggedSpool,refusal:refusedSpool,
   actionFor:(source,target)=>{
     const mmu=store.unitObjects.mmu || {};
     return dropAction(source,target,{mode:mmu.spoolman_support,connected:!store.offline && store.socket?.readyState===1,enabled:mmu.enabled,
