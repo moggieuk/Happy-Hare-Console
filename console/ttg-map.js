@@ -2,10 +2,11 @@
 // The tool-to-gate mapping chart: tools on the left, gates on the right, a line from each tool to its gate,
 // and a bracket for each endless-spool group. The geometry is Mainsail Happy Hare Edition's (MmuTtgMap.vue).
 
-const START_X = 10, START_Y = 8, ROW = 18, GROUP_SPACING = 12, MAP_SPACE = 80, LEADER = 10;
+const START_X = 10, START_Y = 8, ROW = 18, GROUP_SPACING = 15, MAP_SPACE = 80, LEADER = 10;
 const GATE_X = START_X+LEADER+MAP_SPACE+LEADER+40, GROUP_X = GATE_X+14;
 const TOOL_BADGE = {x: START_X-6, width: 22}, GATE_BADGE = {x: GATE_X-16, width: 24}, BADGE_HEIGHT = 13;
 const REGULAR = '#808080', SELECTED = '#2ca9bc', EDITED = '#e0a030';
+const ORDER_FADE = [1, 0.6, 0.4, 0.28], GATE_EMPTY = 0;
 
 // Endless-spool groups of more than one gate: [[group id, gates in order]], by group id
 export function spoolGroups(groups) {
@@ -14,11 +15,22 @@ export function spoolGroups(groups) {
   return [...byGroup].filter(([, gates]) => gates.length > 1).sort(([a], [b]) => a-b);
 }
 
+// The other gates of `gate`'s group in the order Happy Hare takes them when it runs out: ascending, round past the
+// last gate, leaving out the empty ones (get_next_endless_spool_gate in Happy Hare)
+export function spoolOrder(groups, gate, gateStatus, numGates) {
+  return Array.from({length: Math.max(0, numGates-1)}, (_, i) => (gate+i+1)%numGates)
+    .filter(check => groups[check] === groups[gate] && gateStatus?.[check] !== GATE_EMPTY);
+}
+
+// The gate a group is in use on, where its order starts: the printer's gate if it is one of them, else the lowest
+// that a tool is mapped to, else the lowest
+export const groupStart = (gates, gate, ttgMap) => gates.includes(gate) ? gate : gates.find(member => ttgMap.includes(member)) ?? gates[0];
+
 // {viewBox, markup}: the chart's contents for an <svg>. `tool` and `gate` are the printer's selected ones (-1 for
 // none): the gate is highlighted, and the tool with its arrow where it is mapped to that gate. While the map is `editing` the highlight is on the panel's own `selection` instead: {tool}, {gate} for
 // every tool mapped to it, or {tools, gate} for some of them. `interactive` marks the gates as ones that can be
 // dragged and the tools as ones that can be picked
-export function ttgMapChart({numGates, ttgMap = [], groups = [], tool = -1, gate = -1, editing = false, selection = null, interactive = false}) {
+export function ttgMapChart({numGates, ttgMap = [], groups = [], gateStatus = [], tool = -1, gate = -1, editing = false, selection = null, interactive = false}) {
   const drawn = spoolGroups(groups), highlight = editing ? EDITED : SELECTED;
   const count = Array.from({length: numGates}, (_, i) => i);
   const lit = !editing ? (tool >= 0 && ttgMap[tool] === gate ? [tool] : []) : selection?.tools || (selection?.tool !== undefined ? [selection.tool]
@@ -40,18 +52,31 @@ export function ttgMapChart({numGates, ttgMap = [], groups = [], tool = -1, gate
   // The highlighted tools are drawn last, so their lines lie over the others
   const tools = [...count.filter(i => !lit.includes(i)), ...count.filter(i => lit.includes(i))];
   const rows = tools.map(i => badge('tool', i, TOOL_BADGE, `T${i}`, lit.includes(i))+badge('gate', i, GATE_BADGE, `#${i}`, i === litGate)+line(i)).join('');
+  // Each bracket shows the order its gates are taken in: a square on the gate in use, arrowheads on the others that
+  // fade from the first to be taken, and a dashed tick on an empty gate, which is passed over
   const brackets = drawn.map(([group, gates], column) => {
-    const x = GROUP_X+column*GROUP_SPACING, color = group === currentGroup ? highlight : REGULAR;
-    const ticks = gates.map((member, i) => `M ${x+5} ${y(member)} L ${x} ${y(member)}`
-      +(i ? ` M ${x+5} ${y(gates[i-1])} L ${x+5} ${y(member)}` : '')).join(' ');
-    return `<g data-group="${group}"><path d="${ticks}" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round"/>`
-      +`<text x="${x}" y="${START_Y+numGates*ROW+2}" font-size="8" fill="${color}"${group === currentGroup ? ' font-weight="bold"' : ''}>${String.fromCharCode(65+group)}</text></g>`;
+    const x = GROUP_X+column*GROUP_SPACING, current = group === currentGroup, color = current ? highlight : REGULAR;
+    const start = groupStart(gates, gate, ttgMap), order = spoolOrder(groups, start, gateStatus, numGates);
+    const tick = member => {
+      const rank = order.indexOf(member), taken = member === start || rank >= 0;
+      const end = member === start ? ` marker-end="url(#ttg-tick-square${current ? '-selected' : ''})"`
+        : taken ? ` marker-end="url(#ttg-tick-arrow${current ? '-selected' : ''})"${rank ? ` opacity="${ORDER_FADE[Math.min(rank, ORDER_FADE.length-1)]}"` : ''}`
+          : ' stroke-dasharray="1.5 2" opacity="0.3"';
+      return `<path data-part="ttg-tick" data-gate="${member}" d="M ${x+8} ${y(member)} L ${taken ? x+2 : x} ${y(member)}" fill="none" stroke="${color}" stroke-width="2"${end}/>`;
+    };
+    return `<g data-group="${group}"><path data-part="ttg-spine" d="M ${x+8} ${y(gates[0])} L ${x+8} ${y(gates.at(-1))}" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round"/>`
+      +gates.map(tick).join('')
+      +`<text x="${x}" y="${START_Y+numGates*ROW+2}" font-size="8" fill="${color}"${current ? ' font-weight="bold"' : ''}>${group}</text></g>`;
   }).join('');
   const marker = (id, color, refX, shape) =>
     `<marker id="${id}" markerWidth="7" markerHeight="7" refX="${refX}" refY="3.5" orient="auto" markerUnits="userSpaceOnUse" fill="${color}">${shape}</marker>`;
+  const smallMarker = (id, color, shape) =>
+    `<marker id="${id}" markerWidth="5" markerHeight="5" refX="0" refY="2.5" orient="auto" markerUnits="userSpaceOnUse" fill="${color}">${shape}</marker>`;
   const defs = [[REGULAR, ''], [highlight, '-selected']].map(([color, suffix]) =>
     marker(`ttg-square${suffix}`, color, 7, '<rect width="7" height="7"/>')
-    +marker(`ttg-arrow${suffix}`, color, 0, '<polygon points="0 0, 7 3.5, 0 7"/>')).join('');
+    +marker(`ttg-arrow${suffix}`, color, 0, '<polygon points="0 0, 7 3.5, 0 7"/>')
+    +smallMarker(`ttg-tick-square${suffix}`, color, '<rect width="5" height="5"/>')
+    +smallMarker(`ttg-tick-arrow${suffix}`, color, '<polygon points="0 0, 5 2.5, 0 5"/>')).join('');
   return {viewBox: `0 0 ${GROUP_X+drawn.length*GROUP_SPACING} ${START_Y+numGates*ROW+6}`, markup: `<defs>${defs}</defs>${rows}${brackets}`};
 }
 

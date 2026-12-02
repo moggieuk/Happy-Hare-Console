@@ -838,7 +838,7 @@ function renderToolMapping(state) {
   const map=state?.gate_map, numGates=state?.gate_colors?.length || 0;
   toolMapState=state; toolMapLive=map?.ttg_map || [];
   const edit=ttgEdit.state();
-  const inputs={numGates,ttgMap:mappedWith(toolMapLive,edit.edits),groups:map?.endless_spool_groups || [],tool:state?.tool ?? -1,gate:state?.gate ?? -1,
+  const inputs={numGates,ttgMap:mappedWith(toolMapLive,edit.edits),groups:map?.endless_spool_groups || [],gateStatus:state?.gate_status || [],tool:state?.tool ?? -1,gate:state?.gate ?? -1,
     editing:edit.editing,selection:edit.selection,interactive:toolMapEditable(),edited:edit.edited};
   const key=JSON.stringify(inputs);
   if (key===toolMappingShown) return;

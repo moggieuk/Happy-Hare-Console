@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {ttgMapChart, spoolGroups, gateToolLabel, mappedWith, ttgEditCommands, movedTools, ttgDrop} from './ttg-map.js';
+import {ttgMapChart, spoolGroups, gateToolLabel, mappedWith, ttgEditCommands, movedTools, ttgDrop, spoolOrder, groupStart} from './ttg-map.js';
 
 const path=(markup,tool)=>markup.match(new RegExp(`<path data-tool="${tool}"[^>]*>`))[0];
 const badge=(markup,kind,index)=>markup.match(new RegExp(`<g data-part="ttg-${kind}" data-${kind}="${index}"[^>]*>.*?</g>`))[0];
 
 test('the chart is sized by its gates and its endless-spool groups',()=>{
-  assert.equal(ttgMapChart({numGates:4,ttgMap:[2,0,1,3],groups:[0,1,0,3]}).viewBox,'0 0 176 86');
+  assert.equal(ttgMapChart({numGates:4,ttgMap:[2,0,1,3],groups:[0,1,0,3]}).viewBox,'0 0 179 86');
   assert.equal(ttgMapChart({numGates:8,ttgMap:[0,1,2,3,4,5,6,7],groups:[0,1,2,3,4,5,6,7]}).viewBox,'0 0 164 158');
 });
 
@@ -75,15 +75,43 @@ test('gates can be dragged and tools only picked, and each is marked so',()=>{
   assert.match(badge(markup,'tool',0),/class="ttg-badge pickable"/);
 });
 
-test('endless-spool groups of more than one gate get a bracket and a letter, the current one highlighted',()=>{
+const tick=(markup,group,gate)=>markup.match(new RegExp(`<g data-group="${group}">.*?(<path data-part="ttg-tick" data-gate="${gate}"[^>]*>)`))[1];
+
+test('endless-spool groups of more than one gate get a bracket and their number, the current one highlighted',()=>{
   assert.deepEqual(spoolGroups([0,1,0,3]),[[0,[0,2]]]);
   assert.deepEqual(spoolGroups([2,1,2,1]),[[1,[1,3]],[2,[0,2]]]);
-  const {markup}=ttgMapChart({numGates:4,ttgMap:[2,0,1,3],groups:[0,1,0,3],tool:0,gate:2});
-  assert.match(markup,/<g data-group="0"><path d="M 169 12 L 164 12 M 169 48 L 164 48 M 169 12 L 169 48"/);
-  // Gate 2 is in group A
-  assert.match(markup,/<text x="164" y="82" font-size="8" fill="#2ca9bc" font-weight="bold">A<\/text>/);
-  assert.match(ttgMapChart({numGates:4,ttgMap:[2,0,1,3],groups:[0,1,0,3],gate:1}).markup,/fill="#808080">A</);
+  const {markup}=ttgMapChart({numGates:4,ttgMap:[2,0,1,3],groups:[5,1,5,3],tool:0,gate:2});
+  assert.match(markup,/<g data-group="5"><path data-part="ttg-spine" d="M 172 12 L 172 48" fill="none" stroke="#2ca9bc"/);
+  // Gate 2 is in group 5, which is named as it is defined
+  assert.match(markup,/<text x="164" y="82" font-size="8" fill="#2ca9bc" font-weight="bold">5<\/text>/);
+  assert.match(ttgMapChart({numGates:4,ttgMap:[2,0,1,3],groups:[5,1,5,3],gate:1}).markup,/fill="#808080">5</);
 });
+
+test('after a gate, the others of its group are taken in ascending order, round past the last gate, empty ones left out',()=>{
+  const groups=[1,1,7,1,7,1];
+  assert.deepEqual(spoolOrder(groups,0,[],6),[1,3,5]);
+  assert.deepEqual(spoolOrder(groups,3,[],6),[5,0,1]);          // Round to the lowest
+  assert.deepEqual(spoolOrder(groups,3,[1,1,1,1,1,0],6),[0,1]); // Gate 5 is empty
+  assert.deepEqual(spoolOrder(groups,4,[],6),[2]);
+  assert.deepEqual(spoolOrder([0,1,2],1,[],3),[]);
+});
+
+test('a group\'s order starts from the gate it is in use on',()=>{
+  assert.equal(groupStart([1,3,5],3,[0,1,2,3,4,5]),3);    // The printer's gate
+  assert.equal(groupStart([1,3,5],0,[0,5,2,5,4,3]),3);    // Else the lowest that a tool is mapped to
+  assert.equal(groupStart([1,3,5],0,[0,0,2,2,4,4]),1);    // Else the lowest
+});
+
+test('a bracket shows the order: a square on the gate in use, arrowheads fading from the first to be taken, empty gates dashed',()=>{
+  const {markup}=ttgMapChart({numGates:6,ttgMap:[0,1,2,3,4,5],groups:[1,1,1,1,1,5],tool:1,gate:1,gateStatus:[1,1,1,0,1,1]});
+  assert.equal(tick(markup,1,1),'<path data-part="ttg-tick" data-gate="1" d="M 172 30 L 166 30" fill="none" stroke="#2ca9bc" stroke-width="2" marker-end="url(#ttg-tick-square-selected)"/>');
+  assert.equal(tick(markup,1,2),'<path data-part="ttg-tick" data-gate="2" d="M 172 48 L 166 48" fill="none" stroke="#2ca9bc" stroke-width="2" marker-end="url(#ttg-tick-arrow-selected)"/>');
+  assert.match(tick(markup,1,4),/marker-end="url\(#ttg-tick-arrow-selected\)" opacity="0.6"\/>/);
+  assert.match(tick(markup,1,0),/marker-end="url\(#ttg-tick-arrow-selected\)" opacity="0.4"\/>/);   // Round to the lowest
+  // Gate 3 is empty: passed over
+  assert.equal(tick(markup,1,3),'<path data-part="ttg-tick" data-gate="3" d="M 172 66 L 164 66" fill="none" stroke="#2ca9bc" stroke-width="2" stroke-dasharray="1.5 2" opacity="0.3"/>');
+});
+
 test('a gate is labelled with the lowest tool mapped to it, marked where others share it, and not at all with none',()=>{
  const map=[0,2,2,1,2];
  assert.deepEqual([0,1,2,3].map(gate=>gateToolLabel(map,gate)),['T0','T3','T1+','']);
