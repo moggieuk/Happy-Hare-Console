@@ -48,7 +48,8 @@ export function ttgMapChart({numGates, ttgMap = [], groups = [], gateStatus = []
   const line = from => {
     const selected = lit.includes(from), to = ttgMap[from] ?? -1;
     if (to < 0) return '';
-    const x = START_X+28, near = x+LEADER, far = near+MAP_SPACE, d = `M ${x} ${y(from)} L ${near} ${y(from)} L ${far-LEADER} ${y(to)} L ${far} ${y(to)}`;
+    // The arrowhead stops short of the gate's badge, as the square stands off the tool's
+    const x = START_X+28, near = x+LEADER, far = near+MAP_SPACE-4, d = `M ${x} ${y(from)} L ${near} ${y(from)} L ${far-LEADER} ${y(to)} L ${far} ${y(to)}`;
     return `<path data-tool="${from}" d="${d}" fill="none" stroke="${selected ? highlight : REGULAR}" stroke-width="${selected ? 4 : 2}" marker-start="url(#ttg-square${selected ? '-selected' : ''})" marker-end="url(#ttg-arrow${selected ? '-selected' : ''})"/>`
       +`<path data-part="ttg-pick" data-tool="${from}" d="M ${x-8}${d.slice(d.indexOf(' ', 2))}" fill="none" stroke="transparent" stroke-width="10" pointer-events="stroke"/>`;
   };
@@ -65,11 +66,13 @@ export function ttgMapChart({numGates, ttgMap = [], groups = [], gateStatus = []
     // An empty gate is passed over: it has no place in the order and is the dimmest
     const strength = member => member === start ? 1 : ORDER_FADE[Math.min(order.includes(member) ? order.indexOf(member) : Infinity, ORDER_FADE.length-1)];
     const faded = opacity => opacity < 1 ? ` opacity="${opacity}"` : '';
+    // In the picked gate's group the way to the next gate is thicker as well
+    const thick = opacity => current && opacity === 1 ? 3 : 2;
     const spine = gates.slice(1).map((member, i) => {
       const opacity = Math.max(...(gates[i] >= start ? gates.slice(i+1) : gates.slice(0, i+1)).map(strength));
-      return {opacity, markup: `<path data-part="ttg-spine" d="M ${x+5} ${y(gates[i])} L ${x+5} ${y(member)}" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="square"${faded(opacity)}/>`};
+      return {opacity, markup: `<path data-part="ttg-spine" d="M ${x+5} ${y(gates[i])} L ${x+5} ${y(member)}" fill="none" stroke="${color}" stroke-width="${thick(opacity)}" stroke-linecap="square"${faded(opacity)}/>`};
     });
-    const ticks = gates.map(member => ({opacity: strength(member), markup: `<path data-part="ttg-tick" data-gate="${member}" d="M ${x+5} ${y(member)} L ${x+2} ${y(member)}" fill="none" stroke="${color}" stroke-width="2"`
+    const ticks = gates.map(member => ({opacity: strength(member), markup: `<path data-part="ttg-tick" data-gate="${member}" d="M ${x+5} ${y(member)} L ${x+2} ${y(member)}" fill="none" stroke="${color}" stroke-width="${thick(strength(member))}"`
       +` marker-end="url(#ttg-tick-${member === start ? 'square' : 'arrow'}${current ? '-selected' : ''})"${faded(strength(member))}/>`}));
     return `<g data-group="${group}">`+[...spine, ...ticks].sort((a, b) => a.opacity-b.opacity).map(piece => piece.markup).join('')
       +`<text x="${x}" y="${START_Y+numGates*ROW+2}" font-size="8" fill="${color}"${current ? ' font-weight="bold"' : ''}>${group}</text></g>`;
