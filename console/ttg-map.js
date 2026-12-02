@@ -2,11 +2,12 @@
 // The tool-to-gate mapping chart: tools on the left, gates on the right, a line from each tool to its gate,
 // and a bracket for each endless-spool group. The geometry is Mainsail Happy Hare Edition's (MmuTtgMap.vue).
 
-const START_X = 6, START_Y = 8, ROW = 18, GROUP_SPACING = 12, MAP_SPACE = 64, LEADER = 10;
-const GATE_X = START_X+LEADER+MAP_SPACE+LEADER+40, GROUP_X = GATE_X+22, HANDLE_X = GATE_X+13;
-// The chart is drawn at the scale that fits this many group brackets, so that one more does not resize it
-const FITTED_GROUPS = 4;
-const TOOL_BADGE = {x: START_X-6, width: 22}, GATE_BADGE = {x: GATE_X-16, width: 24}, BADGE_HEIGHT = 13;
+const START_X = 8, START_Y = 8, ROW = 18, GROUP_SPACING = 11, MAP_SPACE = 48, LEADER = 10;
+const GATE_X = START_X+LEADER+MAP_SPACE+LEADER+40, GROUP_X = GATE_X+15;
+// Room is kept for a bracket for every pair of gates, and no fewer than this many, so that a new group resizes nothing
+const FEWEST_GROUPS = 6;
+const BADGE_WIDTH = 26, BADGE_HEIGHT = 13;
+const TOOL_BADGE = {x: START_X-8, width: BADGE_WIDTH}, GATE_BADGE = {x: GATE_X-16, width: BADGE_WIDTH};
 const REGULAR = '#808080', SELECTED = '#2ca9bc', EDITED = '#e0a030';
 const ORDER_FADE = [1, 0.75, 0.6, 0.5], GATE_EMPTY = 0;
 
@@ -28,7 +29,7 @@ export function spoolOrder(groups, gate, gateStatus, numGates) {
 // that a tool is mapped to, else the lowest
 export const groupStart = (gates, gate, ttgMap) => gates.includes(gate) ? gate : gates.find(member => ttgMap.includes(member)) ?? gates[0];
 
-// {viewBox, markup, width}: the chart's contents for an <svg>, and the share of the space it is to be given. `tool` and `gate` are the printer's selected ones (-1 for
+// {viewBox, markup}: the chart's contents for an <svg>. `tool` and `gate` are the printer's selected ones (-1 for
 // none): the gate is highlighted, and the tool with its arrow where it is mapped to that gate. While the map is `editing` the highlight is on the panel's own `selection` instead: {tool}, {gate} for
 // every tool mapped to it, or {tools, gate} for some of them. `interactive` marks the gates as ones that can be
 // dragged and the tools as ones that can be picked; with `groupsEditable` each gate has a handle for its group while editing
@@ -65,15 +66,17 @@ export function ttgMapChart({numGates, ttgMap = [], groups = [], gateStatus = []
     const faded = opacity => opacity < 1 ? ` opacity="${opacity}"` : '';
     const spine = gates.slice(1).map((member, i) => {
       const opacity = Math.max(...(gates[i] >= start ? gates.slice(i+1) : gates.slice(0, i+1)).map(strength));
-      return {opacity, markup: `<path data-part="ttg-spine" d="M ${x+6} ${y(gates[i])} L ${x+6} ${y(member)}" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="square"${faded(opacity)}/>`};
+      return {opacity, markup: `<path data-part="ttg-spine" d="M ${x+5} ${y(gates[i])} L ${x+5} ${y(member)}" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="square"${faded(opacity)}/>`};
     });
-    const ticks = gates.map(member => ({opacity: strength(member), markup: `<path data-part="ttg-tick" data-gate="${member}" d="M ${x+6} ${y(member)} L ${x+2} ${y(member)}" fill="none" stroke="${color}" stroke-width="2"`
+    const ticks = gates.map(member => ({opacity: strength(member), markup: `<path data-part="ttg-tick" data-gate="${member}" d="M ${x+5} ${y(member)} L ${x+2} ${y(member)}" fill="none" stroke="${color}" stroke-width="2"`
       +` marker-end="url(#ttg-tick-${member === start ? 'square' : 'arrow'}${current ? '-selected' : ''})"${faded(strength(member))}/>`}));
     return `<g data-group="${group}">`+[...spine, ...ticks].sort((a, b) => a.opacity-b.opacity).map(piece => piece.markup).join('')
       +`<text x="${x}" y="${START_Y+numGates*ROW+2}" font-size="8" fill="${color}"${current ? ' font-weight="bold"' : ''}>${group}</text></g>`;
   }).join('');
+  // The handles stand clear of the gates, past the last bracket there could be
+  const width = GROUP_X+Math.max(FEWEST_GROUPS, numGates>>1)*GROUP_SPACING+12, handleX = width-6, bottom = START_Y+numGates*ROW;
   const handles = editing && groupsEditable ? count.map(i => `<g data-part="ttg-group" data-gate="${i}" class="ttg-handle">`
-    +`<circle cx="${HANDLE_X}" cy="${y(i)}" r="6" fill="transparent"/><circle cx="${HANDLE_X}" cy="${y(i)}" r="2.5"/></g>`).join('') : '';
+    +`<circle cx="${handleX}" cy="${y(i)}" r="6" fill="transparent"/><circle cx="${handleX}" cy="${y(i)}" r="2.5"/></g>`).join('') : '';
   const marker = (id, color, refX, shape) =>
     `<marker id="${id}" markerWidth="7" markerHeight="7" refX="${refX}" refY="3.5" orient="auto" markerUnits="userSpaceOnUse" fill="${color}">${shape}</marker>`;
   const smallMarker = (id, color, shape) =>
@@ -83,9 +86,8 @@ export function ttgMapChart({numGates, ttgMap = [], groups = [], gateStatus = []
     +marker(`ttg-arrow${suffix}`, color, 0, '<polygon points="0 0, 7 3.5, 0 7"/>')
     +smallMarker(`ttg-tick-square${suffix}`, color, '<rect width="5" height="5"/>')
     +smallMarker(`ttg-tick-arrow${suffix}`, color, '<polygon points="0 0, 5 2.5, 0 5"/>')).join('');
-  const width = GROUP_X+drawn.length*GROUP_SPACING, bottom = START_Y+numGates*ROW;
   const caption = drawn.length ? `<text x="${width}" y="${bottom+12}" text-anchor="end" font-size="7" fill="${REGULAR}" opacity="0.8">Endless spool groups</text>` : '';
-  return {width: Math.min(1, width/(GROUP_X+FITTED_GROUPS*GROUP_SPACING)), viewBox: `0 0 ${width} ${bottom+(drawn.length ? 15 : 6)}`, markup: `<defs>${defs}</defs>${rows}${brackets}${caption}${handles}`};
+  return {viewBox: `0 0 ${width} ${bottom+(drawn.length ? 15 : 6)}`, markup: `<defs>${defs}</defs>${rows}${brackets}${caption}${handles}`};
 }
 
 // The map as it would be with the pending edits, {tool: gate}, made: they lie over the live map, so that a change

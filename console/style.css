@@ -555,8 +555,8 @@ select option:disabled, [data-theme="dark"] select option:disabled { color: #8a9
 [data-theme="dark"] #gate-menu { border-color: #344554; background: #1a2530; }
 
 /* Tool-to-gate mapping chart */
-/* Kept to the left at one scale, its width set from its groups, so that a new group moves nothing under the pointer */
-#ttg-map { display: block; height: auto; margin: 0 0 0 4%; }
+/* Room for every group there could be is part of the chart, so that a new group moves nothing under the pointer */
+#ttg-map { display: block; width: 96%; height: auto; margin: 0 0 0 4%; }
 .ttg-badge rect { fill: rgb(127 140 152 / .14); }
 .ttg-badge:not(.lit) rect { stroke: rgb(127 140 152 / .55); }
 .ttg-badge.draggable { cursor: grab; touch-action: none; }

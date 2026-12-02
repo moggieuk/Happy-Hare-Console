@@ -710,7 +710,8 @@ const groupsEditable=()=>!Number(store.setup?.parameters?.find(parameter=>parame
 const toolMapEditable=()=>!store.offline && store.socket?.readyState===1 && isIdentified() && store.unitObjects.mmu?.enabled !== false
   && (store.viewMode==='live' ? store.replay.following : store.live && !store.paused && !store.playing);
 const ttgEdit=createTtgEdit({svg:$('ttg-map'),panel:$('tool-mapping'),mapOf:()=>toolMapLive,groupsOf:()=>toolGroupsLive,editable:toolMapEditable,
-  redraw:()=>renderToolMapping(toolMapState),run:commands=>commands.forEach(sendScript)});
+  redraw:()=>renderToolMapping(toolMapState),run:commands=>commands.forEach(sendScript),
+  ask:(apply,keep)=>confirmAction('Apply the changes to the tool map and endless spool groups?','Apply',apply,{cancel:'Keep editing',cancelled:keep})});
 $('ttg-reset').onclick=()=>confirmAction('Reset the tool to gate map and the endless spool groups to their configured defaults?','Reset',()=>ttgEdit.reset());
 $('ttg-undo').onclick=()=>ttgEdit.undo();
 // The Spoolman library: read through Moonraker, which passes on none of Spoolman's changes, so it is read again
@@ -852,8 +853,7 @@ function renderToolMapping(state) {
   $('ttg-reset').disabled=!inputs.interactive;
   $('ttg-map').classList.toggle('editable',inputs.interactive);
   if (!numGates) return;
-  const {viewBox,markup,width}=ttgMapChart(inputs);
-  $('ttg-map').style.width=`${width*96}%`;
+  const {viewBox,markup}=ttgMapChart(inputs);
   $('ttg-map').setAttribute('viewBox',viewBox);
   $('ttg-map').innerHTML=markup;
 }

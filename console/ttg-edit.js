@@ -9,17 +9,18 @@ import {mappedWith, ttgEditCommands, movedTools, ttgDrop, groupDrop, groupEditCo
 const START_PX=5, SETTLE_MS=4000, BADGE='[data-part="ttg-tool"],[data-part="ttg-gate"]', HANDLE='[data-part="ttg-group"]';
 const NS='http://www.w3.org/2000/svg';
 
-// `panel` is the card the chart is in: a press anywhere on it begins or keeps up the edit. `mapOf()` gives the
+// `panel` is the card the chart is in: a press anywhere on it begins or keeps up the edit. `ask(apply, keep)` asks
+// whether to send the changes or go on editing. `mapOf()` gives the
 // printer's map and `groupsOf()` its groups; `editable()` whether they can be changed now; `redraw()` draws the chart
 // again from state(); `run(commands)` sends them
-export function createTtgEdit({svg, panel, mapOf, groupsOf, editable, redraw, run, idleMs=5000}) {
-  let edits={}, groupEdits={}, selection=null, editing=false, timer=0, settle=0, pending=null, drag=null;
+export function createTtgEdit({svg, panel, mapOf, groupsOf, editable, redraw, run, ask, idleMs=5000}) {
+  let edits={}, groupEdits={}, selection=null, editing=false, asking=false, timer=0, settle=0, pending=null, drag=null;
 
   const named=element=>element?.dataset.part === 'ttg-tool' ? {tool:Number(element.dataset.tool)}
     : element ? {gate:Number(element.dataset.gate)} : null;
   const under=(x,y,selector)=>document.elementsFromPoint(x,y).map(element=>element.closest?.(selector)).find(element=>element && svg.contains(element)) || null;
   const inChart=(x,y)=>new DOMPoint(x,y).matrixTransform(svg.getScreenCTM().inverse());
-  const rest=()=>{ clearTimeout(timer); clearTimeout(settle); timer=setTimeout(()=>finish(true),idleMs); };
+  const rest=()=>{ clearTimeout(timer); clearTimeout(settle); timer=setTimeout(closeOut,idleMs); };
   const pendingCommands=()=>[...ttgEditCommands(mapOf(),edits),...groupEditCommands(groupsOf(),groupEdits)];
   // What was sent stays drawn until the printer has had time to report it, so the chart does not jump back
   function leave(commands, held) {
@@ -29,6 +30,13 @@ export function createTtgEdit({svg, panel, mapOf, groupsOf, editable, redraw, ru
     else settle=setTimeout(()=>{ if (!editing && !drag && !pending) { edits={}; groupEdits={}; redraw(); } },SETTLE_MS);
     redraw();
     if (commands.length) run(commands);
+  }
+  // The edit is not ended behind the user's back: with changes to send it is asked whether to, or to go on
+  function closeOut() {
+    if (!editable() || !pendingCommands().length) return finish(true);
+    clearTimeout(timer);
+    asking=true;
+    ask(()=>{ asking=false; finish(true); },()=>{ asking=false; rest(); });
   }
   function finish(send) {
     const commands=send && editable() ? pendingCommands() : [];
@@ -112,10 +120,19 @@ export function createTtgEdit({svg, panel, mapOf, groupsOf, editable, redraw, ru
     document.addEventListener('pointercancel',cancel);
   }
   panel.addEventListener('pointerdown',down);
-  // A press anywhere else ends the edit, sending what was changed
-  document.addEventListener('pointerdown',event=>{ if (editing && !drag && !pending && !panel.contains(event.target)) finish(true); },true);
+  // A press anywhere else ends the edit: where there are changes it only asks, and is not a click on what it was on
+  document.addEventListener('pointerdown',event=>{
+    if (!editing || asking || drag || pending || panel.contains(event.target)) return;
+    if (editable() && pendingCommands().length) {
+      const swallow=click=>{ click.stopPropagation(); click.preventDefault(); };
+      event.stopPropagation(); event.preventDefault();
+      document.addEventListener('click',swallow,{capture:true,once:true});
+      setTimeout(()=>document.removeEventListener('click',swallow,{capture:true}),400);
+    }
+    closeOut();
+  },true);
   document.addEventListener('keydown',event=>{
-    if (event.key !== 'Escape' || !(editing || drag || pending)) return;
+    if (event.key !== 'Escape' || asking || !(editing || drag || pending)) return;
     end(false);
     finish(false);
   });

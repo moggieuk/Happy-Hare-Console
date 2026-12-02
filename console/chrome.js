@@ -102,20 +102,24 @@ export function expandPanel(card) {
 }
 document.querySelectorAll('.left-column > .card, .left-column > aside, .collapsible').forEach(makeCollapsible);
 
-// Asks before something that cannot be undone: `action` runs only if it is confirmed
-export function confirmAction(message, label, action) {
+// Asks before something is done: `action` runs only if it is confirmed, `cancelled` if it is not, however the dialog
+// is closed
+export function confirmAction(message, label, action, {cancel = 'Cancel', cancelled} = {}) {
   const dialog = document.createElement('dialog');
   dialog.className = 'confirm';
   dialog.innerHTML = '<p></p><div class="confirm-actions"><button type="button" value="cancel">Cancel</button><button type="button" value="ok"></button></div>';
   dialog.querySelector('p').textContent = message;
   dialog.querySelector('[value="ok"]').textContent = label;
+  dialog.querySelector('[value="cancel"]').textContent = cancel;
   dialog.addEventListener('click', event => {
     const choice = event.target.closest('button')?.value;
-    if (!choice) return;
-    dialog.close();
-    if (choice === 'ok') action();
+    if (choice) dialog.close(choice);
   });
-  dialog.addEventListener('close', () => dialog.remove());
+  dialog.addEventListener('close', () => {
+    dialog.remove();
+    if (dialog.returnValue === 'ok') action();
+    else cancelled?.();
+  });
   document.body.append(dialog);
   dialog.showModal();
 }
