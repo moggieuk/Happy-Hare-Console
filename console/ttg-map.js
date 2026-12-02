@@ -6,7 +6,7 @@ const START_X = 10, START_Y = 8, ROW = 18, GROUP_SPACING = 15, MAP_SPACE = 80, L
 const GATE_X = START_X+LEADER+MAP_SPACE+LEADER+40, GROUP_X = GATE_X+14;
 const TOOL_BADGE = {x: START_X-6, width: 22}, GATE_BADGE = {x: GATE_X-16, width: 24}, BADGE_HEIGHT = 13;
 const REGULAR = '#808080', SELECTED = '#2ca9bc', EDITED = '#e0a030';
-const ORDER_FADE = [1, 0.6, 0.4, 0.28], GATE_EMPTY = 0;
+const ORDER_FADE = [1, 0.75, 0.6, 0.5], GATE_EMPTY = 0;
 
 // Endless-spool groups of more than one gate: [[group id, gates in order]], by group id
 export function spoolGroups(groups) {
@@ -77,7 +77,9 @@ export function ttgMapChart({numGates, ttgMap = [], groups = [], gateStatus = []
     +marker(`ttg-arrow${suffix}`, color, 0, '<polygon points="0 0, 7 3.5, 0 7"/>')
     +smallMarker(`ttg-tick-square${suffix}`, color, '<rect width="5" height="5"/>')
     +smallMarker(`ttg-tick-arrow${suffix}`, color, '<polygon points="0 0, 5 2.5, 0 5"/>')).join('');
-  return {viewBox: `0 0 ${GROUP_X+drawn.length*GROUP_SPACING} ${START_Y+numGates*ROW+6}`, markup: `<defs>${defs}</defs>${rows}${brackets}`};
+  const width = GROUP_X+drawn.length*GROUP_SPACING, bottom = START_Y+numGates*ROW;
+  const caption = drawn.length ? `<text x="${width}" y="${bottom+12}" text-anchor="end" font-size="7" fill="${REGULAR}" opacity="0.8">Endless spool groups</text>` : '';
+  return {viewBox: `0 0 ${width} ${bottom+(drawn.length ? 15 : 6)}`, markup: `<defs>${defs}</defs>${rows}${brackets}${caption}`};
 }
 
 // The map as it would be with the pending edits, {tool: gate}, made: they lie over the live map, so that a change

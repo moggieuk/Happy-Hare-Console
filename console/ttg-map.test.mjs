@@ -6,7 +6,7 @@ const path=(markup,tool)=>markup.match(new RegExp(`<path data-tool="${tool}"[^>]
 const badge=(markup,kind,index)=>markup.match(new RegExp(`<g data-part="ttg-${kind}" data-${kind}="${index}"[^>]*>.*?</g>`))[0];
 
 test('the chart is sized by its gates and its endless-spool groups',()=>{
-  assert.equal(ttgMapChart({numGates:4,ttgMap:[2,0,1,3],groups:[0,1,0,3]}).viewBox,'0 0 179 86');
+  assert.equal(ttgMapChart({numGates:4,ttgMap:[2,0,1,3],groups:[0,1,0,3]}).viewBox,'0 0 179 95');
   assert.equal(ttgMapChart({numGates:8,ttgMap:[0,1,2,3,4,5,6,7],groups:[0,1,2,3,4,5,6,7]}).viewBox,'0 0 164 158');
 });
 
@@ -85,6 +85,9 @@ test('endless-spool groups of more than one gate get a bracket and their number,
   // Gate 2 is in group 5, which is named as it is defined
   assert.match(markup,/<text x="164" y="82" font-size="8" fill="#2ca9bc" font-weight="bold">5<\/text>/);
   assert.match(ttgMapChart({numGates:4,ttgMap:[2,0,1,3],groups:[5,1,5,3],gate:1}).markup,/fill="#808080">5</);
+  // What the numbers are is said under them, and not where there are none
+  assert.match(markup,/<text x="179" y="92" text-anchor="end" font-size="7" fill="#808080" opacity="0.8">Endless spool groups<\/text>/);
+  assert.doesNotMatch(ttgMapChart({numGates:4,ttgMap:[2,0,1,3],groups:[0,1,2,3]}).markup,/Endless spool groups/);
 });
 
 test('after a gate, the others of its group are taken in ascending order, round past the last gate, empty ones left out',()=>{
@@ -106,10 +109,10 @@ test('a bracket shows the order: a square on the gate in use, arrowheads fading 
   const {markup}=ttgMapChart({numGates:6,ttgMap:[0,1,2,3,4,5],groups:[1,1,1,1,1,5],tool:1,gate:1,gateStatus:[1,1,1,0,1,1]});
   assert.equal(tick(markup,1,1),'<path data-part="ttg-tick" data-gate="1" d="M 172 30 L 166 30" fill="none" stroke="#2ca9bc" stroke-width="2" marker-end="url(#ttg-tick-square-selected)"/>');
   assert.equal(tick(markup,1,2),'<path data-part="ttg-tick" data-gate="2" d="M 172 48 L 166 48" fill="none" stroke="#2ca9bc" stroke-width="2" marker-end="url(#ttg-tick-arrow-selected)"/>');
-  assert.match(tick(markup,1,4),/marker-end="url\(#ttg-tick-arrow-selected\)" opacity="0.6"\/>/);
-  assert.match(tick(markup,1,0),/marker-end="url\(#ttg-tick-arrow-selected\)" opacity="0.4"\/>/);   // Round to the lowest
+  assert.match(tick(markup,1,4),/marker-end="url\(#ttg-tick-arrow-selected\)" opacity="0.75"\/>/);
+  assert.match(tick(markup,1,0),/marker-end="url\(#ttg-tick-arrow-selected\)" opacity="0.6"\/>/);   // Round to the lowest
   // Gate 3 is empty: passed over, so it has no place in the order and is the dimmest
-  assert.equal(tick(markup,1,3),'<path data-part="ttg-tick" data-gate="3" d="M 172 66 L 166 66" fill="none" stroke="#2ca9bc" stroke-width="2" marker-end="url(#ttg-tick-arrow-selected)" opacity="0.28"/>');
+  assert.equal(tick(markup,1,3),'<path data-part="ttg-tick" data-gate="3" d="M 172 66 L 166 66" fill="none" stroke="#2ca9bc" stroke-width="2" marker-end="url(#ttg-tick-arrow-selected)" opacity="0.5"/>');
 });
 
 test('a gate is labelled with the lowest tool mapped to it, marked where others share it, and not at all with none',()=>{
