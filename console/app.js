@@ -13,7 +13,8 @@ import {dropAction, dragRefusal, spoolmanModeLine, spoolmanModeParts, canAssign}
 import {createSpoolDrag} from './spool-drag.js';
 import {gateMenu, GATE_MENU_OBJECTS} from './gate-menu.js';
 import {createGateMenu} from './gate-menu-view.js';
-import {ttgMapChart} from './ttg-map.js';
+import {ttgMapChart, mappedWith} from './ttg-map.js';
+import {createTtgEdit} from './ttg-edit.js';
 import {parameterCommand, macroCommand, editorParameters, macroCatalog, editorMacroParameters, toolheadObjects} from './editor.js';
 import {TelemetryReplay, parseRecords, checkTelemetry} from './telemetry.js';
 import {timelineMarkers, scanMove, sceneLinksActive} from './playback.js';
@@ -28,7 +29,7 @@ import {initSpoolPicker} from './spool-picker.js';
 import {createScene} from './scene.js';
 import {renderControls} from './controls.js';
 import {renderMacros, renderSensors, renderDevices} from './readout.js';
-import {expandPanel} from './chrome.js';
+import {expandPanel, confirmAction} from './chrome.js';
 const sim = simulatorApi(rpc);
 // Everything the app knows: one object, so the views can be handed it (or watch it) instead of sharing module variables
 // The event window: how many status updates, or telemetry records, are kept for replay. The choice in Settings, remembered by the browser
@@ -702,7 +703,14 @@ $("command").addEventListener('keydown', event => {
   input.setSelectionRange(input.value.length, input.value.length);
 });
 // The tool-to-gate chart, redrawn only when what it shows changes
-let toolMappingShown='';
+let toolMappingShown='', toolMapLive=[], toolMapState=null;
+// The map can be changed while the chart shows the printer as it is now
+const toolMapEditable=()=>!store.offline && store.socket?.readyState===1 && isIdentified() && store.unitObjects.mmu?.enabled !== false
+  && (store.viewMode==='live' ? store.replay.following : store.live && !store.paused && !store.playing);
+const ttgEdit=createTtgEdit({svg:$('ttg-map'),panel:$('tool-mapping'),mapOf:()=>toolMapLive,editable:toolMapEditable,
+  redraw:()=>renderToolMapping(toolMapState),run:commands=>commands.forEach(sendScript)});
+$('ttg-reset').onclick=()=>confirmAction('Reset the tool to gate map to its configured default?','Reset',()=>ttgEdit.reset());
+$('ttg-undo').onclick=()=>ttgEdit.undo();
 // The Spoolman library: read through Moonraker, which passes on none of Spoolman's changes, so it is read again
 // when the panel opens, when the gate map's spools change, when Moonraker says something of Spoolman, and now and then
 const library={available:false,hostname:'',spools:null,error:'',version:0,gates:'',shown:'',reading:false};
@@ -828,11 +836,19 @@ $('spool-library').addEventListener('click',event=>{ if (event.target.closest('.
 setInterval(refreshLibrary,30000);
 function renderToolMapping(state) {
   const map=state?.gate_map, numGates=state?.gate_colors?.length || 0;
-  const inputs={numGates,ttgMap:map?.ttg_map || [],groups:map?.endless_spool_groups || [],tool:state?.tool ?? -1,gate:state?.gate ?? -1};
+  toolMapState=state; toolMapLive=map?.ttg_map || [];
+  const edit=ttgEdit.state();
+  const inputs={numGates,ttgMap:mappedWith(toolMapLive,edit.edits),groups:map?.endless_spool_groups || [],tool:state?.tool ?? -1,gate:state?.gate ?? -1,
+    editing:edit.editing,selection:edit.selection,interactive:toolMapEditable(),edited:edit.edited};
   const key=JSON.stringify(inputs);
   if (key===toolMappingShown) return;
   toolMappingShown=key;
   $('tool-mapping').hidden=!numGates;
+  $('ttg-editing').hidden=!edit.editing;
+  $('ttg-undo').hidden=!edit.edited;
+  $('ttg-reset').hidden=edit.editing;
+  $('ttg-reset').disabled=!inputs.interactive;
+  $('ttg-map').classList.toggle('editable',inputs.interactive);
   if (!numGates) return;
   const {viewBox,markup}=ttgMapChart(inputs);
   $('ttg-map').setAttribute('viewBox',viewBox);

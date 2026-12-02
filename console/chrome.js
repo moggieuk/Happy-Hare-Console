@@ -101,3 +101,21 @@ export function expandPanel(card) {
   if (card?.classList.contains('collapsed')) card.querySelector('.collapse-toggle')?.click();
 }
 document.querySelectorAll('.left-column > .card, .left-column > aside, .collapsible').forEach(makeCollapsible);
+
+// Asks before something that cannot be undone: `action` runs only if it is confirmed
+export function confirmAction(message, label, action) {
+  const dialog = document.createElement('dialog');
+  dialog.className = 'confirm';
+  dialog.innerHTML = '<p></p><div class="confirm-actions"><button type="button" value="cancel">Cancel</button><button type="button" value="ok"></button></div>';
+  dialog.querySelector('p').textContent = message;
+  dialog.querySelector('[value="ok"]').textContent = label;
+  dialog.addEventListener('click', event => {
+    const choice = event.target.closest('button')?.value;
+    if (!choice) return;
+    dialog.close();
+    if (choice === 'ok') action();
+  });
+  dialog.addEventListener('close', () => dialog.remove());
+  document.body.append(dialog);
+  dialog.showModal();
+}
