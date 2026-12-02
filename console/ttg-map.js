@@ -2,7 +2,7 @@
 // The tool-to-gate mapping chart: tools on the left, gates on the right, a line from each tool to its gate,
 // and a bracket for each endless-spool group. The geometry is Mainsail Happy Hare Edition's (MmuTtgMap.vue).
 
-const START_X = 10, START_Y = 8, ROW = 16, GROUP_SPACING = 12, MAP_SPACE = 80, LEADER = 10;
+const START_X = 10, START_Y = 8, ROW = 18, GROUP_SPACING = 12, MAP_SPACE = 80, LEADER = 10;
 const GATE_X = START_X+LEADER+MAP_SPACE+LEADER+40, GROUP_X = GATE_X+14;
 const TOOL_BADGE = {x: START_X-6, width: 22}, GATE_BADGE = {x: GATE_X-16, width: 24}, BADGE_HEIGHT = 13;
 const REGULAR = '#808080', SELECTED = '#2ca9bc', EDITED = '#e0a030';
@@ -33,8 +33,9 @@ export function ttgMapChart({numGates, ttgMap = [], groups = [], tool = -1, gate
   const line = from => {
     const selected = lit.includes(from), to = ttgMap[from] ?? -1;
     if (to < 0) return '';
-    const x = START_X+28, near = x+LEADER, far = near+MAP_SPACE;
-    return `<path data-tool="${from}" d="M ${x} ${y(from)} L ${near} ${y(from)} L ${far-LEADER} ${y(to)} L ${far} ${y(to)}" fill="none" stroke="${selected ? highlight : REGULAR}" stroke-width="${selected ? 4 : 2}" marker-start="url(#ttg-square${selected ? '-selected' : ''})" marker-end="url(#ttg-arrow${selected ? '-selected' : ''})"/>`;
+    const x = START_X+28, near = x+LEADER, far = near+MAP_SPACE, d = `M ${x} ${y(from)} L ${near} ${y(from)} L ${far-LEADER} ${y(to)} L ${far} ${y(to)}`;
+    return `<path data-tool="${from}" d="${d}" fill="none" stroke="${selected ? highlight : REGULAR}" stroke-width="${selected ? 4 : 2}" marker-start="url(#ttg-square${selected ? '-selected' : ''})" marker-end="url(#ttg-arrow${selected ? '-selected' : ''})"/>`
+      +`<path data-part="ttg-pick" data-tool="${from}" d="${d}" fill="none" stroke="transparent" stroke-width="10" pointer-events="stroke"/>`;
   };
   // The highlighted tools are drawn last, so their lines lie over the others
   const tools = [...count.filter(i => !lit.includes(i)), ...count.filter(i => lit.includes(i))];

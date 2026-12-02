@@ -6,18 +6,24 @@ const path=(markup,tool)=>markup.match(new RegExp(`<path data-tool="${tool}"[^>]
 const badge=(markup,kind,index)=>markup.match(new RegExp(`<g data-part="ttg-${kind}" data-${kind}="${index}"[^>]*>.*?</g>`))[0];
 
 test('the chart is sized by its gates and its endless-spool groups',()=>{
-  assert.equal(ttgMapChart({numGates:4,ttgMap:[2,0,1,3],groups:[0,1,0,3]}).viewBox,'0 0 176 78');
-  assert.equal(ttgMapChart({numGates:8,ttgMap:[0,1,2,3,4,5,6,7],groups:[0,1,2,3,4,5,6,7]}).viewBox,'0 0 164 142');
+  assert.equal(ttgMapChart({numGates:4,ttgMap:[2,0,1,3],groups:[0,1,0,3]}).viewBox,'0 0 176 86');
+  assert.equal(ttgMapChart({numGates:8,ttgMap:[0,1,2,3,4,5,6,7],groups:[0,1,2,3,4,5,6,7]}).viewBox,'0 0 164 158');
 });
 
 test('each tool has a badge, a gate badge on its row and a line to its mapped gate',()=>{
   const {markup}=ttgMapChart({numGates:4,ttgMap:[2,0,1,3],groups:[0,1,2,3]});
-  assert.match(path(markup,0),/d="M 38 12 L 48 12 L 118 44 L 128 44"/);
-  assert.match(path(markup,3),/d="M 38 60 L 48 60 L 118 60 L 128 60"/);
-  assert.equal(badge(markup,'tool',1),'<g data-part="ttg-tool" data-tool="1" class="ttg-badge"><rect x="4" y="21.5" width="22" height="13" rx="3"/>'
-    +'<text x="15" y="31.5" text-anchor="middle" font-size="10" fill="currentColor">T1</text></g>');
-  assert.equal(badge(markup,'gate',1),'<g data-part="ttg-gate" data-gate="1" class="ttg-badge"><rect x="134" y="21.5" width="24" height="13" rx="3"/>'
-    +'<text x="146" y="31.5" text-anchor="middle" font-size="10" fill="currentColor">#1</text></g>');
+  assert.match(path(markup,0),/d="M 38 12 L 48 12 L 118 48 L 128 48"/);
+  assert.match(path(markup,3),/d="M 38 66 L 48 66 L 118 66 L 128 66"/);
+  assert.equal(badge(markup,'tool',1),'<g data-part="ttg-tool" data-tool="1" class="ttg-badge"><rect x="4" y="23.5" width="22" height="13" rx="3"/>'
+    +'<text x="15" y="33.5" text-anchor="middle" font-size="10" fill="currentColor">T1</text></g>');
+  assert.equal(badge(markup,'gate',1),'<g data-part="ttg-gate" data-gate="1" class="ttg-badge"><rect x="134" y="23.5" width="24" height="13" rx="3"/>'
+    +'<text x="146" y="33.5" text-anchor="middle" font-size="10" fill="currentColor">#1</text></g>');
+});
+
+test('each arrow has a wider unseen line over it to be picked by',()=>{
+  const {markup}=ttgMapChart({numGates:4,ttgMap:[2,0,1,3],groups:[0,1,2,3]});
+  assert.match(markup,/<path data-part="ttg-pick" data-tool="0" d="M 38 12 L 48 12 L 118 48 L 128 48" fill="none" stroke="transparent" stroke-width="10" pointer-events="stroke"\/>/);
+  assert.ok(markup.indexOf('data-part="ttg-pick" data-tool="0"')>markup.indexOf('<path data-tool="0"'));
 });
 
 test('a tool with no gate known yet has its badges but no line',()=>{
@@ -73,9 +79,9 @@ test('endless-spool groups of more than one gate get a bracket and a letter, the
   assert.deepEqual(spoolGroups([0,1,0,3]),[[0,[0,2]]]);
   assert.deepEqual(spoolGroups([2,1,2,1]),[[1,[1,3]],[2,[0,2]]]);
   const {markup}=ttgMapChart({numGates:4,ttgMap:[2,0,1,3],groups:[0,1,0,3],tool:0,gate:2});
-  assert.match(markup,/<g data-group="0"><path d="M 169 12 L 164 12 M 169 44 L 164 44 M 169 12 L 169 44"/);
+  assert.match(markup,/<g data-group="0"><path d="M 169 12 L 164 12 M 169 48 L 164 48 M 169 12 L 169 48"/);
   // Gate 2 is in group A
-  assert.match(markup,/<text x="164" y="74" font-size="8" fill="#2ca9bc" font-weight="bold">A<\/text>/);
+  assert.match(markup,/<text x="164" y="82" font-size="8" fill="#2ca9bc" font-weight="bold">A<\/text>/);
   assert.match(ttgMapChart({numGates:4,ttgMap:[2,0,1,3],groups:[0,1,0,3],gate:1}).markup,/fill="#808080">A</);
 });
 test('a gate is labelled with the lowest tool mapped to it, marked where others share it, and not at all with none',()=>{
