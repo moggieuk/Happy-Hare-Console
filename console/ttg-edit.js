@@ -125,7 +125,7 @@ export function createTtgEdit({svg, panel, mapOf, groupsOf, editable, redraw, ru
       edited:editing && pendingCommands().length > 0}),
     // The map and groups as they were before the edit, which goes on
     undo() { end(false); edits={}; groupEdits={}; selection=null; rest(); redraw(); },
-    // Back to the map Happy Hare is configured with, whatever was being edited
-    reset() { end(false); leave(editable() ? ['MMU_TTG_MAP RESET=1 QUIET=1'] : [],false); },
+    // Back to the map and groups Happy Hare is configured with, whatever was being edited
+    reset() { end(false); leave(editable() ? ['MMU_TTG_MAP RESET=1 QUIET=1','MMU_ENDLESS_SPOOL RESET=1 QUIET=1'] : [],false); },
   };
 }
