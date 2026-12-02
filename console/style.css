@@ -577,7 +577,7 @@ dialog.confirm button { margin: 0; padding: 6px 12px; }
 dialog.confirm button[value="cancel"] { background: none; color: inherit; border: 1px solid rgb(127 140 152 / .55); }
 [data-theme="dark"] dialog.confirm { border-color: #344554; background: #1a2530; color: #e8eff5; }
 .ttg-badge.drop rect { stroke: #e0a030; stroke-width: 2; fill: rgb(224 160 48 / .25); }
-#ttg-map.dragging, #ttg-map.dragging .ttg-badge { cursor: grabbing; }
+body.dragging-ttg, body.dragging-ttg * { cursor: grabbing !important; }
 #ttg-map text { user-select: none; pointer-events: none; }
 .ttg-handle { cursor: grab; touch-action: none; }
 .ttg-handle rect:last-child { fill: #e0a030; transform-box: fill-box; transform-origin: center; }

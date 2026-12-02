@@ -73,7 +73,7 @@ export function createTtgEdit({svg, panel, mapOf, groupsOf, editable, redraw, ru
       drag.tools=movedTools(source.gate,mappedWith(mapOf(),edits),selection);
       selection={tools:drag.tools,gate:source.gate};
     }
-    svg.classList.add('dragging');
+    document.body.classList.add('dragging-ttg');
     editing=true;
     redraw();
     follow(x,y);
@@ -93,7 +93,7 @@ export function createTtgEdit({svg, panel, mapOf, groupsOf, editable, redraw, ru
     mark(null);
     drag.band.remove();
     drag=null;
-    svg.classList.remove('dragging');
+    document.body.classList.remove('dragging-ttg');
     // Each change can be undone in turn
     if (act && action) history.push({edits,groupEdits});
     if (act && action && group !== undefined) groupEdits={...groupEdits,...action.edits};
