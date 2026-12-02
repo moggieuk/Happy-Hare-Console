@@ -11,28 +11,37 @@ test('text is made safe to send inside quotes: Klipper ends a line at # or ;',()
 });
 
 test('a drop sends the spool id with its attributes, whether or not Happy Hare will read Spoolman itself',()=>{
- const sent='MMU_GATE_MAP GATE=3 SPOOLID=12 NAME="Galaxy Black 2 matte" MATERIAL="PETG" VENDOR="eSun" COLOR=36ad7980 TEMP=240 WEIGHT=250 INITIAL_WEIGHT=1000 AVAILABLE=-1 QUIET=1';
+ const sent='MMU_GATE_MAP GATE=3 SPOOLID=12 NAME="Galaxy Black 2 matte" MATERIAL="PETG" VENDOR="eSun" COLOR=36ad7980 TEMP=240 WEIGHT=250 INITIAL_WEIGHT=1000 QUIET=1';
  for (const mode of ['off','readonly','push']) assert.deepEqual(assignCommands({mode,gate:3,spool}),[sent]);
  // What Spoolman does not have is sent blank, so nothing of the gate's last filament is left
  const bare={id:4,color:'808182',alpha:'ff',colored:false,material:'',name:'',vendor:'',temperature:null,initial:null,remaining:null,place:null};
  assert.deepEqual(assignCommands({mode:'off',gate:0,spool:bare}),
-  ['MMU_GATE_MAP GATE=0 SPOOLID=4 NAME="" MATERIAL="" VENDOR="" COLOR="" WEIGHT=-1 INITIAL_WEIGHT=-1 AVAILABLE=-1 QUIET=1']);
+  ['MMU_GATE_MAP GATE=0 SPOOLID=4 NAME="" MATERIAL="" VENDOR="" COLOR="" WEIGHT=-1 INITIAL_WEIGHT=-1 QUIET=1']);
 });
 
-test('the gate\'s status is set to unknown, but not where its filament is loaded to the toolhead',()=>{
- assert.match(assignCommands({mode:'off',gate:3,spool})[0],/ AVAILABLE=-1 /);
- assert.doesNotMatch(assignCommands({mode:'off',gate:3,spool,loaded:true})[0],/AVAILABLE/);
+test('the gate\'s status is left as it is: only a gate marked empty is set to unknown, to be checked',()=>{
+ assert.doesNotMatch(assignCommands({mode:'off',gate:3,spool})[0],/AVAILABLE/);
+ assert.match(assignCommands({mode:'off',gate:3,spool,empty:true})[0],/ AVAILABLE=-1 /);
+ const statuses={...context,gateStatus:[1,2,-1,0]};
+ for (const gate of [0,2]) assert.doesNotMatch(dropAction({spool,fromGate:null},{gate},statuses).commands[0],/AVAILABLE/);
+ assert.match(dropAction({spool,fromGate:null},{gate:3},statuses).commands[0],/ AVAILABLE=-1 /);
 });
 
-test('in pull mode Spoolman is told, as the gate map cannot be set locally, and the status still is',()=>{
- assert.deepEqual(assignCommands({mode:'pull',gate:3,spool}),['MMU_SPOOLMAN GATE=3 SPOOLID=12 QUIET=1','MMU_GATE_MAP GATE=3 AVAILABLE=-1 QUIET=1']);
- assert.deepEqual(assignCommands({mode:'pull',gate:3,spool,loaded:true}),['MMU_SPOOLMAN GATE=3 SPOOLID=12 QUIET=1']);
+test('in pull mode Spoolman is told, as the gate map cannot be set locally; an empty gate\'s status still is',()=>{
+ assert.deepEqual(assignCommands({mode:'pull',gate:3,spool}),['MMU_SPOOLMAN GATE=3 SPOOLID=12 QUIET=1']);
+ assert.deepEqual(assignCommands({mode:'pull',gate:3,spool,empty:true}),['MMU_SPOOLMAN GATE=3 SPOOLID=12 QUIET=1','MMU_GATE_MAP GATE=3 AVAILABLE=-1 QUIET=1']);
 });
 
-test('clearing a gate resets its attributes as well as its spool id',()=>{
- for (const mode of ['off','readonly','push'])
-  assert.deepEqual(clearCommands({mode,gate:2}),['MMU_GATE_MAP GATE=2 SPOOLID=-1 NAME="" MATERIAL="" VENDOR="" COLOR="" WEIGHT=-1 INITIAL_WEIGHT=-1 QUIET=1']);
- assert.deepEqual(clearCommands({mode:'pull',gate:2}),['MMU_SPOOLMAN GATE=2 QUIET=1']);
+test('clearing a gate resets its attributes and marks it empty, but not where its filament is loaded to the toolhead',()=>{
+ const blank='MMU_GATE_MAP GATE=2 SPOOLID=-1 NAME="" MATERIAL="" VENDOR="" COLOR="" WEIGHT=-1 INITIAL_WEIGHT=-1';
+ for (const mode of ['off','readonly','push']) {
+  assert.deepEqual(clearCommands({mode,gate:2}),[`${blank} AVAILABLE=0 QUIET=1`]);
+  assert.deepEqual(clearCommands({mode,gate:2,loaded:true}),[`${blank} QUIET=1`]);
+ }
+ assert.deepEqual(clearCommands({mode:'pull',gate:2}),['MMU_SPOOLMAN GATE=2 QUIET=1','MMU_GATE_MAP GATE=2 AVAILABLE=0 QUIET=1']);
+ assert.deepEqual(clearCommands({mode:'pull',gate:2,loaded:true}),['MMU_SPOOLMAN GATE=2 QUIET=1']);
+ const held={...context,gateSpoolIds:[-1,40,12,-1],loadedGate:2};
+ assert.doesNotMatch(dropAction({spool,fromGate:2},{rack:true},held).commands[0],/AVAILABLE/);
 });
 
 test('a spool from the rack is assigned to a gate, and the hint says what it replaces',()=>{

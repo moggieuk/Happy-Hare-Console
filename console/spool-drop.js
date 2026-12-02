@@ -6,26 +6,28 @@
 export const gcodeText=value=>String(value ?? '').replace(/["#;\\]/g,'').replace(/\s+/g,' ').trim();
 
 const weight=value=>Number.isFinite(value) && value >= 0 ? Math.round(value) : -1;
-const UNKNOWN=' AVAILABLE=-1';
+const UNKNOWN=' AVAILABLE=-1', EMPTY=' AVAILABLE=0', GATE_EMPTY=0;
 
 // A spool in a gate. Happy Hare takes the gate's attributes from Spoolman itself except with spoolman_support off,
 // but they are sent in every mode so that the gate shows them at once. In pull mode the gate map cannot be set
-// locally: Spoolman is told, and Happy Hare takes the gate from it. The gate's status is left unknown, to be
-// checked, unless its filament is the one loaded
-export function assignCommands({mode, gate, spool, loaded=false}) {
-  const status=loaded ? '' : UNKNOWN;
+// locally: Spoolman is told, and Happy Hare takes the gate from it. The gate's status is left as it is, as its
+// filament has not moved; only a gate marked empty is set to unknown, to be checked
+export function assignCommands({mode, gate, spool, empty=false}) {
+  const status=empty ? UNKNOWN : '';
   if (mode === 'pull') return [`MMU_SPOOLMAN GATE=${gate} SPOOLID=${spool.id} QUIET=1`,
-    ...(loaded ? [] : [`MMU_GATE_MAP GATE=${gate}${status} QUIET=1`])];
+    ...(empty ? [`MMU_GATE_MAP GATE=${gate}${status} QUIET=1`] : [])];
   const color=spool.colored === false ? '""' : spool.color+(spool.alpha && spool.alpha !== 'ff' ? spool.alpha : '');
   const temperature=Number.isFinite(spool.temperature) && spool.temperature > 0 ? ` TEMP=${Math.round(spool.temperature)}` : '';
   return [`MMU_GATE_MAP GATE=${gate} SPOOLID=${spool.id} NAME="${gcodeText(spool.name)}" MATERIAL="${gcodeText(spool.material)}" VENDOR="${gcodeText(spool.vendor)}"`
     +` COLOR=${color}${temperature} WEIGHT=${weight(spool.remaining)} INITIAL_WEIGHT=${weight(spool.initial)}${status} QUIET=1`];
 }
 
-// A spool taken out of a gate: its id and what was known of its filament
-export function clearCommands({mode, gate}) {
-  return mode === 'pull' ? [`MMU_SPOOLMAN GATE=${gate} QUIET=1`]
-    : [`MMU_GATE_MAP GATE=${gate} SPOOLID=-1 NAME="" MATERIAL="" VENDOR="" COLOR="" WEIGHT=-1 INITIAL_WEIGHT=-1 QUIET=1`];
+// A spool taken out of a gate: its id and what was known of its filament. The gate is then empty, unless its
+// filament is the one loaded
+export function clearCommands({mode, gate, loaded=false}) {
+  const status=loaded ? '' : EMPTY;
+  return mode === 'pull' ? [`MMU_SPOOLMAN GATE=${gate} QUIET=1`,...(loaded ? [] : [`MMU_GATE_MAP GATE=${gate}${status} QUIET=1`])]
+    : [`MMU_GATE_MAP GATE=${gate} SPOOLID=-1 NAME="" MATERIAL="" VENDOR="" COLOR="" WEIGHT=-1 INITIAL_WEIGHT=-1${status} QUIET=1`];
 }
 
 // Spools are assigned from Spoolman only where the printer uses it
@@ -33,20 +35,20 @@ export const canAssign=mode=>['readonly','push','pull'].includes(mode);
 
 // What a drop does, or null where it does nothing: source is {spool, fromGate} (fromGate null for a spool taken from
 // the rack), target {gate} or {rack:true}
-export function dropAction(source, target, {mode, connected, enabled, loadedGate=-1, gateSpoolIds=[]}) {
+export function dropAction(source, target, {mode, connected, enabled, loadedGate=-1, gateSpoolIds=[], gateStatus=[]}) {
   const spool=source?.spool;
   if (!spool || !target || !connected || enabled === false || !canAssign(mode)) return null;
   if (spool.place && !spool.place.here) return null;   // Another printer has it
   const holder=gateSpoolIds.indexOf(spool.id), from=source.fromGate ?? (holder >= 0 ? holder : null);
   if (target.rack) {
     // Only a spool taken from the gate itself is cleared by putting it back
-    return !Number.isInteger(source.fromGate) ? null : {kind:'clear',gate:from,hint:`Clear #${spool.id} from Gate ${from}`,commands:clearCommands({mode,gate:from})};
+    return !Number.isInteger(source.fromGate) ? null : {kind:'clear',gate:from,hint:`Clear #${spool.id} from Gate ${from}`,commands:clearCommands({mode,gate:from,loaded:from === loadedGate})};
   }
   const gate=target.gate;
   if (!Number.isInteger(gate) || gate < 0 || gateSpoolIds[gate] === spool.id) return null;
   const replaced=gateSpoolIds[gate] > 0 ? ` · replaces #${gateSpoolIds[gate]}` : '';
   return {kind:from === null ? 'assign' : 'move',gate,hint:`Gate ${gate} ← #${spool.id}${spool.material ? ` ${spool.material}` : ''}${replaced}`,
-    commands:assignCommands({mode,gate,spool,loaded:gate === loadedGate})};
+    commands:assignCommands({mode,gate,spool,empty:gateStatus[gate] === GATE_EMPTY})};
 }
 
 // Why a spool cannot be picked up, to say so when it is tried: a gate's spool by its gate and spool id, one on the
