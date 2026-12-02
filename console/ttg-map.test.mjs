@@ -34,6 +34,13 @@ test('the selected tool is drawn last, thicker and highlighted, with the selecte
   assert.doesNotMatch(badge(markup,'gate',2),/lit/);
 });
 
+test('the printer\'s tool is highlighted only where it is mapped to the printer\'s gate: otherwise just the gate is',()=>{
+  const {markup}=ttgMapChart({numGates:4,ttgMap:[2,0,1,3],groups:[0,1,2,3],tool:0,gate:0});
+  assert.doesNotMatch(markup,/stroke-width="4"/);
+  assert.doesNotMatch(badge(markup,'tool',0),/lit/);
+  assert.match(badge(markup,'gate',0),/class="ttg-badge lit"/);
+});
+
 test('while the map is edited the highlight is the edit color, on what was picked in the panel',()=>{
   const chart={numGates:4,ttgMap:[2,0,2,3],groups:[0,1,2,3],tool:1,gate:0,editing:true};
   // A tool picked: its arrow and its gate, not the printer's selection
@@ -65,9 +72,9 @@ test('gates can be dragged and tools only picked, and each is marked so',()=>{
 test('endless-spool groups of more than one gate get a bracket and a letter, the current one highlighted',()=>{
   assert.deepEqual(spoolGroups([0,1,0,3]),[[0,[0,2]]]);
   assert.deepEqual(spoolGroups([2,1,2,1]),[[1,[1,3]],[2,[0,2]]]);
-  const {markup}=ttgMapChart({numGates:4,ttgMap:[2,0,1,3],groups:[0,1,0,3],tool:0,gate:-1});
+  const {markup}=ttgMapChart({numGates:4,ttgMap:[2,0,1,3],groups:[0,1,0,3],tool:0,gate:2});
   assert.match(markup,/<g data-group="0"><path d="M 169 12 L 164 12 M 169 44 L 164 44 M 169 12 L 169 44"/);
-  // Tool 0 maps to gate 2, which is in group A
+  // Gate 2 is in group A
   assert.match(markup,/<text x="164" y="74" font-size="8" fill="#2ca9bc" font-weight="bold">A<\/text>/);
   assert.match(ttgMapChart({numGates:4,ttgMap:[2,0,1,3],groups:[0,1,0,3],gate:1}).markup,/fill="#808080">A</);
 });

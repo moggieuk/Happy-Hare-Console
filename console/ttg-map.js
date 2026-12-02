@@ -15,13 +15,13 @@ export function spoolGroups(groups) {
 }
 
 // {viewBox, markup}: the chart's contents for an <svg>. `tool` and `gate` are the printer's selected ones (-1 for
-// none). While the map is `editing` the highlight is on the panel's own `selection` instead: {tool}, {gate} for
+// none): the gate is highlighted, and the tool with its arrow where it is mapped to that gate. While the map is `editing` the highlight is on the panel's own `selection` instead: {tool}, {gate} for
 // every tool mapped to it, or {tools, gate} for some of them. `interactive` marks the gates as ones that can be
 // dragged and the tools as ones that can be picked
 export function ttgMapChart({numGates, ttgMap = [], groups = [], tool = -1, gate = -1, editing = false, selection = null, interactive = false}) {
   const drawn = spoolGroups(groups), highlight = editing ? EDITED : SELECTED;
   const count = Array.from({length: numGates}, (_, i) => i);
-  const lit = !editing ? [tool] : selection?.tools || (selection?.tool !== undefined ? [selection.tool]
+  const lit = !editing ? (tool >= 0 && ttgMap[tool] === gate ? [tool] : []) : selection?.tools || (selection?.tool !== undefined ? [selection.tool]
     : selection?.gate !== undefined ? count.filter(i => ttgMap[i] === selection.gate) : []);
   const litGate = !editing ? gate : selection?.gate ?? ttgMap[selection?.tool] ?? -1;
   const currentGroup = litGate >= 0 ? groups[litGate] : lit[0] >= 0 && ttgMap[lit[0]] >= 0 ? groups[ttgMap[lit[0]]] : -1;
