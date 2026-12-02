@@ -155,8 +155,12 @@ test('while the groups can be edited each gate has a handle to drag its group by
 
 test('a gate\'s handle dragged onto another joins the two gates, or parts them where they are already together',()=>{
   const groups=[0,1,1,3];
+  // A gate on its own joins the group that is there, whichever of the two is dragged
   assert.deepEqual(groupDrop(0,2,groups),{edits:{0:1}});
-  assert.deepEqual(groupDrop(1,3,groups),{edits:{1:3}});
+  assert.deepEqual(groupDrop(2,0,groups),{edits:{0:1}});
+  // Two on their own make a group; one from a group dropped on one of another moves to it
+  assert.deepEqual(groupDrop(0,3,groups),{edits:{0:3}});
+  assert.deepEqual(groupDrop(1,4,[0,1,1,3,3]),{edits:{1:3}});
   // Already together: the dragged gate leaves, by its own number where that is free, else the lowest unused
   assert.deepEqual(groupDrop(2,1,groups),{edits:{2:2}});
   assert.deepEqual(groupDrop(1,2,groups),{edits:{1:2}});

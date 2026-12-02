@@ -115,12 +115,13 @@ export function ttgDrop(tools, gate, ttgMap) {
   return {edits: Object.fromEntries(tools.map(tool => [tool, gate])), selection: {tools, gate}};
 }
 
-// What dropping a gate's group handle on another gate's changes in `groups`, as {edits}, or null for nothing: the
-// gate joins the other's group, or where they are already together leaves for a group of its own, by its own number
-// if no other gate has that
+// What dropping a gate's group handle on another gate's changes in `groups`, as {edits}, or null for nothing. The two
+// are joined: one on its own joins the other's group whichever was dragged, else the dragged gate moves to the
+// other's. Where they are already together the dragged gate leaves for a group of its own, under any unused number
 export function groupDrop(gate, target, groups) {
   if (target === undefined || target === gate) return null;
-  if (groups[target] !== groups[gate]) return {edits: {[gate]: groups[target]}};
+  const alone = member => groups.filter(group => group === groups[member]).length === 1;
+  if (groups[target] !== groups[gate]) return !alone(gate) && alone(target) ? {edits: {[target]: groups[gate]}} : {edits: {[gate]: groups[target]}};
   const used = groups.filter((_, other) => other !== gate);
   return {edits: {[gate]: used.includes(gate) ? groups.findIndex((_, free) => !used.includes(free)) : gate}};
 }
