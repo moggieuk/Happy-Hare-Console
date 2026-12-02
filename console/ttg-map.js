@@ -3,7 +3,7 @@
 // and a bracket for each endless-spool group. The geometry is Mainsail Happy Hare Edition's (MmuTtgMap.vue).
 
 const START_X = 10, START_Y = 8, ROW = 18, GROUP_SPACING = 15, MAP_SPACE = 80, LEADER = 10;
-const GATE_X = START_X+LEADER+MAP_SPACE+LEADER+40, GROUP_X = GATE_X+14;
+const GATE_X = START_X+LEADER+MAP_SPACE+LEADER+40, GROUP_X = GATE_X+22, HANDLE_X = GATE_X+13;
 const TOOL_BADGE = {x: START_X-6, width: 22}, GATE_BADGE = {x: GATE_X-16, width: 24}, BADGE_HEIGHT = 13;
 const REGULAR = '#808080', SELECTED = '#2ca9bc', EDITED = '#e0a030';
 const ORDER_FADE = [1, 0.75, 0.6, 0.5], GATE_EMPTY = 0;
@@ -29,8 +29,8 @@ export const groupStart = (gates, gate, ttgMap) => gates.includes(gate) ? gate :
 // {viewBox, markup}: the chart's contents for an <svg>. `tool` and `gate` are the printer's selected ones (-1 for
 // none): the gate is highlighted, and the tool with its arrow where it is mapped to that gate. While the map is `editing` the highlight is on the panel's own `selection` instead: {tool}, {gate} for
 // every tool mapped to it, or {tools, gate} for some of them. `interactive` marks the gates as ones that can be
-// dragged and the tools as ones that can be picked
-export function ttgMapChart({numGates, ttgMap = [], groups = [], gateStatus = [], tool = -1, gate = -1, editing = false, selection = null, interactive = false}) {
+// dragged and the tools as ones that can be picked; with `groupsEditable` each gate has a handle for its group while editing
+export function ttgMapChart({numGates, ttgMap = [], groups = [], gateStatus = [], tool = -1, gate = -1, editing = false, selection = null, interactive = false, groupsEditable = false}) {
   const drawn = spoolGroups(groups), highlight = editing ? EDITED : SELECTED;
   const count = Array.from({length: numGates}, (_, i) => i);
   const lit = !editing ? (tool >= 0 && ttgMap[tool] === gate ? [tool] : []) : selection?.tools || (selection?.tool !== undefined ? [selection.tool]
@@ -47,27 +47,31 @@ export function ttgMapChart({numGates, ttgMap = [], groups = [], gateStatus = []
     if (to < 0) return '';
     const x = START_X+28, near = x+LEADER, far = near+MAP_SPACE, d = `M ${x} ${y(from)} L ${near} ${y(from)} L ${far-LEADER} ${y(to)} L ${far} ${y(to)}`;
     return `<path data-tool="${from}" d="${d}" fill="none" stroke="${selected ? highlight : REGULAR}" stroke-width="${selected ? 4 : 2}" marker-start="url(#ttg-square${selected ? '-selected' : ''})" marker-end="url(#ttg-arrow${selected ? '-selected' : ''})"/>`
-      +`<path data-part="ttg-pick" data-tool="${from}" d="${d}" fill="none" stroke="transparent" stroke-width="10" pointer-events="stroke"/>`;
+      +`<path data-part="ttg-pick" data-tool="${from}" d="M ${x-8}${d.slice(d.indexOf(' ', 2))}" fill="none" stroke="transparent" stroke-width="10" pointer-events="stroke"/>`;
   };
   // The highlighted tools are drawn last, so their lines lie over the others
   const tools = [...count.filter(i => !lit.includes(i)), ...count.filter(i => lit.includes(i))];
   const rows = tools.map(i => badge('tool', i, TOOL_BADGE, `T${i}`, lit.includes(i))+badge('gate', i, GATE_BADGE, `#${i}`, i === litGate)+line(i)).join('');
   // Each bracket shows the order its gates are taken in: a square on the gate in use, and arrowheads on the others
-  // that fade from the first to be taken
+  // that fade from the first to be taken. Its line is as strong as the strongest gate it leads to from the one in
+  // use, and the strongest parts are drawn last, over the others
   const brackets = drawn.map(([group, gates], column) => {
     const x = GROUP_X+column*GROUP_SPACING, current = group === currentGroup, color = current ? highlight : REGULAR;
     const start = groupStart(gates, gate, ttgMap), order = spoolOrder(groups, start, gateStatus, numGates);
-    const tick = member => {
-      // An empty gate is passed over: it has no place in the order and is the dimmest
-      const rank = order.includes(member) ? order.indexOf(member) : ORDER_FADE.length-1;
-      const end = member === start ? ` marker-end="url(#ttg-tick-square${current ? '-selected' : ''})"`
-        : ` marker-end="url(#ttg-tick-arrow${current ? '-selected' : ''})"${rank ? ` opacity="${ORDER_FADE[Math.min(rank, ORDER_FADE.length-1)]}"` : ''}`;
-      return `<path data-part="ttg-tick" data-gate="${member}" d="M ${x+8} ${y(member)} L ${x+2} ${y(member)}" fill="none" stroke="${color}" stroke-width="2"${end}/>`;
-    };
-    return `<g data-group="${group}"><path data-part="ttg-spine" d="M ${x+8} ${y(gates[0])} L ${x+8} ${y(gates.at(-1))}" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round"/>`
-      +gates.map(tick).join('')
+    // An empty gate is passed over: it has no place in the order and is the dimmest
+    const strength = member => member === start ? 1 : ORDER_FADE[Math.min(order.includes(member) ? order.indexOf(member) : Infinity, ORDER_FADE.length-1)];
+    const faded = opacity => opacity < 1 ? ` opacity="${opacity}"` : '';
+    const spine = gates.slice(1).map((member, i) => {
+      const opacity = Math.max(...(gates[i] >= start ? gates.slice(i+1) : gates.slice(0, i+1)).map(strength));
+      return {opacity, markup: `<path data-part="ttg-spine" d="M ${x+8} ${y(gates[i])} L ${x+8} ${y(member)}" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="square"${faded(opacity)}/>`};
+    });
+    const ticks = gates.map(member => ({opacity: strength(member), markup: `<path data-part="ttg-tick" data-gate="${member}" d="M ${x+8} ${y(member)} L ${x+2} ${y(member)}" fill="none" stroke="${color}" stroke-width="2"`
+      +` marker-end="url(#ttg-tick-${member === start ? 'square' : 'arrow'}${current ? '-selected' : ''})"${faded(strength(member))}/>`}));
+    return `<g data-group="${group}">`+[...spine, ...ticks].sort((a, b) => a.opacity-b.opacity).map(piece => piece.markup).join('')
       +`<text x="${x}" y="${START_Y+numGates*ROW+2}" font-size="8" fill="${color}"${current ? ' font-weight="bold"' : ''}>${group}</text></g>`;
   }).join('');
+  const handles = editing && groupsEditable ? count.map(i => `<g data-part="ttg-group" data-gate="${i}" class="ttg-handle">`
+    +`<circle cx="${HANDLE_X}" cy="${y(i)}" r="6" fill="transparent"/><circle cx="${HANDLE_X}" cy="${y(i)}" r="2.5"/></g>`).join('') : '';
   const marker = (id, color, refX, shape) =>
     `<marker id="${id}" markerWidth="7" markerHeight="7" refX="${refX}" refY="3.5" orient="auto" markerUnits="userSpaceOnUse" fill="${color}">${shape}</marker>`;
   const smallMarker = (id, color, shape) =>
@@ -79,7 +83,7 @@ export function ttgMapChart({numGates, ttgMap = [], groups = [], gateStatus = []
     +smallMarker(`ttg-tick-arrow${suffix}`, color, '<polygon points="0 0, 5 2.5, 0 5"/>')).join('');
   const width = GROUP_X+drawn.length*GROUP_SPACING, bottom = START_Y+numGates*ROW;
   const caption = drawn.length ? `<text x="${width}" y="${bottom+12}" text-anchor="end" font-size="7" fill="${REGULAR}" opacity="0.8">Endless spool groups</text>` : '';
-  return {viewBox: `0 0 ${width} ${bottom+(drawn.length ? 15 : 6)}`, markup: `<defs>${defs}</defs>${rows}${brackets}${caption}`};
+  return {viewBox: `0 0 ${width} ${bottom+(drawn.length ? 15 : 6)}`, markup: `<defs>${defs}</defs>${rows}${brackets}${caption}${handles}`};
 }
 
 // The map as it would be with the pending edits, {tool: gate}, made: they lie over the live map, so that a change
@@ -104,6 +108,22 @@ export function movedTools(gate, ttgMap, selection) {
 export function ttgDrop(tools, gate, ttgMap) {
   if (gate === undefined || !tools.some(tool => ttgMap[tool] !== gate)) return null;
   return {edits: Object.fromEntries(tools.map(tool => [tool, gate])), selection: {tools, gate}};
+}
+
+// What dropping a gate's group handle changes in `groups`, as {edits}, or null for nothing: on another gate it
+// joins that gate's group; dropped away from any (`target` undefined) it leaves for a group of its own, by its own
+// number if no other gate has that
+export function groupDrop(gate, target, groups) {
+  if (target !== undefined) return target !== gate && groups[target] !== groups[gate] ? {edits: {[gate]: groups[target]}} : null;
+  if (!groups.some((group, other) => other !== gate && group === groups[gate])) return null;
+  const used = groups.filter((_, other) => other !== gate);
+  return {edits: {[gate]: used.includes(gate) ? groups.findIndex((_, free) => !used.includes(free)) : gate}};
+}
+
+// What makes pending group edits: the whole list in one command, if any gate's group is not the one it has
+export function groupEditCommands(groups, edits) {
+  const list = mappedWith(groups, edits);
+  return list.some((group, gate) => group !== groups[gate]) ? [`MMU_ENDLESS_SPOOL GROUPS=${list.join(',')} QUIET=1`] : [];
 }
 
 // The label beside a gate for the tools mapped to it: the lowest, with a + where others share the gate
