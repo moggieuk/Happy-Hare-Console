@@ -5,17 +5,19 @@
 const START_PX=5, HOLD_MS=350, EDGE_PX=60, EDGE_STEP=14, ARROW_MS=400;
 const GATE='[data-part="espooler"],[data-part="gate-status-pill"]';
 
+// `wall` holds the rack's spools and `library` is the whole panel they are in, which may be shut.
 // `sourceOf(element)` gives what a rack cell or a gate's spool carries, or null if it cannot be dragged;
 // `actionFor(source, target)` what dropping it on {gate} or {rack:true} does, or null; `ghost(source)` its picture;
 // `run(action)` does it; `refusal(element)` says why one that cannot be dragged cannot, shown if it is tried
-export function createSpoolDrag({wall, scene, sourceOf, actionFor, ghost, run, refusal}) {
+export function createSpoolDrag({wall, library, scene, sourceOf, actionFor, ghost, run, refusal}) {
   let pending=null, drag=null, frame=0;
 
   const targetAt=(x,y)=>{
     const stack=document.elementsFromPoint(x,y);
     const gate=stack.map(element=>element.closest?.(GATE)).find(Boolean);
     if (gate && scene.contains(gate)) return {gate:Number(gate.dataset.gate)};
-    return stack.some(element=>wall.contains(element)) ? {rack:true} : null;
+    // Anywhere on the library puts a spool back, its heading too: that is all there is of it when it is shut
+    return stack.some(element=>library.contains(element)) ? {rack:true} : null;
   };
   function place() {
     const {x,y,source}=drag;
@@ -35,7 +37,7 @@ export function createSpoolDrag({wall, scene, sourceOf, actionFor, ghost, run, r
       const box=spool.getBoundingClientRect();
       Object.assign(drag.ring.style,{left:`${box.left-4}px`,top:`${box.top-4}px`,width:`${box.width+8}px`,height:`${box.height+8}px`});
     }
-    wall.classList.toggle('drop-target',Boolean(action && target.rack));
+    library.classList.toggle('drop-target',Boolean(action && target.rack));
     // The MMU is above the rack: the page follows the pointer to its edges, and the gates scroll under their arrows
     if (y < EDGE_PX) window.scrollBy(0,-EDGE_STEP);
     else if (y > innerHeight-EDGE_PX) window.scrollBy(0,EDGE_STEP);
@@ -75,7 +77,7 @@ export function createSpoolDrag({wall, scene, sourceOf, actionFor, ghost, run, r
     drag.element.remove();
     drag.ring.remove();
     drag=null;
-    wall.classList.remove('drop-target');
+    library.classList.remove('drop-target');
     document.body.classList.remove('dragging-spool','refusing-spool');
     // The press that ends a drag is not a click on whatever it ended over
     const swallow=event=>{ event.stopPropagation(); event.preventDefault(); };

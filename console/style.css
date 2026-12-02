@@ -673,7 +673,8 @@ button.collapse-toggle, #sidebar-playback button.collapse-toggle { background: n
 /* Carrying a spool between the rack and a gate */
 body:not(.spools-fixed) .library-spool:not(.library-elsewhere), body:not(.spools-fixed) [data-part="espooler"][data-spool-id] { cursor: grab; }
 #spool-wall { touch-action: pan-y; -webkit-user-select: none; user-select: none; }
-#spool-wall.drop-target { outline: 2px dashed #3b82c4; outline-offset: 2px; }
+/* Drawn inside the library's edge, so it is not cut off where the library is a drawer */
+#spool-library.drop-target { outline: 2px dashed #3b82c4; outline-offset: -4px; }
 body.dragging-spool, body.dragging-spool * { cursor: grabbing !important; -webkit-user-select: none; user-select: none; }
 body.dragging-spool #console-tooltip { display: none; }
 .spool-ghost { position: fixed; z-index: 30; left: 0; top: 0; margin: calc(-18*var(--ghost-unit, 2.4px)) 0 0 calc(-11*var(--ghost-unit, 2.4px)); pointer-events: none; opacity: .85; filter: drop-shadow(0 4px 6px rgb(0 0 0 / .45)); }
