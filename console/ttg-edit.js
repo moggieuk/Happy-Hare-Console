@@ -13,7 +13,7 @@ const NS='http://www.w3.org/2000/svg';
 // whether to send the changes or go on editing. `mapOf()` gives the
 // printer's map and `groupsOf()` its groups; `editable()` whether they can be changed now; `redraw()` draws the chart
 // again from state(); `run(commands)` sends them
-export function createTtgEdit({svg, panel, mapOf, groupsOf, editable, redraw, run, ask, idleMs=5000}) {
+export function createTtgEdit({svg, panel, mapOf, groupsOf, editable, redraw, run, ask, idleMs=10000}) {
   let edits={}, groupEdits={}, history=[], selection=null, editing=false, asking=false, untimed=false, timer=0, settle=0, pending=null, drag=null;
 
   const named=element=>element?.dataset.part === 'ttg-tool' ? {tool:Number(element.dataset.tool)}
