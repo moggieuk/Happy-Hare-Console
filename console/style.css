@@ -566,7 +566,7 @@ select option:disabled, [data-theme="dark"] select option:disabled { color: #8a9
 .ttg-tools { display: inline-flex; align-items: center; gap: 8px; }
 #ttg-map.editable { cursor: pointer; }
 /* The heading keeps one height whichever of its buttons shows, so the chart stays put between modes */
-#tool-mapping > .heading { min-height: 24px; margin-bottom: 14px; }
+#tool-mapping:not(.collapsed) > .heading { min-height: 24px; margin-bottom: 14px; }
 #ttg-reset, #ttg-undo { width: auto; height: auto; margin: 0; padding: 1px 7px; font-size: 11px; line-height: 1.5; }
 #ttg-undo { background: #e0a030; color: #24180a; }
 dialog.confirm { max-width: 320px; padding: 16px; border: 1px solid #dae2e9; border-radius: 10px; background: white; color: inherit; box-shadow: 0 10px 30px rgb(0 0 0 / .35); font-size: 13px; }
