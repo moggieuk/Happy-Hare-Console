@@ -9,7 +9,7 @@ const FEWEST_GROUPS = 6;
 const BADGE_WIDTH = 26, BADGE_HEIGHT = 13;
 const TOOL_BADGE = {x: START_X-8, width: BADGE_WIDTH}, GATE_BADGE = {x: GATE_X-16, width: BADGE_WIDTH};
 const REGULAR = '#808080', SELECTED = '#2ca9bc', EDITED = '#e0a030';
-const ORDER_FADE = [1, 0.75, 0.6, 0.5], GATE_EMPTY = 0;
+const ORDER_FADE = [1, 0.55], GATE_EMPTY = 0;
 
 // Endless-spool groups of more than one gate: [[group id, gates in order]], by group id
 export function spoolGroups(groups) {
@@ -57,13 +57,12 @@ export function ttgMapChart({numGates, ttgMap = [], groups = [], gateStatus = []
   const tools = [...count.filter(i => !lit.includes(i)), ...count.filter(i => lit.includes(i))];
   const rows = tools.map(i => badge('tool', i, TOOL_BADGE, `T${i}`, lit.includes(i))+badge('gate', i, GATE_BADGE, `#${i}`, i === litGate)+line(i)).join('');
   // Each bracket shows the order its gates are taken in: a square on the gate in use, or the one picked while
-  // editing, and arrowheads on the others
-  // that fade from the first to be taken. Its line is as strong as the strongest gate it leads to from the one in
-  // use, and the strongest parts are drawn last, over the others
+  // editing, and arrowheads on the others, bright on the first to be taken and dimmed on the rest. Its line is as
+  // strong as the strongest gate it leads to from the one in use, and the strongest parts are drawn last
   const brackets = drawn.map(([group, gates], column) => {
     const x = GROUP_X+column*GROUP_SPACING, current = group === currentGroup, color = current ? highlight : REGULAR;
     const start = groupStart(gates, editing && gates.includes(litGate) ? litGate : gate, ttgMap), order = spoolOrder(groups, start, gateStatus, numGates);
-    // An empty gate is passed over: it has no place in the order and is the dimmest
+    // The first to be taken is bright and the rest dimmed alike, as is an empty gate, which is passed over
     const strength = member => member === start ? 1 : ORDER_FADE[Math.min(order.includes(member) ? order.indexOf(member) : Infinity, ORDER_FADE.length-1)];
     const faded = opacity => opacity < 1 ? ` opacity="${opacity}"` : '';
     // In the picked gate's group the way to the next gate is thicker as well
