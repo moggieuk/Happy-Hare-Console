@@ -554,6 +554,14 @@ select option:disabled, [data-theme="dark"] select option:disabled { color: #8a9
 
 /* Tool-to-gate mapping chart */
 #ttg-map { display: block; width: 75%; height: auto; margin: 0 auto; }
+.ttg-badge rect { fill: rgb(127 140 152 / .14); }
+.ttg-badge:not(.lit) rect { stroke: rgb(127 140 152 / .55); }
+.ttg-badge.interactive { cursor: grab; touch-action: none; }
+.ttg-badge.interactive:hover rect { fill: rgb(127 140 152 / .3); }
+.ttg-badge.drop rect { stroke: #e0a030; stroke-width: 2; fill: rgb(224 160 48 / .25); }
+#ttg-map.dragging, #ttg-map.dragging .ttg-badge { cursor: grabbing; }
+#ttg-map text { user-select: none; pointer-events: none; }
+.ttg-band { fill: none; stroke: #e0a030; stroke-width: 2; stroke-dasharray: 4 3; stroke-linecap: round; pointer-events: none; }
 
 button.collapse-toggle, #sidebar-playback button.collapse-toggle { background: none; color: inherit; width: auto; height: auto; padding: 2px; margin: 0 -2px 0 -4px; line-height: 0; }
 .panel-heading { margin-bottom: 10px; }

@@ -1,23 +1,26 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {ttgMapChart, spoolGroups, gateToolLabel} from './ttg-map.js';
+import {ttgMapChart, spoolGroups, gateToolLabel, mappedWith, ttgEditCommands, ttgDrop} from './ttg-map.js';
 
 const path=(markup,tool)=>markup.match(new RegExp(`<path data-tool="${tool}"[^>]*>`))[0];
+const badge=(markup,kind,index)=>markup.match(new RegExp(`<g data-part="ttg-${kind}" data-${kind}="${index}"[^>]*>.*?</g>`))[0];
 
 test('the chart is sized by its gates and its endless-spool groups',()=>{
-  assert.equal(ttgMapChart({numGates:4,ttgMap:[2,0,1,3],groups:[0,1,0,3]}).viewBox,'0 0 172 62');
-  assert.equal(ttgMapChart({numGates:8,ttgMap:[0,1,2,3,4,5,6,7],groups:[0,1,2,3,4,5,6,7]}).viewBox,'0 0 160 110');
+  assert.equal(ttgMapChart({numGates:4,ttgMap:[2,0,1,3],groups:[0,1,0,3]}).viewBox,'0 0 176 78');
+  assert.equal(ttgMapChart({numGates:8,ttgMap:[0,1,2,3,4,5,6,7],groups:[0,1,2,3,4,5,6,7]}).viewBox,'0 0 164 142');
 });
 
-test('each tool has a label, a gate label on its row and a line to its mapped gate',()=>{
+test('each tool has a badge, a gate badge on its row and a line to its mapped gate',()=>{
   const {markup}=ttgMapChart({numGates:4,ttgMap:[2,0,1,3],groups:[0,1,2,3]});
-  assert.match(path(markup,0),/d="M 38 12 L 48 12 L 118 36 L 128 36"/);
-  assert.match(path(markup,3),/d="M 38 48 L 48 48 L 118 48 L 128 48"/);
-  assert.match(markup,/<text x="24" y="28" text-anchor="end" font-size="10" fill="currentColor">T1<\/text>/);
-  assert.match(markup,/<text x="138" y="28" text-anchor="start" font-size="10" fill="currentColor">#1<\/text>/);
+  assert.match(path(markup,0),/d="M 38 12 L 48 12 L 118 44 L 128 44"/);
+  assert.match(path(markup,3),/d="M 38 60 L 48 60 L 118 60 L 128 60"/);
+  assert.equal(badge(markup,'tool',1),'<g data-part="ttg-tool" data-tool="1" class="ttg-badge"><rect x="4" y="21.5" width="22" height="13" rx="3"/>'
+    +'<text x="15" y="31.5" text-anchor="middle" font-size="10" fill="currentColor">T1</text></g>');
+  assert.equal(badge(markup,'gate',1),'<g data-part="ttg-gate" data-gate="1" class="ttg-badge"><rect x="134" y="21.5" width="24" height="13" rx="3"/>'
+    +'<text x="146" y="31.5" text-anchor="middle" font-size="10" fill="currentColor">#1</text></g>');
 });
 
-test('a tool with no gate known yet has its labels but no line',()=>{
+test('a tool with no gate known yet has its badges but no line',()=>{
   const {markup}=ttgMapChart({numGates:2,ttgMap:[]});
   assert.ok(!markup.includes('NaN'));assert.ok(!markup.includes('<path'));assert.ok(markup.includes('>T1<'));
 });
@@ -26,21 +29,63 @@ test('the selected tool is drawn last, thicker and highlighted, with the selecte
   assert.match(path(markup,1),/stroke="#2ca9bc" stroke-width="4" marker-start="url\(#ttg-square-selected\)"/);
   assert.match(path(markup,0),/stroke="#808080" stroke-width="2" marker-start="url\(#ttg-square\)"/);
   assert.ok(markup.lastIndexOf('data-tool="1"')>markup.lastIndexOf('data-tool="3"'));
-  assert.match(markup,/fill="#2ca9bc" font-weight="bold">T1</);
-  assert.match(markup,/fill="#2ca9bc" font-weight="bold">#0</);
+  assert.match(badge(markup,'tool',1),/class="ttg-badge lit"><rect [^>]*stroke="#2ca9bc"\/><text [^>]*fill="#2ca9bc" font-weight="bold">T1</);
+  assert.match(badge(markup,'gate',0),/fill="#2ca9bc" font-weight="bold">#0</);
+  assert.doesNotMatch(badge(markup,'gate',2),/lit/);
+});
+
+test('while the map is edited the highlight is the edit color, on what was picked in the panel',()=>{
+  const chart={numGates:4,ttgMap:[2,0,2,3],groups:[0,1,2,3],tool:1,gate:0,editing:true};
+  // A tool picked: its arrow and its gate, not the printer's selection
+  const tool=ttgMapChart({...chart,selection:{tool:3}}).markup;
+  assert.match(path(tool,3),/stroke="#e0a030" stroke-width="4"/);
+  assert.match(path(tool,1),/stroke="#808080" stroke-width="2"/);
+  assert.match(badge(tool,'gate',3),/fill="#e0a030"/);
+  assert.doesNotMatch(tool,/#2ca9bc/);
+  // A gate picked: every tool mapped to it
+  const gate=ttgMapChart({...chart,selection:{gate:2}}).markup;
+  for (const lit of [0,2]) assert.match(path(gate,lit),/stroke="#e0a030" stroke-width="4"/);
+  assert.match(path(gate,1),/stroke="#808080"/);
+  assert.match(badge(gate,'tool',0),/class="ttg-badge lit"/);
+  // Nothing picked yet: nothing highlighted
+  assert.doesNotMatch(ttgMapChart(chart).markup,/lit|#e0a030" stroke-width="4"/);
+});
+
+test('badges that can be dragged are marked',()=>{
+  assert.match(badge(ttgMapChart({numGates:2,ttgMap:[0,1],interactive:true}).markup,'tool',0),/class="ttg-badge interactive"/);
 });
 
 test('endless-spool groups of more than one gate get a bracket and a letter, the current one highlighted',()=>{
   assert.deepEqual(spoolGroups([0,1,0,3]),[[0,[0,2]]]);
   assert.deepEqual(spoolGroups([2,1,2,1]),[[1,[1,3]],[2,[0,2]]]);
   const {markup}=ttgMapChart({numGates:4,ttgMap:[2,0,1,3],groups:[0,1,0,3],tool:0,gate:-1});
-  assert.match(markup,/<g data-group="0"><path d="M 165 12 L 160 12 M 165 36 L 160 36 M 165 12 L 165 36"/);
+  assert.match(markup,/<g data-group="0"><path d="M 169 12 L 164 12 M 169 44 L 164 44 M 169 12 L 169 44"/);
   // Tool 0 maps to gate 2, which is in group A
-  assert.match(markup,/<text x="160" y="58" font-size="8" fill="#2ca9bc" font-weight="bold">A<\/text>/);
+  assert.match(markup,/<text x="164" y="74" font-size="8" fill="#2ca9bc" font-weight="bold">A<\/text>/);
   assert.match(ttgMapChart({numGates:4,ttgMap:[2,0,1,3],groups:[0,1,0,3],gate:1}).markup,/fill="#808080">A</);
 });
 test('a gate is labelled with the lowest tool mapped to it, marked where others share it, and not at all with none',()=>{
  const map=[0,2,2,1,2];
  assert.deepEqual([0,1,2,3].map(gate=>gateToolLabel(map,gate)),['T0','T3','T1+','']);
  assert.equal(gateToolLabel(undefined,0),'');
+});
+
+test('pending edits lie over the live map, so a change made elsewhere is kept',()=>{
+  assert.deepEqual(mappedWith([0,1,2,3],{1:3}),[0,3,2,3]);
+  assert.deepEqual(mappedWith([2,1,2,3],{1:3}),[2,3,2,3]);
+  assert.deepEqual(mappedWith([0,1],{}),[0,1]);
+});
+
+test('an edit sends one command for each tool whose gate changed',()=>{
+  assert.deepEqual(ttgEditCommands([0,1,2,3],{2:0,0:3}),['MMU_TTG_MAP TOOL=0 GATE=3 QUIET=1','MMU_TTG_MAP TOOL=2 GATE=0 QUIET=1']);
+  assert.deepEqual(ttgEditCommands([0,1,2,3],{1:1}),[]);   // Dragged back to its own gate
+  assert.deepEqual(ttgEditCommands([0,1,2,3],{}),[]);
+});
+
+test('a tool dropped on a gate, or a gate on a tool, maps one to the other; anything else does nothing',()=>{
+  assert.deepEqual(ttgDrop({tool:2},{gate:5}),{tool:2,gate:5});
+  assert.deepEqual(ttgDrop({gate:0},{tool:7}),{tool:7,gate:0});
+  assert.equal(ttgDrop({tool:2},{tool:5}),null);
+  assert.equal(ttgDrop({gate:2},{gate:5}),null);
+  assert.equal(ttgDrop({tool:2},null),null);
 });

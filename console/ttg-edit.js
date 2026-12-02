@@ -1,0 +1,99 @@
+/* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
+// Editing the tool-to-gate map in its chart: a click picks a tool or gate, a drag from one badge to another maps a
+// tool to a gate. Edits are held until nothing has been done for a while, then sent together. What an edit means is
+// in ttg-map.js; this follows the pointer.
+import {mappedWith, ttgEditCommands, ttgDrop} from './ttg-map.js';
+
+const START_PX=5, SETTLE_MS=4000, BADGE='[data-part="ttg-tool"],[data-part="ttg-gate"]';
+const NS='http://www.w3.org/2000/svg';
+
+// `mapOf()` gives the printer's map; `editable()` whether it can be changed now; `redraw()` draws the chart again
+// from state(); `run(commands)` sends them
+export function createTtgEdit({svg, mapOf, editable, redraw, run, idleMs=3000}) {
+  let edits={}, selection=null, editing=false, timer=0, settle=0, pending=null, drag=null;
+
+  const named=element=>element?.dataset.part === 'ttg-tool' ? {tool:Number(element.dataset.tool)}
+    : element ? {gate:Number(element.dataset.gate)} : null;
+  const badgeAt=(x,y)=>document.elementsFromPoint(x,y).map(element=>element.closest?.(BADGE)).find(element=>element && svg.contains(element)) || null;
+  const inChart=(x,y)=>new DOMPoint(x,y).matrixTransform(svg.getScreenCTM().inverse());
+  const rest=()=>{ clearTimeout(timer); clearTimeout(settle); timer=setTimeout(()=>finish(true),idleMs); };
+  function finish(send) {
+    clearTimeout(timer);
+    const commands=send && editable() ? ttgEditCommands(mapOf(),edits) : [];
+    selection=null; editing=false;
+    // What was sent stays drawn until the printer has had time to report it, so the chart does not jump back
+    if (commands.length) settle=setTimeout(()=>{ if (!editing && !drag && !pending) { edits={}; redraw(); } },SETTLE_MS);
+    else edits={};
+    redraw();
+    if (commands.length) run(commands);
+  }
+  // The chart is redrawn under the pointer, so the mark is put on whichever badge is there now
+  function mark(target) {
+    svg.querySelectorAll('.ttg-badge.drop').forEach(badge=>{ if (badge !== target) badge.classList.remove('drop'); });
+    target?.classList.add('drop');
+  }
+  function follow(x,y) {
+    const target=badgeAt(x,y), action=ttgDrop(drag.source,named(target));
+    drag.action=action && mappedWith(mapOf(),edits)[action.tool] !== action.gate ? action : null;
+    mark(drag.action ? target : null);
+    if (!drag.band.isConnected) svg.append(drag.band);
+    const to=inChart(x,y);
+    drag.band.setAttribute('d',`M ${drag.from.x} ${drag.from.y} L ${to.x} ${to.y}`);
+  }
+  function begin(x,y) {
+    const {source,element}=pending;
+    pending=null;
+    clearTimeout(timer);
+    const box=element.getBoundingClientRect(), band=document.createElementNS(NS,'path');
+    band.setAttribute('class','ttg-band');
+    drag={source,band,from:inChart(box.left+box.width/2,box.top+box.height/2),action:null};
+    svg.classList.add('dragging');
+    selection=source; editing=true;
+    redraw();
+    follow(x,y);
+  }
+  function end(act) {
+    document.removeEventListener('pointermove',move);
+    document.removeEventListener('pointerup',up);
+    document.removeEventListener('pointercancel',cancel);
+    if (pending) {
+      // A press that did not move picks what it was on
+      if (act) { selection=pending.source; editing=true; rest(); redraw(); }
+      pending=null;
+      return;
+    }
+    if (!drag) return;
+    const {action}=drag;
+    mark(null);
+    drag.band.remove();
+    drag=null;
+    svg.classList.remove('dragging');
+    if (act && action) { edits={...edits,[action.tool]:action.gate}; selection={tool:action.tool}; }
+    rest(); redraw();
+    // The press that ends a drag is not a click on whatever it ended over
+    const swallow=event=>{ event.stopPropagation(); event.preventDefault(); };
+    document.addEventListener('click',swallow,{capture:true,once:true});
+    setTimeout(()=>document.removeEventListener('click',swallow,{capture:true}));
+  }
+  function move(event) {
+    if (drag) { follow(event.clientX,event.clientY); event.preventDefault(); return; }
+    if (pending && Math.hypot(event.clientX-pending.x,event.clientY-pending.y) >= START_PX) begin(event.clientX,event.clientY);
+  }
+  const up=()=>end(true), cancel=()=>end(false);
+  function down(event) {
+    const element=event.target.closest?.(BADGE);
+    if (event.button !== 0 || drag || pending || !element || !editable()) return;
+    pending={source:named(element),element,x:event.clientX,y:event.clientY};
+    event.preventDefault();
+    document.addEventListener('pointermove',move,{passive:false});
+    document.addEventListener('pointerup',up);
+    document.addEventListener('pointercancel',cancel);
+  }
+  svg.addEventListener('pointerdown',down);
+  document.addEventListener('keydown',event=>{
+    if (event.key !== 'Escape' || !(editing || drag || pending)) return;
+    end(false);
+    finish(false);
+  });
+  return {state:()=>({editing,edits,selection})};
+}
