@@ -33,9 +33,12 @@ export function createTtgEdit({svg, mapOf, editable, redraw, run, idleMs=3000}) 
     target?.classList.add('drop');
   }
   function follow(x,y) {
-    const target=badgeAt(x,y), action=ttgDrop(drag.source,named(target));
-    drag.action=action && mappedWith(mapOf(),edits)[action.tool] !== action.gate ? action : null;
-    mark(drag.action ? target : null);
+    const target=badgeAt(x,y), action=ttgDrop(drag.source,named(target),mappedWith(mapOf(),edits));
+    const shown=JSON.stringify(drag.action) !== JSON.stringify(action);
+    drag.action=action;
+    // The arrows are drawn as the drop would leave them
+    if (shown) redraw();
+    mark(action ? badgeAt(x,y) : null);
     if (!drag.band.isConnected) svg.append(drag.band);
     const to=inChart(x,y);
     drag.band.setAttribute('d',`M ${drag.from.x} ${drag.from.y} L ${to.x} ${to.y}`);
@@ -68,7 +71,7 @@ export function createTtgEdit({svg, mapOf, editable, redraw, run, idleMs=3000}) 
     drag.band.remove();
     drag=null;
     svg.classList.remove('dragging');
-    if (act && action) { edits={...edits,[action.tool]:action.gate}; selection={tool:action.tool}; }
+    if (act && action) { edits={...edits,...action.edits}; selection=action.selection; }
     rest(); redraw();
     // The press that ends a drag is not a click on whatever it ended over
     const swallow=event=>{ event.stopPropagation(); event.preventDefault(); };
@@ -95,5 +98,5 @@ export function createTtgEdit({svg, mapOf, editable, redraw, run, idleMs=3000}) 
     end(false);
     finish(false);
   });
-  return {state:()=>({editing,edits,selection})};
+  return {state:()=>({editing,edits:drag?.action ? {...edits,...drag.action.edits} : edits,selection:drag?.action?.selection || selection})};
 }

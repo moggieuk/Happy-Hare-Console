@@ -15,13 +15,13 @@ export function spoolGroups(groups) {
 }
 
 // {viewBox, markup}: the chart's contents for an <svg>. `tool` and `gate` are the printer's selected ones (-1 for
-// none). While the map is `editing` the highlight is on the panel's own `selection` instead, {tool} or {gate}, a
-// gate standing for every tool mapped to it. `interactive` marks the badges as ones that can be dragged
+// none). While the map is `editing` the highlight is on the panel's own `selection` instead: {tool}, {gate} for
+// every tool mapped to it, or {tools, gate} for some of them. `interactive` marks the badges as ones that can be dragged
 export function ttgMapChart({numGates, ttgMap = [], groups = [], tool = -1, gate = -1, editing = false, selection = null, interactive = false}) {
   const drawn = spoolGroups(groups), highlight = editing ? EDITED : SELECTED;
   const count = Array.from({length: numGates}, (_, i) => i);
-  const lit = !editing ? [tool] : selection?.tool !== undefined ? [selection.tool]
-    : selection?.gate !== undefined ? count.filter(i => ttgMap[i] === selection.gate) : [];
+  const lit = !editing ? [tool] : selection?.tools || (selection?.tool !== undefined ? [selection.tool]
+    : selection?.gate !== undefined ? count.filter(i => ttgMap[i] === selection.gate) : []);
   const litGate = !editing ? gate : selection?.gate ?? ttgMap[selection?.tool] ?? -1;
   const currentGroup = litGate >= 0 ? groups[litGate] : lit[0] >= 0 && ttgMap[lit[0]] >= 0 ? groups[ttgMap[lit[0]]] : -1;
   const y = row => START_Y+row*ROW+4;
@@ -62,10 +62,20 @@ export const ttgEditCommands = (ttgMap, edits) => Object.entries(edits || {}).ma
   .filter(([tool, gate]) => ttgMap?.[tool] !== gate).sort(([a], [b]) => a-b)
   .map(([tool, gate]) => `MMU_TTG_MAP TOOL=${tool} GATE=${gate} QUIET=1`);
 
-// What dropping one badge on another maps: a tool on a gate or a gate on a tool, {tool} or {gate} each
-export function ttgDrop(source, target) {
-  const tool = source?.tool ?? target?.tool, gate = source?.gate ?? target?.gate;
-  return tool === undefined || gate === undefined ? null : {tool, gate};
+// What dropping one badge on another changes in `ttgMap`, as {edits, selection}, or null for nothing. The arrows
+// of what is dragged go with it: a gate's to the gate it is dropped on, a tool's to the tool it is dropped on, which
+// gives up its own in return as every tool has a gate. Across the chart a tool is mapped to a gate
+export function ttgDrop(source, target, ttgMap = []) {
+  if (!source || !target) return null;
+  const changed = (edits, selection) => Object.entries(edits).some(([tool, gate]) => ttgMap[tool] !== gate) ? {edits, selection} : null;
+  if (source.gate !== undefined && target.gate !== undefined) {
+    const tools = ttgMap.flatMap((gate, tool) => gate === source.gate ? [tool] : []);
+    return changed(Object.fromEntries(tools.map(tool => [tool, target.gate])), {tools, gate: target.gate});
+  }
+  if (source.tool !== undefined && target.tool !== undefined)
+    return changed({[target.tool]: ttgMap[source.tool], [source.tool]: ttgMap[target.tool]}, {tool: target.tool});
+  const tool = source.tool ?? target.tool;
+  return changed({[tool]: source.gate ?? target.gate}, {tool});
 }
 
 // The label beside a gate for the tools mapped to it: the lowest, with a + where others share the gate

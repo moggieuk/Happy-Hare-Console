@@ -47,6 +47,11 @@ test('while the map is edited the highlight is the edit color, on what was picke
   for (const lit of [0,2]) assert.match(path(gate,lit),/stroke="#e0a030" stroke-width="4"/);
   assert.match(path(gate,1),/stroke="#808080"/);
   assert.match(badge(gate,'tool',0),/class="ttg-badge lit"/);
+  // Arrows just moved to a gate: those, not the ones that were there
+  const moved=ttgMapChart({...chart,selection:{tools:[0],gate:2}}).markup;
+  assert.match(path(moved,0),/stroke="#e0a030" stroke-width="4"/);
+  assert.match(path(moved,2),/stroke="#808080"/);
+  assert.match(badge(moved,'gate',2),/lit/);
   // Nothing picked yet: nothing highlighted
   assert.doesNotMatch(ttgMapChart(chart).markup,/lit|#e0a030" stroke-width="4"/);
 });
@@ -82,10 +87,18 @@ test('an edit sends one command for each tool whose gate changed',()=>{
   assert.deepEqual(ttgEditCommands([0,1,2,3],{}),[]);
 });
 
-test('a tool dropped on a gate, or a gate on a tool, maps one to the other; anything else does nothing',()=>{
-  assert.deepEqual(ttgDrop({tool:2},{gate:5}),{tool:2,gate:5});
-  assert.deepEqual(ttgDrop({gate:0},{tool:7}),{tool:7,gate:0});
-  assert.equal(ttgDrop({tool:2},{tool:5}),null);
-  assert.equal(ttgDrop({gate:2},{gate:5}),null);
-  assert.equal(ttgDrop({tool:2},null),null);
+test('a dragged badge moves its arrows: a gate\'s to another gate, a tool\'s to another tool, or a tool to a gate',()=>{
+  const map=[0,1,2,3,0];
+  // A gate onto a gate: every tool that was on it goes to the other
+  assert.deepEqual(ttgDrop({gate:0},{gate:3},map),{edits:{0:3,4:3},selection:{tools:[0,4],gate:3}});
+  assert.equal(ttgDrop({gate:5},{gate:3},map),null);   // No tool is mapped to it
+  // A tool onto a tool: the other tool takes its gate, and it takes the other's, as every tool has one
+  assert.deepEqual(ttgDrop({tool:0},{tool:2},map),{edits:{2:0,0:2},selection:{tool:2}});
+  assert.equal(ttgDrop({tool:0},{tool:4},map),null);   // Both are on the same gate
+  // Across the chart: that tool to that gate
+  assert.deepEqual(ttgDrop({tool:2},{gate:3},map),{edits:{2:3},selection:{tool:2}});
+  assert.deepEqual(ttgDrop({gate:0},{tool:3},map),{edits:{3:0},selection:{tool:3}});
+  assert.equal(ttgDrop({tool:2},{gate:2},map),null);   // Where it already is
+  assert.equal(ttgDrop({tool:2},{tool:2},map),null);
+  assert.equal(ttgDrop({tool:2},null,map),null);
 });

@@ -495,6 +495,8 @@ select option:disabled, [data-theme="dark"] select option:disabled { color: #8a9
 .console-live > span { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 .console-live.active { color: #48c982; opacity: 1; }
 .console-live.active > span { box-shadow: 0 0 5px #48c98280; }
+.console-live.editing { color: #e0a030; opacity: 1; }
+.console-live.editing > span { box-shadow: 0 0 5px #e0a03080; }
 .spool-style-picker { position: relative; width: 76px; padding: 0; }
 .spool-style-picker summary { display: flex; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box; height: 72px; padding: 6px; border: 1px solid #bac9d7; background: white; border-radius: 5px; cursor: pointer; list-style: none; }
 [data-theme="dark"] .spool-style-picker summary { background: #111c26; border-color: #526779; }

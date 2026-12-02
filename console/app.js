@@ -842,6 +842,7 @@ function renderToolMapping(state) {
   if (key===toolMappingShown) return;
   toolMappingShown=key;
   $('tool-mapping').hidden=!numGates;
+  $('ttg-editing').hidden=!edit.editing;
   if (!numGates) return;
   const {viewBox,markup}=ttgMapChart(inputs);
   $('ttg-map').setAttribute('viewBox',viewBox);
