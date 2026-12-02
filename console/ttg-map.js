@@ -16,7 +16,8 @@ export function spoolGroups(groups) {
 
 // {viewBox, markup}: the chart's contents for an <svg>. `tool` and `gate` are the printer's selected ones (-1 for
 // none). While the map is `editing` the highlight is on the panel's own `selection` instead: {tool}, {gate} for
-// every tool mapped to it, or {tools, gate} for some of them. `interactive` marks the badges as ones that can be dragged
+// every tool mapped to it, or {tools, gate} for some of them. `interactive` marks the gates as ones that can be
+// dragged and the tools as ones that can be picked
 export function ttgMapChart({numGates, ttgMap = [], groups = [], tool = -1, gate = -1, editing = false, selection = null, interactive = false}) {
   const drawn = spoolGroups(groups), highlight = editing ? EDITED : SELECTED;
   const count = Array.from({length: numGates}, (_, i) => i);
@@ -26,7 +27,7 @@ export function ttgMapChart({numGates, ttgMap = [], groups = [], tool = -1, gate
   const currentGroup = litGate >= 0 ? groups[litGate] : lit[0] >= 0 && ttgMap[lit[0]] >= 0 ? groups[ttgMap[lit[0]]] : -1;
   const y = row => START_Y+row*ROW+4;
   const badge = (kind, index, {x, width}, text, selected) =>
-    `<g data-part="ttg-${kind}" data-${kind}="${index}" class="ttg-badge${selected ? ' lit' : ''}${interactive ? ' interactive' : ''}">`
+    `<g data-part="ttg-${kind}" data-${kind}="${index}" class="ttg-badge${selected ? ' lit' : ''}${interactive ? kind === 'gate' ? ' draggable' : ' pickable' : ''}">`
     +`<rect x="${x}" y="${y(index)-BADGE_HEIGHT/2}" width="${width}" height="${BADGE_HEIGHT}" rx="3"${selected ? ` stroke="${highlight}"` : ''}/>`
     +`<text x="${x+width/2}" y="${y(index)+3.5}" text-anchor="middle" font-size="10" fill="${selected ? highlight : 'currentColor'}"${selected ? ' font-weight="bold"' : ''}>${text}</text></g>`;
   const line = from => {
@@ -57,25 +58,24 @@ export function ttgMapChart({numGates, ttgMap = [], groups = [], tool = -1, gate
 // made elsewhere meanwhile is kept
 export const mappedWith = (ttgMap, edits) => (ttgMap || []).map((gate, tool) => edits?.[tool] ?? gate);
 
-// What makes the pending edits: one command for each tool whose gate is not the one it has
-export const ttgEditCommands = (ttgMap, edits) => Object.entries(edits || {}).map(([tool, gate]) => [Number(tool), gate])
-  .filter(([tool, gate]) => ttgMap?.[tool] !== gate).sort(([a], [b]) => a-b)
-  .map(([tool, gate]) => `MMU_TTG_MAP TOOL=${tool} GATE=${gate} QUIET=1`);
+// What makes the pending edits: the whole map in one command, if any tool's gate is not the one it has
+export function ttgEditCommands(ttgMap, edits) {
+  const map = mappedWith(ttgMap, edits);
+  return map.some((gate, tool) => gate !== ttgMap[tool]) ? [`MMU_TTG_MAP MAP=${map.join(',')} QUIET=1`] : [];
+}
 
-// What dropping one badge on another changes in `ttgMap`, as {edits, selection}, or null for nothing. The arrows
-// of what is dragged go with it: a gate's to the gate it is dropped on, a tool's to the tool it is dropped on, which
-// gives up its own in return as every tool has a gate. Across the chart a tool is mapped to a gate
-export function ttgDrop(source, target, ttgMap = []) {
-  if (!source || !target) return null;
-  const changed = (edits, selection) => Object.entries(edits).some(([tool, gate]) => ttgMap[tool] !== gate) ? {edits, selection} : null;
-  if (source.gate !== undefined && target.gate !== undefined) {
-    const tools = ttgMap.flatMap((gate, tool) => gate === source.gate ? [tool] : []);
-    return changed(Object.fromEntries(tools.map(tool => [tool, target.gate])), {tools, gate: target.gate});
-  }
-  if (source.tool !== undefined && target.tool !== undefined)
-    return changed({[target.tool]: ttgMap[source.tool], [source.tool]: ttgMap[target.tool]}, {tool: target.tool});
-  const tool = source.tool ?? target.tool;
-  return changed({[tool]: source.gate ?? target.gate}, {tool});
+// The tools whose arrows go with a dragged gate: those picked that end on it, or every one that does where none
+// of them is picked
+export function movedTools(gate, ttgMap, selection) {
+  const on = ttgMap.flatMap((mapped, tool) => mapped === gate ? [tool] : []);
+  const picked = (selection?.tools || (selection?.tool !== undefined ? [selection.tool] : [])).filter(tool => on.includes(tool));
+  return picked.length ? picked : on;
+}
+
+// What dropping those tools' arrows on a gate changes in `ttgMap`, as {edits, selection}, or null for nothing
+export function ttgDrop(tools, gate, ttgMap) {
+  if (gate === undefined || !tools.some(tool => ttgMap[tool] !== gate)) return null;
+  return {edits: Object.fromEntries(tools.map(tool => [tool, gate])), selection: {tools, gate}};
 }
 
 // The label beside a gate for the tools mapped to it: the lowest, with a + where others share the gate

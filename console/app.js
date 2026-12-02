@@ -709,6 +709,7 @@ const toolMapEditable=()=>!store.offline && store.socket?.readyState===1 && isId
   && (store.viewMode==='live' ? store.replay.following : store.live && !store.paused && !store.playing);
 const ttgEdit=createTtgEdit({svg:$('ttg-map'),mapOf:()=>toolMapLive,editable:toolMapEditable,
   redraw:()=>renderToolMapping(toolMapState),run:commands=>commands.forEach(sendScript)});
+$('ttg-reset').onclick=()=>ttgEdit.reset();
 // The Spoolman library: read through Moonraker, which passes on none of Spoolman's changes, so it is read again
 // when the panel opens, when the gate map's spools change, when Moonraker says something of Spoolman, and now and then
 const library={available:false,hostname:'',spools:null,error:'',version:0,gates:'',shown:'',reading:false};

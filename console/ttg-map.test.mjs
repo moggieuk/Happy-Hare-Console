@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {ttgMapChart, spoolGroups, gateToolLabel, mappedWith, ttgEditCommands, ttgDrop} from './ttg-map.js';
+import {ttgMapChart, spoolGroups, gateToolLabel, mappedWith, ttgEditCommands, movedTools, ttgDrop} from './ttg-map.js';
 
 const path=(markup,tool)=>markup.match(new RegExp(`<path data-tool="${tool}"[^>]*>`))[0];
 const badge=(markup,kind,index)=>markup.match(new RegExp(`<g data-part="ttg-${kind}" data-${kind}="${index}"[^>]*>.*?</g>`))[0];
@@ -56,8 +56,10 @@ test('while the map is edited the highlight is the edit color, on what was picke
   assert.doesNotMatch(ttgMapChart(chart).markup,/lit|#e0a030" stroke-width="4"/);
 });
 
-test('badges that can be dragged are marked',()=>{
-  assert.match(badge(ttgMapChart({numGates:2,ttgMap:[0,1],interactive:true}).markup,'tool',0),/class="ttg-badge interactive"/);
+test('gates can be dragged and tools only picked, and each is marked so',()=>{
+  const {markup}=ttgMapChart({numGates:2,ttgMap:[0,1],interactive:true});
+  assert.match(badge(markup,'gate',0),/class="ttg-badge draggable"/);
+  assert.match(badge(markup,'tool',0),/class="ttg-badge pickable"/);
 });
 
 test('endless-spool groups of more than one gate get a bracket and a letter, the current one highlighted',()=>{
@@ -81,24 +83,27 @@ test('pending edits lie over the live map, so a change made elsewhere is kept',(
   assert.deepEqual(mappedWith([0,1],{}),[0,1]);
 });
 
-test('an edit sends one command for each tool whose gate changed',()=>{
-  assert.deepEqual(ttgEditCommands([0,1,2,3],{2:0,0:3}),['MMU_TTG_MAP TOOL=0 GATE=3 QUIET=1','MMU_TTG_MAP TOOL=2 GATE=0 QUIET=1']);
+test('an edit is sent as the whole map in one command, and not at all where nothing changed',()=>{
+  assert.deepEqual(ttgEditCommands([0,1,2,3],{2:0,0:3}),['MMU_TTG_MAP MAP=3,1,0,3 QUIET=1']);
   assert.deepEqual(ttgEditCommands([0,1,2,3],{1:1}),[]);   // Dragged back to its own gate
   assert.deepEqual(ttgEditCommands([0,1,2,3],{}),[]);
 });
 
-test('a dragged badge moves its arrows: a gate\'s to another gate, a tool\'s to another tool, or a tool to a gate',()=>{
-  const map=[0,1,2,3,0];
-  // A gate onto a gate: every tool that was on it goes to the other
-  assert.deepEqual(ttgDrop({gate:0},{gate:3},map),{edits:{0:3,4:3},selection:{tools:[0,4],gate:3}});
-  assert.equal(ttgDrop({gate:5},{gate:3},map),null);   // No tool is mapped to it
-  // A tool onto a tool: the other tool takes its gate, and it takes the other's, as every tool has one
-  assert.deepEqual(ttgDrop({tool:0},{tool:2},map),{edits:{2:0,0:2},selection:{tool:2}});
-  assert.equal(ttgDrop({tool:0},{tool:4},map),null);   // Both are on the same gate
-  // Across the chart: that tool to that gate
-  assert.deepEqual(ttgDrop({tool:2},{gate:3},map),{edits:{2:3},selection:{tool:2}});
-  assert.deepEqual(ttgDrop({gate:0},{tool:3},map),{edits:{3:0},selection:{tool:3}});
-  assert.equal(ttgDrop({tool:2},{gate:2},map),null);   // Where it already is
-  assert.equal(ttgDrop({tool:2},{tool:2},map),null);
-  assert.equal(ttgDrop({tool:2},null,map),null);
+test('a dragged gate takes the picked arrows that end on it, or all of its arrows where none of them is picked',()=>{
+  const map=[0,0,0,3];
+  assert.deepEqual(movedTools(0,map,{gate:0}),[0,1,2]);
+  assert.deepEqual(movedTools(0,map,{tool:1}),[1]);              // Narrowed to one tool
+  assert.deepEqual(movedTools(0,map,{tools:[0,2],gate:0}),[0,2]);
+  assert.deepEqual(movedTools(0,map,{tool:3}),[0,1,2]);          // What is picked is on another gate
+  assert.deepEqual(movedTools(0,map,null),[0,1,2]);
+  assert.deepEqual(movedTools(1,map,null),[]);                   // No tool is mapped to it
+});
+
+test('dropping those arrows on a gate maps their tools to it',()=>{
+  const map=[0,0,0,3];
+  assert.deepEqual(ttgDrop([1],3,map),{edits:{1:3},selection:{tools:[1],gate:3}});
+  assert.deepEqual(ttgDrop([0,1,2],2,map),{edits:{0:2,1:2,2:2},selection:{tools:[0,1,2],gate:2}});
+  assert.equal(ttgDrop([1],0,map),null);         // Where it already is
+  assert.equal(ttgDrop([],3,map),null);
+  assert.equal(ttgDrop([1],undefined,map),null); // Not dropped on a gate
 });

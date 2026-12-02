@@ -1,8 +1,8 @@
 /* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
-// Editing the tool-to-gate map in its chart: a click picks a tool or gate, a drag from one badge to another maps a
-// tool to a gate. Edits are held until nothing has been done for a while, then sent together. What an edit means is
-// in ttg-map.js; this follows the pointer.
-import {mappedWith, ttgEditCommands, ttgDrop} from './ttg-map.js';
+// Editing the tool-to-gate map in its chart. A click picks a gate, and so the arrows that end on it, or a tool and
+// its one arrow; dragging a gate onto another takes the picked arrows with it. Edits are held until nothing has
+// been done for a while, then sent together. What an edit means is in ttg-map.js; this follows the pointer.
+import {mappedWith, ttgEditCommands, movedTools, ttgDrop} from './ttg-map.js';
 
 const START_PX=5, SETTLE_MS=4000, BADGE='[data-part="ttg-tool"],[data-part="ttg-gate"]';
 const NS='http://www.w3.org/2000/svg';
@@ -17,15 +17,17 @@ export function createTtgEdit({svg, mapOf, editable, redraw, run, idleMs=3000}) 
   const badgeAt=(x,y)=>document.elementsFromPoint(x,y).map(element=>element.closest?.(BADGE)).find(element=>element && svg.contains(element)) || null;
   const inChart=(x,y)=>new DOMPoint(x,y).matrixTransform(svg.getScreenCTM().inverse());
   const rest=()=>{ clearTimeout(timer); clearTimeout(settle); timer=setTimeout(()=>finish(true),idleMs); };
-  function finish(send) {
-    clearTimeout(timer);
-    const commands=send && editable() ? ttgEditCommands(mapOf(),edits) : [];
-    selection=null; editing=false;
-    // What was sent stays drawn until the printer has had time to report it, so the chart does not jump back
-    if (commands.length) settle=setTimeout(()=>{ if (!editing && !drag && !pending) { edits={}; redraw(); } },SETTLE_MS);
-    else edits={};
+  // What was sent stays drawn until the printer has had time to report it, so the chart does not jump back
+  function leave(commands, held) {
+    clearTimeout(timer); clearTimeout(settle);
+    selection=null; editing=false; edits=held;
+    if (Object.keys(held).length) settle=setTimeout(()=>{ if (!editing && !drag && !pending) { edits={}; redraw(); } },SETTLE_MS);
     redraw();
     if (commands.length) run(commands);
+  }
+  function finish(send) {
+    const commands=send && editable() ? ttgEditCommands(mapOf(),edits) : [];
+    leave(commands,commands.length ? edits : {});
   }
   // The chart is redrawn under the pointer, so the mark is put on whichever badge is there now
   function mark(target) {
@@ -33,7 +35,7 @@ export function createTtgEdit({svg, mapOf, editable, redraw, run, idleMs=3000}) 
     target?.classList.add('drop');
   }
   function follow(x,y) {
-    const target=badgeAt(x,y), action=ttgDrop(drag.source,named(target),mappedWith(mapOf(),edits));
+    const action=ttgDrop(drag.tools,named(badgeAt(x,y))?.gate,mappedWith(mapOf(),edits));
     const shown=JSON.stringify(drag.action) !== JSON.stringify(action);
     drag.action=action;
     // The arrows are drawn as the drop would leave them
@@ -44,14 +46,14 @@ export function createTtgEdit({svg, mapOf, editable, redraw, run, idleMs=3000}) 
     drag.band.setAttribute('d',`M ${drag.from.x} ${drag.from.y} L ${to.x} ${to.y}`);
   }
   function begin(x,y) {
-    const {source,element}=pending;
+    const {source,element}=pending, tools=movedTools(source.gate,mappedWith(mapOf(),edits),selection);
     pending=null;
-    clearTimeout(timer);
+    clearTimeout(timer); clearTimeout(settle);
     const box=element.getBoundingClientRect(), band=document.createElementNS(NS,'path');
     band.setAttribute('class','ttg-band');
-    drag={source,band,from:inChart(box.left+box.width/2,box.top+box.height/2),action:null};
+    drag={tools,band,from:inChart(box.left+box.width/2,box.top+box.height/2),action:null};
     svg.classList.add('dragging');
-    selection=source; editing=true;
+    selection={tools,gate:source.gate}; editing=true;
     redraw();
     follow(x,y);
   }
@@ -80,7 +82,9 @@ export function createTtgEdit({svg, mapOf, editable, redraw, run, idleMs=3000}) 
   }
   function move(event) {
     if (drag) { follow(event.clientX,event.clientY); event.preventDefault(); return; }
-    if (pending && Math.hypot(event.clientX-pending.x,event.clientY-pending.y) >= START_PX) begin(event.clientX,event.clientY);
+    // Only a gate with arrows on it is dragged; a tool is picked
+    if (pending && pending.source.gate !== undefined && Math.hypot(event.clientX-pending.x,event.clientY-pending.y) >= START_PX
+        && movedTools(pending.source.gate,mappedWith(mapOf(),edits),selection).length) begin(event.clientX,event.clientY);
   }
   const up=()=>end(true), cancel=()=>end(false);
   function down(event) {
@@ -98,5 +102,9 @@ export function createTtgEdit({svg, mapOf, editable, redraw, run, idleMs=3000}) 
     end(false);
     finish(false);
   });
-  return {state:()=>({editing,edits:drag?.action ? {...edits,...drag.action.edits} : edits,selection:drag?.action?.selection || selection})};
+  return {
+    state:()=>({editing,edits:drag?.action ? {...edits,...drag.action.edits} : edits,selection:drag?.action?.selection || selection}),
+    // Back to the map Happy Hare is configured with, whatever was being edited
+    reset() { end(false); leave(editable() ? ['MMU_TTG_MAP RESET=1 QUIET=1'] : [],{}); },
+  };
 }
