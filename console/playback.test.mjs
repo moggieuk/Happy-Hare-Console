@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { syncIndicatorSide, bowdenAttachment, BOWDEN_EXIT_X, EXTRUDER_X, bowdenLane, bowdenLaneOffset, gateSelectionLit, timelineMarkers, homingHold, spoolTooltip, tweenTo, rackGrid, rackIdleReturn, movingTip, drawnStart, withdrawTip, nfcScan, scanMove, pastHomeDistance, bladeDrawnPosition, parkedSpan, dimensionFollowsTip, heldByGateSensors, sceneLinksActive, directFeedDistance} from './playback.js';
+import { syncIndicatorSide, bowdenAttachment, BOWDEN_EXIT_X, EXTRUDER_X, bowdenLane, bowdenLaneOffset, gateSelectionLit, timelineMarkers, homingHold, spoolTooltip, tweenTo, rackGrid, rackIdleReturn, movingTip, drawnStart, withdrawTip, nfcScan, scanMove, pastHomeDistance, bladeDrawnPosition, parkedSpan, dimensionFollowsTip, filamentAbsent, heldByGateSensors, sceneLinksActive, directFeedDistance} from './playback.js';
 
 test('a position past the gate homing endstop is drawn from where that endstop is drawn',()=>{
  const path=mm=>mm*2;
@@ -1252,6 +1252,20 @@ test('a parking dimension follows the tip only of a filament parked at it: an em
  assert.equal(dimensionFollowsTip({parked:'preload',preload:false}),false);
  assert.equal(dimensionFollowsTip({parked:'gate',preload:false,empty:true}),false);   // its tip is drawn withdrawn to the spool
  assert.equal(dimensionFollowsTip({parked:'gate',preload:false,feeding:true}),false);
+});
+
+test('a parking dimension does not follow a tip that another of the gate\'s sensors shows is not there', ()=>{
+ const sensor=(name,state,more={})=>({name:`unit0:${name}`,state,...more});
+ // Measured from the shared exit: the gate's own entry or exit sensor reading clear says there is no filament to follow
+ assert.equal(filamentAbsent([sensor('mmu_entry_1',false),sensor('mmu_exit_1',false)],'mmu_shared_exit',1),true);
+ assert.equal(filamentAbsent([sensor('mmu_entry_1',true),sensor('mmu_exit_1',true)],'mmu_shared_exit',1),false);
+ assert.equal(filamentAbsent([sensor('mmu_entry_1',false,{enabled:false}),sensor('mmu_exit_1',false)],'mmu_shared_exit',1),true);
+ // The dimension's own endstop reading clear is where a park before it leaves the tip
+ assert.equal(filamentAbsent([sensor('mmu_entry_1',true),sensor('mmu_exit_1',false)],'mmu_exit',1),false);
+ assert.equal(filamentAbsent([sensor('mmu_entry',false),sensor('mmu_exit',false)],'mmu_exit',1),true);
+ // A disabled sensor, one whose reading is assumed, and another gate's say nothing
+ assert.equal(filamentAbsent([sensor('mmu_entry_1',false,{enabled:false}),sensor('mmu_exit_1',false,{assumed:true}),sensor('mmu_entry_2',false)],'encoder',1),false);
+ assert.equal(dimensionFollowsTip({parked:'gate',preload:false,absent:true}),false);
 });
 
 test('a parked tip resolved from status is still held behind its gate\'s clear exit sensor', ()=>{
