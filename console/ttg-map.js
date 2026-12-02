@@ -52,17 +52,17 @@ export function ttgMapChart({numGates, ttgMap = [], groups = [], gateStatus = []
   // The highlighted tools are drawn last, so their lines lie over the others
   const tools = [...count.filter(i => !lit.includes(i)), ...count.filter(i => lit.includes(i))];
   const rows = tools.map(i => badge('tool', i, TOOL_BADGE, `T${i}`, lit.includes(i))+badge('gate', i, GATE_BADGE, `#${i}`, i === litGate)+line(i)).join('');
-  // Each bracket shows the order its gates are taken in: a square on the gate in use, arrowheads on the others that
-  // fade from the first to be taken, and a dashed tick on an empty gate, which is passed over
+  // Each bracket shows the order its gates are taken in: a square on the gate in use, and arrowheads on the others
+  // that fade from the first to be taken
   const brackets = drawn.map(([group, gates], column) => {
     const x = GROUP_X+column*GROUP_SPACING, current = group === currentGroup, color = current ? highlight : REGULAR;
     const start = groupStart(gates, gate, ttgMap), order = spoolOrder(groups, start, gateStatus, numGates);
     const tick = member => {
-      const rank = order.indexOf(member), taken = member === start || rank >= 0;
+      // An empty gate is passed over: it has no place in the order and is the dimmest
+      const rank = order.includes(member) ? order.indexOf(member) : ORDER_FADE.length-1;
       const end = member === start ? ` marker-end="url(#ttg-tick-square${current ? '-selected' : ''})"`
-        : taken ? ` marker-end="url(#ttg-tick-arrow${current ? '-selected' : ''})"${rank ? ` opacity="${ORDER_FADE[Math.min(rank, ORDER_FADE.length-1)]}"` : ''}`
-          : ' stroke-dasharray="1.5 2" opacity="0.3"';
-      return `<path data-part="ttg-tick" data-gate="${member}" d="M ${x+8} ${y(member)} L ${taken ? x+2 : x} ${y(member)}" fill="none" stroke="${color}" stroke-width="2"${end}/>`;
+        : ` marker-end="url(#ttg-tick-arrow${current ? '-selected' : ''})"${rank ? ` opacity="${ORDER_FADE[Math.min(rank, ORDER_FADE.length-1)]}"` : ''}`;
+      return `<path data-part="ttg-tick" data-gate="${member}" d="M ${x+8} ${y(member)} L ${x+2} ${y(member)}" fill="none" stroke="${color}" stroke-width="2"${end}/>`;
     };
     return `<g data-group="${group}"><path data-part="ttg-spine" d="M ${x+8} ${y(gates[0])} L ${x+8} ${y(gates.at(-1))}" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round"/>`
       +gates.map(tick).join('')

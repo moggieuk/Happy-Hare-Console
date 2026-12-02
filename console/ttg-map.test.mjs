@@ -102,14 +102,14 @@ test('a group\'s order starts from the gate it is in use on',()=>{
   assert.equal(groupStart([1,3,5],0,[0,0,2,2,4,4]),1);    // Else the lowest
 });
 
-test('a bracket shows the order: a square on the gate in use, arrowheads fading from the first to be taken, empty gates dashed',()=>{
+test('a bracket shows the order: a square on the gate in use, arrowheads fading from the first to be taken, empty gates dimmest',()=>{
   const {markup}=ttgMapChart({numGates:6,ttgMap:[0,1,2,3,4,5],groups:[1,1,1,1,1,5],tool:1,gate:1,gateStatus:[1,1,1,0,1,1]});
   assert.equal(tick(markup,1,1),'<path data-part="ttg-tick" data-gate="1" d="M 172 30 L 166 30" fill="none" stroke="#2ca9bc" stroke-width="2" marker-end="url(#ttg-tick-square-selected)"/>');
   assert.equal(tick(markup,1,2),'<path data-part="ttg-tick" data-gate="2" d="M 172 48 L 166 48" fill="none" stroke="#2ca9bc" stroke-width="2" marker-end="url(#ttg-tick-arrow-selected)"/>');
   assert.match(tick(markup,1,4),/marker-end="url\(#ttg-tick-arrow-selected\)" opacity="0.6"\/>/);
   assert.match(tick(markup,1,0),/marker-end="url\(#ttg-tick-arrow-selected\)" opacity="0.4"\/>/);   // Round to the lowest
-  // Gate 3 is empty: passed over
-  assert.equal(tick(markup,1,3),'<path data-part="ttg-tick" data-gate="3" d="M 172 66 L 164 66" fill="none" stroke="#2ca9bc" stroke-width="2" stroke-dasharray="1.5 2" opacity="0.3"/>');
+  // Gate 3 is empty: passed over, so it has no place in the order and is the dimmest
+  assert.equal(tick(markup,1,3),'<path data-part="ttg-tick" data-gate="3" d="M 172 66 L 166 66" fill="none" stroke="#2ca9bc" stroke-width="2" marker-end="url(#ttg-tick-arrow-selected)" opacity="0.28"/>');
 });
 
 test('a gate is labelled with the lowest tool mapped to it, marked where others share it, and not at all with none',()=>{
