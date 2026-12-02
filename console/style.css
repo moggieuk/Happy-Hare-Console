@@ -561,7 +561,10 @@ select option:disabled, [data-theme="dark"] select option:disabled { color: #8a9
 .ttg-badge.draggable { cursor: grab; touch-action: none; }
 .ttg-badge.pickable { cursor: pointer; }
 .ttg-badge.draggable:hover rect, .ttg-badge.pickable:hover rect { fill: rgb(127 140 152 / .3); }
-.ttg-editing { display: inline-flex; align-items: center; gap: 8px; }
+/* Kept in the layout while idle, so the panel does not change height as an edit begins */
+.ttg-tools { display: flex; justify-content: center; margin-top: 8px; }
+.ttg-tools.idle { visibility: hidden; }
+#ttg-map.editable { cursor: pointer; }
 #ttg-reset { width: auto; height: auto; padding: 1px 7px; font-size: 11px; line-height: 1.5; }
 .ttg-badge.drop rect { stroke: #e0a030; stroke-width: 2; fill: rgb(224 160 48 / .25); }
 #ttg-map.dragging, #ttg-map.dragging .ttg-badge { cursor: grabbing; }

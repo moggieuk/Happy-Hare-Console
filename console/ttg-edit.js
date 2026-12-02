@@ -1,6 +1,6 @@
 /* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
-// Editing the tool-to-gate map in its chart. A click picks a gate, and so the arrows that end on it, or a tool and
-// its one arrow; dragging a gate onto another takes the picked arrows with it. Edits are held until nothing has
+// Editing the tool-to-gate map in its chart. A click on it begins: on a gate it picks the arrows that end there, on a
+// tool or an arrow that one arrow; dragging a gate onto another takes the picked arrows with it. Edits are held until nothing has
 // been done for a while, then sent together. What an edit means is in ttg-map.js; this follows the pointer.
 import {mappedWith, ttgEditCommands, movedTools, ttgDrop} from './ttg-map.js';
 
@@ -62,8 +62,8 @@ export function createTtgEdit({svg, mapOf, editable, redraw, run, idleMs=3000}) 
     document.removeEventListener('pointerup',up);
     document.removeEventListener('pointercancel',cancel);
     if (pending) {
-      // A press that did not move picks what it was on
-      if (act) { selection=pending.source; editing=true; rest(); redraw(); }
+      // A press that did not move picks what it was on; one on the chart itself only begins the edit
+      if (act) { selection=pending.source || selection; editing=true; rest(); redraw(); }
       pending=null;
       return;
     }
@@ -83,14 +83,14 @@ export function createTtgEdit({svg, mapOf, editable, redraw, run, idleMs=3000}) 
   function move(event) {
     if (drag) { follow(event.clientX,event.clientY); event.preventDefault(); return; }
     // Only a gate with arrows on it is dragged; a tool is picked
-    if (pending && pending.source.gate !== undefined && Math.hypot(event.clientX-pending.x,event.clientY-pending.y) >= START_PX
+    if (pending && pending.source?.gate !== undefined && Math.hypot(event.clientX-pending.x,event.clientY-pending.y) >= START_PX
         && movedTools(pending.source.gate,mappedWith(mapOf(),edits),selection).length) begin(event.clientX,event.clientY);
   }
   const up=()=>end(true), cancel=()=>end(false);
   function down(event) {
-    const element=event.target.closest?.(BADGE);
-    if (event.button !== 0 || drag || pending || !element || !editable()) return;
-    pending={source:named(element),element,x:event.clientX,y:event.clientY};
+    const element=event.target.closest?.(BADGE), arrow=event.target.closest?.('path[data-tool]');
+    if (event.button !== 0 || drag || pending || !editable()) return;
+    pending={source:element ? named(element) : arrow ? {tool:Number(arrow.dataset.tool)} : null,element,x:event.clientX,y:event.clientY};
     event.preventDefault();
     document.addEventListener('pointermove',move,{passive:false});
     document.addEventListener('pointerup',up);
