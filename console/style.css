@@ -562,10 +562,19 @@ select option:disabled, [data-theme="dark"] select option:disabled { color: #8a9
 .ttg-badge.pickable { cursor: pointer; }
 .ttg-badge.draggable:hover rect, .ttg-badge.pickable:hover rect { fill: rgb(127 140 152 / .3); }
 /* Kept in the layout while idle, so the panel does not change height as an edit begins */
-.ttg-tools { display: flex; justify-content: center; margin-top: 8px; }
-.ttg-tools.idle { visibility: hidden; }
+.ttg-tools { display: inline-flex; align-items: center; gap: 8px; }
+/* The heading keeps one height whichever of its buttons shows, so the chart stays put between modes */
+#tool-mapping > .heading { min-height: 24px; margin-bottom: 14px; }
 #ttg-map.editable { cursor: pointer; }
-#ttg-reset { width: auto; height: auto; padding: 1px 7px; font-size: 11px; line-height: 1.5; }
+#ttg-reset, #ttg-undo { width: auto; height: auto; margin: 0; padding: 1px 7px; font-size: 11px; line-height: 1.5; }
+#ttg-undo { background: #e0a030; color: #24180a; }
+dialog.confirm { max-width: 320px; padding: 16px; border: 1px solid #dae2e9; border-radius: 10px; background: white; color: inherit; box-shadow: 0 10px 30px rgb(0 0 0 / .35); font-size: 13px; }
+dialog.confirm::backdrop { background: rgb(0 0 0 / .4); }
+dialog.confirm p { margin: 0 0 14px; line-height: 1.5; }
+dialog.confirm .confirm-actions { display: flex; justify-content: flex-end; gap: 8px; }
+dialog.confirm button { margin: 0; padding: 6px 12px; }
+dialog.confirm button[value="cancel"] { background: none; color: inherit; border: 1px solid rgb(127 140 152 / .55); }
+[data-theme="dark"] dialog.confirm { border-color: #344554; background: #1a2530; color: #e8eff5; }
 .ttg-badge.drop rect { stroke: #e0a030; stroke-width: 2; fill: rgb(224 160 48 / .25); }
 #ttg-map.dragging, #ttg-map.dragging .ttg-badge { cursor: grabbing; }
 #ttg-map text { user-select: none; pointer-events: none; }

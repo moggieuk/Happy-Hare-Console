@@ -103,7 +103,10 @@ export function createTtgEdit({svg, mapOf, editable, redraw, run, idleMs=3000}) 
     finish(false);
   });
   return {
-    state:()=>({editing,edits:drag?.action ? {...edits,...drag.action.edits} : edits,selection:drag?.action?.selection || selection}),
+    state:()=>({editing,edits:drag?.action ? {...edits,...drag.action.edits} : edits,selection:drag?.action?.selection || selection,
+      edited:editing && ttgEditCommands(mapOf(),edits).length > 0}),
+    // The map as it was before the edit, which goes on
+    undo() { end(false); edits={}; selection=null; rest(); redraw(); },
     // Back to the map Happy Hare is configured with, whatever was being edited
     reset() { end(false); leave(editable() ? ['MMU_TTG_MAP RESET=1 QUIET=1'] : [],{}); },
   };

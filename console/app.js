@@ -29,7 +29,7 @@ import {initSpoolPicker} from './spool-picker.js';
 import {createScene} from './scene.js';
 import {renderControls} from './controls.js';
 import {renderMacros, renderSensors, renderDevices} from './readout.js';
-import {expandPanel} from './chrome.js';
+import {expandPanel, confirmAction} from './chrome.js';
 const sim = simulatorApi(rpc);
 // Everything the app knows: one object, so the views can be handed it (or watch it) instead of sharing module variables
 // The event window: how many status updates, or telemetry records, are kept for replay. The choice in Settings, remembered by the browser
@@ -709,7 +709,8 @@ const toolMapEditable=()=>!store.offline && store.socket?.readyState===1 && isId
   && (store.viewMode==='live' ? store.replay.following : store.live && !store.paused && !store.playing);
 const ttgEdit=createTtgEdit({svg:$('ttg-map'),mapOf:()=>toolMapLive,editable:toolMapEditable,
   redraw:()=>renderToolMapping(toolMapState),run:commands=>commands.forEach(sendScript)});
-$('ttg-reset').onclick=()=>ttgEdit.reset();
+$('ttg-reset').onclick=()=>confirmAction('Reset the tool to gate map to its configured default?','Reset',()=>ttgEdit.reset());
+$('ttg-undo').onclick=()=>ttgEdit.undo();
 // The Spoolman library: read through Moonraker, which passes on none of Spoolman's changes, so it is read again
 // when the panel opens, when the gate map's spools change, when Moonraker says something of Spoolman, and now and then
 const library={available:false,hostname:'',spools:null,error:'',version:0,gates:'',shown:'',reading:false};
@@ -835,16 +836,18 @@ $('spool-library').addEventListener('click',event=>{ if (event.target.closest('.
 setInterval(refreshLibrary,30000);
 function renderToolMapping(state) {
   const map=state?.gate_map, numGates=state?.gate_colors?.length || 0;
-  const edit=ttgEdit.state();
   toolMapState=state; toolMapLive=map?.ttg_map || [];
+  const edit=ttgEdit.state();
   const inputs={numGates,ttgMap:mappedWith(toolMapLive,edit.edits),groups:map?.endless_spool_groups || [],tool:state?.tool ?? -1,gate:state?.gate ?? -1,
-    editing:edit.editing,selection:edit.selection,interactive:toolMapEditable()};
+    editing:edit.editing,selection:edit.selection,interactive:toolMapEditable(),edited:edit.edited};
   const key=JSON.stringify(inputs);
   if (key===toolMappingShown) return;
   toolMappingShown=key;
   $('tool-mapping').hidden=!numGates;
-  $('ttg-editing').hidden=!edit.editing;
-  $('ttg-tools').classList.toggle('idle',!edit.editing);
+  $('ttg-editing').hidden=$('ttg-undo').hidden=!edit.editing;
+  $('ttg-reset').hidden=edit.editing;
+  $('ttg-reset').disabled=!inputs.interactive;
+  $('ttg-undo').disabled=!edit.edited;
   $('ttg-map').classList.toggle('editable',inputs.interactive);
   if (!numGates) return;
   const {viewBox,markup}=ttgMapChart(inputs);
