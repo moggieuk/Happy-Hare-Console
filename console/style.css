@@ -566,7 +566,7 @@ select option:disabled, [data-theme="dark"] select option:disabled { color: #8a9
 .ttg-tools { display: inline-flex; align-items: center; gap: 8px; }
 #ttg-map.editable { cursor: pointer; }
 /* The heading keeps one height whichever of its buttons shows, so the chart stays put between modes */
-#tool-mapping > .heading { min-height: 24px; margin-bottom: 14px; }
+#tool-mapping:not(.collapsed) > .heading { min-height: 24px; margin-bottom: 14px; }
 #ttg-reset, #ttg-undo { width: auto; height: auto; margin: 0; padding: 1px 7px; font-size: 11px; line-height: 1.5; }
 #ttg-undo { background: #e0a030; color: #24180a; }
 dialog.confirm { max-width: 320px; padding: 16px; border: 1px solid #dae2e9; border-radius: 10px; background: white; color: inherit; box-shadow: 0 10px 30px rgb(0 0 0 / .35); font-size: 13px; }
@@ -673,7 +673,9 @@ button.collapse-toggle, #sidebar-playback button.collapse-toggle { background: n
 /* Carrying a spool between the rack and a gate */
 body:not(.spools-fixed) .library-spool:not(.library-elsewhere), body:not(.spools-fixed) [data-part="espooler"][data-spool-id] { cursor: grab; }
 #spool-wall { touch-action: pan-y; -webkit-user-select: none; user-select: none; }
-#spool-wall.drop-target { outline: 2px dashed #3b82c4; outline-offset: 2px; }
+/* Drawn inside the library's edge, so it is not cut off where the library is a drawer, and short of the line under the rack */
+#spool-library.drop-target { position: relative; }
+#spool-library.drop-target::after { content: ''; position: absolute; inset: 2px 2px calc(2px + var(--drop-skip, 0px)) 2px; border: 2px dashed #3b82c4; border-radius: 6px; pointer-events: none; }
 body.dragging-spool, body.dragging-spool * { cursor: grabbing !important; -webkit-user-select: none; user-select: none; }
 body.dragging-spool #console-tooltip { display: none; }
 .spool-ghost { position: fixed; z-index: 30; left: 0; top: 0; margin: calc(-18*var(--ghost-unit, 2.4px)) 0 0 calc(-11*var(--ghost-unit, 2.4px)); pointer-events: none; opacity: .85; filter: drop-shadow(0 4px 6px rgb(0 0 0 / .45)); }
