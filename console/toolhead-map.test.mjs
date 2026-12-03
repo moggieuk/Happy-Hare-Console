@@ -61,7 +61,8 @@ test('Blobifier\'s working heights are marks that link to their variables, and c
   const rows=[...markup.matchAll(/<g data-part="thm-zmark" class="scene-link"[^>]*data-parameter="[^"]+"[^>]*>.*?<text x="[\d.]+" y="([\d.]+)"/g)].map(m=>Number(m[1]));
   assert.equal(rows.length,3);
   assert.ok(rows.every((row,i)=>!i || row-rows[i-1]>=5.5),String(rows));
-  assert.match(markup,/>Brush · 6\.0mm<\/text>/);
+  assert.match(markup,/<path data-part="thm-pointer" d="M 290 [\d.]+ L 295 [\d.]+"\/><text x="296" y="[\d.]+">Brush · 6\.0mm<\/text>/);
+  assert.equal(new Set([...markup.matchAll(/<text x="([\d.]+)" y="[\d.]+">[A-Z][a-z]+ · /g)].map(m=>m[1])).size,1);
 });
 
 test('a position set by a macro variable links to that variable, and a saved position does not',()=>{

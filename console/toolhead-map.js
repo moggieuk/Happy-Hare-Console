@@ -253,8 +253,9 @@ export function toolheadMapChart({limits, origin = [0, 0, 0], markers = [], path
     const link = mark.param ? ` class="scene-link" role="button" tabindex="0" data-parameter="${escape(mark.param)}" aria-label="Edit ${escape(mark.label)}"` : '';
     const edge = stripX+STRIP, at = Number(row.toFixed(1));
     out.push(`<g data-part="thm-zmark"${link}><title>${escape(mark.label)} · Z ${text1(mark.z)}</title><path d="M ${stripX} ${y} L ${edge} ${y}"/>`,
-      at === y ? '' : `<path data-part="thm-pointer" d="M ${edge} ${y} L ${edge+4} ${at}"/>`,
-      `<text x="${edge+(at === y ? 3 : 5)}" y="${Number((at+1.7).toFixed(1))}">${escape(mark.label)} · ${text1(mark.z)}mm</text></g>`);
+      // Every name starts at the same place, joined to its line: on a diagonal where it was moved, then level
+      `<path data-part="thm-pointer" d="M ${edge} ${y}${at === y ? '' : ` L ${Number((edge+Math.min(Math.abs(at-y), 3)).toFixed(1))} ${at}`} L ${edge+5} ${at}"/>`,
+      `<text x="${edge+6}" y="${Number((at+1.7).toFixed(1))}">${escape(mark.label)} · ${text1(mark.z)}mm</text></g>`);
   }
   if (moves.length) {
     const step = STRIP/moves.length, sx = i => Number((stripX+step*i).toFixed(1));
