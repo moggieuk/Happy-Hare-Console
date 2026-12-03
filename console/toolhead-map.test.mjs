@@ -61,6 +61,7 @@ test('Blobifier\'s working heights are marks that link to their variables, and c
   const rows=[...markup.matchAll(/<g data-part="thm-zmark" class="scene-link"[^>]*data-parameter="[^"]+"[^>]*>.*?<text x="[\d.]+" y="([\d.]+)"/g)].map(m=>Number(m[1]));
   assert.equal(rows.length,3);
   assert.ok(rows.every((row,i)=>!i || row-rows[i-1]>=5.5),String(rows));
+  assert.match(markup,/>Brush · 6\.0mm<\/text>/);
 });
 
 test('a position set by a macro variable links to that variable, and a saved position does not',()=>{
@@ -112,8 +113,8 @@ test('the height strip dims earlier moves, colors the move in progress and marks
 });
 
 test('the plate keeps the travel\'s proportions, with Y running up',()=>{
-  assert.equal(toolheadMapChart({limits}).viewBox,'0 0 320 254');
-  assert.equal(toolheadMapChart({limits:{min:[0,0,0],max:[300,200,200]}}).viewBox,'0 0 320 177');
+  assert.equal(toolheadMapChart({limits}).viewBox,'0 0 346 254');
+  assert.equal(toolheadMapChart({limits:{min:[0,0,0],max:[300,200,200]}}).viewBox,'0 0 346 177');
   const {markup}=toolheadMapChart({limits,markers:[{id:'a',label:'A',kind:'park',x:0,y:0},{id:'b',label:'B',kind:'park',x:350,y:350}]});
   assert.match(marker(markup,'a'),/<circle cx="10" cy="238" r="3"\/>/);
   assert.match(marker(markup,'b'),/<circle cx="240" cy="8" r="3"\/>/);

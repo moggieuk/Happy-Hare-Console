@@ -3,7 +3,7 @@
 // to, the path it has taken, and beside it a strip showing the height along that path.
 import {escape, finite} from './util.js';
 
-const LEFT = 10, TOP = 8, PLATE = 230, GAP = 16, STRIP = 34, RIGHT = 30, BOTTOM = 16;
+const LEFT = 10, TOP = 8, PLATE = 230, GAP = 16, STRIP = 34, RIGHT = 56, BOTTOM = 16;
 const REGULAR = '#808080', CURRENT = '#2ca9bc';
 const NO_MOVE = -999, LOWEST_STRIP = 5;
 // A letter's width at the chart's text size, and how far a name may be moved up or down from its marker
@@ -254,7 +254,7 @@ export function toolheadMapChart({limits, origin = [0, 0, 0], markers = [], path
     const edge = stripX+STRIP, at = Number(row.toFixed(1));
     out.push(`<g data-part="thm-zmark"${link}><title>${escape(mark.label)} · Z ${text1(mark.z)}</title><path d="M ${stripX} ${y} L ${edge} ${y}"/>`,
       at === y ? '' : `<path data-part="thm-pointer" d="M ${edge} ${y} L ${edge+4} ${at}"/>`,
-      `<text x="${edge+(at === y ? 3 : 5)}" y="${Number((at+1.7).toFixed(1))}">${escape(mark.label)}</text></g>`);
+      `<text x="${edge+(at === y ? 3 : 5)}" y="${Number((at+1.7).toFixed(1))}">${escape(mark.label)} · ${text1(mark.z)}mm</text></g>`);
   }
   if (moves.length) {
     const step = STRIP/moves.length, sx = i => Number((stripX+step*i).toFixed(1));
