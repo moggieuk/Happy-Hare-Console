@@ -7,7 +7,7 @@ const LEFT = 10, TOP = 8, PLATE = 230, GAP = 16, STRIP = 34, RIGHT = 30, BOTTOM 
 const REGULAR = '#808080', CURRENT = '#2ca9bc';
 const NO_MOVE = -999, LOWEST_STRIP = 5;
 // A letter's width at the chart's text size, and how far a name may be moved up or down from its marker
-const LETTER = 3.5, RISES = [0, -9, 9, -18, 18, -27, 27, -36, 36];
+const LETTER = 2.7, RISES = [0, -7, 7, -14, 14, -21, 21, -28, 28];
 
 const PARKS = [['park_toolchange', 'Toolchange'], ['park_runout', 'Runout'], ['park_pause', 'Pause'], ['park_cancel', 'Cancel'],
   ['park_complete', 'Complete'], ['pre_unload_position', 'Pre-unload'], ['post_form_tip_position', 'Post tip'], ['pre_load_position', 'Pre-load']];
@@ -145,7 +145,7 @@ export function toolheadMapChart({limits, origin = [0, 0, 0], markers = [], path
     let fallback = null;
     for (const rise of RISES) for (const side of [left, !left]) {
       const x = side ? own[0]-1-(rise ? 4 : 0)-wide : own[2]+1+(rise ? 4 : 0);
-      const box = [x, y+rise-5.5, x+wide, y+rise+2.5];
+      const box = [x, y+rise-4.3, x+wide, y+rise+2];
       fallback ||= {box, rise, side};
       if (box[0] < 1 || box[2] > LEFT+PLATE+GAP-2 || box[1] < 0 || box[3] > TOP+height+BOTTOM) continue;
       if (taken.some(other => hits(box, other)) || [...glyphs].some(([other, at]) => other !== marker && hits(box, at))) continue;

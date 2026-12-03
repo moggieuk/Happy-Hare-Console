@@ -585,7 +585,7 @@ body.dragging-ttg, body.dragging-ttg * { cursor: grabbing !important; }
 .ttg-handle rect:last-child { fill: #e0a030; transform-box: fill-box; transform-origin: center; }
 .ttg-handle:hover rect:last-child, .ttg-handle.drop rect:last-child { transform: scale(1.5); }
 #thm-map { display: block; width: 100%; max-width: 640px; height: auto; margin: 0 auto; fill: none; stroke: #808080; }
-#thm-map text { font-size: 6.5px; fill: var(--scene-muted, #6e8190); stroke: none; user-select: none; }
+#thm-map text { font-size: 5px; fill: var(--scene-muted, #6e8190); stroke: none; user-select: none; }
 #thm-map [data-part="thm-plate"], #thm-map [data-part="thm-strip"] { fill: rgb(127 140 152 / .1); stroke: rgb(127 140 152 / .55); }
 #thm-map [data-part="thm-origin"] path { stroke-width: 1; }
 #thm-map [data-part="thm-marker"] { stroke-width: 1.2; }
