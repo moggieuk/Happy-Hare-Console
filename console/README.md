@@ -239,13 +239,16 @@ during an MMU command, and beside it a strip showing the height along that path.
   sampled as status arrives. A trail is laid only while Happy Hare reports an operation, and kept until the next.
 - **Positions marked** are read from the macros' own variables: the parks of `_MMU_SEQUENCE_VARS` (a park that
   moves one axis only is a dashed line), the cutter pin of `_MMU_CUT_TIP_VARS`, Blobifier's tray and brush, and
-  the position parking has saved. Point at one for its name and coordinates; click one set by a macro variable
-  to open that variable in **Runtime parameters**.
+  the position parking has saved. Names that would lie over each other are moved apart and joined to their
+  markers by a line. Point at one for its coordinates; click one set by a macro variable to open that variable
+  in **Runtime parameters**.
 - **The plate** is Klipper's travel, `axis_minimum` to `axis_maximum`, so an origin inside it is marked where
   it is. Klipper does not say which corner of the printer X 0, Y 0 is at: choose it with **Origin** in the
   panel's heading. It is remembered for each printer address.
 - **The height strip** is scaled to the heights the path reaches, not to the whole axis, so a hop of a
-  millimeter shows. Its dashed lines are the plane parking moves in and the lowest that plane may be.
+  millimeter shows. As on the plate, earlier moves are dimmed and the move in progress is in the toolhead's
+  color, with a dot at the current height. Its dashed lines are the plane parking moves in and the lowest
+  that plane may be.
 
 ## Modes and panels
 

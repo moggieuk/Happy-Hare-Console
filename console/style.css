@@ -380,6 +380,7 @@ select option:disabled, [data-theme="dark"] select option:disabled { color: #8a9
 #scene text:not(.editable-dimension) { cursor: default; }
 .editable-dimension { cursor: pointer; }
 .scene-link { cursor: pointer; }
+.scene-link:hover, .scene-link:focus-visible { text-decoration: underline; }
 .editable-dimension:hover, .editable-dimension:focus-visible { text-decoration: underline; fill: var(--scene-text, #304c65); }
 
 .scene-container { position: relative; }
@@ -438,6 +439,7 @@ select option:disabled, [data-theme="dark"] select option:disabled { color: #8a9
 #scene-macros .macro-label { opacity: .65; }
 #scene-macros .macro-name { display: block; }
 #scene-macros [data-parameter] { cursor: pointer; }
+#scene-macros [data-parameter]:hover, #scene-macros [data-parameter]:focus-visible { text-decoration: underline; }
 .scene-alert { position: relative; box-sizing: border-box; padding: 12px 12px 10px 16px; border: 1px solid #c48b27; border-radius: 6px; background: #fff4d9; color: #65430e; font-size: 11px; line-height: 1.4; overflow-wrap: anywhere; }
 .scene-alert[hidden] { display: none; }
 .scene-alert { transition: opacity .4s; animation: alert-arrive .25s ease-out; }
@@ -590,10 +592,14 @@ body.dragging-ttg, body.dragging-ttg * { cursor: grabbing !important; }
 #thm-map [data-part="thm-marker"][data-kind="line"] path, #thm-map [data-part="thm-zmark"] path { stroke-dasharray: 3 3; stroke-width: .8; }
 #thm-map [data-part="thm-marker"][data-kind="span"] path { stroke-width: 3; stroke-linecap: round; }
 #thm-map [data-part="thm-marker"][data-kind="pin"] path { fill: #808080; }
-#thm-map [data-part="thm-path"] { stroke-width: 1.2; opacity: .6; stroke-linecap: round; }
+#thm-map [data-part="thm-path"], #thm-map [data-part="thm-rise"] { stroke-width: 1.2; opacity: .6; stroke-linecap: round; stroke-linejoin: round; }
+#thm-map [data-part="thm-pointer"] { stroke-width: .6; opacity: .7; }
+/* A position that opens its variable reads as the scene's dimension links do */
+#thm-map [data-parameter] { outline: none; }
+#thm-map [data-parameter]:hover text, #thm-map [data-parameter]:focus-visible text { text-decoration: underline; fill: var(--scene-text, #304c65); }
 #thm-map [data-part="thm-move"], #thm-map [data-part="thm-profile"] { stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 #thm-map [data-part="thm-head"] { stroke-width: 1.2; }
-#thm-map [data-part="thm-height"] { stroke-width: 1.2; }
+#thm-map [data-part="thm-height"] { stroke-width: .8; opacity: .7; }
 /* Equal room either side of the readout keeps it in the middle of the heading: the right side makes up for the collapse toggle and its gap */
 #toolhead-movement > .heading > h2 { flex: 1 1 0; }
 .thm-corner { flex: 1 1 24px; }

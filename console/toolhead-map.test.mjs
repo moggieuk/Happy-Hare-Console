@@ -4,7 +4,7 @@ import {keyPositions, heightMarks, toolheadMapChart, positionText, liveToolhead,
 
 const limits={min:[0,0,0],max:[350,350,340]};
 const marker=(markup,id)=>markup.match(new RegExp(`<g data-part="thm-marker" data-kind="[a-z]+" data-id="${id}"[^>]*>.*?</g>`))[0];
-const part=(markup,name)=>markup.match(new RegExp(`<(?:path|rect|g) data-part="thm-${name}"[^>]*>`))[0];
+const part=(markup,name)=>markup.match(new RegExp(`<(?:path|rect|g|circle) data-part="thm-${name}"[^>]*>`))[0];
 
 test('a park that moves neither axis has no marker, and one that moves a single axis is a line across the plate',()=>{
   const markers=keyPositions({_MMU_SEQUENCE_VARS:{park_toolchange:[-999,-999,1,5,2],park_runout:[30,-999,1,5,2],park_cancel:[-999,300,10,0,5]}},limits);
@@ -57,6 +57,25 @@ test('the toolhead speeds up from rest and slows to rest, and a short move never
   // 1 mm: halfway through its time it is halfway, a quarter of the way through an eighth of the way
   assert.ok(Math.abs(travelFraction(.25,1,100,1000)-.125)<1e-9);
   assert.equal(travelFraction(.25,20,100,undefined),.25);
+});
+
+test('names that would lie over each other or over a marker are moved apart and joined to their markers by a line',()=>{
+  const markers=keyPositions({_MMU_CUT_TIP_VARS:{pin_loc_xy:[14,250],pin_loc_compressed_xy:[0.5,250],pin_park_dist:5}},limits);
+  const {markup}=toolheadMapChart({limits,markers});
+  const named=['pin','pin_park','pin_compressed'].map(id=>marker(markup,id));
+  const rows=named.map(text=>Number(text.match(/<text x="[\d.]+" y="([\d.]+)"/)[1]));
+  assert.equal(new Set(rows).size,3);
+  assert.equal(named.filter(text=>/data-part="thm-pointer"/.test(text)).length,2);
+  // One on its own keeps its name beside it, with no line
+  const alone=toolheadMapChart({limits,markers:[{id:'a',label:'A',kind:'park',x:100,y:100}]}).markup;
+  assert.doesNotMatch(alone,/thm-pointer/);
+});
+
+test('the height strip dims earlier moves, colors the move in progress and marks the height with a dot',()=>{
+  const {markup}=toolheadMapChart({limits,path:[{from:[0,0,0],to:[0,0,10]},{from:[0,0,10],to:[0,0,5]}],head:[0,0,5]});
+  assert.match(part(markup,'rise'),/d="M 256 238 L 273 38" stroke="#808080"/);
+  assert.match(part(markup,'profile'),/d="M 273 38 L 290 138" stroke="#2ca9bc"/);
+  assert.match(markup,/<circle data-part="thm-level" cx="290" cy="138" r="2.4" fill="#2ca9bc" stroke="none"\/>/);
 });
 
 test('the plate keeps the travel\'s proportions, with Y running up',()=>{

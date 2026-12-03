@@ -6,6 +6,8 @@ import {escape, finite} from './util.js';
 const LEFT = 10, TOP = 8, PLATE = 230, GAP = 16, STRIP = 34, RIGHT = 30, BOTTOM = 16;
 const REGULAR = '#808080', CURRENT = '#2ca9bc';
 const NO_MOVE = -999, LOWEST_STRIP = 5;
+// A letter's width at the chart's text size, and how far a name may be moved up or down from its marker
+const LETTER = 3.5, RISES = [0, -9, 9, -18, 18, -27, 27, -36, 36];
 
 const PARKS = [['park_toolchange', 'Toolchange'], ['park_runout', 'Runout'], ['park_pause', 'Pause'], ['park_cancel', 'Cancel'],
   ['park_complete', 'Complete'], ['pre_unload_position', 'Pre-unload'], ['post_form_tip_position', 'Post tip'], ['pre_load_position', 'Pre-load']];
@@ -13,7 +15,7 @@ const pair = value => Array.isArray(value) && finite(value[0]) && finite(value[1
 
 // Where the macros send the toolhead, in gcode coordinates: [{id, label, kind, x, y}] with kind 'park', 'pin',
 // 'purge' or 'saved'; {kind: 'line', axis, value} for a park that moves one axis only; and {kind: 'span', x, x2, y}
-// for the brush. `param` is the runtime parameter that sets it, where one does. One that is `unnamed` sits beside another and is named only when pointed at. `macros` is {macro name: its variables}; `limits` is {min, max} of the toolhead's travel
+// for the brush. `param` is the runtime parameter that sets it, where one does. `macros` is {macro name: its variables}; `limits` is {min, max} of the toolhead's travel
 export function keyPositions(macros = {}, limits) {
   const markers = [], add = marker => {
     const same = markers.find(m => m.kind === marker.kind && m.x === marker.x && m.y === marker.y && m.axis === marker.axis && m.value === marker.value);
@@ -33,10 +35,10 @@ export function keyPositions(macros = {}, limits) {
   if (pin) {
     add({id: 'pin', label: 'Cutter pin', kind: 'pin', x: pin[0], y: pin[1], param: 'macro:_MMU_CUT_TIP_VARS:pin_loc_xy'});
     // The cut starts this far from the pin along the cutting axis
-    if (finite(cut.pin_park_dist)) add({id: 'pin_park', label: 'Cut start', kind: 'park', unnamed: true, param: 'macro:_MMU_CUT_TIP_VARS:pin_park_dist',
+    if (finite(cut.pin_park_dist)) add({id: 'pin_park', label: 'Cut start', kind: 'park', param: 'macro:_MMU_CUT_TIP_VARS:pin_park_dist',
       x: pin[0]+(cut.cutting_axis === 'y' ? 0 : cut.pin_park_dist), y: pin[1]+(cut.cutting_axis === 'y' ? cut.pin_park_dist : 0)});
   }
-  if (compressed) add({id: 'pin_compressed', label: 'Pin compressed', kind: 'pin', unnamed: true, x: compressed[0], y: compressed[1], param: 'macro:_MMU_CUT_TIP_VARS:pin_loc_compressed_xy'});
+  if (compressed) add({id: 'pin_compressed', label: 'Pin compressed', kind: 'pin', x: compressed[0], y: compressed[1], param: 'macro:_MMU_CUT_TIP_VARS:pin_loc_compressed_xy'});
   const blob = macros._BLOBIFIER_VARS || {}, back = limits?.max?.[1];
   // Blobifier sits at the back of the travel, as its macros work it out
   if (finite(blob.purge_x) && finite(back)) add({id: 'blobifier', label: 'Blobifier', kind: 'purge', x: blob.purge_x, y: back-(blob.y_offset || 0), param: 'macro:_BLOBIFIER_VARS:purge_x'});
@@ -127,6 +129,30 @@ export function toolheadMapChart({limits, origin = [0, 0, 0], markers = [], path
       `<text x="${x}" y="${y+dy+(flipY ? 7 : -2)}" text-anchor="middle">Y</text></g>`);
   }
   const middle = LEFT+PLATE/2;
+  // Names are kept clear of each other and of the other markers: one moved off its marker is joined to it by a line
+  const width = label => label.length*LETTER, hits = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+  const glyph = marker => {
+    const x = px(marker.x+origin[0]), y = py(marker.y+origin[1]), x2 = marker.kind === 'span' ? px(marker.x2+origin[0]) : x;
+    return [Math.min(x, x2)-4, y-4, Math.max(x, x2)+4, y+4];
+  };
+  const glyphs = new Map(markers.filter(marker => marker.kind !== 'line').map(marker => [marker, glyph(marker)]));
+  const taken = markers.filter(marker => marker.kind === 'line').map(marker => {
+    const at = marker.axis === 'x' ? px(marker.value+origin[0]) : py(marker.value+origin[1]);
+    return marker.axis === 'x' ? [at+2, TOP+2, at+2+width(marker.label), TOP+10] : [LEFT+3, at-8, LEFT+3+width(marker.label), at];
+  });
+  const place = marker => {
+    const own = glyphs.get(marker), y = (own[1]+own[3])/2, wide = width(marker.label), left = (own[0]+own[2])/2 > middle;
+    let fallback = null;
+    for (const rise of RISES) for (const side of [left, !left]) {
+      const x = side ? own[0]-1-(rise ? 4 : 0)-wide : own[2]+1+(rise ? 4 : 0);
+      const box = [x, y+rise-5.5, x+wide, y+rise+2.5];
+      fallback ||= {box, rise, side};
+      if (box[0] < 1 || box[2] > LEFT+PLATE+GAP-2 || box[1] < 0 || box[3] > TOP+height+BOTTOM) continue;
+      if (taken.some(other => hits(box, other)) || [...glyphs].some(([other, at]) => other !== marker && hits(box, at))) continue;
+      return {box, rise, side};
+    }
+    return fallback;
+  };
   for (const marker of markers) {
     const title = `<title>${escape(marker.label)}${marker.kind === 'line' ? ` · ${marker.axis.toUpperCase()} ${text1(marker.value)}`
       : ` · X ${text1(marker.x)} Y ${text1(marker.y)}`}</title>`;
@@ -144,9 +170,11 @@ export function toolheadMapChart({limits, origin = [0, 0, 0], markers = [], path
       : marker.kind === 'pin' ? `<path d="M ${x} ${y-3.5} L ${x+3.5} ${y} L ${x} ${y+3.5} L ${x-3.5} ${y} Z"/>`
       : marker.kind === 'saved' ? `<rect x="${x-3}" y="${y-3}" width="6" height="6"/>`
       : `<circle cx="${x}" cy="${y}" r="3"/>`;
-    // The name is put on the side with more room, clear of the cut's start beside a pin
-    const left = x > middle, labelX = (marker.kind === 'span' ? (left ? Math.min(x, px(marker.x2+origin[0])) : Math.max(x, px(marker.x2+origin[0]))) : x)+(left ? -1 : 1)*(marker.kind === 'pin' ? 11 : 5);
-    out.push(open, shape, marker.unnamed ? '' : `<text x="${labelX}" y="${y+2.5}" text-anchor="${left ? 'end' : 'start'}">${escape(marker.label)}</text>`, '</g>');
+    // The name goes beside the marker, on the side with more room, or as near as it fits
+    const {box, rise, side} = place(marker), own = glyphs.get(marker), textX = Number((side ? box[2] : box[0]).toFixed(1)), textY = Number((box[3]-.5).toFixed(1));
+    taken.push(box);
+    const pointer = rise ? `<path data-part="thm-pointer" d="M ${side ? own[0]+1 : own[2]-1} ${y+Math.sign(rise)*3} L ${textX+(side ? 1 : -1)} ${Number((textY-2).toFixed(1))}"/>` : '';
+    out.push(open, shape, pointer, `<text x="${textX}" y="${textY}" text-anchor="${side ? 'end' : 'start'}">${escape(marker.label)}</text>`, '</g>');
   }
   const last = moves.length-1;
   const earlier = moves.slice(0, last).map(({from, to}) => `M ${px(from[0])} ${py(from[1])} L ${px(to[0])} ${py(to[1])}`).join(' ');
@@ -177,12 +205,15 @@ export function toolheadMapChart({limits, origin = [0, 0, 0], markers = [], path
   }
   if (moves.length) {
     const step = STRIP/moves.length, sx = i => Number((stripX+step*i).toFixed(1));
-    const profile = moves.map(({from, to}, i) => `${i ? 'L' : 'M'} ${sx(i)} ${pz(from[2])} L ${sx(i+1)} ${pz(i === last && head ? head[2] : to[2])}`).join(' ');
-    out.push(`<path data-part="thm-profile" d="${profile}" stroke="${CURRENT}"/>`);
+    // As on the plate: earlier moves dimmed, the move in progress in the toolhead's color
+    const earlier = moves.slice(0, last).map(({from, to}, i) => `${i ? 'L' : 'M'} ${sx(i)} ${pz(from[2])} L ${sx(i+1)} ${pz(to[2])}`).join(' ');
+    if (earlier) out.push(`<path data-part="thm-rise" d="${earlier}" stroke="${REGULAR}"/>`);
+    out.push(`<path data-part="thm-profile" d="M ${sx(last)} ${pz(moves[last].from[2])} L ${sx(last+1)} ${pz(head ? head[2] : moves[last].to[2])}" stroke="${CURRENT}"/>`);
   }
   if (head) {
     const y = pz(head[2]);
-    out.push(`<path data-part="thm-height" d="M ${stripX-3} ${y} L ${stripX+STRIP+2} ${y}" stroke="${CURRENT}"/>`);
+    out.push(`<path data-part="thm-height" d="M ${stripX-3} ${y} L ${stripX+STRIP+2} ${y}" stroke="${CURRENT}"/>`,
+      `<circle data-part="thm-level" cx="${moves.length ? stripX+STRIP : stripX+STRIP/2}" cy="${y}" r="2.4" fill="${CURRENT}" stroke="none"/>`);
   }
   return {viewBox: `0 0 ${LEFT+PLATE+GAP+STRIP+RIGHT} ${TOP+height+BOTTOM}`, markup: out.join('')};
 }
