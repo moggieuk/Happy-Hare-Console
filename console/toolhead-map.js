@@ -214,7 +214,10 @@ export function toolheadMapChart({limits, origin = [0, 0, 0], markers = [], path
       : marker.kind === 'saved' ? `<rect x="${x-3}" y="${y-3}" width="6" height="6"/>`
       : `<circle cx="${x}" cy="${y}" r="3"/>`;
     const {row, side, x: textX, beside: adjacent} = names.get(marker), own = glyphs.get(marker), from = side ? own[0]+4 : own[2]-4, to = textX+(side ? 1 : -1);
-    const pointer = adjacent ? '' : `<path data-part="thm-pointer" d="${row === y ? `M ${side ? own[0] : own[2]} ${y}` : `M ${from} ${y+Math.sign(row-y)*3.5} L ${from} ${row}`} L ${to} ${row}"/>`;
+    // The line leaves the marker on a diagonal toward the column, then runs level to the name
+    const out1 = side ? -1 : 1, up = Math.sign(row-y), startX = from+out1*2.5, startY = y+up*2.5;
+    const bend = Number((startX+out1*Math.min(Math.abs(row-startY), Math.max(0, out1*(to-startX)))).toFixed(1));
+    const pointer = adjacent ? '' : `<path data-part="thm-pointer" d="${row === y ? `M ${side ? own[0] : own[2]} ${y}` : `M ${startX} ${startY} L ${bend} ${row}`} L ${to} ${row}"/>`;
     out.push(open, shape, pointer, `<text x="${textX}" y="${Number((row+1.7).toFixed(1))}" text-anchor="${side ? 'end' : 'start'}">${escape(marker.label)}</text>`, '</g>');
   }
   const last = moves.length-1;

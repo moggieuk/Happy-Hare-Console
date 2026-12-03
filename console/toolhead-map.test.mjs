@@ -88,10 +88,12 @@ test('names that would lie over each other or over a marker are moved apart and 
   const rows=named.map(text=>Number(text.match(/<text x="[\d.]+" y="([\d.]+)"/)[1]));
   assert.equal(new Set(rows).size,3);
   assert.equal(named.filter(text=>/data-part="thm-pointer"/.test(text)).length,2);
-  // The names are stacked in one column, a row apart, each line dropping from its marker and turning to its name
+  // The names are stacked in one column, a row apart, each line leaving its marker on a diagonal and then running level to its name
   assert.equal(new Set(named.map(text=>text.match(/<text x="([\d.]+)"/)[1])).size,1);
   assert.deepEqual([...rows].sort((a,b)=>a-b).map((row,i,all)=>i ? Number((row-all[i-1]).toFixed(1)) : 0),[0,5.5,5.5]);
   assert.match(marker(markup,'pin_compressed'),/data-part="thm-pointer" d="M [\d.]+ [\d.]+ L ([\d.]+) ([\d.]+) L [\d.]+ \2"/);
+  const [,x1,y1,x2,y2]=marker(markup,'pin_compressed').match(/d="M ([\d.]+) ([\d.]+) L ([\d.]+) ([\d.]+)/).map(Number);
+  assert.ok(x2>x1 && Math.abs((x2-x1)-Math.abs(y2-y1))<.11,`${x1},${y1} to ${x2},${y2}`);
   // One on its own keeps its name beside it, with no line
   const alone=toolheadMapChart({limits,markers:[{id:'a',label:'A',kind:'park',x:100,y:100}]}).markup;
   assert.doesNotMatch(alone,/thm-pointer/);
