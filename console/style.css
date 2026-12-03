@@ -593,7 +593,7 @@ body.dragging-ttg, body.dragging-ttg * { cursor: grabbing !important; }
 #thm-map [data-part="thm-marker"][data-kind="span"] path { stroke-width: 3; stroke-linecap: round; }
 #thm-map [data-part="thm-marker"][data-kind="pin"] path { fill: #808080; }
 #thm-map [data-part="thm-path"], #thm-map [data-part="thm-rise"] { stroke-width: 1.2; opacity: .6; stroke-linecap: round; stroke-linejoin: round; }
-#thm-map [data-part="thm-pointer"] { stroke-width: .6; opacity: .7; }
+#thm-map path[data-part="thm-pointer"] { stroke-width: .6; stroke-dasharray: none; opacity: .7; }
 /* A position that opens its variable reads as the scene's dimension links do */
 #thm-map [data-parameter] { outline: none; }
 #thm-map [data-parameter]:hover text, #thm-map [data-parameter]:focus-visible text { text-decoration: underline; fill: var(--scene-text, #304c65); }

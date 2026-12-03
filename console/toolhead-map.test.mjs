@@ -37,8 +37,30 @@ test('the saved and next positions are marked only while parking holds them',()=
 });
 
 test('the parking plane is a height mark once it is set',()=>{
-  assert.deepEqual(heightMarks({_MMU_PARK:{toolchange_z:-1},_MMU_SEQUENCE_VARS:{min_toolchange_z:1}}),[{label:'Min',z:1}]);
+  assert.deepEqual(heightMarks({_MMU_PARK:{toolchange_z:-1},_MMU_SEQUENCE_VARS:{min_toolchange_z:1}}),[{label:'Min',z:1,param:'macro:_MMU_SEQUENCE_VARS:min_toolchange_z'}]);
   assert.deepEqual(heightMarks({_MMU_PARK:{toolchange_z:11}}),[{label:'Park',z:11}]);
+});
+
+test('the toolhead\'s way in to the cut and to the brush, and the shaker when it is on, are marked',()=>{
+  const cut={pin_loc_xy:[14,250],pin_park_dist:5,safe_margin_xy:[30,30]};
+  const approach=keyPositions({_MMU_CUT_TIP_VARS:cut},limits).find(m=>m.id==='pin_approach');
+  assert.deepEqual([approach.x,approach.y,approach.param],[49,250,'macro:_MMU_CUT_TIP_VARS:safe_margin_xy']);
+  assert.equal(keyPositions({_MMU_CUT_TIP_VARS:{...cut,pin_loc_xy:[340,250]}},limits).find(m=>m.id==='pin_approach').x,350);
+  const blob={brush_start:67,brush_clearance_x:20,y_offset:2,shaker_pos_x:5};
+  const at=vars=>keyPositions({_BLOBIFIER_VARS:vars},limits).filter(m=>m.kind==='park').map(({id,x,y})=>[id,x,y]);
+  assert.deepEqual(at(blob),[['brush_approach',47,348]]);
+  assert.deepEqual(at({...blob,brush_start:40,enable_shaker:1}),[['brush_approach',30,348],['shaker',5,348]]);
+});
+
+test('Blobifier\'s working heights are marks that link to their variables, and close ones have their names spread apart',()=>{
+  const marks=heightMarks({_BLOBIFIER_VARS:{tray_top:.7,purge_start:.2,brush_top:6,shaker_arm_z:2,enable_shaker:0}});
+  assert.deepEqual(marks.map(({label,z})=>[label,Number(z.toFixed(2))]),[['Tray',.7],['Purge',.9],['Brush',6]]);
+  assert.equal(marks[1].param,'macro:_BLOBIFIER_VARS:purge_start');
+  assert.deepEqual(heightMarks({_BLOBIFIER_VARS:{tray_top:1},_MMU_SEQUENCE_VARS:{min_toolchange_z:1}}).map(m=>m.label),['Min / Tray']);
+  const {markup}=toolheadMapChart({limits,zMarks:marks});
+  const rows=[...markup.matchAll(/<g data-part="thm-zmark" class="scene-link"[^>]*data-parameter="[^"]+"[^>]*>.*?<text x="[\d.]+" y="([\d.]+)"/g)].map(m=>Number(m[1]));
+  assert.equal(rows.length,3);
+  assert.ok(rows.every((row,i)=>!i || row-rows[i-1]>=5.5),String(rows));
 });
 
 test('a position set by a macro variable links to that variable, and a saved position does not',()=>{

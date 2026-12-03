@@ -7,7 +7,7 @@ const LEFT = 10, TOP = 8, PLATE = 230, GAP = 16, STRIP = 34, RIGHT = 30, BOTTOM 
 const REGULAR = '#808080', CURRENT = '#2ca9bc';
 const NO_MOVE = -999, LOWEST_STRIP = 5;
 // A letter's width at the chart's text size, and how far a name may be moved up or down from its marker
-const LETTER = 2.7, RISES = [0, -7, 7, -14, 14, -21, 21, -28, 28];
+const LETTER = 2.7, ROW = 5.5, RISES = [0, -7, 7, -14, 14, -21, 21, -28, 28];
 
 const PARKS = [['park_toolchange', 'Toolchange'], ['park_runout', 'Runout'], ['park_pause', 'Pause'], ['park_cancel', 'Cancel'],
   ['park_complete', 'Complete'], ['pre_unload_position', 'Pre-unload'], ['post_form_tip_position', 'Post tip'], ['pre_load_position', 'Pre-load']];
@@ -37,11 +37,20 @@ export function keyPositions(macros = {}, limits) {
     // The cut starts this far from the pin along the cutting axis
     if (finite(cut.pin_park_dist)) add({id: 'pin_park', label: 'Cut start', kind: 'park', param: 'macro:_MMU_CUT_TIP_VARS:pin_park_dist',
       x: pin[0]+(cut.cutting_axis === 'y' ? 0 : cut.pin_park_dist), y: pin[1]+(cut.cutting_axis === 'y' ? cut.pin_park_dist : 0)});
+    // The toolhead comes in and backs out this far along X from where the cut starts, within the travel
+    const start = markers.find(m => m.id === 'pin_park'), margin = pair(cut.safe_margin_xy);
+    if (start && margin) add({id: 'pin_approach', label: 'Cut approach', kind: 'park', param: 'macro:_MMU_CUT_TIP_VARS:safe_margin_xy',
+      x: Math.max(limits?.min?.[0] ?? -Infinity, Math.min(limits?.max?.[0] ?? Infinity, start.x+margin[0])), y: start.y});
   }
   if (compressed) add({id: 'pin_compressed', label: 'Pin compressed', kind: 'pin', x: compressed[0], y: compressed[1], param: 'macro:_MMU_CUT_TIP_VARS:pin_loc_compressed_xy'});
   const blob = macros._BLOBIFIER_VARS || {}, back = limits?.max?.[1];
   // Blobifier sits at the back of the travel, as its macros work it out
   if (finite(blob.purge_x) && finite(back)) add({id: 'blobifier', label: 'Blobifier', kind: 'purge', x: blob.purge_x, y: back-(blob.y_offset || 0), param: 'macro:_BLOBIFIER_VARS:purge_x'});
+  // The nozzle waits beside the brush on its way to and from the tray, never left of X 30
+  if (finite(blob.brush_start) && finite(blob.brush_clearance_x) && finite(back)) add({id: 'brush_approach', label: 'Brush approach', kind: 'park',
+    x: Math.max(blob.brush_start-blob.brush_clearance_x, 30), y: back-(blob.y_offset || 0), param: 'macro:_BLOBIFIER_VARS:brush_clearance_x'});
+  if (blob.enable_shaker && finite(blob.shaker_pos_x) && finite(back))
+    add({id: 'shaker', label: 'Shaker', kind: 'park', x: blob.shaker_pos_x, y: back-(blob.y_offset || 0), param: 'macro:_BLOBIFIER_VARS:shaker_pos_x'});
   if (finite(blob.brush_start) && finite(blob.brush_width) && finite(back))
     add({id: 'brush', label: 'Brush', kind: 'span', x: blob.brush_start, x2: blob.brush_start+blob.brush_width, y: back-(blob.brush_y_offset || 0), param: 'macro:_BLOBIFIER_VARS:brush_start'});
   const park = macros._MMU_PARK || {};
@@ -50,11 +59,20 @@ export function keyPositions(macros = {}, limits) {
   return markers;
 }
 
-// Heights worth a line in the strip: the plane parking moves in, and the lowest it may be
+// Heights worth a line in the strip: the plane parking moves in, the lowest it may be, and where Blobifier works.
+// `param` is the runtime parameter that sets one, where one does; marks at the same height share a line
 export function heightMarks(macros = {}) {
-  const marks = [], plane = macros._MMU_PARK?.toolchange_z, floor = macros._MMU_SEQUENCE_VARS?.min_toolchange_z;
-  if (finite(plane) && plane >= 0) marks.push({label: 'Park', z: plane});
-  if (finite(floor)) marks.push({label: 'Min', z: floor});
+  const marks = [], add = (label, z, param) => {
+    const same = marks.find(mark => mark.z === z);
+    if (same) same.label += ' / '+label; else marks.push({label, z, ...(param ? {param} : {})});
+  };
+  const plane = macros._MMU_PARK?.toolchange_z, floor = macros._MMU_SEQUENCE_VARS?.min_toolchange_z, blob = macros._BLOBIFIER_VARS || {};
+  if (finite(plane) && plane >= 0) add('Park', plane);
+  if (finite(floor)) add('Min', floor, 'macro:_MMU_SEQUENCE_VARS:min_toolchange_z');
+  if (finite(blob.tray_top)) add('Tray', blob.tray_top, 'macro:_BLOBIFIER_VARS:tray_top');
+  if (finite(blob.tray_top) && finite(blob.purge_start)) add('Purge', blob.tray_top+blob.purge_start, 'macro:_BLOBIFIER_VARS:purge_start');
+  if (finite(blob.brush_top)) add('Brush', blob.brush_top, 'macro:_BLOBIFIER_VARS:brush_top');
+  if (blob.enable_shaker && finite(blob.shaker_arm_z)) add('Shaker', blob.shaker_arm_z, 'macro:_BLOBIFIER_VARS:shaker_arm_z');
   return marks;
 }
 
@@ -198,10 +216,17 @@ export function toolheadMapChart({limits, origin = [0, 0, 0], markers = [], path
     `<text data-part="thm-scale" x="${stripX+STRIP+3}" y="${TOP+5}">${text1(top)}</text>`,
     `<text data-part="thm-scale" x="${stripX+STRIP+3}" y="${TOP+height}">0</text>`,
     `<text data-part="thm-caption" x="${stripX+STRIP/2}" y="${TOP+height+10}" text-anchor="middle">Z</text>`);
-  for (const mark of zMarks) {
-    const y = pz(mark.z+origin[2]);
-    out.push(`<g data-part="thm-zmark"><title>${escape(mark.label)} · Z ${text1(mark.z)}</title><path d="M ${stripX} ${y} L ${stripX+STRIP} ${y}"/>`,
-      `<text x="${stripX+STRIP+3}" y="${y+2}">${escape(mark.label)}</text></g>`);
+  // Names of heights that are close are spread down the strip's side, each joined to its line
+  const named = zMarks.map(mark => ({mark, y: pz(mark.z+origin[2])})).sort((a, b) => a.y-b.y);
+  const lowest = TOP+height-ROW;
+  named.forEach((entry, i) => { entry.row = Math.max(entry.y, i ? named[i-1].row+ROW : TOP+ROW*2); });
+  for (let i = named.length-1; i >= 0; i--) named[i].row = Math.min(named[i].row, i === named.length-1 ? lowest : named[i+1].row-ROW);
+  for (const {mark, y, row} of named) {
+    const link = mark.param ? ` class="scene-link" role="button" tabindex="0" data-parameter="${escape(mark.param)}" aria-label="Edit ${escape(mark.label)}"` : '';
+    const edge = stripX+STRIP, at = Number(row.toFixed(1));
+    out.push(`<g data-part="thm-zmark"${link}><title>${escape(mark.label)} · Z ${text1(mark.z)}</title><path d="M ${stripX} ${y} L ${edge} ${y}"/>`,
+      at === y ? '' : `<path data-part="thm-pointer" d="M ${edge} ${y} L ${edge+4} ${at}"/>`,
+      `<text x="${edge+(at === y ? 3 : 5)}" y="${Number((at+1.7).toFixed(1))}">${escape(mark.label)}</text></g>`);
   }
   if (moves.length) {
     const step = STRIP/moves.length, sx = i => Number((stripX+step*i).toFixed(1));
