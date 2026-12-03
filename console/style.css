@@ -332,14 +332,14 @@ h2[data-tooltip] { position: relative; width: fit-content; cursor: help; }
   background: #dfe7ef;
 }
 .trace-type[data-type="session"] { color: #643b8d; background: #eee1fb; }
-.trace-type:is([data-type="move"], [data-type="G1"]) { color: #17558a; background: #d8ecff; }
+.trace-type:is([data-type="move"], [data-type="G1"], [data-type="G0"]) { color: #17558a; background: #d8ecff; }
 .trace-type[data-type="homing move"] { color: #89500c; background: #ffebc2; }
 .trace-type[data-type="state changed"] { color: #216342; background: #d8f2e2; }
 .trace-type[data-type="filament"] { color: #8b3264; background: #f9dfee; }
 .trace-type[data-type="stepper"] { color: #22656a; background: #d5eff0; }
 [data-theme="dark"] .trace-type { color: #dce5ef; background: #40516a; }
 [data-theme="dark"] .trace-type[data-type="session"] { color: #eddaff; background: #583b76; }
-[data-theme="dark"] .trace-type:is([data-type="move"], [data-type="G1"]) { color: #d8edff; background: #24557d; }
+[data-theme="dark"] .trace-type:is([data-type="move"], [data-type="G1"], [data-type="G0"]) { color: #d8edff; background: #24557d; }
 [data-theme="dark"] .trace-type[data-type="homing move"] { color: #ffe7bb; background: #785119; }
 [data-theme="dark"] .trace-type[data-type="state changed"] { color: #d6f6e2; background: #2a6247; }
 [data-theme="dark"] .trace-type[data-type="filament"] { color: #ffe0f1; background: #753653; }
@@ -380,6 +380,7 @@ select option:disabled, [data-theme="dark"] select option:disabled { color: #8a9
 #scene text:not(.editable-dimension) { cursor: default; }
 .editable-dimension { cursor: pointer; }
 .scene-link { cursor: pointer; }
+.scene-link:hover, .scene-link:focus-visible { text-decoration: underline; }
 .editable-dimension:hover, .editable-dimension:focus-visible { text-decoration: underline; fill: var(--scene-text, #304c65); }
 
 .scene-container { position: relative; }
@@ -438,6 +439,7 @@ select option:disabled, [data-theme="dark"] select option:disabled { color: #8a9
 #scene-macros .macro-label { opacity: .65; }
 #scene-macros .macro-name { display: block; }
 #scene-macros [data-parameter] { cursor: pointer; }
+#scene-macros [data-parameter]:hover, #scene-macros [data-parameter]:focus-visible { text-decoration: underline; }
 .scene-alert { position: relative; box-sizing: border-box; padding: 12px 12px 10px 16px; border: 1px solid #c48b27; border-radius: 6px; background: #fff4d9; color: #65430e; font-size: 11px; line-height: 1.4; overflow-wrap: anywhere; }
 .scene-alert[hidden] { display: none; }
 .scene-alert { transition: opacity .4s; animation: alert-arrive .25s ease-out; }
@@ -582,6 +584,30 @@ body.dragging-ttg, body.dragging-ttg * { cursor: grabbing !important; }
 .ttg-handle { cursor: grab; touch-action: none; }
 .ttg-handle rect:last-child { fill: #e0a030; transform-box: fill-box; transform-origin: center; }
 .ttg-handle:hover rect:last-child, .ttg-handle.drop rect:last-child { transform: scale(1.5); }
+#thm-map { display: block; width: 100%; max-width: 640px; height: auto; margin: 0 auto; fill: none; stroke: #808080; }
+#thm-map text { font-size: 5px; fill: var(--scene-muted, #6e8190); stroke: none; user-select: none; }
+#thm-map [data-part="thm-plate"], #thm-map [data-part="thm-strip"] { fill: rgb(127 140 152 / .1); stroke: rgb(127 140 152 / .55); }
+#thm-map [data-part="thm-origin"] path { stroke-width: 1; }
+#thm-map [data-part="thm-marker"] { stroke-width: 1.2; }
+#thm-map [data-part="thm-marker"][data-kind="line"] path, #thm-map [data-part="thm-zmark"] path { stroke-dasharray: 3 3; stroke-width: .8; }
+#thm-map [data-part="thm-marker"][data-kind="span"] path { stroke-width: 3; stroke-linecap: round; }
+#thm-map [data-part="thm-marker"][data-kind="pin"] path { fill: #808080; }
+#thm-map [data-part="thm-path"], #thm-map [data-part="thm-rise"] { stroke-width: 1.2; opacity: .6; stroke-linecap: round; stroke-linejoin: round; }
+#thm-map path[data-part="thm-pointer"] { stroke-width: .6; stroke-dasharray: none; opacity: .7; }
+/* A position that opens its variable reads as the scene's dimension links do */
+#thm-map [data-parameter] { outline: none; }
+#thm-map [data-parameter]:hover text, #thm-map [data-parameter]:focus-visible text { text-decoration: underline; fill: var(--scene-text, #304c65); }
+#thm-map [data-part="thm-move"], #thm-map [data-part="thm-profile"] { stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+#thm-map [data-part="thm-head"] { stroke-width: 1.2; }
+#thm-map [data-part="thm-height"] { stroke-width: .8; opacity: .7; }
+/* Equal room either side of the readout keeps it in the middle of the heading: the right side makes up for the collapse toggle and its gap */
+#toolhead-movement > .heading > h2 { flex: 1 1 0; }
+.thm-corner { flex: 1 1 24px; }
+#thm-position { font-variant-numeric: tabular-nums; white-space: pre; color: var(--scene-muted, #6e8190); font-size: 12px; line-height: 1; }
+.thm-corner { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; margin: 0; font-size: 12px; line-height: 1; color: var(--scene-muted, #6e8190); }
+.thm-corner select { display: inline-flex; align-items: center; width: auto; height: 22px; margin: 0; padding: 0 4px; font-size: 12px; line-height: 1; }
+#thm-note { margin: 0 0 8px; font-size: 12px; color: var(--scene-muted, #6e8190); }
+.trace-toolhead { display: block; }
 .ttg-band { fill: none; stroke: #e0a030; stroke-width: 2; stroke-dasharray: 4 3; stroke-linecap: round; pointer-events: none; }
 
 button.collapse-toggle, #sidebar-playback button.collapse-toggle { background: none; color: inherit; width: auto; height: auto; padding: 2px; margin: 0 -2px 0 -4px; line-height: 0; }

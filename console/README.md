@@ -21,6 +21,7 @@ the simulator.
 | `gate-menu.js` | The action menu on a gate: its commands and when each can be sent |
 | `gate-menu-view.js` | That menu as a pop-up over the scene |
 | `ttg-map.js` | The tool-to-gate mapping chart, as SVG markup |
+| `toolhead-map.js` | The toolhead movement chart: the build plate, the macros' positions, the path and its height, as SVG markup |
 | `spool.js`, `buffer-view.js`, `spool-picker.js`, `toolhead-panel.js`, `console-log.js`, `chrome.js`, `simulator.js`, `util.js` | Spool and buffer drawing, side panels, the console, theme and tooltips, simulator calls, shared helpers |
 
 Everything outside `app.js`, `scene.js` and the small DOM modules has no DOM access and is covered by the JS tests.
@@ -221,6 +222,35 @@ lettered bracket for each endless-spool group of more than one gate. The selecte
 gate and that gate's group are highlighted. It is drawn from the scene's own state (`ttg_map`,
 `endless_spool_groups`, the selected tool and gate), so it follows playback and works for a loaded recording.
 It is read-only.
+
+## Toolhead movement
+
+The **Toolhead movement** panel, under the scene, draws the build plate from above with the toolhead's path
+during an MMU command, and beside it a strip showing the height along that path.
+
+- **Telemetry playback** draws every move Happy Hare recorded inside an MMU command, as commanded, so a park,
+  a tip cut or a purge can be stepped through. Each `G1` or `G0` is one step in the Movement trace: a move
+  that only travels (`toolhead_move`) lists its `TOOLHEAD` path, and one that also extrudes keeps its
+  extrusion line with the path on a line below it. The toolhead is drawn speeding up from rest to the move's
+  speed and slowing to rest again, at the acceleration recorded with it. The path starts again at each load,
+  unload or toolchange. A Happy Hare that records no toolhead moves still has the plate, the positions and
+  the toolhead from status.
+- **Live view** draws the position Klipper reports (`motion_report.live_position`, else `toolhead.position`),
+  sampled as status arrives. A trail is laid only while Happy Hare reports an operation, and kept until the next.
+- **Positions marked** are read from the macros' own variables: the parks of `_MMU_SEQUENCE_VARS` (a park that
+  moves one axis only is a dashed line), the cutter pin of `_MMU_CUT_TIP_VARS` with where the cut starts and
+  where the toolhead comes in to it, Blobifier's tray, brush, the point beside the brush it waits at and its
+  shaker when that is enabled, and the position parking has saved. Names that would lie over each other are moved apart and joined to their
+  markers by a line. Point at one for its coordinates; click one set by a macro variable to open that variable
+  in **Runtime parameters**.
+- **The plate** is Klipper's travel, `axis_minimum` to `axis_maximum`, so an origin inside it is marked where
+  it is. Klipper does not say which corner of the printer X 0, Y 0 is at: choose it with **Origin** in the
+  panel's heading. It is remembered for each printer address.
+- **The height strip** is scaled to the heights the path reaches, not to the whole axis, so a hop of a
+  millimeter shows. As on the plate, earlier moves are dimmed and the move in progress is in the toolhead's
+  color, with a dot at the current height. Its dashed lines are the plane parking moves in, the lowest
+  that plane may be, and Blobifier's tray, purge start, brush and shaker heights; one set by a macro variable
+  opens that variable when clicked.
 
 ## Modes and panels
 

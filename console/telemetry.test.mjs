@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import {TelemetryReplay,parseTelemetry,applyDelta} from './telemetry.js';
 import {spoolPercentage} from './scene-state.js';
 import {positionLabel} from './util.js';
-import {EJECT_TAIL_MS,EJECT_WITHDRAW_MS,EJECT_FADE_MS,orderedSteps,visibleSteps,interpolate,playbackFrame,purgeOutletColor,constrainFilament,duration,selectorNotice,selectorSummary,traceText,annotatedStep} from './playback.js';
+import {pathShown} from './toolhead-map.js';
+import {EJECT_TAIL_MS,EJECT_WITHDRAW_MS,EJECT_FADE_MS,orderedSteps,visibleSteps,interpolate,playbackFrame,purgeOutletColor,constrainFilament,duration,selectorNotice,selectorSummary,traceText,toolheadText,annotatedStep} from './playback.js';
 const fixture=name=>JSON.parse(fs.readFileSync(new URL(`./fixtures/${name}.json`,import.meta.url)));
 const header=()=>structuredClone(fixture('ercf-vvd')[0]);
 test('spool fill uses known weights, including zero, and rejects unknown weights',()=>{
@@ -121,6 +122,33 @@ test('a toolchange end is internal bookkeeping and adds no step',()=>{
  const steps=visibleSteps(r.events);
  assert.equal(r.events.at(-1).kind,'state');assert.ok(r.events.at(-1).internal);
  assert.equal(steps.at(-1).kind,'toolchange');
+});
+test('a toolhead move is a step named for its command, and the path it extends starts again at a toolchange',()=>{
+ const r=stream(), travel=(from,to)=>event(r,'toolhead_move',{from,to,origin:[0,0,2],command:'G0',commandline:'G0 X10',context:['MMU_LOAD','_MMU_PARK'],
+  speed_mm_s:100,acceleration_mm_s2:1000,estimated_duration_s:.5});
+ event(r,'toolchange',{command:'MMU_LOAD',label:'MMU_LOAD'});
+ travel([0,0,0],[10,0,0]); travel([10,0,0],[10,20,0]);
+ const step=visibleSteps(r.events).at(-1);
+ assert.equal(step.kind,'toolhead');
+ assert.equal(duration(step),500);
+ assert.equal(traceText(step).split(' · ').slice(2).join(' · '),'G0 · TOOLHEAD: (10, 0, 0) → (10, 20, 0) · speed=100.0 · accel=1000');
+ // 20 mm at 100 mm/s and 1000 mm/s²: halfway through its time it is halfway along
+ const shown=pathShown(step,r.moves,.5);
+ assert.deepEqual([shown.path,shown.head.map(v=>Number(v.toFixed(6)))],[r.moves.slice(0,2),[10,10,2]]);
+ event(r,'toolchange',{command:'MMU_UNLOAD',label:'MMU_UNLOAD'});
+ assert.deepEqual(pathShown(r.events.at(-1),r.moves).path,[]);
+});
+test('a move that extrudes and moves the toolhead is one step, with the path on a line of its own',()=>{
+ const r=stream();
+ event(r,'movement_start',{move_id:5,source:'mmu_gcode',motor_mode:'extruder',requested_mm:4,context:['MMU_LOAD','BLOBIFIER'],label:'Purge'});
+ event(r,'movement_outcome',{move_id:5,actual_mm:4,status:'submitted',
+  toolhead:{from:[10,350,9.4],to:[10,350,9.91],origin:[0,0,0],speed_mm_s:.5,acceleration_mm_s2:50,estimated_duration_s:1.03}});
+ const step=visibleSteps(r.events).at(-1);
+ assert.equal(step.kind,'movement');
+ assert.equal(visibleSteps(r.events).filter(e=>e.kind==='toolhead').length,0);
+ assert.equal(toolheadText(step.toolhead),'TOOLHEAD: (10, 350, 9.4) → (10, 350, 9.91) · speed=0.5 · accel=50');
+ assert.deepEqual(pathShown(step,r.moves,1).head,[10,350,9.91]);
+ assert.deepEqual(pathShown(step,r.moves,0).head,[10,350,9.4]);
 });
 test('a selector pair inside a filament move stays bookkeeping, and an outcome without a start is tolerated',()=>{
  const r=stream();
