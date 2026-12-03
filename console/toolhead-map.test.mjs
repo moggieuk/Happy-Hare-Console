@@ -152,7 +152,9 @@ test('earlier moves are one dim path and the move in progress reaches only as fa
 
 test('the height strip is scaled to the heights reached, so a small hop shows',()=>{
   const {markup}=toolheadMapChart({limits,path:[{from:[0,0,10],to:[0,0,11]}],head:[0,0,11],zMarks:[{label:'Park',z:11}]});
-  assert.match(markup,/<text data-part="thm-scale" x="293" y="13">12\.6<\/text>/);
+  // The figures at the ends of the scale are centered on the strip's top and bottom edges
+  assert.match(markup,/<text data-part="thm-scale" x="293" y="9\.7">12\.6<\/text>/);
+  assert.match(markup,/<text data-part="thm-scale" x="293" y="239\.7">0<\/text>/);
   // 10 mm and 11 mm of 12.65 mm: most of the way up the strip, and visibly apart
   assert.match(part(markup,'profile'),/d="M 256 56\.2 L 290 38"/);
   assert.match(part(markup,'height'),/d="M 253 38 L 292 38"/);

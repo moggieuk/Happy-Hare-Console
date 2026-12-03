@@ -241,8 +241,8 @@ export function toolheadMapChart({limits, origin = [0, 0, 0], markers = [], path
   const top = Math.max(LOWEST_STRIP, ...heights.filter(finite))*1.15;
   const pz = z => Number((TOP+height*(1-Math.max(0, Math.min(top, z))/top)).toFixed(1));
   out.push(`<rect data-part="thm-strip" x="${stripX}" y="${TOP}" width="${STRIP}" height="${height}" rx="2"/>`,
-    `<text data-part="thm-scale" x="${stripX+STRIP+3}" y="${TOP+5}">${text1(top)}</text>`,
-    `<text data-part="thm-scale" x="${stripX+STRIP+3}" y="${TOP+height}">0</text>`,
+    `<text data-part="thm-scale" x="${stripX+STRIP+3}" y="${TOP+1.7}">${text1(top)}</text>`,
+    `<text data-part="thm-scale" x="${stripX+STRIP+3}" y="${TOP+height+1.7}">0</text>`,
     `<text data-part="thm-caption" x="${stripX+STRIP/2}" y="${TOP+height+10}" text-anchor="middle">Z</text>`);
   // Names of heights that are close are spread down the strip's side, each joined to its line
   const named = zMarks.map(mark => ({mark, y: pz(mark.z+origin[2])})).sort((a, b) => a.y-b.y);
