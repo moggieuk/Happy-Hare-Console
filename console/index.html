@@ -134,6 +134,20 @@
           ></svg>
           </div>
         </div>
+        <div class="card collapsible" id="toolhead-movement" data-collapsed hidden>
+          <div class="heading">
+          <h2>Toolhead movement</h2>
+          <span id="thm-position"></span>
+          <label class="thm-corner">Origin
+            <select id="thm-corner" aria-label="The corner of the build plate that X 0, Y 0 is at">
+              <option value="front-left">Front left</option><option value="front-right">Front right</option>
+              <option value="rear-left">Rear left</option><option value="rear-right">Rear right</option>
+            </select>
+          </label>
+          </div>
+          <p id="thm-note" hidden></p>
+          <svg id="thm-map" role="img" aria-label="The build plate from above, with the toolhead's path and its height beside it"></svg>
+        </div>
         <div class="card collapsible" id="spool-library" data-collapsed hidden>
           <div class="heading library-heading">
           <h2>Spoolman library</h2>

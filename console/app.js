@@ -14,6 +14,7 @@ import {createSpoolDrag} from './spool-drag.js';
 import {gateMenu, GATE_MENU_OBJECTS} from './gate-menu.js';
 import {createGateMenu} from './gate-menu-view.js';
 import {ttgMapChart, mappedWith} from './ttg-map.js';
+import {keyPositions, heightMarks, toolheadMapChart, positionText, pathShown, liveToolhead, trailStep, NO_TRAIL} from './toolhead-map.js';
 import {createTtgEdit} from './ttg-edit.js';
 import {parameterCommand, macroCommand, editorParameters, macroCatalog, editorMacroParameters, toolheadObjects} from './editor.js';
 import {TelemetryReplay, parseRecords, checkTelemetry} from './telemetry.js';
@@ -215,6 +216,7 @@ function connect() {
       acceptUnitObjects(data.params[0]);
       // Status is captured in either view; only the Live view shows it
       const state=advanceLive(data.params[0],data.params[1]);
+      sampleToolhead();
       if (store.viewMode==='live') presentLive(state);
       if (store.liveSubscribed) recordStatus(data.params[0],data.params[1],state);
       if (store.viewMode!=='live') {
@@ -303,9 +305,11 @@ async function subscribeStatus() {
   const references=new Set(Object.values(config?.units || {}).flatMap(u=>[u.extruder.name,...(u.heaters || [])]));
   const wanted=Object.fromEntries(objects.filter(n=>references.has(n) || n==='mmu' || n==='save_variables' || n==='idle_timeout' ||
     /^mmu_(encoder|buffer|extruder|toolhead|espooler) /.test(n) || /:filament_proportional$/.test(n) ||
-    /^(extruder\d*|heater_generic .+|gcode_macro .+)$/.test(n)).map(n=>[n,n.startsWith('gcode_macro ') ? ['blade_pos','cutter_before_extruder','cooling_tube_position','cooling_tube_length','retracted_length','pushback_length','retract_length']
+    /^(extruder\d*|heater_generic .+|gcode_macro .+)$/.test(n)).map(n=>[n,n.startsWith('gcode_macro ') ? ['blade_pos','cutter_before_extruder','cooling_tube_position','cooling_tube_length','retracted_length','pushback_length','retract_length',...TOOLHEAD_MACRO_FIELDS]
       : /^extruder\d*$/.test(n) ? ['target','temperature'] : /^heater_generic .+$/.test(n) ? ['target'] : null]));
   wanted.save_variables=['variables'];
+  // Klipper's own account of the toolhead, for the Toolhead movement panel
+  for (const [name,fields] of Object.entries(TOOLHEAD_OBJECTS)) if (objects.includes(name)) wanted[name]=fields;
   Object.assign(wanted,await unitObjectsWanted(objects));
   // Everything else in mmu, so Status capture shows every change
   wanted.mmu=liveMmuFields((await rpc('printer.objects.query',{objects:{mmu:null}})).status.mmu);
@@ -857,6 +861,68 @@ function renderToolMapping(state) {
   $('ttg-map').setAttribute('viewBox',viewBox);
   $('ttg-map').innerHTML=markup;
 }
+const TOOLHEAD_OBJECTS={toolhead:['position','axis_minimum','axis_maximum','homed_axes'],gcode_move:['position','gcode_position'],motion_report:['live_position']};
+const TOOLHEAD_MACRO_FIELDS=['park_toolchange','park_runout','park_pause','park_cancel','park_complete','pre_unload_position','post_form_tip_position','pre_load_position',
+  'min_toolchange_z','pin_loc_xy','pin_loc_compressed_xy','pin_park_dist','cutting_axis','purge_x','y_offset','brush_start','brush_width','brush_y_offset',
+  'saved_xyz','saved_pos','next_xy','next_pos','toolchange_z'];
+const ORIGIN_CORNER_KEY='hh-console-origin-corner';
+let toolheadTrail=NO_TRAIL, toolheadShown='', cornerFor=null;
+function sampleToolhead() {
+  const status=liveToolhead(store.liveState.objects);
+  if (status) toolheadTrail=trailStep(toolheadTrail,status.head,status.active);
+}
+// The macros' variables as a recording's state holds them, by macro
+function recordedMacros(state) {
+  const macros={};
+  for (const [key,value] of Object.entries(state?.configuration?.macros || {})) {
+    const [,name,variable]=key.split(':');
+    (macros[name] ||= {})[variable]=value;
+  }
+  return macros;
+}
+// What the panel draws: the printer as its status has it in the Live view, the recording's moves in the Telemetry view
+function toolheadSource(view) {
+  const status=store.offline ? null : liveToolhead(store.liveState.objects);
+  if (store.viewMode==='live') return status && {...status,path:toolheadTrail.path};
+  const travel=store.sourceReplay?.facts?.printer?.toolhead;
+  // A Happy Hare that records no toolhead moves still has its plate, positions and toolhead from status
+  if (!travel) return status && {...status,path:[],note:'This Happy Hare does not record toolhead moves'};
+  const playing=store.playing?.event===view.event;
+  const shown=pathShown(view.event,store.sourceReplay.moves,playing ? store.playing.fraction ?? 0 : 1);
+  // Caught up with an idle printer, the toolhead is where status has it rather than at the end of the last recorded move
+  const head=view.atLatest && status?.head && !status.active && !store.sourceReplay.pending.size ? status.head : shown.head;
+  return {limits:{min:travel.axis_minimum,max:travel.axis_maximum},origin:shown.path.at(-1)?.origin || status?.origin || [0,0,0],
+    macros:recordedMacros(view.state),path:shown.path,head,
+    note:store.sourceReplay.moves.length ? '' : store.offline ? 'This recording has no toolhead moves' : ''};
+}
+function originCorner() {
+  const printer=$('printer-url').value;
+  if (cornerFor!==printer) {
+    cornerFor=printer;
+    try { $('thm-corner').value=localStorage.getItem(`${ORIGIN_CORNER_KEY}:${printer}`) || 'front-left'; } catch {}
+  }
+  return $('thm-corner').value;
+}
+$('thm-corner').onchange=()=>{
+  try { localStorage.setItem(`${ORIGIN_CORNER_KEY}:${$('printer-url').value}`,$('thm-corner').value); } catch {}
+  draw();
+};
+function renderToolheadMovement(view) {
+  const source=toolheadSource(view), corner=originCorner();
+  const inputs=source && {limits:source.limits,origin:source.origin,markers:keyPositions(source.macros,source.limits),path:source.path,head:source.head,
+    zMarks:heightMarks(source.macros),flipX:corner.endsWith('right'),flipY:corner.startsWith('rear')};
+  const key=JSON.stringify([inputs,source?.note]);
+  if (key===toolheadShown) return;
+  toolheadShown=key;
+  $('toolhead-movement').hidden=!source;
+  if (!source) return;
+  $('thm-position').textContent=positionText(source.head);
+  $('thm-note').textContent=source.note || '';
+  $('thm-note').hidden=!source.note;
+  const {viewBox,markup}=toolheadMapChart(inputs);
+  $('thm-map').setAttribute('viewBox',viewBox);
+  $('thm-map').innerHTML=markup;
+}
 // A command sent from this page is watched; commands from elsewhere never move a paused view
 function sendScript(script) {
   if (store.viewMode==='playback') followLive();
@@ -1029,6 +1095,7 @@ function renderScene() {
     highlightCapture(replay.entries[replay.index]?.seq,!replay.following);
   } else $('live').disabled=false;
   renderToolMapping(view.state);
+  renderToolheadMovement(view);
   renderLibrary(view);
   const {warnings, unitSensors}=scene.render(view, sceneSettings());
   renderMacros(view.state, !store.offline && isIdentified());

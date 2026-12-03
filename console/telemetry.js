@@ -76,6 +76,9 @@ export class TelemetryReplay extends SceneModel {
     this.pending = new Map();
     this.pendingSelectors = new Map();
     this.selectionBefore = null;
+    // Every toolhead move of the session; a step shows those from pathStart, the command it belongs to
+    this.moves = [];
+    this.pathStart = 0;
   }
 
   accept(records) { for (const record of records) this.feed(record); return this.events; }
@@ -214,7 +217,14 @@ export class TelemetryReplay extends SceneModel {
       }
       this.emit(record,'espooler',`Gate ${record.gate} · ${record.direction}`,{before,telemetry:record,internal:Boolean(pending),during_move:Boolean(pending)},state);
 } else if (record.event === 'toolchange') {
+      this.pathStart = this.moves.length;
       this.emit(record, 'toolchange', record.label || record.command, {telemetry:record});
+    } else if (record.event === 'toolhead_move') {
+      // A command of its own, outside a load, unload or toolchange, begins a path of its own
+      if (record.context?.[0] !== this.moves.at(-1)?.context?.[0]) this.pathStart = this.moves.length;
+      this.moves.push({from:record.from,to:record.to,origin:record.origin,context:record.context});
+      this.emit(record,'toolhead',record.commandline || 'Toolhead move',{telemetry:record,move:this.moves.length-1,
+        speed:record.speed_mm_s,duration:record.estimated_duration_s});
     } else if (record.event === 'toolchange_end') {
       this.emit(record, 'state', 'Toolchange ended', {internal:true, telemetry:record});
     } else if (record.event === 'record_mode') {
@@ -420,6 +430,7 @@ export class TelemetryReplay extends SceneModel {
   }
 
   emit(record,kind,label,details={},state=this.snapshot()) {
-    this.events.push({version:2,session:this.session,seq:record.sequence,time:record.timestamp,kind,label,state,...details});
+    this.events.push({version:2,session:this.session,seq:record.sequence,time:record.timestamp,kind,label,state,
+      path:[this.pathStart,this.moves.length],...details});
   }
 }

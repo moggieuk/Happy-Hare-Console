@@ -1,4 +1,4 @@
-import {short as sensorName, DEFAULT_COLOR, round1, clamp01} from './util.js';
+import {short as sensorName, DEFAULT_COLOR, round1, clamp, clamp01} from './util.js';
 
 // The drawing's vertical axes: the MMU side (Bowden exit, gears, sensors) on the left, the extruder column on the right.
 export const SCENE_WIDTH=850, BOWDEN_EXIT_X=270, EXTRUDER_X=680;
@@ -433,10 +433,13 @@ const ejectedAfter=(moved,before,record)=>Boolean(moved) && record.time-moved.ti
   gateTransition(before,record.state)?.kind === 'ejected' && gateTransition(before,record.state).gate === moved.gate;
 const emptiedStep=(record,gate,before,state)=>({seq:record.seq,time:record.time,kind:'gate_emptied',label:`Gate ${gate} emptied`,
   gate_transition:{gate,kind:'ejected'},before,state,telemetry:record.telemetry});
+const TOOLHEAD_MS=[150,3000];
 export function duration(event, compressBowden = false, compressPurge = false) {
   if (event.gate_transition) return gateTransitionMs(event.gate_transition);
   if (event.kind === 'gate_changed') return gateDuration(event);
   if (event.kind === 'cut' || event.kind === 'release') return 650;
+  // A toolhead move takes its own time, within what can be followed by eye
+  if (event.kind === 'toolhead') return clamp((event.duration || 0)*1000,TOOLHEAD_MS[0],TOOLHEAD_MS[1]);
   if (gripChanges(event)) return 650; // Long enough to see the gears grip or release
   if (event.kind !== 'movement') return 0;
   const travel=Math.abs(event.distance ?? Math.max(0,...Object.values(event.motors||{}).map(Math.abs)));
@@ -569,6 +572,10 @@ export function traceText(event) {
   const prefix = `${event.seq} · ${event.time.toFixed(2)}s · ${type} · `;
   if (event.kind === 'config') return prefix + (event.changes || []).map(c => `${configurationLabel(c.name)}: ${JSON.stringify(c.after)}`).join(' · ');
   if (event.kind === 'selector_move') return prefix + selectorSummary(event);
+  if (event.kind === 'toolhead') {
+    const {from,to}=event.telemetry, at=point=>point.map(value=>Number(value.toFixed(2))).join(', ');
+    return prefix + `${event.label} · (${at(from)}) → (${at(to)})` + (Number.isFinite(event.speed) ? ` · speed=${event.speed.toFixed(1)}` : '');
+  }
   if (event.kind !== 'movement') return prefix + event.label;
   const start = event.telemetry?.start;
   let motor = start?.motor_mode || event.motor_mode;

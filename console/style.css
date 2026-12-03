@@ -582,6 +582,23 @@ body.dragging-ttg, body.dragging-ttg * { cursor: grabbing !important; }
 .ttg-handle { cursor: grab; touch-action: none; }
 .ttg-handle rect:last-child { fill: #e0a030; transform-box: fill-box; transform-origin: center; }
 .ttg-handle:hover rect:last-child, .ttg-handle.drop rect:last-child { transform: scale(1.5); }
+#thm-map { display: block; width: 100%; max-width: 640px; height: auto; margin: 0 auto; fill: none; stroke: #808080; }
+#thm-map text { font-size: 6.5px; fill: var(--scene-muted, #6e8190); stroke: none; user-select: none; }
+#thm-map [data-part="thm-plate"], #thm-map [data-part="thm-strip"] { fill: rgb(127 140 152 / .1); stroke: rgb(127 140 152 / .55); }
+#thm-map [data-part="thm-origin"] path { stroke-width: 1; }
+#thm-map [data-part="thm-marker"] { stroke-width: 1.2; }
+#thm-map [data-part="thm-marker"][data-kind="line"] path, #thm-map [data-part="thm-zmark"] path { stroke-dasharray: 3 3; stroke-width: .8; }
+#thm-map [data-part="thm-marker"][data-kind="span"] path { stroke-width: 3; stroke-linecap: round; }
+#thm-map [data-part="thm-marker"][data-kind="pin"] path { fill: #808080; }
+#thm-map [data-part="thm-path"] { stroke-width: 1.2; opacity: .6; stroke-linecap: round; }
+#thm-map [data-part="thm-move"], #thm-map [data-part="thm-profile"] { stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+#thm-map [data-part="thm-head"] { stroke-width: 1.2; }
+#thm-map [data-part="thm-height"] { stroke-width: 1.2; }
+#thm-position { font-variant-numeric: tabular-nums; white-space: pre; color: var(--scene-muted, #6e8190); font-size: 12px; }
+.thm-corner { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: var(--scene-muted, #6e8190); }
+.thm-corner select { width: auto; height: auto; margin: 0; padding: 1px 4px; font-size: 11px; }
+#thm-note { margin: 0 0 8px; font-size: 12px; color: var(--scene-muted, #6e8190); }
+.trace-type[data-type="toolhead"] { background: rgb(44 169 188 / .18); color: #2ca9bc; }
 .ttg-band { fill: none; stroke: #e0a030; stroke-width: 2; stroke-dasharray: 4 3; stroke-linecap: round; pointer-events: none; }
 
 button.collapse-toggle, #sidebar-playback button.collapse-toggle { background: none; color: inherit; width: auto; height: auto; padding: 2px; margin: 0 -2px 0 -4px; line-height: 0; }

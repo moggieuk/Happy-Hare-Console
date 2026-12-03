@@ -1,0 +1,110 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {keyPositions, heightMarks, toolheadMapChart, positionText, liveToolhead, trailStep, NO_TRAIL} from './toolhead-map.js';
+
+const limits={min:[0,0,0],max:[350,350,340]};
+const marker=(markup,id)=>markup.match(new RegExp(`<g data-part="thm-marker" data-kind="[a-z]+" data-id="${id}">.*?</g>`))[0];
+const part=(markup,name)=>markup.match(new RegExp(`<(?:path|rect|g) data-part="thm-${name}"[^>]*>`))[0];
+
+test('a park that moves neither axis has no marker, and one that moves a single axis is a line across the plate',()=>{
+  const markers=keyPositions({_MMU_SEQUENCE_VARS:{park_toolchange:[-999,-999,1,5,2],park_runout:[30,-999,1,5,2],park_cancel:[-999,300,10,0,5]}},limits);
+  assert.deepEqual(markers,[{id:'park_runout',label:'Runout',kind:'line',axis:'x',value:30},
+    {id:'park_cancel',label:'Cancel',kind:'line',axis:'y',value:300}]);
+});
+
+test('parks at the same place share one marker',()=>{
+  const markers=keyPositions({_MMU_SEQUENCE_VARS:{park_pause:[50,50,5,0,2],park_complete:[50,50,10,0,5]}},limits);
+  assert.deepEqual(markers,[{id:'park_pause',label:'Pause / Complete',kind:'park',x:50,y:50}]);
+});
+
+test('the cut starts beside the pin along the cutting axis',()=>{
+  const cut={pin_loc_xy:[14,250],pin_loc_compressed_xy:[0.5,250],pin_park_dist:5};
+  const along=axis=>keyPositions({_MMU_CUT_TIP_VARS:{...cut,cutting_axis:axis}},limits).find(m=>m.id==='pin_park');
+  assert.deepEqual([along('x').x,along('x').y],[19,250]);
+  assert.deepEqual([along('y').x,along('y').y],[14,255]);
+  assert.equal(keyPositions({_MMU_CUT_TIP_VARS:cut},limits).find(m=>m.id==='pin_compressed').x,0.5);
+});
+
+test('Blobifier and its brush are placed from the back of the travel',()=>{
+  const markers=keyPositions({_BLOBIFIER_VARS:{purge_x:10,y_offset:2,brush_start:67,brush_width:35,brush_y_offset:0}},limits);
+  assert.deepEqual(markers.map(({id,x,x2,y})=>[id,x,x2,y]),[['blobifier',10,undefined,348],['brush',67,102,350]]);
+});
+
+test('the saved and next positions are marked only while parking holds them',()=>{
+  const park={saved_xyz:[120,80,3],next_xy:[60,70]};
+  assert.deepEqual(keyPositions({_MMU_PARK:{...park,saved_pos:false,next_pos:false}},limits),[]);
+  assert.deepEqual(keyPositions({_MMU_PARK:{...park,saved_pos:true,next_pos:true}},limits).map(m=>m.id),['saved','next']);
+});
+
+test('the parking plane is a height mark once it is set',()=>{
+  assert.deepEqual(heightMarks({_MMU_PARK:{toolchange_z:-1},_MMU_SEQUENCE_VARS:{min_toolchange_z:1}}),[{label:'Min',z:1}]);
+  assert.deepEqual(heightMarks({_MMU_PARK:{toolchange_z:11}}),[{label:'Park',z:11}]);
+});
+
+test('the plate keeps the travel\'s proportions, with Y running up',()=>{
+  assert.equal(toolheadMapChart({limits}).viewBox,'0 0 320 254');
+  assert.equal(toolheadMapChart({limits:{min:[0,0,0],max:[300,200,200]}}).viewBox,'0 0 320 177');
+  const {markup}=toolheadMapChart({limits,markers:[{id:'a',label:'A',kind:'park',x:0,y:0},{id:'b',label:'B',kind:'park',x:350,y:350}]});
+  assert.match(marker(markup,'a'),/<circle cx="10" cy="238" r="3"\/>/);
+  assert.match(marker(markup,'b'),/<circle cx="240" cy="8" r="3"\/>/);
+});
+
+test('an origin inside the travel is marked where it is',()=>{
+  const {markup}=toolheadMapChart({limits:{min:[-100,-100,0],max:[100,100,200]}});
+  assert.match(markup,/<g data-part="thm-origin"><path d="M 139 123 L 125 123 L 125 109"\/>/);
+  assert.doesNotMatch(toolheadMapChart({limits:{min:[5,5,0],max:[100,100,200]}}).markup,/thm-origin/);
+});
+
+test('the origin corner flips the axes it is told to',()=>{
+  const at=flips=>marker(toolheadMapChart({limits,markers:[{id:'a',label:'A',kind:'park',x:0,y:0}],...flips}).markup,'a').match(/cx="[\d.]+" cy="[\d.]+"/)[0];
+  assert.equal(at({}),'cx="10" cy="238"');
+  assert.equal(at({flipX:true}),'cx="240" cy="238"');
+  assert.equal(at({flipY:true}),'cx="10" cy="8"');
+  assert.equal(at({flipX:true,flipY:true}),'cx="240" cy="8"');
+});
+
+test('gcode positions are shifted by the origin onto the travel',()=>{
+  const {markup}=toolheadMapChart({limits,origin:[35,0,0],markers:[{id:'a',label:'A',kind:'park',x:0,y:0}],
+    path:[{from:[0,0,0],to:[35,0,0],origin:[35,0,0]}]});
+  assert.match(marker(markup,'a'),/cx="33"/);
+  assert.match(part(markup,'move'),/d="M 33 238 L 56 238"/);
+});
+
+test('earlier moves are one dim path and the move in progress reaches only as far as the toolhead',()=>{
+  const path=[{from:[0,0,0],to:[175,0,0]},{from:[175,0,0],to:[175,350,0]}];
+  const {markup}=toolheadMapChart({limits,path,head:[175,175,0]});
+  assert.match(part(markup,'path'),/d="M 10 238 L 125 238" stroke="#808080"/);
+  assert.match(part(markup,'move'),/d="M 125 238 L 125 123" stroke="#2ca9bc"/);
+  assert.match(markup,/<g data-part="thm-head" stroke="#2ca9bc"><title>Toolhead · X 175.0  Y 175.0  Z 0.0<\/title><circle cx="125" cy="123"/);
+});
+
+test('the height strip is scaled to the heights reached, so a small hop shows',()=>{
+  const {markup}=toolheadMapChart({limits,path:[{from:[0,0,10],to:[0,0,11]}],head:[0,0,11],zMarks:[{label:'Park',z:11}]});
+  assert.match(markup,/<text data-part="thm-scale" x="293" y="13">12\.6<\/text>/);
+  // 10 mm and 11 mm of 12.65 mm: most of the way up the strip, and visibly apart
+  assert.match(part(markup,'profile'),/d="M 256 56\.2 L 290 38"/);
+  assert.match(part(markup,'height'),/d="M 253 38 L 292 38"/);
+  assert.equal(positionText([1.04,2,-0.01]),'X 1.0  Y 2.0  Z 0.0');
+});
+
+test('status gives the travel, the toolhead where it is now, the gcode offset and the macros by name',()=>{
+  const objects={toolhead:{axis_minimum:[0,0,0,0],axis_maximum:[350,350,340,0],position:[10,20,5,0]},
+    gcode_move:{position:[10,20,5,0],gcode_position:[10,20,3,0]},mmu:{operation:'',action:'Idle'},
+    'gcode_macro _MMU_PARK':{saved_pos:false}};
+  assert.equal(liveToolhead({}),null);
+  assert.deepEqual(liveToolhead(objects),{limits:{min:[0,0,0],max:[350,350,340]},head:[10,20,5],origin:[0,0,2],
+    macros:{_MMU_PARK:{saved_pos:false}},active:false});
+  const moving=liveToolhead({...objects,motion_report:{live_position:[11,20,5,0]},mmu:{operation:'toolchange',action:'Idle'}});
+  assert.deepEqual([moving.head,moving.active],[[11,20,5],true]);
+});
+
+test('the trail is laid while an operation is under way, kept after it and begun again by the next',()=>{
+  let trail=trailStep(NO_TRAIL,[0,0,0],false);
+  trail=trailStep(trail,[5,0,0],true);
+  trail=trailStep(trail,[5,0,0],true);
+  trail=trailStep(trail,[5,5,0],true);
+  assert.deepEqual(trail.path,[{from:[0,0,0],to:[5,0,0]},{from:[5,0,0],to:[5,5,0]}]);
+  trail=trailStep(trail,[9,9,0],false);
+  assert.equal(trail.path.length,2);
+  assert.deepEqual(trailStep(trail,[9,9,1],true).path,[{from:[9,9,0],to:[9,9,1]}]);
+});

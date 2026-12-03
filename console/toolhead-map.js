@@ -1,0 +1,171 @@
+/* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
+// The toolhead movement chart: the build plate from above with the positions Happy Hare's macros send the toolhead
+// to, the path it has taken, and beside it a strip showing the height along that path.
+import {escape, finite} from './util.js';
+
+const LEFT = 10, TOP = 8, PLATE = 230, GAP = 16, STRIP = 34, RIGHT = 30, BOTTOM = 16;
+const REGULAR = '#808080', CURRENT = '#2ca9bc';
+const NO_MOVE = -999, LOWEST_STRIP = 5;
+
+const PARKS = [['park_toolchange', 'Toolchange'], ['park_runout', 'Runout'], ['park_pause', 'Pause'], ['park_cancel', 'Cancel'],
+  ['park_complete', 'Complete'], ['pre_unload_position', 'Pre-unload'], ['post_form_tip_position', 'Post tip'], ['pre_load_position', 'Pre-load']];
+const pair = value => Array.isArray(value) && finite(value[0]) && finite(value[1]) ? value : null;
+
+// Where the macros send the toolhead, in gcode coordinates: [{id, label, kind, x, y}] with kind 'park', 'pin',
+// 'purge' or 'saved'; {kind: 'line', axis, value} for a park that moves one axis only; and {kind: 'span', x, x2, y}
+// for the brush. One that is `unnamed` sits beside another and is named only when pointed at. `macros` is {macro name: its variables}; `limits` is {min, max} of the toolhead's travel
+export function keyPositions(macros = {}, limits) {
+  const markers = [], add = marker => {
+    const same = markers.find(m => m.kind === marker.kind && m.x === marker.x && m.y === marker.y && m.axis === marker.axis && m.value === marker.value);
+    if (same) same.label += ' / '+marker.label; else markers.push(marker);
+  };
+  const sequence = macros._MMU_SEQUENCE_VARS || {};
+  for (const [name, label] of PARKS) {
+    const at = pair(sequence[name]);
+    if (!at) continue;
+    const [x, y] = at, moves = [x !== NO_MOVE, y !== NO_MOVE];
+    // -999 leaves an axis where it is
+    if (moves[0] && moves[1]) add({id: name, label, kind: 'park', x, y});
+    else if (moves[0] || moves[1]) add({id: name, label, kind: 'line', axis: moves[0] ? 'x' : 'y', value: moves[0] ? x : y});
+  }
+  const cut = macros._MMU_CUT_TIP_VARS || {}, pin = pair(cut.pin_loc_xy), compressed = pair(cut.pin_loc_compressed_xy);
+  if (pin) {
+    add({id: 'pin', label: 'Cutter pin', kind: 'pin', x: pin[0], y: pin[1]});
+    // The cut starts this far from the pin along the cutting axis
+    if (finite(cut.pin_park_dist)) add({id: 'pin_park', label: 'Cut start', kind: 'park', unnamed: true,
+      x: pin[0]+(cut.cutting_axis === 'y' ? 0 : cut.pin_park_dist), y: pin[1]+(cut.cutting_axis === 'y' ? cut.pin_park_dist : 0)});
+  }
+  if (compressed) add({id: 'pin_compressed', label: 'Pin compressed', kind: 'pin', unnamed: true, x: compressed[0], y: compressed[1]});
+  const blob = macros._BLOBIFIER_VARS || {}, back = limits?.max?.[1];
+  // Blobifier sits at the back of the travel, as its macros work it out
+  if (finite(blob.purge_x) && finite(back)) add({id: 'blobifier', label: 'Blobifier', kind: 'purge', x: blob.purge_x, y: back-(blob.y_offset || 0)});
+  if (finite(blob.brush_start) && finite(blob.brush_width) && finite(back))
+    add({id: 'brush', label: 'Brush', kind: 'span', x: blob.brush_start, x2: blob.brush_start+blob.brush_width, y: back-(blob.brush_y_offset || 0)});
+  const park = macros._MMU_PARK || {};
+  if (park.saved_pos && pair(park.saved_xyz)) add({id: 'saved', label: 'Saved position', kind: 'saved', x: park.saved_xyz[0], y: park.saved_xyz[1]});
+  if (park.next_pos && pair(park.next_xy)) add({id: 'next', label: 'Next position', kind: 'saved', x: park.next_xy[0], y: park.next_xy[1]});
+  return markers;
+}
+
+// Heights worth a line in the strip: the plane parking moves in, and the lowest it may be
+export function heightMarks(macros = {}) {
+  const marks = [], plane = macros._MMU_PARK?.toolchange_z, floor = macros._MMU_SEQUENCE_VARS?.min_toolchange_z;
+  if (finite(plane) && plane >= 0) marks.push({label: 'Park', z: plane});
+  if (finite(floor)) marks.push({label: 'Min', z: floor});
+  return marks;
+}
+
+// What a step of the recording shows: the moves of its command so far, and the toolhead `fraction` of the way
+// through the last of them where the step is that move. `moves` is every move of the session
+export function pathShown(event, moves, fraction = 1) {
+  const path = event?.path ? moves.slice(event.path[0], event.path[1]) : [], last = path.at(-1);
+  if (!last) return {path, head: null};
+  const part = event.kind === 'toolhead' ? Math.max(0, Math.min(1, fraction)) : 1;
+  return {path, head: last.from.map((from, i) => from+(last.to[i]-from)*part+(last.origin?.[i] || 0))};
+}
+
+// What the status subscription says of the toolhead: its travel, where it is, the offset of gcode coordinates,
+// the macros' variables, and whether Happy Hare is in the middle of an operation. Null until the travel is known
+export function liveToolhead(objects = {}) {
+  const {toolhead, gcode_move: move, motion_report: report, mmu} = objects;
+  if (!toolhead?.axis_minimum || !toolhead?.axis_maximum) return null;
+  // Where the toolhead is now, or failing that where its last queued move ends
+  const at = report?.live_position || toolhead.position;
+  const origin = move?.position && move?.gcode_position ? [0, 1, 2].map(i => move.position[i]-move.gcode_position[i]) : [0, 0, 0];
+  const macros = Object.fromEntries(Object.entries(objects).filter(([name]) => name.startsWith('gcode_macro '))
+    .map(([name, variables]) => [name.slice(12).toUpperCase(), variables]));
+  return {limits: {min: toolhead.axis_minimum.slice(0, 3), max: toolhead.axis_maximum.slice(0, 3)}, head: at ? at.slice(0, 3) : null,
+    origin, macros, active: Boolean(mmu?.operation) || Boolean(mmu?.action && mmu.action !== 'Idle')};
+}
+
+// The trail of sampled positions: kept while an operation is under way and after it, begun again by the next
+const LIVE_TRAIL = 2000;
+export function trailStep(trail, head, active) {
+  if (!head) return trail;
+  if (!active) return {...trail, active: false, last: head};
+  const path = trail.active ? trail.path : [], from = trail.last || head;
+  const moved = from.some((value, i) => Math.abs(value-head[i]) > .01);
+  return {active: true, last: head, path: moved ? [...path, {from, to: head}].slice(-LIVE_TRAIL) : path};
+}
+export const NO_TRAIL = {active: false, last: null, path: []};
+
+const text1 = value => (Math.round(value*10)/10 || 0).toFixed(1);
+export const positionText = at => at ? `X ${text1(at[0])}  Y ${text1(at[1])}  Z ${text1(at[2])}` : '';
+
+// {viewBox, markup}: the chart's contents for an <svg>. `limits` is {min: [x,y,z], max: [x,y,z]} in the toolhead's
+// own coordinates, which the plate is drawn in; `origin` is added to gcode coordinates to reach them. `path` is the
+// moves made, [{from, to, origin}], the last being the one in progress; `head` is where the toolhead is, in the
+// toolhead's coordinates. `flipX` and `flipY` put 0,0 at another corner than the front left
+export function toolheadMapChart({limits, origin = [0, 0, 0], markers = [], path = [], head = null, zMarks = [], flipX = false, flipY = false}) {
+  const [minX, minY] = limits.min, [maxX, maxY] = limits.max, spanX = maxX-minX || 1, spanY = maxY-minY || 1;
+  const height = Math.round(PLATE*Math.min(1.5, Math.max(.5, spanY/spanX)));
+  const px = x => { const f = (x-minX)/spanX; return Number((LEFT+PLATE*(flipX ? 1-f : f)).toFixed(1)); };
+  const py = y => { const f = (y-minY)/spanY; return Number((TOP+height*(flipY ? f : 1-f)).toFixed(1)); };
+  const shifted = (point, by) => point.map((value, i) => value+(by?.[i] || 0));
+  const moves = path.map(move => ({from: shifted(move.from, move.origin), to: shifted(move.to, move.origin)}));
+  const out = [`<rect data-part="thm-plate" x="${LEFT}" y="${TOP}" width="${PLATE}" height="${height}" rx="2"/>`];
+  // Where 0,0 is, and which way each axis runs
+  if (minX <= 0 && maxX >= 0 && minY <= 0 && maxY >= 0) {
+    const x = px(0), y = py(0), dx = flipX ? -14 : 14, dy = flipY ? 14 : -14;
+    out.push(`<g data-part="thm-origin"><path d="M ${x+dx} ${y} L ${x} ${y} L ${x} ${y+dy}"/>`,
+      `<text x="${x+dx+(flipX ? -2 : 2)}" y="${y+2.5}" text-anchor="${flipX ? 'end' : 'start'}">X</text>`,
+      `<text x="${x}" y="${y+dy+(flipY ? 7 : -2)}" text-anchor="middle">Y</text></g>`);
+  }
+  const middle = LEFT+PLATE/2;
+  for (const marker of markers) {
+    const title = `<title>${escape(marker.label)}${marker.kind === 'line' ? ` · ${marker.axis.toUpperCase()} ${text1(marker.value)}`
+      : ` · X ${text1(marker.x)} Y ${text1(marker.y)}`}</title>`;
+    const open = `<g data-part="thm-marker" data-kind="${marker.kind}" data-id="${escape(marker.id)}">${title}`;
+    if (marker.kind === 'line') {
+      const at = marker.axis === 'x' ? px(marker.value+origin[0]) : py(marker.value+origin[1]);
+      out.push(open, marker.axis === 'x' ? `<path d="M ${at} ${TOP} L ${at} ${TOP+height}"/>` : `<path d="M ${LEFT} ${at} L ${LEFT+PLATE} ${at}"/>`,
+        marker.axis === 'x' ? `<text x="${at+2}" y="${TOP+8}">${escape(marker.label)}</text>` : `<text x="${LEFT+3}" y="${at-2}">${escape(marker.label)}</text>`, '</g>');
+      continue;
+    }
+    const x = px(marker.x+origin[0]), y = py(marker.y+origin[1]);
+    const shape = marker.kind === 'span' ? `<path d="M ${x} ${y} L ${px(marker.x2+origin[0])} ${y}"/>`
+      : marker.kind === 'pin' ? `<path d="M ${x} ${y-3.5} L ${x+3.5} ${y} L ${x} ${y+3.5} L ${x-3.5} ${y} Z"/>`
+      : marker.kind === 'saved' ? `<rect x="${x-3}" y="${y-3}" width="6" height="6"/>`
+      : `<circle cx="${x}" cy="${y}" r="3"/>`;
+    // The name is put on the side with more room, clear of the cut's start beside a pin
+    const left = x > middle, labelX = (marker.kind === 'span' ? (left ? Math.min(x, px(marker.x2+origin[0])) : Math.max(x, px(marker.x2+origin[0]))) : x)+(left ? -1 : 1)*(marker.kind === 'pin' ? 11 : 5);
+    out.push(open, shape, marker.unnamed ? '' : `<text x="${labelX}" y="${y+2.5}" text-anchor="${left ? 'end' : 'start'}">${escape(marker.label)}</text>`, '</g>');
+  }
+  const last = moves.length-1;
+  const earlier = moves.slice(0, last).map(({from, to}) => `M ${px(from[0])} ${py(from[1])} L ${px(to[0])} ${py(to[1])}`).join(' ');
+  if (moves.length) out.push(`<rect data-part="thm-start" x="${px(moves[0].from[0])-2}" y="${py(moves[0].from[1])-2}" width="4" height="4" fill="${REGULAR}"/>`);
+  if (earlier) out.push(`<path data-part="thm-path" d="${earlier}" stroke="${REGULAR}"/>`);
+  // The move in progress is drawn only as far as the toolhead has got
+  if (last >= 0) {
+    const {from, to} = moves[last], end = head || to;
+    out.push(`<path data-part="thm-move" d="M ${px(from[0])} ${py(from[1])} L ${px(end[0])} ${py(end[1])}" stroke="${CURRENT}"/>`);
+  }
+  if (head) {
+    const x = px(head[0]), y = py(head[1]);
+    out.push(`<g data-part="thm-head" stroke="${CURRENT}"><title>Toolhead · ${positionText(head)}</title><circle cx="${x}" cy="${y}" r="4.5"/>`,
+      `<path d="M ${x-8} ${y} L ${x+8} ${y} M ${x} ${y-8} L ${x} ${y+8}"/></g>`);
+  }
+  // Height along the path: scaled to what is reached, not to the whole axis, so a hop of a millimeter shows
+  const stripX = LEFT+PLATE+GAP, heights = [...moves.flatMap(move => [move.from[2], move.to[2]]), ...(head ? [head[2]] : []), ...zMarks.map(mark => mark.z+origin[2])];
+  const top = Math.max(LOWEST_STRIP, ...heights.filter(finite))*1.15;
+  const pz = z => Number((TOP+height*(1-Math.max(0, Math.min(top, z))/top)).toFixed(1));
+  out.push(`<rect data-part="thm-strip" x="${stripX}" y="${TOP}" width="${STRIP}" height="${height}" rx="2"/>`,
+    `<text data-part="thm-scale" x="${stripX+STRIP+3}" y="${TOP+5}">${text1(top)}</text>`,
+    `<text data-part="thm-scale" x="${stripX+STRIP+3}" y="${TOP+height}">0</text>`,
+    `<text data-part="thm-caption" x="${stripX+STRIP/2}" y="${TOP+height+10}" text-anchor="middle">Z</text>`);
+  for (const mark of zMarks) {
+    const y = pz(mark.z+origin[2]);
+    out.push(`<g data-part="thm-zmark"><title>${escape(mark.label)} · Z ${text1(mark.z)}</title><path d="M ${stripX} ${y} L ${stripX+STRIP} ${y}"/>`,
+      `<text x="${stripX+STRIP+3}" y="${y+2}">${escape(mark.label)}</text></g>`);
+  }
+  if (moves.length) {
+    const step = STRIP/moves.length, sx = i => Number((stripX+step*i).toFixed(1));
+    const profile = moves.map(({from, to}, i) => `${i ? 'L' : 'M'} ${sx(i)} ${pz(from[2])} L ${sx(i+1)} ${pz(i === last && head ? head[2] : to[2])}`).join(' ');
+    out.push(`<path data-part="thm-profile" d="${profile}" stroke="${CURRENT}"/>`);
+  }
+  if (head) {
+    const y = pz(head[2]);
+    out.push(`<path data-part="thm-height" d="M ${stripX-3} ${y} L ${stripX+STRIP+2} ${y}" stroke="${CURRENT}"/>`);
+  }
+  return {viewBox: `0 0 ${LEFT+PLATE+GAP+STRIP+RIGHT} ${TOP+height+BOTTOM}`, markup: out.join('')};
+}

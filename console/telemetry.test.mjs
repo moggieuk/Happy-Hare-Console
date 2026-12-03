@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import {TelemetryReplay,parseTelemetry,applyDelta} from './telemetry.js';
 import {spoolPercentage} from './scene-state.js';
 import {positionLabel} from './util.js';
+import {pathShown} from './toolhead-map.js';
 import {EJECT_TAIL_MS,EJECT_WITHDRAW_MS,EJECT_FADE_MS,orderedSteps,visibleSteps,interpolate,playbackFrame,purgeOutletColor,constrainFilament,duration,selectorNotice,selectorSummary,traceText,annotatedStep} from './playback.js';
 const fixture=name=>JSON.parse(fs.readFileSync(new URL(`./fixtures/${name}.json`,import.meta.url)));
 const header=()=>structuredClone(fixture('ercf-vvd')[0]);
@@ -121,6 +122,19 @@ test('a toolchange end is internal bookkeeping and adds no step',()=>{
  const steps=visibleSteps(r.events);
  assert.equal(r.events.at(-1).kind,'state');assert.ok(r.events.at(-1).internal);
  assert.equal(steps.at(-1).kind,'toolchange');
+});
+test('a toolhead move is a step of its own, and the path it extends starts again at a toolchange',()=>{
+ const r=stream(), travel=(from,to)=>event(r,'toolhead_move',{from,to,origin:[0,0,2],commandline:'G1 X10',context:['MMU_LOAD','_MMU_PARK'],
+  speed_mm_s:100,estimated_duration_s:.5});
+ event(r,'toolchange',{command:'MMU_LOAD',label:'MMU_LOAD'});
+ travel([0,0,0],[10,0,0]); travel([10,0,0],[10,20,0]);
+ const step=visibleSteps(r.events).at(-1);
+ assert.equal(step.kind,'toolhead');
+ assert.equal(duration(step),500);
+ assert.equal(traceText(step).split(' · ').slice(2).join(' · '),'toolhead · G1 X10 · (10, 0, 0) → (10, 20, 0) · speed=100.0');
+ assert.deepEqual(pathShown(step,r.moves,.5),{path:r.moves.slice(0,2),head:[10,10,2]});
+ event(r,'toolchange',{command:'MMU_UNLOAD',label:'MMU_UNLOAD'});
+ assert.deepEqual(pathShown(r.events.at(-1),r.moves).path,[]);
 });
 test('a selector pair inside a filament move stays bookkeeping, and an outcome without a start is tolerated',()=>{
  const r=stream();
