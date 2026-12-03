@@ -7,7 +7,7 @@ const LEFT = 10, TOP = 8, PLATE = 230, GAP = 16, STRIP = 34, RIGHT = 30, BOTTOM 
 const REGULAR = '#808080', CURRENT = '#2ca9bc';
 const NO_MOVE = -999, LOWEST_STRIP = 5;
 // A letter's width at the chart's text size, and how far a name may be moved up or down from its marker
-const LETTER = 2.7, ROW = 5.5, RISES = [0, -7, 7, -14, 14, -21, 21, -28, 28];
+const LETTER = 2.7, ROW = 5.5, NAME_GAP = 2;
 
 const PARKS = [['park_toolchange', 'Toolchange'], ['park_runout', 'Runout'], ['park_pause', 'Pause'], ['park_cancel', 'Cancel'],
   ['park_complete', 'Complete'], ['pre_unload_position', 'Pre-unload'], ['post_form_tip_position', 'Post tip'], ['pre_load_position', 'Pre-load']];
@@ -147,7 +147,8 @@ export function toolheadMapChart({limits, origin = [0, 0, 0], markers = [], path
       `<text x="${x}" y="${y+dy+(flipY ? 7 : -2)}" text-anchor="middle">Y</text></g>`);
   }
   const middle = LEFT+PLATE/2;
-  // Names are kept clear of each other and of the other markers: one moved off its marker is joined to it by a line
+  // Names are kept clear of each other and of the other markers. Those of markers too close for a name beside each
+  // are stacked in one column next to the group, each joined to its marker by a line
   const width = label => label.length*LETTER, hits = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
   const glyph = marker => {
     const x = px(marker.x+origin[0]), y = py(marker.y+origin[1]), x2 = marker.kind === 'span' ? px(marker.x2+origin[0]) : x;
@@ -158,19 +159,43 @@ export function toolheadMapChart({limits, origin = [0, 0, 0], markers = [], path
     const at = marker.axis === 'x' ? px(marker.value+origin[0]) : py(marker.value+origin[1]);
     return marker.axis === 'x' ? [at+2, TOP+2, at+2+width(marker.label), TOP+10] : [LEFT+3, at-8, LEFT+3+width(marker.label), at];
   });
-  const place = marker => {
-    const own = glyphs.get(marker), y = (own[1]+own[3])/2, wide = width(marker.label), left = (own[0]+own[2])/2 > middle;
-    let fallback = null;
-    for (const rise of RISES) for (const side of [left, !left]) {
-      const x = side ? own[0]-1-(rise ? 4 : 0)-wide : own[2]+1+(rise ? 4 : 0);
-      const box = [x, y+rise-4.3, x+wide, y+rise+2];
-      fallback ||= {box, rise, side};
-      if (box[0] < 1 || box[2] > LEFT+PLATE+GAP-2 || box[1] < 0 || box[3] > TOP+height+BOTTOM) continue;
-      if (taken.some(other => hits(box, other)) || [...glyphs].some(([other, at]) => other !== marker && hits(box, at))) continue;
-      return {box, rise, side};
-    }
-    return fallback;
+  const level = marker => (glyphs.get(marker)[1]+glyphs.get(marker)[3])/2;
+  // A marker with its name beside it, on the side with more room
+  const beside = marker => {
+    const own = glyphs.get(marker), wide = width(marker.label);
+    return (own[0]+own[2])/2 > middle ? [own[0]-NAME_GAP-wide, own[1], own[2], own[3]] : [own[0], own[1], own[2]+NAME_GAP+wide, own[3]];
   };
+  const groups = [];
+  for (const marker of glyphs.keys()) {
+    const joined = groups.filter(group => group.some(other => hits(beside(marker), beside(other))));
+    for (const group of joined) groups.splice(groups.indexOf(group), 1);
+    groups.push([...joined.flat(), marker]);
+  }
+  const names = new Map();
+  for (const group of groups) {
+    const boxes = group.map(marker => glyphs.get(marker)), wide = Math.max(...group.map(marker => width(marker.label)));
+    const reach = [Math.min(...boxes.map(box => box[0])), Math.min(...boxes.map(box => box[1])), Math.max(...boxes.map(box => box[2])), Math.max(...boxes.map(box => box[3]))];
+    const left = (reach[0]+reach[2])/2 > middle, down = (reach[1]+reach[3])/2 < TOP+height/2 ? 1 : -1;
+    let chosen = null;
+    search: for (const shift of [0, 1, 2, 3, 4]) for (const side of [left, !left]) for (const way of [down, -down]) {
+      // The column runs away from the marker nearest it, so no line crosses another
+      const order = [...group].sort((a, b) => way*(Math.round(level(a))-Math.round(level(b)))
+        || (side ? glyphs.get(a)[0]-glyphs.get(b)[0] : glyphs.get(b)[2]-glyphs.get(a)[2]));
+      const rows = order.map((marker, i) => level(order[0])+way*(shift+i)*ROW);
+      const x = side ? reach[0]-NAME_GAP : reach[2]+NAME_GAP;
+      const box = [side ? x-wide : x, Math.min(...rows)-4.3, side ? x : x+wide, Math.max(...rows)+2];
+      chosen ||= {order, rows, side, x};
+      if (box[0] < 1 || box[2] > LEFT+PLATE+GAP-2 || box[1] < 0 || box[3] > TOP+height+BOTTOM) continue;
+      if (taken.some(other => hits(box, other)) || [...glyphs].some(([other, at]) => !group.includes(other) && hits(box, at))) continue;
+      chosen = {order, rows, side, x};
+      break search;
+    }
+    chosen.order.forEach((marker, i) => {
+      const row = Number(chosen.rows[i].toFixed(1)), own = glyphs.get(marker);
+      names.set(marker, {row, side: chosen.side, x: chosen.x, beside: row === level(marker) && (chosen.side ? own[0] === reach[0] : own[2] === reach[2])});
+      taken.push(chosen.side ? [chosen.x-width(marker.label), row-4.3, chosen.x, row+2] : [chosen.x, row-4.3, chosen.x+width(marker.label), row+2]);
+    });
+  }
   for (const marker of markers) {
     const title = `<title>${escape(marker.label)}${marker.kind === 'line' ? ` · ${marker.axis.toUpperCase()} ${text1(marker.value)}`
       : ` · X ${text1(marker.x)} Y ${text1(marker.y)}`}</title>`;
@@ -188,11 +213,9 @@ export function toolheadMapChart({limits, origin = [0, 0, 0], markers = [], path
       : marker.kind === 'pin' ? `<path d="M ${x} ${y-3.5} L ${x+3.5} ${y} L ${x} ${y+3.5} L ${x-3.5} ${y} Z"/>`
       : marker.kind === 'saved' ? `<rect x="${x-3}" y="${y-3}" width="6" height="6"/>`
       : `<circle cx="${x}" cy="${y}" r="3"/>`;
-    // The name goes beside the marker, on the side with more room, or as near as it fits
-    const {box, rise, side} = place(marker), own = glyphs.get(marker), textX = Number((side ? box[2] : box[0]).toFixed(1)), textY = Number((box[3]-.5).toFixed(1));
-    taken.push(box);
-    const pointer = rise ? `<path data-part="thm-pointer" d="M ${side ? own[0]+1 : own[2]-1} ${y+Math.sign(rise)*3} L ${textX+(side ? 1 : -1)} ${Number((textY-2).toFixed(1))}"/>` : '';
-    out.push(open, shape, pointer, `<text x="${textX}" y="${textY}" text-anchor="${side ? 'end' : 'start'}">${escape(marker.label)}</text>`, '</g>');
+    const {row, side, x: textX, beside: adjacent} = names.get(marker), own = glyphs.get(marker), from = side ? own[0]+4 : own[2]-4, to = textX+(side ? 1 : -1);
+    const pointer = adjacent ? '' : `<path data-part="thm-pointer" d="${row === y ? `M ${side ? own[0] : own[2]} ${y}` : `M ${from} ${y+Math.sign(row-y)*3.5} L ${from} ${row}`} L ${to} ${row}"/>`;
+    out.push(open, shape, pointer, `<text x="${textX}" y="${Number((row+1.7).toFixed(1))}" text-anchor="${side ? 'end' : 'start'}">${escape(marker.label)}</text>`, '</g>');
   }
   const last = moves.length-1;
   const earlier = moves.slice(0, last).map(({from, to}) => `M ${px(from[0])} ${py(from[1])} L ${px(to[0])} ${py(to[1])}`).join(' ');
