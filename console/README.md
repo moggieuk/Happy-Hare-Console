@@ -240,8 +240,8 @@ during an MMU command, and beside it a strip showing the height along that path.
 - **Positions marked** are read from the macros' own variables: the parks of `_MMU_SEQUENCE_VARS` (a park that
   moves one axis only is a dashed line), the cutter pin of `_MMU_CUT_TIP_VARS` with where the cut starts and
   where the toolhead comes in to it, Blobifier's tray, brush, the point beside the brush it waits at and its
-  shaker when that is enabled, and the position parking has saved. Names that would lie over each other are moved apart and joined to their
-  markers by a line. Point at one for its coordinates; click one set by a macro variable to open that variable
+  shaker when that is enabled, and the position parking has saved. Names of markers too close together to each have one beside it are stacked
+  in a column next to them, each joined to its marker by a line. Point at one for its coordinates; click one set by a macro variable to open that variable
   in **Runtime parameters**.
 - **The plate** is Klipper's travel, `axis_minimum` to `axis_maximum`, so an origin inside it is marked where
   it is. Klipper does not say which corner of the printer X 0, Y 0 is at: choose it with **Origin** in the

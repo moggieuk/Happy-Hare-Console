@@ -61,6 +61,8 @@ test('Blobifier\'s working heights are marks that link to their variables, and c
   const rows=[...markup.matchAll(/<g data-part="thm-zmark" class="scene-link"[^>]*data-parameter="[^"]+"[^>]*>.*?<text x="[\d.]+" y="([\d.]+)"/g)].map(m=>Number(m[1]));
   assert.equal(rows.length,3);
   assert.ok(rows.every((row,i)=>!i || row-rows[i-1]>=5.5),String(rows));
+  assert.match(markup,/<path data-part="thm-pointer" d="M 290 [\d.]+ L 295 [\d.]+"\/><text x="296" y="[\d.]+">Brush · 6\.0mm<\/text>/);
+  assert.equal(new Set([...markup.matchAll(/<text x="([\d.]+)" y="[\d.]+">[A-Z][a-z]+ · /g)].map(m=>m[1])).size,1);
 });
 
 test('a position set by a macro variable links to that variable, and a saved position does not',()=>{
@@ -88,9 +90,20 @@ test('names that would lie over each other or over a marker are moved apart and 
   const rows=named.map(text=>Number(text.match(/<text x="[\d.]+" y="([\d.]+)"/)[1]));
   assert.equal(new Set(rows).size,3);
   assert.equal(named.filter(text=>/data-part="thm-pointer"/.test(text)).length,2);
+  // The names are stacked in one column, a row apart, each line leaving its marker on a diagonal and then running level to its name
+  assert.equal(new Set(named.map(text=>text.match(/<text x="([\d.]+)"/)[1])).size,1);
+  assert.deepEqual([...rows].sort((a,b)=>a-b).map((row,i,all)=>i ? Number((row-all[i-1]).toFixed(1)) : 0),[0,5.5,5.5]);
+  assert.match(marker(markup,'pin_compressed'),/data-part="thm-pointer" d="M [\d.]+ [\d.]+ L ([\d.]+) ([\d.]+) L [\d.]+ \2"/);
+  const [,x1,y1,x2,y2]=marker(markup,'pin_compressed').match(/d="M ([\d.]+) ([\d.]+) L ([\d.]+) ([\d.]+)/).map(Number);
+  assert.ok(x2>x1 && Math.abs((x2-x1)-Math.abs(y2-y1))<.11,`${x1},${y1} to ${x2},${y2}`);
   // One on its own keeps its name beside it, with no line
   const alone=toolheadMapChart({limits,markers:[{id:'a',label:'A',kind:'park',x:100,y:100}]}).markup;
   assert.doesNotMatch(alone,/thm-pointer/);
+});
+
+test('a name is not written across the plate\'s outline: beside a marker on the edge it starts a row in',()=>{
+  const {markup}=toolheadMapChart({limits,markers:[{id:'a',label:'A',kind:'park',x:100,y:350}]});
+  assert.match(marker(markup,'a'),/<circle cx="75\.7" cy="8" r="3"\/><path data-part="thm-pointer"[^>]*\/><text x="[\d.]+" y="15\.2"/);
 });
 
 test('the height strip dims earlier moves, colors the move in progress and marks the height with a dot',()=>{
@@ -101,8 +114,8 @@ test('the height strip dims earlier moves, colors the move in progress and marks
 });
 
 test('the plate keeps the travel\'s proportions, with Y running up',()=>{
-  assert.equal(toolheadMapChart({limits}).viewBox,'0 0 320 254');
-  assert.equal(toolheadMapChart({limits:{min:[0,0,0],max:[300,200,200]}}).viewBox,'0 0 320 177');
+  assert.equal(toolheadMapChart({limits}).viewBox,'0 0 346 254');
+  assert.equal(toolheadMapChart({limits:{min:[0,0,0],max:[300,200,200]}}).viewBox,'0 0 346 177');
   const {markup}=toolheadMapChart({limits,markers:[{id:'a',label:'A',kind:'park',x:0,y:0},{id:'b',label:'B',kind:'park',x:350,y:350}]});
   assert.match(marker(markup,'a'),/<circle cx="10" cy="238" r="3"\/>/);
   assert.match(marker(markup,'b'),/<circle cx="240" cy="8" r="3"\/>/);
