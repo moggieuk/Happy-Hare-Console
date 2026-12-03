@@ -2,7 +2,7 @@
 // Editing the tool-to-gate map and the endless-spool groups in their chart. A click on it begins: on a gate it picks
 // the arrows that end there, on a tool or an arrow that one arrow; dragging a gate onto another takes the picked
 // arrows with it. Dragging a gate's group handle onto another's joins the two gates, or parts them where they are
-// already together. Edits are held until nothing has been done for a while, then sent together. What an
+// already together. Edits are held until Return is pressed or nothing has been done for a while, then sent together. What an
 // edit means is in ttg-map.js; this follows the pointer.
 import {mappedWith, ttgEditCommands, movedTools, ttgDrop, groupDrop, groupEditCommands} from './ttg-map.js';
 
@@ -135,7 +135,13 @@ export function createTtgEdit({svg, panel, mapOf, groupsOf, editable, redraw, ru
     closeOut();
   },true);
   document.addEventListener('keydown',event=>{
-    if (event.key !== 'Escape' || asking || !(editing || drag || pending)) return;
+    if (asking) return;
+    // Return sends the changes, unless it is being typed into something else on the page
+    if (event.key === 'Enter' && editing && !drag && !pending && !event.target.closest?.('input,textarea,select,button,a,[contenteditable],dialog')) {
+      event.preventDefault();
+      return finish(true);
+    }
+    if (event.key !== 'Escape' || !(editing || drag || pending)) return;
     end(false);
     finish(false);
   });
