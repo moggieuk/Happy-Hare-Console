@@ -865,8 +865,8 @@ function renderToolMapping(state) {
 }
 const TOOLHEAD_OBJECTS={toolhead:['position','axis_minimum','axis_maximum','homed_axes'],gcode_move:['position','gcode_position'],motion_report:['live_position']};
 const TOOLHEAD_MACRO_FIELDS=['park_toolchange','park_runout','park_pause','park_cancel','park_complete','pre_unload_position','post_form_tip_position','pre_load_position',
-  'min_toolchange_z','pin_loc_xy','pin_loc_compressed_xy','pin_park_dist','cutting_axis','purge_x','y_offset','brush_start','brush_width','brush_y_offset',
-  'saved_xyz','saved_pos','next_xy','next_pos','toolchange_z'];
+  'min_toolchange_z','pin_loc_xy','pin_loc_compressed_xy','pin_park_dist','cutting_axis','safe_margin_xy','purge_x','y_offset','brush_start','brush_width','brush_y_offset',
+  'brush_clearance_x','enable_shaker','shaker_pos_x','tray_top','purge_start','brush_top','shaker_arm_z','saved_xyz','saved_pos','next_xy','next_pos','toolchange_z'];
 const ORIGIN_CORNER_KEY='hh-console-origin-corner';
 let toolheadTrail=NO_TRAIL, toolheadShown='', cornerFor=null;
 function sampleToolhead() {
