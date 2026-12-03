@@ -228,15 +228,19 @@ It is read-only.
 The **Toolhead movement** panel, under the scene, draws the build plate from above with the toolhead's path
 during an MMU command, and beside it a strip showing the height along that path.
 
-- **Telemetry playback** draws every move Happy Hare recorded inside an MMU command (`toolhead_move`), as
-  commanded. Each is a step of its own in the Movement trace with its `G1` text and coordinates, so a park, a
-  tip cut or a purge can be stepped through. The path starts again at each load, unload or toolchange. A Happy
-  Hare that records no toolhead moves still has the plate, the positions and the toolhead from status.
+- **Telemetry playback** draws every move Happy Hare recorded inside an MMU command, as commanded, so a park,
+  a tip cut or a purge can be stepped through. Each `G1` or `G0` is one step in the Movement trace: a move
+  that only travels (`toolhead_move`) lists its `TOOLHEAD` path, and one that also extrudes keeps its
+  extrusion line with the path on a line below it. The toolhead is drawn speeding up from rest to the move's
+  speed and slowing to rest again, at the acceleration recorded with it. The path starts again at each load,
+  unload or toolchange. A Happy Hare that records no toolhead moves still has the plate, the positions and
+  the toolhead from status.
 - **Live view** draws the position Klipper reports (`motion_report.live_position`, else `toolhead.position`),
   sampled as status arrives. A trail is laid only while Happy Hare reports an operation, and kept until the next.
 - **Positions marked** are read from the macros' own variables: the parks of `_MMU_SEQUENCE_VARS` (a park that
   moves one axis only is a dashed line), the cutter pin of `_MMU_CUT_TIP_VARS`, Blobifier's tray and brush, and
-  the position parking has saved. Point at one for its name and coordinates.
+  the position parking has saved. Point at one for its name and coordinates; click one set by a macro variable
+  to open that variable in **Runtime parameters**.
 - **The plate** is Klipper's travel, `axis_minimum` to `axis_maximum`, so an origin inside it is marked where
   it is. Klipper does not say which corner of the printer X 0, Y 0 is at: choose it with **Origin** in the
   panel's heading. It is remembered for each printer address.

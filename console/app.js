@@ -19,7 +19,7 @@ import {createTtgEdit} from './ttg-edit.js';
 import {parameterCommand, macroCommand, editorParameters, macroCatalog, editorMacroParameters, toolheadObjects} from './editor.js';
 import {TelemetryReplay, parseRecords, checkTelemetry} from './telemetry.js';
 import {timelineMarkers, scanMove, sceneLinksActive} from './playback.js';
-import {selectorNotice, orderedSteps, homingHold, holdsAfterStep, arrowKeySteps, nozzleArrivalTime, playbackFrame, isInternalUpdate, changeRows, visibleSteps, toolchangeIndex, annotatedStep, interpolate, duration, CommandHistory, traceText, homingPulse, configurationLabel} from './playback.js';
+import {selectorNotice, orderedSteps, homingHold, holdsAfterStep, arrowKeySteps, nozzleArrivalTime, playbackFrame, isInternalUpdate, changeRows, visibleSteps, toolchangeIndex, annotatedStep, interpolate, duration, CommandHistory, traceText, toolheadText, homingPulse, configurationLabel} from './playback.js';
 import {$, options, syncChildren, spoolSpacingPixels, positionLabel, recordingFile, escape} from './util.js';
 import {consoleLine, consoleEndsWith, scrollConsoleToEnd} from './console-log.js';
 import {captureStatus, captureRows, clearStatusCapture, highlightCapture, statusRow} from './status-capture.js';
@@ -628,7 +628,7 @@ async function selectDimension(event, pressed = null) {
       const menu=$('parameter');
       const name=target.dataset.macro.trim().split(/\s+/)[0].toUpperCase();
       const groups=[...menu.querySelectorAll('optgroup')];
-      const group=[name+'_VARS',name].map(candidate=>groups.find(item=>item.dataset.macro?.toUpperCase()===candidate)).find(Boolean);
+      const group=[name+'_VARS','_'+name+'_VARS',name].map(candidate=>groups.find(item=>item.dataset.macro?.toUpperCase()===candidate)).find(Boolean);
       if (!group) { message('This macro has no editable variables in the current configuration.',true); return; }
       menu.scrollIntoView({block:'nearest'});
       menu.focus();
@@ -680,6 +680,8 @@ store.unitObjectsChanged=()=>gateMenuView.refresh();  // What can be sent follow
 $('scene').addEventListener('keydown', selectDimension);
 $('parameter').addEventListener('pointerdown',()=> $('parameter').style.removeProperty('--macro-picker-padding'));
 $('parameter').addEventListener('change',()=> $('parameter').style.removeProperty('--macro-picker-padding'));
+$('thm-map').addEventListener('click', selectDimension);
+$('thm-map').addEventListener('keydown', selectDimension);
 $('scene-macros').addEventListener('click', selectDimension);
 $('scene-macros').addEventListener('keydown', selectDimension);
 $('library-mode').addEventListener('click', selectDimension);
@@ -1140,6 +1142,13 @@ function traceRow(e, {showDetails, records, expanded}) {
     details.className = 'trace-details';
     details.textContent = detail.join(' · ');
     b.append(' · ', heading, details);
+    // Where the same move took the toolhead, on a line of its own
+    if (e.toolhead) {
+      const path = document.createElement('span');
+      path.className = 'trace-toolhead';
+      path.textContent = toolheadText(e.toolhead);
+      b.append(path);
+    }
   } else if (internal) {
     const name = e.telemetry?.event;
     b.append(' · ' + (name && name !== 'state_delta' ? name.replaceAll('_',' ') : 'State update'));

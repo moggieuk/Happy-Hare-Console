@@ -332,14 +332,14 @@ h2[data-tooltip] { position: relative; width: fit-content; cursor: help; }
   background: #dfe7ef;
 }
 .trace-type[data-type="session"] { color: #643b8d; background: #eee1fb; }
-.trace-type:is([data-type="move"], [data-type="G1"]) { color: #17558a; background: #d8ecff; }
+.trace-type:is([data-type="move"], [data-type="G1"], [data-type="G0"]) { color: #17558a; background: #d8ecff; }
 .trace-type[data-type="homing move"] { color: #89500c; background: #ffebc2; }
 .trace-type[data-type="state changed"] { color: #216342; background: #d8f2e2; }
 .trace-type[data-type="filament"] { color: #8b3264; background: #f9dfee; }
 .trace-type[data-type="stepper"] { color: #22656a; background: #d5eff0; }
 [data-theme="dark"] .trace-type { color: #dce5ef; background: #40516a; }
 [data-theme="dark"] .trace-type[data-type="session"] { color: #eddaff; background: #583b76; }
-[data-theme="dark"] .trace-type:is([data-type="move"], [data-type="G1"]) { color: #d8edff; background: #24557d; }
+[data-theme="dark"] .trace-type:is([data-type="move"], [data-type="G1"], [data-type="G0"]) { color: #d8edff; background: #24557d; }
 [data-theme="dark"] .trace-type[data-type="homing move"] { color: #ffe7bb; background: #785119; }
 [data-theme="dark"] .trace-type[data-type="state changed"] { color: #d6f6e2; background: #2a6247; }
 [data-theme="dark"] .trace-type[data-type="filament"] { color: #ffe0f1; background: #753653; }
@@ -594,11 +594,14 @@ body.dragging-ttg, body.dragging-ttg * { cursor: grabbing !important; }
 #thm-map [data-part="thm-move"], #thm-map [data-part="thm-profile"] { stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 #thm-map [data-part="thm-head"] { stroke-width: 1.2; }
 #thm-map [data-part="thm-height"] { stroke-width: 1.2; }
-#thm-position { font-variant-numeric: tabular-nums; white-space: pre; color: var(--scene-muted, #6e8190); font-size: 12px; }
-.thm-corner { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: var(--scene-muted, #6e8190); }
-.thm-corner select { width: auto; height: auto; margin: 0; padding: 1px 4px; font-size: 11px; }
+/* Equal room either side of the readout keeps it in the middle of the heading: the right side makes up for the collapse toggle and its gap */
+#toolhead-movement > .heading > h2 { flex: 1 1 0; }
+.thm-corner { flex: 1 1 24px; }
+#thm-position { font-variant-numeric: tabular-nums; white-space: pre; color: var(--scene-muted, #6e8190); font-size: 12px; line-height: 1; }
+.thm-corner { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; margin: 0; font-size: 12px; line-height: 1; color: var(--scene-muted, #6e8190); }
+.thm-corner select { display: inline-flex; align-items: center; width: auto; height: 22px; margin: 0; padding: 0 4px; font-size: 12px; line-height: 1; }
 #thm-note { margin: 0 0 8px; font-size: 12px; color: var(--scene-muted, #6e8190); }
-.trace-type[data-type="toolhead"] { background: rgb(44 169 188 / .18); color: #2ca9bc; }
+.trace-toolhead { display: block; }
 .ttg-band { fill: none; stroke: #e0a030; stroke-width: 2; stroke-dasharray: 4 3; stroke-linecap: round; pointer-events: none; }
 
 button.collapse-toggle, #sidebar-playback button.collapse-toggle { background: none; color: inherit; width: auto; height: auto; padding: 2px; margin: 0 -2px 0 -4px; line-height: 0; }

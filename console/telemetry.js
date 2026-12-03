@@ -220,11 +220,9 @@ export class TelemetryReplay extends SceneModel {
       this.pathStart = this.moves.length;
       this.emit(record, 'toolchange', record.label || record.command, {telemetry:record});
     } else if (record.event === 'toolhead_move') {
-      // A command of its own, outside a load, unload or toolchange, begins a path of its own
-      if (record.context?.[0] !== this.moves.at(-1)?.context?.[0]) this.pathStart = this.moves.length;
-      this.moves.push({from:record.from,to:record.to,origin:record.origin,context:record.context});
-      this.emit(record,'toolhead',record.commandline || 'Toolhead move',{telemetry:record,move:this.moves.length-1,
-        speed:record.speed_mm_s,duration:record.estimated_duration_s});
+      const move=this.toolheadMove(record,record.context);
+      this.emit(record,'toolhead',record.commandline || 'Toolhead move',{telemetry:record,move,toolhead:record,
+        command:record.command || 'G1',duration:record.estimated_duration_s});
     } else if (record.event === 'toolchange_end') {
       this.emit(record, 'state', 'Toolchange ended', {internal:true, telemetry:record});
     } else if (record.event === 'record_mode') {
@@ -423,10 +421,20 @@ export class TelemetryReplay extends SceneModel {
       rawState.tips[gate]=tip+travel-(details.residual_separation_mm || 0);
       details.raw_before=rawBefore; details.raw_state=rawState;
     }
+    // A move that also took the toolhead somewhere extends the path, as a toolhead move does
+    if (outcome.toolhead) Object.assign(details,{move:this.toolheadMove(outcome.toolhead,start.context),toolhead:outcome.toolhead});
     const after=this.snapshot();
     // Outcome readings belong at the end of the animation, never its start.
     for (const [name,value] of Object.entries(outcome.sensors || {})) if (after.sensors[name] && !(start.homing && outcome.homed && name === start.endstop)) after.sensors[name].state=value;
     this.emit(outcome,'movement',start.label || start.commandline || 'Movement',details,after);
+  }
+
+  // Adds a move to the session's path and returns its index
+  toolheadMove(path,context) {
+    // A command of its own, outside a load, unload or toolchange, begins a path of its own
+    if (context?.[0] !== this.moves.at(-1)?.context?.[0]) this.pathStart = this.moves.length;
+    this.moves.push({from:path.from,to:path.to,origin:path.origin,context,speed:path.speed_mm_s,acceleration:path.acceleration_mm_s2});
+    return this.moves.length-1;
   }
 
   emit(record,kind,label,details={},state=this.snapshot()) {

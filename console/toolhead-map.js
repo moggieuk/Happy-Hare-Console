@@ -13,7 +13,7 @@ const pair = value => Array.isArray(value) && finite(value[0]) && finite(value[1
 
 // Where the macros send the toolhead, in gcode coordinates: [{id, label, kind, x, y}] with kind 'park', 'pin',
 // 'purge' or 'saved'; {kind: 'line', axis, value} for a park that moves one axis only; and {kind: 'span', x, x2, y}
-// for the brush. One that is `unnamed` sits beside another and is named only when pointed at. `macros` is {macro name: its variables}; `limits` is {min, max} of the toolhead's travel
+// for the brush. `param` is the runtime parameter that sets it, where one does. One that is `unnamed` sits beside another and is named only when pointed at. `macros` is {macro name: its variables}; `limits` is {min, max} of the toolhead's travel
 export function keyPositions(macros = {}, limits) {
   const markers = [], add = marker => {
     const same = markers.find(m => m.kind === marker.kind && m.x === marker.x && m.y === marker.y && m.axis === marker.axis && m.value === marker.value);
@@ -25,22 +25,23 @@ export function keyPositions(macros = {}, limits) {
     if (!at) continue;
     const [x, y] = at, moves = [x !== NO_MOVE, y !== NO_MOVE];
     // -999 leaves an axis where it is
-    if (moves[0] && moves[1]) add({id: name, label, kind: 'park', x, y});
-    else if (moves[0] || moves[1]) add({id: name, label, kind: 'line', axis: moves[0] ? 'x' : 'y', value: moves[0] ? x : y});
+    const param = `macro:_MMU_SEQUENCE_VARS:${name}`;
+    if (moves[0] && moves[1]) add({id: name, label, kind: 'park', x, y, param});
+    else if (moves[0] || moves[1]) add({id: name, label, kind: 'line', axis: moves[0] ? 'x' : 'y', value: moves[0] ? x : y, param});
   }
   const cut = macros._MMU_CUT_TIP_VARS || {}, pin = pair(cut.pin_loc_xy), compressed = pair(cut.pin_loc_compressed_xy);
   if (pin) {
-    add({id: 'pin', label: 'Cutter pin', kind: 'pin', x: pin[0], y: pin[1]});
+    add({id: 'pin', label: 'Cutter pin', kind: 'pin', x: pin[0], y: pin[1], param: 'macro:_MMU_CUT_TIP_VARS:pin_loc_xy'});
     // The cut starts this far from the pin along the cutting axis
-    if (finite(cut.pin_park_dist)) add({id: 'pin_park', label: 'Cut start', kind: 'park', unnamed: true,
+    if (finite(cut.pin_park_dist)) add({id: 'pin_park', label: 'Cut start', kind: 'park', unnamed: true, param: 'macro:_MMU_CUT_TIP_VARS:pin_park_dist',
       x: pin[0]+(cut.cutting_axis === 'y' ? 0 : cut.pin_park_dist), y: pin[1]+(cut.cutting_axis === 'y' ? cut.pin_park_dist : 0)});
   }
-  if (compressed) add({id: 'pin_compressed', label: 'Pin compressed', kind: 'pin', unnamed: true, x: compressed[0], y: compressed[1]});
+  if (compressed) add({id: 'pin_compressed', label: 'Pin compressed', kind: 'pin', unnamed: true, x: compressed[0], y: compressed[1], param: 'macro:_MMU_CUT_TIP_VARS:pin_loc_compressed_xy'});
   const blob = macros._BLOBIFIER_VARS || {}, back = limits?.max?.[1];
   // Blobifier sits at the back of the travel, as its macros work it out
-  if (finite(blob.purge_x) && finite(back)) add({id: 'blobifier', label: 'Blobifier', kind: 'purge', x: blob.purge_x, y: back-(blob.y_offset || 0)});
+  if (finite(blob.purge_x) && finite(back)) add({id: 'blobifier', label: 'Blobifier', kind: 'purge', x: blob.purge_x, y: back-(blob.y_offset || 0), param: 'macro:_BLOBIFIER_VARS:purge_x'});
   if (finite(blob.brush_start) && finite(blob.brush_width) && finite(back))
-    add({id: 'brush', label: 'Brush', kind: 'span', x: blob.brush_start, x2: blob.brush_start+blob.brush_width, y: back-(blob.brush_y_offset || 0)});
+    add({id: 'brush', label: 'Brush', kind: 'span', x: blob.brush_start, x2: blob.brush_start+blob.brush_width, y: back-(blob.brush_y_offset || 0), param: 'macro:_BLOBIFIER_VARS:brush_start'});
   const park = macros._MMU_PARK || {};
   if (park.saved_pos && pair(park.saved_xyz)) add({id: 'saved', label: 'Saved position', kind: 'saved', x: park.saved_xyz[0], y: park.saved_xyz[1]});
   if (park.next_pos && pair(park.next_xy)) add({id: 'next', label: 'Next position', kind: 'saved', x: park.next_xy[0], y: park.next_xy[1]});
@@ -60,8 +61,22 @@ export function heightMarks(macros = {}) {
 export function pathShown(event, moves, fraction = 1) {
   const path = event?.path ? moves.slice(event.path[0], event.path[1]) : [], last = path.at(-1);
   if (!last) return {path, head: null};
-  const part = event.kind === 'toolhead' ? Math.max(0, Math.min(1, fraction)) : 1;
+  // The step that is this move takes the toolhead along it; any other finds it at the end
+  const part = event.move === undefined ? 1 : travelFraction(fraction, Math.hypot(...last.to.map((to, i) => to-last.from[i])), last.speed, last.acceleration);
   return {path, head: last.from.map((from, i) => from+(last.to[i]-from)*part+(last.origin?.[i] || 0))};
+}
+
+// How far along a move the toolhead is, `fraction` of the way through its time: it speeds up from rest at
+// `acceleration` to `speed` and slows to rest again, or never reaches that speed on a short move
+export function travelFraction(fraction, distance, speed, acceleration) {
+  const f = Math.max(0, Math.min(1, fraction));
+  if (!(distance > 0) || !(speed > 0) || !(acceleration > 0)) return f;
+  const peak = Math.min(speed, Math.sqrt(distance*acceleration)), ramp = peak/acceleration;
+  const total = 2*ramp+(distance-peak*ramp)/peak, t = f*total;
+  const gone = t < ramp ? acceleration*t*t/2
+    : t > total-ramp ? distance-acceleration*(total-t)**2/2
+    : peak*ramp/2+peak*(t-ramp);
+  return gone/distance;
 }
 
 // What the status subscription says of the toolhead: its travel, where it is, the offset of gcode coordinates,
@@ -115,7 +130,9 @@ export function toolheadMapChart({limits, origin = [0, 0, 0], markers = [], path
   for (const marker of markers) {
     const title = `<title>${escape(marker.label)}${marker.kind === 'line' ? ` · ${marker.axis.toUpperCase()} ${text1(marker.value)}`
       : ` · X ${text1(marker.x)} Y ${text1(marker.y)}`}</title>`;
-    const open = `<g data-part="thm-marker" data-kind="${marker.kind}" data-id="${escape(marker.id)}">${title}`;
+    // One set from a macro variable opens that variable in the runtime parameters
+    const link = marker.param ? ` class="scene-link" role="button" tabindex="0" data-parameter="${escape(marker.param)}" aria-label="Edit ${escape(marker.label)}"` : '';
+    const open = `<g data-part="thm-marker" data-kind="${marker.kind}" data-id="${escape(marker.id)}"${link}>${title}`;
     if (marker.kind === 'line') {
       const at = marker.axis === 'x' ? px(marker.value+origin[0]) : py(marker.value+origin[1]);
       out.push(open, marker.axis === 'x' ? `<path d="M ${at} ${TOP} L ${at} ${TOP+height}"/>` : `<path d="M ${LEFT} ${at} L ${LEFT+PLATE} ${at}"/>`,

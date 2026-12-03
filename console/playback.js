@@ -563,19 +563,25 @@ export function changeRows(changes) {
   return [...rows];
 }
 
+// Where a move took the toolhead, as the trace lists it
+export function toolheadText(path) {
+  const at=point=>point.map(value=>Number(value.toFixed(2))).join(', ');
+  return `TOOLHEAD: (${at(path.from)}) → (${at(path.to)})` +
+    (Number.isFinite(path.speed_mm_s) ? ` · speed=${path.speed_mm_s.toFixed(1)}` : '') +
+    (Number.isFinite(path.acceleration_mm_s2) ? ` · accel=${Math.round(path.acceleration_mm_s2)}` : '');
+}
+
 export function traceText(event) {
   let type = {state:'state changed', gate_changed:'gate changed', gate_emptied:'gate emptied',move_completed:'move completed',selector_move:'selector',selector_completed:'selector'}[event.kind] || event.kind;
   if (event.kind === 'movement') {
     const source = event.source || event.telemetry?.start?.source;
     type = event.homing ? 'homing move' : source === 'mmu_gcode' ? 'G1' : 'move';
   }
+  if (event.kind === 'toolhead') type = event.command;
   const prefix = `${event.seq} · ${event.time.toFixed(2)}s · ${type} · `;
   if (event.kind === 'config') return prefix + (event.changes || []).map(c => `${configurationLabel(c.name)}: ${JSON.stringify(c.after)}`).join(' · ');
   if (event.kind === 'selector_move') return prefix + selectorSummary(event);
-  if (event.kind === 'toolhead') {
-    const {from,to}=event.telemetry, at=point=>point.map(value=>Number(value.toFixed(2))).join(', ');
-    return prefix + `${event.label} · (${at(from)}) → (${at(to)})` + (Number.isFinite(event.speed) ? ` · speed=${event.speed.toFixed(1)}` : '');
-  }
+  if (event.kind === 'toolhead') return prefix + `${event.label} · ${toolheadText(event.toolhead)}`;
   if (event.kind !== 'movement') return prefix + event.label;
   const start = event.telemetry?.start;
   let motor = start?.motor_mode || event.motor_mode;

@@ -1,20 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {keyPositions, heightMarks, toolheadMapChart, positionText, liveToolhead, trailStep, NO_TRAIL} from './toolhead-map.js';
+import {keyPositions, heightMarks, toolheadMapChart, positionText, liveToolhead, trailStep, travelFraction, NO_TRAIL} from './toolhead-map.js';
 
 const limits={min:[0,0,0],max:[350,350,340]};
-const marker=(markup,id)=>markup.match(new RegExp(`<g data-part="thm-marker" data-kind="[a-z]+" data-id="${id}">.*?</g>`))[0];
+const marker=(markup,id)=>markup.match(new RegExp(`<g data-part="thm-marker" data-kind="[a-z]+" data-id="${id}"[^>]*>.*?</g>`))[0];
 const part=(markup,name)=>markup.match(new RegExp(`<(?:path|rect|g) data-part="thm-${name}"[^>]*>`))[0];
 
 test('a park that moves neither axis has no marker, and one that moves a single axis is a line across the plate',()=>{
   const markers=keyPositions({_MMU_SEQUENCE_VARS:{park_toolchange:[-999,-999,1,5,2],park_runout:[30,-999,1,5,2],park_cancel:[-999,300,10,0,5]}},limits);
-  assert.deepEqual(markers,[{id:'park_runout',label:'Runout',kind:'line',axis:'x',value:30},
-    {id:'park_cancel',label:'Cancel',kind:'line',axis:'y',value:300}]);
+  assert.deepEqual(markers,[{id:'park_runout',label:'Runout',kind:'line',axis:'x',value:30,param:'macro:_MMU_SEQUENCE_VARS:park_runout'},
+    {id:'park_cancel',label:'Cancel',kind:'line',axis:'y',value:300,param:'macro:_MMU_SEQUENCE_VARS:park_cancel'}]);
 });
 
 test('parks at the same place share one marker',()=>{
   const markers=keyPositions({_MMU_SEQUENCE_VARS:{park_pause:[50,50,5,0,2],park_complete:[50,50,10,0,5]}},limits);
-  assert.deepEqual(markers,[{id:'park_pause',label:'Pause / Complete',kind:'park',x:50,y:50}]);
+  assert.deepEqual(markers,[{id:'park_pause',label:'Pause / Complete',kind:'park',x:50,y:50,param:'macro:_MMU_SEQUENCE_VARS:park_pause'}]);
 });
 
 test('the cut starts beside the pin along the cutting axis',()=>{
@@ -39,6 +39,24 @@ test('the saved and next positions are marked only while parking holds them',()=
 test('the parking plane is a height mark once it is set',()=>{
   assert.deepEqual(heightMarks({_MMU_PARK:{toolchange_z:-1},_MMU_SEQUENCE_VARS:{min_toolchange_z:1}}),[{label:'Min',z:1}]);
   assert.deepEqual(heightMarks({_MMU_PARK:{toolchange_z:11}}),[{label:'Park',z:11}]);
+});
+
+test('a position set by a macro variable links to that variable, and a saved position does not',()=>{
+  const markers=keyPositions({_BLOBIFIER_VARS:{purge_x:10},_MMU_PARK:{saved_xyz:[1,2,3],saved_pos:true}},limits);
+  const {markup}=toolheadMapChart({limits,markers});
+  assert.match(marker(markup,'blobifier'),/class="scene-link" role="button" tabindex="0" data-parameter="macro:_BLOBIFIER_VARS:purge_x"/);
+  assert.doesNotMatch(marker(markup,'saved'),/data-parameter/);
+});
+
+test('the toolhead speeds up from rest and slows to rest, and a short move never reaches its speed',()=>{
+  // 20 mm at 100 mm/s and 1000 mm/s²: 0.1 s and 5 mm to reach speed, 0.3 s in all
+  const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-9,`${a} is not ${b}`);
+  near(travelFraction(1/3,20,100,1000),5/20);
+  near(travelFraction(.5,20,100,1000),.5);
+  assert.ok(Math.abs(travelFraction(1/6,20,100,1000)-1.25/20)<1e-9);
+  // 1 mm: halfway through its time it is halfway, a quarter of the way through an eighth of the way
+  assert.ok(Math.abs(travelFraction(.25,1,100,1000)-.125)<1e-9);
+  assert.equal(travelFraction(.25,20,100,undefined),.25);
 });
 
 test('the plate keeps the travel\'s proportions, with Y running up',()=>{
