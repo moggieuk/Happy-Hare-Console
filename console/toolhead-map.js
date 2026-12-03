@@ -186,6 +186,8 @@ export function toolheadMapChart({limits, origin = [0, 0, 0], markers = [], path
       const box = [side ? x-wide : x, Math.min(...rows)-4.3, side ? x : x+wide, Math.max(...rows)+2];
       chosen ||= {order, rows, side, x};
       if (box[0] < 1 || box[2] > LEFT+PLATE+GAP-2 || box[1] < 0 || box[3] > TOP+height+BOTTOM) continue;
+      // Not across the plate's outline: a column beside markers on an edge starts a row in from it
+      if ([TOP, TOP+height].some(edge => box[1] < edge && edge < box[3]) || [LEFT, LEFT+PLATE].some(edge => box[0] < edge && edge < box[2])) continue;
       if (taken.some(other => hits(box, other)) || [...glyphs].some(([other, at]) => !group.includes(other) && hits(box, at))) continue;
       chosen = {order, rows, side, x};
       break search;

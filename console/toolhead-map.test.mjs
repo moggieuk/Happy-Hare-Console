@@ -99,6 +99,11 @@ test('names that would lie over each other or over a marker are moved apart and 
   assert.doesNotMatch(alone,/thm-pointer/);
 });
 
+test('a name is not written across the plate\'s outline: beside a marker on the edge it starts a row in',()=>{
+  const {markup}=toolheadMapChart({limits,markers:[{id:'a',label:'A',kind:'park',x:100,y:350}]});
+  assert.match(marker(markup,'a'),/<circle cx="75\.7" cy="8" r="3"\/><path data-part="thm-pointer"[^>]*\/><text x="[\d.]+" y="15\.2"/);
+});
+
 test('the height strip dims earlier moves, colors the move in progress and marks the height with a dot',()=>{
   const {markup}=toolheadMapChart({limits,path:[{from:[0,0,0],to:[0,0,10]},{from:[0,0,10],to:[0,0,5]}],head:[0,0,5]});
   assert.match(part(markup,'rise'),/d="M 256 238 L 273 38" stroke="#808080"/);
