@@ -131,7 +131,7 @@ test('a toolhead move is a step named for its command, and the path it extends s
  const step=visibleSteps(r.events).at(-1);
  assert.equal(step.kind,'toolhead');
  assert.equal(duration(step),500);
- assert.equal(traceText(step).split(' · ').slice(2).join(' · '),'G0 · G0 X10 · TOOLHEAD: (10, 0, 0) → (10, 20, 0) · speed=100.0 · accel=1000');
+ assert.equal(traceText(step).split(' · ').slice(2).join(' · '),'G0 · TOOLHEAD: (10, 0, 0) → (10, 20, 0) · speed=100.0 · accel=1000');
  // 20 mm at 100 mm/s and 1000 mm/s²: halfway through its time it is halfway along
  const shown=pathShown(step,r.moves,.5);
  assert.deepEqual([shown.path,shown.head.map(v=>Number(v.toFixed(6)))],[r.moves.slice(0,2),[10,10,2]]);

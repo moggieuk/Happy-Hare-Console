@@ -1135,15 +1135,16 @@ function traceRow(e, {showDetails, records, expanded}) {
   pill.textContent = internal ? 'internal' : type;
   b.append(`${sequence} · ${time} · `, pill);
   const reason = e.label || e.telemetry?.start?.label;
-  if (e.kind === 'movement' && reason) {
+  // A move is headed by its reason or its G-code, with what it did on the lines below
+  if ((e.kind === 'movement' || e.kind === 'toolhead') && reason) {
     const heading = document.createElement('strong');
     heading.textContent = reason;
     const details = document.createElement('span');
     details.className = 'trace-details';
     details.textContent = detail.join(' · ');
     b.append(' · ', heading, details);
-    // Where the same move took the toolhead, on a line of its own
-    if (e.toolhead) {
+    // Where a move that also extruded took the toolhead, on a line of its own
+    if (e.kind === 'movement' && e.toolhead) {
       const path = document.createElement('span');
       path.className = 'trace-toolhead';
       path.textContent = toolheadText(e.toolhead);

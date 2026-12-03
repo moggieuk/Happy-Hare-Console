@@ -581,7 +581,7 @@ export function traceText(event) {
   const prefix = `${event.seq} · ${event.time.toFixed(2)}s · ${type} · `;
   if (event.kind === 'config') return prefix + (event.changes || []).map(c => `${configurationLabel(c.name)}: ${JSON.stringify(c.after)}`).join(' · ');
   if (event.kind === 'selector_move') return prefix + selectorSummary(event);
-  if (event.kind === 'toolhead') return prefix + `${event.label} · ${toolheadText(event.toolhead)}`;
+  if (event.kind === 'toolhead') return prefix + toolheadText(event.toolhead);
   if (event.kind !== 'movement') return prefix + event.label;
   const start = event.telemetry?.start;
   let motor = start?.motor_mode || event.motor_mode;
