@@ -590,7 +590,7 @@ body.dragging-ttg, body.dragging-ttg * { cursor: grabbing !important; }
 #thm-map [data-part="thm-origin"] path { stroke-width: 1; }
 #thm-map [data-part="thm-marker"] { stroke-width: 1.2; }
 #thm-map [data-part="thm-marker"][data-kind="line"] path, #thm-map [data-part="thm-zmark"] path { stroke-dasharray: 3 3; stroke-width: .8; }
-#thm-map [data-part="thm-marker"][data-kind="span"] path { stroke-width: 3; stroke-linecap: round; }
+#thm-map [data-part="thm-marker"][data-kind="span"] path:not([data-part]) { stroke-width: 3; stroke-linecap: round; }
 #thm-map [data-part="thm-marker"][data-kind="pin"] path:not([data-part]) { fill: #808080; }
 #thm-map [data-part="thm-path"], #thm-map [data-part="thm-rise"] { stroke-width: 1.2; opacity: .6; stroke-linecap: round; stroke-linejoin: round; }
 #thm-map path[data-part="thm-pointer"] { fill: none; stroke-width: .6; stroke-dasharray: none; stroke-linejoin: round; opacity: .7; }
