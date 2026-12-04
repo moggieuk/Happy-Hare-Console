@@ -502,7 +502,7 @@ function measure(c) {
 // The rack of units: enclosures, spools, gate pills and the scroll arrows
 // One 24x24 glyph drawn `size` high with its top left at (x, y)
 const glyph=(path,x,y,size,attrs)=>`<path d="${path}" transform="translate(${x} ${y}) scale(${size/24})" ${attrs}/>`;
-// The strip under a unit's gate pills: logo, display name, then humidity, temperature and the heater or drying state
+// The strip under a unit's gate pills: logo, display name, then temperature, humidity and the heater or drying state
 function unitFooter(info,left,right,top,dark,showLogo,showName) {
   const logo=unitLogo(info.vendor,dark), size=logo.square ? 30 : 38;
   const textLeft=left+12+(showLogo ? 38+12 : 0), row=top+(showName ? 33 : 23), id=`unit-footer-${escape(info.name)}`;
@@ -520,7 +520,7 @@ function unitFooter(info,left,right,top,dark,showLogo,showName) {
   svg += `<g data-part="unit-climate"${tooltip}>`;
   let x=textLeft;
   const icons=climateIconsFit(info,right-8-textLeft);
-  for (const [text,icon,color] of [[info.humidity,ICONS.water,'#2196f3'],[info.temperature,ICONS.thermometer,'#ff5722']]) {
+  for (const [text,icon,color] of [[info.temperature,ICONS.thermometer,'#ff5722'],[info.humidity,ICONS.water,'#2196f3']]) {
     if (!text) continue;
     if (icons) { svg += glyph(icon,x-3,row-7.5,15,`fill="${color}"`); x += 12; }
     svg += `<text x="${x}" y="${row}" dominant-baseline="middle">${escape(text)}</text>`;

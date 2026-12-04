@@ -72,7 +72,7 @@ export function unitInfo(objects, selectedGate) {
       tooltip = gates.map((gate, i) => {
         const parts = [];
         const gateSensor = sensorObject(objects, stripQuotes(unit.environment_sensors?.[i]));
-        const climate = [reading(gateSensor?.humidity, '%'), reading(gateSensor?.temperature, '°C')].filter(Boolean).join('/');
+        const climate = [reading(gateSensor?.temperature, '°C'), reading(gateSensor?.humidity, '%')].filter(Boolean).join('/');
         if (climate) parts.push(climate);
         const gateHeater = objects[stripQuotes(unit.filament_heaters?.[i])];
         if (gateHeater) {
