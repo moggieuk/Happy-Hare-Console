@@ -752,10 +752,11 @@ function syncIndicators(c) {
     // Beside the unit, on the side the gears are nearer.
     const syncSide=virtual ? syncIndicatorSide(virtual) : 1;
     const syncEdge=virtual ? (syncSide<0 ? virtual.branches[0] : virtual.branches.at(-1)) : {x:lane.x+45-15};
-    const syncX=syncEdge.x+syncSide*((virtual?.active === syncEdge ? 38 : 15)+18);
+    // Its text runs right from the icon, so on the left the pair sits further out to keep it off the gate
+    const syncX=syncEdge.x+syncSide*((virtual?.active === syncEdge ? 38 : 15)+18)-(syncSide<0 ? 40 : 0);
     const syncIcon=(x,y,scale=1)=>`<g transform="translate(${x} ${y}) scale(${scale}) rotate(35)" fill="none" stroke="#53b9b0" stroke-width="2.2"><rect x="-12" y="-5" width="15" height="10" rx="5"/><rect x="-3" y="-5" width="15" height="10" rx="5"/></g>`;
     svg += `<g id="extruder-synced-indicator" aria-label="Extruder and MMU gears synced">${syncIcon(E+47,extruderGearY,.7)}</g>`;
-    svg += `<g id="synced-indicator" aria-label="Extruder and MMU gears synced">${syncIcon(syncX,syncY)}<text x="${syncX}" y="${syncY+21}" text-anchor="middle" font-size="10" fill="var(--scene-text, #304c65)">Synced</text></g>`;
+    svg += `<g id="synced-indicator" aria-label="Extruder and MMU gears synced">${syncIcon(syncX,syncY)}<text x="${syncX+17}" y="${syncY}" dominant-baseline="central" font-size="10" fill="var(--scene-text, #304c65)">Synced</text></g>`;
   } else if (!virtual) {
     const gripState=e.kind === 'movement' && (playing || !live || paused) ? e.before : s;
     if (gripState?.mmu_gripped === true)
