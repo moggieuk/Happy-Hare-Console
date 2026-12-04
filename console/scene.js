@@ -10,7 +10,7 @@ import {parkedAt, preloadPark} from './scene-state.js';
 import {gateToolLabel} from './ttg-map.js';
 import {unitLogo, ICONS} from './unit-icons.js';
 import {isBypass, BYPASS_UNIT} from './bypass.js';
-import {td1Scanner, td1Markup, td1BenchMarkup, BENCH_ROOM} from './td1.js';
+import {td1Scanner, td1Markup, td1BenchMarkup, td1BenchPlace, BENCH_ROOM} from './td1.js';
 import {readerStatus, readerMarkup, readerPlace, READER_ROOM, READER_PULSE_MS} from './nfc-reader.js';
 
 // A gate with no filament and no known weight has had its spool taken away: Happy Hare clears both on an eject
@@ -680,7 +680,7 @@ function rack(c) {
         if (counting) draw();
       }
       // The off-path scanner shares the row. Its reading waits with the tag, for the unit that staged it
-      if (info.td1Device) svg += td1BenchMarkup({serial:info.td1Device,unit:info.index,...rowPlace(BENCH_ROOM),y:465+c.hardwareOffset,
+      if (info.td1Device) svg += td1BenchMarkup({serial:info.td1Device,unit:info.index,...td1BenchPlace(rowPlace(BENCH_ROOM),busy),y:465+c.hardwareOffset,
         td:s.nfc?.pending && s.nfc.pending.unit!==info.index ? null : s.nfc?.td});
     }
     // Narrow vertical arrows at the panel edges scroll to units that are off screen; the rack fades out beneath them.

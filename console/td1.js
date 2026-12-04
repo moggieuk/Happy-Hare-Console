@@ -53,6 +53,12 @@ export function td1Markup({x, y, side=-1, angle=0, scanner, lit=1, swatch=true, 
 
 // The off-path scanner on its unit's row, its text on the `side` given. `td` is the reading waiting, if any
 export const BENCH_ROOM=84;
+// Where the row has no room its text would run back over what is busy there: it runs on to the right instead
+const BENCH_TEXT=[14,60];
+export function td1BenchPlace(place, busy=[]) {
+  const [near,far]=BENCH_TEXT, covered=busy.some(([from,to])=>from<place.x-near && to>place.x-far);
+  return place.side<0 && covered ? {...place,side:1} : place;
+}
 export function td1BenchTooltip(serial, td) {
   return `Off-path TD-1 scanner ${serial}\n${Number.isFinite(td) ? `TD ${td} waiting for the gate loaded next` : 'No reading waiting'}`;
 }

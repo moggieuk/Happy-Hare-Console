@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {td1Scanner, td1Tooltip, td1Markup, td1BenchMarkup, td1BenchTooltip, BENCH_ROOM} from './td1.js';
+import {td1Scanner, td1Tooltip, td1Markup, td1BenchMarkup, td1BenchPlace, td1BenchTooltip, BENCH_ROOM} from './td1.js';
 import {gateDevicePositions} from './playback.js';
 import {TelemetryReplay} from './telemetry.js';
 import {liveMachine} from './live-config.js';
@@ -75,6 +75,9 @@ test('a unit says which off-path scanner it has, and that goes on its row clear 
   assert.equal(recordedUnitInfo(recorded,0)[0].td1Device,'TD1-BENCH');
   // The reader has the left end: the scanner takes the right, in less room than the reader needs
   assert.deepEqual(readerPlace(100,300,[[100,220]],300,BENCH_ROOM),{x:284,side:-1});
+  // A unit its gates fill leaves no room: the text runs on to the right, not back over the last gate's tube
+  assert.deepEqual(td1BenchPlace({x:390,side:-1},[[127,361]]),{x:390,side:1});
+  assert.deepEqual(td1BenchPlace({x:284,side:-1},[[100,220]]),{x:284,side:-1});
   assert.match(td1BenchMarkup({serial:'TD1-BENCH',unit:0,td:1.8,x:284,y:515,side:-1}),/data-waiting="true"[^]*>TD 1\.8</);
   assert.equal(td1BenchTooltip('TD1-BENCH',null),'Off-path TD-1 scanner TD1-BENCH\nNo reading waiting');
 });
