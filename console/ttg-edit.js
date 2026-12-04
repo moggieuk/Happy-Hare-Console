@@ -118,6 +118,8 @@ export function createTtgEdit({svg, panel, mapOf, groupsOf, editable, redraw, ru
     const source=handle ? {group:Number(handle.dataset.gate)} : badge ? named(badge) : arrow ? {tool:Number(arrow.dataset.tool)} : null;
     pending={source,element:handle || badge,x:event.clientX,y:event.clientY};
     event.preventDefault();
+    // The press does not move the focus itself, so a box left focused elsewhere would take the keys meant for the edit
+    if (!panel.contains(document.activeElement)) document.activeElement?.blur?.();
     document.addEventListener('pointermove',move,{passive:false});
     document.addEventListener('pointerup',up);
     document.addEventListener('pointercancel',cancel);
