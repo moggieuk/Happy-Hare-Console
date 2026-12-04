@@ -282,7 +282,7 @@ function measure(c) {
     gateSlots.sharedExit=shared && encoder ? (encoderBefore ? 158 : 177) : 170;
     gateSlots.encoder=shared && encoder ? (encoderBefore ? 177 : 158) : 170;
     // A shared scanner goes on the one Bowden, past whatever else is there: further past the encoder's wheel
-    const above=encoder && !(shared && encoderBefore) ? 26 : 19;
+    const above=encoder && !(shared && encoderBefore) ? 34 : 28;
     if (td1Scanner(s,gate)?.shared) gateSlots.td1=shared && encoder ? 158-above : shared || encoder ? 170-above : 170;
     else delete gateSlots.td1;
   }
