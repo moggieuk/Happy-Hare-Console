@@ -3,6 +3,7 @@
 // changes nothing outside it; the caller passes what to draw (view) and how (settings).
 import { SpoolRenderer, renderSpool, spoolWindingRadius, espoolerActive, translucent } from './spool.js';
 import { SCENE_WIDTH, BUFFER_CENTER_X, BOWDEN_EXIT_X as EXIT, EXTRUDER_X as E, gateSelectionLit, branchFade, parkedTipShown, rackIdleReturn, spoolTooltip, coneSeat, offcutSpan, pastHomeDistance, bladeDrawnPosition, parkedSpan, dimensionFollowsTip, filamentAbsent, heldByGateSensors, sceneLinksActive, directFeedDistance, parkedAnchor, parkingDimensions, parkingSpanEnd, encoderParkOffset, separatedPark, sensorParkReach, preloadReach, tweenTo, virtualSelectorLayout, syncIndicatorSide, bowdenLane, rackGrid, bowdenAttachment, toolheadProgress, toolheadDrawingRange, switchFilamentDistance, syncForDisplay, encoderFilamentDistance, excessFilamentLabel, constrainFilament, gearAngle, homingTarget, bladeStroke, bowdenLengthLabel, bowdenProgressLabel, toolheadReferences, coolingTubeMeasurements, dimensionParameter, lastEncoderReading, encoderReference, gateDevicePositions, purgeOutletColor, purgeCoils, purgeStrandLength, fragmentTipShape, meltColor, retractionLabel, movingTip, visualTip, withdrawTip, drawnStart} from './playback.js';
+import {climateIconsFit} from './unit-info.js';
 import {$, escape, short as sensorName, DEFAULT_COLOR, round1, clamp01, dimensionArrow, spanArrow} from './util.js';
 import {renderBuffer} from './buffer-view.js';
 import {measurePath} from './path-measure.js';
@@ -518,9 +519,10 @@ function unitFooter(info,left,right,top,dark,showLogo,showName) {
   const tooltip=info.tooltip ? ` data-tooltip="${escape(info.tooltip)}"` : '';
   svg += `<g data-part="unit-climate"${tooltip}>`;
   let x=textLeft;
+  const icons=climateIconsFit(info,right-8-textLeft);
   for (const [text,icon,color] of [[info.humidity,ICONS.water,'#2196f3'],[info.temperature,ICONS.thermometer,'#ff5722']]) {
     if (!text) continue;
-    if (info.climateIcons) { svg += glyph(icon,x-3,row-7.5,15,`fill="${color}"`); x += 12; }
+    if (icons) { svg += glyph(icon,x-3,row-7.5,15,`fill="${color}"`); x += 12; }
     svg += `<text x="${x}" y="${row}" dominant-baseline="middle">${escape(text)}</text>`;
     x += text.length*6.2+8;
   }

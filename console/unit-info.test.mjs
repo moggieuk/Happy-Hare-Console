@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {unitInfo, unitObjectFields} from './unit-info.js';
+import {unitInfo, unitObjectFields, climateIconsFit} from './unit-info.js';
 import {unitLogo} from './unit-icons.js';
 
 const machine=(...units)=>({num_units:units.length,...Object.fromEntries(units.map((u,i)=>[`unit_${i}`,u]))});
@@ -61,9 +61,16 @@ test('a drying unit shows the drying icon and each gate\'s drying state in the t
   assert.equal(info.tooltip,'Gate 0: Drying: 60°C\nGate 1: Drying queued\nGate 2: Drying complete\nGate 3: Drying cancelled');
 });
 
-test('icons beside the readings are dropped on a unit of two gates or fewer',()=>{
-  assert.equal(unitInfo({mmu_machine:machine(unit({num_gates:2}))},0)[0].climateIcons,false);
-  assert.equal(unitInfo({mmu_machine:machine(unit())},0)[0].climateIcons,true);
+test('icons beside the readings are dropped only where the unit is too narrow for them',()=>{
+  assert.equal(climateIconsFit({humidity:'40%',temperature:'25°C'},90),true);
+  assert.equal(climateIconsFit({humidity:'40%',temperature:'25°C',heaterIcon:'heater',heater:'60°C'},90),false);
+  assert.equal(climateIconsFit({temperature:'25°C'},30),false);
+});
+
+test('humidity comes from the chip\'s own object where the sensor is named as a temperature_sensor',()=>{
+  const objects={mmu_machine:machine(unit({environment_sensor:'temperature_sensor env'})),
+    'temperature_sensor env':{temperature:25},'aht10 env':{temperature:25,humidity:40}};
+  assert.deepEqual([unitInfo(objects,0)[0].humidity,unitInfo(objects,0)[0].temperature],['40%','25°C']);
 });
 
 test('the subscription names the machine and each unit\'s heaters and sensors that the printer has',()=>{
