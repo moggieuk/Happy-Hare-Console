@@ -165,6 +165,11 @@ export class TelemetryReplay extends SceneModel {
     }
     if (record.event === 'movement_start') {
       this.drivePosition(record,record);
+      // A bypass load starts with the filament already pushed in by hand as far as the extruder gears
+      if (record.gate === BYPASS && number(record.requested_mm) > 0 && (record.motor_mode || '').includes('extruder')) {
+        const slot=this.slot(BYPASS), gears=this.snapshot().layout.extruder_gears;
+        if (this.tips[slot] < gears) this.tips[slot]=gears;
+      }
       this.pending.set(record.move_id, {start:copy(record), before:this.snapshot()});
       this.emit(record,'pending_move',record.label || 'Movement',{internal:true,telemetry:record});
       return;
@@ -223,7 +228,12 @@ export class TelemetryReplay extends SceneModel {
       this.emit(record,'espooler',`Gate ${record.gate} · ${record.direction}`,{before,telemetry:record,internal:Boolean(pending),during_move:Boolean(pending)},state);
 } else if (record.event === 'toolchange') {
       this.pathStart = this.moves.length;
-      this.emit(record, 'toolchange', record.label || record.command, {telemetry:record});
+      // MMU_LOAD on the bypass only loads the extruder: the filament is taken as offered up to its gears by hand
+      if (mmu.gate === BYPASS && /^MMU_LOAD\b/.test(record.command || record.label || '')) {
+        const slot=this.slot(BYPASS);
+        if (this.tips[slot] < before.layout.extruder_gears) this.tips[slot]=before.layout.extruder_gears;
+      }
+      this.emit(record, 'toolchange', record.label || record.command, {before,telemetry:record});
     } else if (record.event === 'toolhead_move') {
       const move=this.toolheadMove(record,record.context);
       this.emit(record,'toolhead',record.commandline || 'Toolhead move',{telemetry:record,move,toolhead:record,
@@ -293,11 +303,8 @@ export class TelemetryReplay extends SceneModel {
       motors:Object.fromEntries([...motors].map(n=>[n,d])),fast_bowden:/Fast (loading|unloading) move through bowden/.test(start.label)};
     if (gate >= 0 && gate < this.tips.length) {
       const gears=state.layout.extruder_gears,nozzle=state.layout.nozzle;
-      // A bypass load starts with the filament pushed in by hand as far as the gears, and nothing at the MMU holds it
-      if (bypass) {
-        if (extruding && d > 0 && this.tips[gate] < gears) this.tips[gate]=before.tips[gate]=gears;
-        before={...before,mmu_gripped:false};
-      }
+      // Nothing at the MMU holds the bypass's filament
+      if (bypass) before={...before,mmu_gripped:false};
       const tip=this.tips[gate];
       const gripped=tip > gears+.001;
       const engaging=extruding && d > 0 && tip >= gears-.001;

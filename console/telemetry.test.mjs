@@ -120,8 +120,11 @@ test('a bypass load starts at the extruder gears, and an unload leaves the filam
  event(r,'gate_changed',{previous_gate:0,gate:-2});
  const {extruder_gears:gears,nozzle}=r.snapshot().layout;
  assert.equal(r.snapshot().tips[slot],-20);
+ // The command takes the filament as offered up to the gears, before anything moves
+ event(r,'toolchange',{command:'MMU_LOAD',label:'MMU_LOAD'});
+ assert.deepEqual([r.events.at(-1).kind,r.events.at(-1).state.tips[slot],r.events.at(-1).state.gate_status[slot]],['toolchange',gears,1]);
  const load=move(r,30,{gate:-2});
- assert.deepEqual([load.before.tips[slot],load.state.tips[slot],load.state.gate_status[slot]],[gears,gears+30,1]);
+ assert.deepEqual([load.before.tips[slot],load.state.tips[slot]],[gears,gears+30]);
  // Tip forming moves it both ways, and the gears let go of it where it leaves them
  assert.equal(move(r,-10,{gate:-2}).state.tips[slot],gears+20);
  assert.equal(move(r,5,{gate:-2}).state.tips[slot],gears+25);

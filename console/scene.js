@@ -85,8 +85,8 @@ function animatedGearSpacing(target) {
   return gearSpacingTween.value;
 }
 let withdrawal = null;
-function withdrawnTip(gate, tip, empty, spool) {
-  withdrawal = withdrawTip(withdrawal, {gate, tip, empty, spool, now: animationNow(),
+function withdrawnTip(gate, tip, empty, spool, placed) {
+  withdrawal = withdrawTip(withdrawal, {gate, tip, empty, spool, placed, now: animationNow(),
     animate: !matchMedia('(prefers-reduced-motion: reduce)').matches});
   if (!withdrawal.tween.done) draw();
   return withdrawal.tip;
@@ -457,7 +457,7 @@ function measure(c) {
     : constrained.tip+(Math.min(constrained.tip,spoolTip)-constrained.tip)*Math.max(ejecting?.withdraw || 0,virtual ? (s.gate_feed===undefined ? 0 : 1-s.gate_feed) : s.gate_retraction || 0);
   const emptyGate=s.gate >= 0 && s.gate_status?.[gate] === 0 && s.filament_pos === 0;
   if (emptyGate) constrained.warnings=[];
-  const selectedTip=withdrawnTip(gate,retractedTip,emptyGate,spoolTip);
+  const selectedTip=withdrawnTip(gate,retractedTip,emptyGate,spoolTip,isBypass(s,gate));
   tip = tipAtPathDistance(selectedTip);
   const ejectFade=ejecting ? 1-ejecting.fade : 1;   // The filament goes with its spool
   const shapedTipOpacity=ejectFade*fullTipOpacity*(virtual && selectedTip<virtual.distanceAtY(virtual.hub) ? branchOpacity : 1)*clamp01((selectedTip-(570-502))/28);
