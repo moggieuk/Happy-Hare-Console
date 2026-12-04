@@ -638,7 +638,8 @@ function rack(c) {
         // through this row under the nozzle
         const place=readerPlace(Math.max(enclosureLeft,grid.overflow.left ? 50-bleed : -Infinity),
           Math.min(enclosureRight,grid.overflow.right ? SCENE_WIDTH+bleed-50 : Infinity),[...(lanes ? [[Math.min(...lanes)-62,Math.max(...lanes)+14]] : []),[E-100,E+50]]);
-        svg += readerMarkup({name:info.nfcReader,unit:info.index,status,...place,y:465+c.hardwareOffset,
+        svg += readerMarkup({name:info.nfcReader,unit:info.index,status,...place,
+          spool:status?.spoolId ? view.spools?.find(entry=>entry.id===status.spoolId) : null,y:465+c.hardwareOffset,
           phase:!status ? null : counting && !still ? (animationNow()%READER_PULSE_MS)/READER_PULSE_MS : .4});
         if (counting) draw();
       }

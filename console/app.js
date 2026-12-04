@@ -1073,7 +1073,7 @@ function currentView() {
   const connected = store.socket?.readyState===1;
   return {viewMode:store.viewMode, offline:store.offline, live:store.live, paused:store.paused, playing:store.playing, played:store.played, events:store.viewMode==='live' ? [] : store.events, sensorPulse:store.sensorPulse, event:e, state:s,
     extruderTarget:store.offline ? null : extruderTarget(store.unitObjects,s.filament?.extruder),
-    clock:sceneClock(e),
+    clock:sceneClock(e), spools:store.offline ? null : library.entries,
     unitInfo:store.offline && store.viewMode==='playback' ? recordedUnitInfo(store.sourceRecords[0],s.gate) : unitInfo(store.unitObjects,s.gate),
     homing:store.viewMode==='live' && !store.replay.following ? s.homing : store.liveTarget?.homing, simulator:isSimulator(), connected:isIdentified(), running, index, count:store.events.length, pauseAfterStep:store.pauseAfterStep,
     previousToolchange:toolchangeIndex(store.events, index, -1) >= 0, nextToolchange:toolchangeIndex(store.events, index, 1) >= 0,

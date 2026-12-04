@@ -8,7 +8,7 @@ const held=(fields={})=>({pending:{uid:'04A1B2C3',unit:0,deep_read:true},spool_i
 
 test('a held tag counts down to its deadline, and warns over the last five seconds',()=>{
   const status=readerStatus(held(),0,'unit0',108);
-  assert.deepEqual(status,{uid:'04A1B2C3',deepRead:true,spoolId:null,remaining:12,fraction:.6,expiring:false});
+  assert.deepEqual(status,{uid:'04A1B2C3',deepRead:true,spoolId:null,remaining:12,fraction:.6,expiring:false,onReader:null,td:null});
   assert.equal(readerStatus(held(),0,'unit0',115).expiring,true);
   assert.equal(readerStatus(held(),0,'unit0',130).remaining,0);
   // A short wait warns for half of it, as Happy Hare's LEDs do
@@ -25,7 +25,7 @@ test('only the unit that read the tag shows it, with the spool it resolved to',(
 
 test('a Happy Hare that publishes no pending tag shows what is on the reader, with no countdown',()=>{
   const nfc={pending:undefined,readers:[{unit:0,shared:{present:true,uid:'CAFE'}},{unit:1,shared:{present:false,uid:null}}]};
-  assert.deepEqual(readerStatus(nfc,0,'unit0',50),{uid:'CAFE',deepRead:null,spoolId:null,remaining:null,fraction:null,expiring:false});
+  assert.deepEqual(readerStatus(nfc,0,'unit0',50),{uid:'CAFE',deepRead:null,spoolId:null,remaining:null,fraction:null,expiring:false,onReader:true,td:null});
   assert.equal(readerStatus(nfc,1,'unit1',50),null);
   assert.equal(readerStatus(undefined,0,'unit0',50),null);
 });
@@ -72,4 +72,17 @@ test('an update folded into a step brings its time, for a countdown drawn from i
   const [shown]=visibleSteps([step,update]);
   assert.equal(shown.settled_state,update.state);
   assert.equal(shown.settled_time,25);
+});
+
+test('the tooltip gives all that is known of the held tag: the read, the reader, the spool and a waiting TD',()=>{
+  const readers=[{unit:'unit0',shared:{present:true,uid:'04A1B2C3'}}];
+  const status=readerStatus(held({spool_id:7,td:1.5,readers}),0,'unit0',108);
+  const spool={id:7,material:'PLA',name:'Galaxy Black',vendor:'Acme',color:'101010',alpha:'ff',temperature:215,initial:1000,remaining:400,percent:40};
+  const lines=readerTooltip('unit0_nfc',status,spool).split('\n');
+  for (const line of ['Tag: 04A1B2C3','Read: tag memory (deep read)','Tag is on the reader','Spool ID: 7','Material: PLA','Filament: Galaxy Black',
+    'Vendor: Acme','Temperature: 215 °C','Weight: 400 of 1000 g (40%)','TD: 1.5','Discarded in 0:12 unless a gate is loaded']) assert.ok(lines.includes(line),line);
+  // A spool the library has not read is named by its id; a tag taken off the reader says so
+  const lifted=readerStatus(held({spool_id:7,readers:[{unit:'unit0',shared:{present:false,uid:null}}]}),0,'unit0',108);
+  assert.match(readerTooltip('unit0_nfc',lifted),/Tag has been taken away\nSpool ID: 7\n/);
+  assert.match(readerTooltip('unit0_nfc',readerStatus(held(),0,'unit0',108)),/Spool: not resolved/);
 });

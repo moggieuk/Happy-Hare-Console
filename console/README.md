@@ -66,7 +66,9 @@ where the purge falls under the nozzle, and stays in view when the unit runs off
 held the target turns red and pulses, a ring around it empties as the wait (`spoolman_pending_id_timeout`) runs out, and
 beside it are the tag's uid, the time left and "deep read" or "uid only", replaced by "Spool N" once Spoolman has
 resolved it. The time and ring turn orange for the last five seconds. Both connected modes show it, and a recording
-replays it, the time standing still at the step shown. The countdown needs a Happy Hare that publishes
+replays it, the time standing still at the step shown. Its tooltip gives all that status holds of the tag: the uid, how it
+was read, whether it is still on the reader, a TD-1 reading waiting with it, and the resolved spool's details from the
+Spoolman library once that has been opened. What a deep read found in the tag's memory is not published, so is not shown. The countdown needs a Happy Hare that publishes
 `pending_nfc_tag`; an older one shows the uid only while the tag is on the reader.
 
 ## Simulator-only features
