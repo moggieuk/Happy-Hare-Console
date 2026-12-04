@@ -12,8 +12,9 @@ const bowdenToExtruder=endY=>`L${BOWDEN_EXIT_X} 150 Q${BOWDEN_EXIT_X} 75 ${BOWDE
 
 // How the Bowden descends into the MMU: from the hub at the exit, over a diagonal, to the lane of a gate,
 // then on to the extruder. `pathFrom` starts at height `start` and ends at `endY` in the extruder.
+// The straight run below the shoulder holds a gate's exit sensor, its park, the gears and the entry sensor
 function bowdenDescent(verticalOffset) {
-  const bottom=570+verticalOffset, shoulder=370+verticalOffset, hub=180+verticalOffset;
+  const bottom=570+verticalOffset, shoulder=346+verticalOffset, hub=156+verticalOffset;
   const distanceAtY=laneX=>{
     const diagonal=Math.hypot(laneX-BOWDEN_EXIT_X,shoulder-hub);
     return y=>y>=shoulder ? bottom-y : y<=hub ? bottom-shoulder+diagonal+hub-y

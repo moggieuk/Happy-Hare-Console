@@ -19,12 +19,14 @@ function sensorObject(objects, name) {
   return typed.find(sensor => finite(sensor.humidity)) ?? objects[name] ?? typed[0];
 }
 
-// Whether the icons beside a footer's readings fit in `room`, the width from the readings' left to the unit's edge
-export const CHARACTER = 6.2;
+// The footer's climate row: how wide a character of a reading is drawn, the gap after a reading, and the room an
+// icon beside a reading and the heater's icon take
+export const CLIMATE = {character: 5.7, gap: 6, icon: 11, heaterIcon: 18};
+// Whether the icons beside the readings fit in `room`, the width from the readings' left to where the heater ends
 export function climateIconsFit(info, room) {
-  const readings = [info.humidity, info.temperature].filter(Boolean);
-  const heater = info.heaterIcon ? (info.heater || '').length*CHARACTER+26 : 0;
-  return readings.reduce((width, text) => width+text.length*CHARACTER+20, 0)+heater <= room;
+  const readings = [info.temperature, info.humidity].filter(Boolean);
+  const heater = info.heaterIcon ? (info.heater || '').length*CLIMATE.character+CLIMATE.heaterIcon : 0;
+  return readings.reduce((width, text) => width+text.length*CLIMATE.character+CLIMATE.gap+CLIMATE.icon, 0)+heater <= room;
 }
 
 // The printer objects the footers read, as a subscription: {object name: fields}
