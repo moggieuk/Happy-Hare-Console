@@ -27,6 +27,8 @@ exception; `SpoolRenderer` keeps its nodes and updates only what changed.
 - Happy Hare's bypass is gate and tool `-2`. **In the scene state it is gate index `num_gates`**, the slot after the
   last real gate: `SceneModel.withBypass` (`scene-state.js`) gives every per-gate array one more entry, sets
   `bypass_gate`, and makes a selected bypass `gate === bypass_gate`. Facts, telemetry records and G-code keep `-2`.
+- The model keeps the bypass's tip at that index too: `SceneModel.slot(gate)` maps `-2` to it, and telemetry moves
+  recorded at gate `-2` move `tips[slot]`. Index model arrays with `slot(mmu.gate)`, not `mmu.gate`.
 - `num_gates` is the real count. Anything that is about real gates only (tool mapping, preload and eject transitions,
   spool drops) loops to `num_gates` (`realGates(state)`), never to an array's length.
 - Name a gate with `gateName(state, index)` and test with `isBypass(state, index)` (`bypass.js`); never print

@@ -45,8 +45,17 @@ export class SceneModel {
     this.encoderTurns=null;
     this.unloaded=new Set();   // Gates seen being unloaded: at the unloaded park whatever their status says yet
   }
+  // The model's index for a gate: the bypass has the slot after the last gate
+  slot(gate) { return gate === BYPASS ? this.facts.printer.mmu_machine.num_gates : gate; }
   logicalTip(s, pos, manual=false) {
     const {extruder_entry:entry,extruder_gears:gears,nozzle} = s.layout;
+    // The bypass is fed by hand as far as the extruder gears, and its filament is left there by an unload
+    if (s.gate === s.bypass_gate) {
+      const head=s.sensors ? Object.entries(s.sensors).find(([n])=>short(n) === 'toolhead')?.[1]?.position ?? (gears+nozzle)/2 : (gears+nozzle)/2;
+      const exact={6:gears,8:head};
+      if (manual) Object.assign(exact,{5:entry,7:(gears+head)/2,9:(head+nozzle)/2,10:nozzle});
+      return exact[pos] ?? this.tips[s.gate] ?? -20;
+    }
     const sensor = name => s.active_sensors.map(n=>[n,s.sensors[n]])
       .find(([n])=>short(n) === name || short(n) === `${name}_${s.gate}`)?.[1]?.position;
     const home = s.encoder_reference.endstop === 'encoder' ? s.layout.mmu_encoder
@@ -70,9 +79,10 @@ export class SceneModel {
     const grip=m.selector?.grip;
     const mmuGripped=unit.filament_always_gripped === true
       || (grip !== undefined ? grip === 'Gripped' : [1,2].includes(m.filament_grip_state));
+    const selected=this.slot(m.gate);
     if (!mmuGripped) {
-      this.excess[m.gate]=0;
-      delete this.bufferPositions[m.gate];
+      this.excess[selected]=0;
+      delete this.bufferPositions[selected];
     }
     for (const g of this.unloaded) if (!(m.gate_status?.[g] >= 1)) this.unloaded.delete(g);
     const p=unit.toolhead.parameters, up=unit.parameters;
@@ -109,7 +119,7 @@ export class SceneModel {
     });
     const extruder=unit.extruder, residual=number(p.toolhead_residual_filament);
     const filament={extruder:extruder.name,retracted_length:extruder.retracted_length,residual_mm:residual,
-      fragment_mm:number(extruder.filament_cut_fragment ?? extruder.filament_remaining),retained_color:color(extruder.filament_remaining_color),incoming_color:color(m.gate_color[m.gate])};
+      fragment_mm:number(extruder.filament_cut_fragment ?? extruder.filament_remaining),retained_color:color(extruder.filament_remaining_color),incoming_color:color(m.gate === BYPASS ? String(m.bypass_filament?.color ?? m.active_filament?.color ?? '').slice(0,6) : m.gate_color[m.gate])};
     // Positions run from the selected gate, whose Bowden length places the nozzle; what sits in the extruder moves with it.
     const shift=this.nozzles[extruder.name] === undefined ? 0 : nozzle-this.nozzles[extruder.name];
     this.nozzles[extruder.name]=nozzle;
@@ -185,13 +195,13 @@ export class SceneModel {
       extruder_target_temperature:finite(extruder.target_temperature) ? extruder.target_temperature : null,
       no_bowden_move:unit.require_bowden_move === false,
       mmu_gripped:mmuGripped,synced:[1,3].includes(m.sync_mode),drive_motors:m.drive_motors,motors:this.motors,
-      encoder_reference:{endstop:up.gate_homing_endstop,offset:up.gate_endstop_to_encoder,parking:number(up.gate_parking_distance),overshoot:this.overshoot[m.gate] || 0},
+      encoder_reference:{endstop:up.gate_homing_endstop,offset:up.gate_endstop_to_encoder,parking:number(up.gate_parking_distance),overshoot:this.overshoot[selected] || 0},
       unloaded_gates:[...this.unloaded],
       preload_reference:{endstop:up.gate_preload_endstop || up.gate_homing_endstop,parking:number(up.gate_preload_parking_distance,number(up.gate_parking_distance))},
       retained_segment:this.fragments[extruder.name] || null,extruded_mm:hotend.extruded,purge_base_mm:hotend.base,purge_transition:hotend.plan,
       nfc:{pending:m.pending_nfc_tag,spool_id:m.pending_spool_id ?? null,deadline:m.pending_spool_id_timeout ?? null,td:m.pending_td ?? null,
         timeout:number(machine.parameters?.spoolman_pending_id_timeout,null),readers:m.nfc ?? null},
-      nozzle_color:hotend.nozzle,nozzle_outlet_color:hotend.outlet ?? purgeOutletColor({purge_transition:hotend.plan},hotend.extruded),bowden_unabsorbed_mm:devices[`${m.unit}:buffer`]?.excess ?? (this.excess[m.gate] || 0),sensor_conflicts:[]};
+      nozzle_color:hotend.nozzle,nozzle_outlet_color:hotend.outlet ?? purgeOutletColor({purge_transition:hotend.plan},hotend.extruded),bowden_unabsorbed_mm:devices[`${m.unit}:buffer`]?.excess ?? (this.excess[selected] || 0),sensor_conflicts:[]};
     return copy(this.withBypass(state));
   }
 
@@ -201,9 +211,8 @@ export class SceneModel {
     const selected=m.gate === BYPASS, owner=Object.keys(machine.units).find(name=>machine.units[name].has_bypass) ?? null;
     // Happy Hare keeps the bypass filament only while the bypass is selected
     const filament=selected ? m.bypass_filament ?? m.active_filament ?? {} : {};
-    const loaded=selected && m.filament_pos > 0;
-    const {extruder_entry:entry,extruder_gears:gears,nozzle,toolhead}=state.layout;
-    const tip={5:entry,6:gears,7:(gears+toolhead)/2,8:toolhead,9:(toolhead+nozzle)/2,10:nozzle}[selected ? m.filament_pos : 0] ?? -20;
+    // Its filament stays in the extruder's entry once unloaded, until another gate is selected
+    const tip=selected ? this.tips[slot] ?? -20 : -20, loaded=selected && (m.filament_pos > 0 || tip >= 0);
     const add=(array,value)=>{ const all=[...array || []]; while (all.length < slot) all.push(undefined); all[slot]=value; return all; };
     const translucent=/^[0-9a-f]{8}$/i.test(filament.color || '');
     const shade=color(String(filament.color || '').slice(0,6));
@@ -221,8 +230,8 @@ export class SceneModel {
         ...(owner ? [] : [{name:BYPASS_UNIT,gates:[slot],selector_type:'LinearSelector',buffer:null,bypass:true}])],
       unit_gates:selected && !owner ? [slot] : state.unit === owner ? [...state.unit_gates,slot] : state.unit_gates,
       selector_type:selected && !owner ? 'LinearSelector' : state.selector_type,
-      tips:add(state.tips,tip),tails:add(state.tails,null),tip_shapes:add(state.tip_shapes,state.tip_shapes[0] ?? 'cone'),
-      hair_lengths:add(state.hair_lengths,15),gate_colors:add(state.gate_colors,shade),
+      tips:add(state.tips,tip),tails:add(state.tails,null),tip_shapes:add(state.tip_shapes,state.tip_shapes[slot] ?? state.tip_shapes[0] ?? 'cone'),
+      hair_lengths:add(state.hair_lengths,state.hair_lengths[slot] ?? 15),gate_colors:add(state.gate_colors,shade),
       gate_color_alpha:add(state.gate_color_alpha,translucent ? filament.color.slice(6).toLowerCase() : shade === DEFAULT_COLOR ? DEFAULT_ALPHA : ''),
       gate_status:add(state.gate_status,loaded ? 1 : 0),spool_percentages:add(state.spool_percentages,null),
       gate_map:{...map,filament_name:add(map.filament_name,filament.filament_name ?? ''),material:add(map.material,filament.material ?? ''),
