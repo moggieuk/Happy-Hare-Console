@@ -28,24 +28,17 @@ export function readerStatus(nfc, unit, name, now) {
     td:Number.isFinite(nfc.td) ? nfc.td : null};
 }
 
-// Where the reader goes on its row. `busy` lists the spans of x it must keep out of: the selected gate's filament and
-// sensors, and the purge under the nozzle. It takes the unit's left end when that is free, else the free stretch
-// furthest right: its text runs back from that stretch's end, or on past the unit's right edge, as far as `limit`,
-// when the room is out there. `side` is where the text runs to, `room` the width the marker and its text need.
-export const READER_ROOM=120;
+// Where a unit's row of markers goes: the reader, then the off-path scanner, each with its text to its right. The row
+// starts at `start` (just right of the selected unit's Bowden, else the unit's left end) and holds one marker per
+// width given. It is kept within `min` to `max`, what is in view, and clear of `purge`, where the purge falls under
+// the nozzle, by starting past it. Returns each marker's left edge.
+export const READER_ROOM=120, READER_IDLE_ROOM=46, ROW_GAP=10;
 export const READER_PULSE_MS=1600;
-export function readerPlace(left, right, busy=[], limit=right, room=READER_ROOM) {
-  let free=[[left,Math.max(right,limit)]];
-  for (const [from,to] of busy) free=free.flatMap(([a,b])=>to<=a || from>=b ? [[a,b]] : [[a,from],[to,b]]).filter(([a,b])=>b>a);
-  const width=([a,b])=>b-a, roomy=free.filter(span=>width(span)>=room);
-  if (roomy.some(([a])=>a===left)) return {x:left+16,side:1};
-  for (const [a,b] of roomy.reverse()) {
-    if (Math.min(b,right)-a>=room) return {x:Math.min(b,right)-16,side:-1};
-    if (a<=right-18) return {x:Math.min(Math.max(a,right-28),b-room)+12,side:1};
-  }
-  // Nowhere has room: the widest stretch inside the unit
-  const [a,b]=free.map(([a,b])=>[a,Math.min(b,right)]).filter(([a,b])=>b>a).sort((a,b)=>width(b)-width(a))[0] || [left,right];
-  return a===left ? {x:left+16,side:1} : {x:b-16,side:-1};
+export function rowPlace(start, widths, {min=-Infinity, max=Infinity, purge=null}={}) {
+  const total=widths.reduce((sum,width)=>sum+width,0)+ROW_GAP*Math.max(0,widths.length-1);
+  let x=Math.max(min,Math.min(start,max-total));
+  if (purge && x<purge[1] && x+total>purge[0]) x=purge[1];
+  return widths.map(width=>{ const at=x; x+=width+ROW_GAP; return at; });
 }
 
 // Everything known of the held tag. `spool` is the Spoolman library's entry for the spool it resolved to
@@ -63,7 +56,7 @@ export function readerTooltip(name, status, spool=null) {
 }
 
 // The target at (x, y) with its text to the right. `phase` is the pulse rings' place in their period, null for none.
-export function readerMarkup({name, unit, status, spool=null, x, y, side=1, phase=null}) {
+export function readerMarkup({name, unit, status, spool=null, x, y, phase=null}) {
   const text='var(--scene-text, #304c65)', muted='var(--scene-muted, #6e8190)';
   let svg=`<g data-part="nfc-reader" data-unit="${unit}" data-captured="${Boolean(status)}" data-tooltip="${escape(readerTooltip(name,status,spool))}" font-size="10">`;
   if (status && phase!==null) svg += `<g data-part="nfc-reader-pulse" pointer-events="none">${PULSE_RINGS.map((color,index)=>{
@@ -77,9 +70,9 @@ export function readerMarkup({name, unit, status, spool=null, x, y, side=1, phas
     svg += `<circle data-part="nfc-reader-countdown-edge" ${arc} stroke="color-mix(in srgb, ${color}, black 60%)" stroke-width="5"/><circle data-part="nfc-reader-countdown" ${arc} stroke="${color}" stroke-width="3.2"/>`;
   }
   svg += `<circle cx="${x}" cy="${y}" r="5" fill="#fff" stroke="#698394"/><circle cx="${x}" cy="${y}" r="2.2" fill="${status ? '#c62828' : '#9ba5ae'}"/>`;
-  const left=x+15*side;
+  const left=x+15;
   // A halo keeps the text legible where a narrow unit leaves it over the other gates' lanes
-  svg += `<g text-anchor="${side>0 ? 'start' : 'end'}" stroke="var(--scene-background, white)" stroke-width="3" stroke-linejoin="round" paint-order="stroke">`;
+  svg += `<g stroke="var(--scene-background, white)" stroke-width="3" stroke-linejoin="round" paint-order="stroke">`;
   if (!status) svg += `<text x="${left}" y="${y}" dominant-baseline="central" fill="${muted}">NFC</text>`;
   else {
     const detail=status.spoolId ? `Spool ${status.spoolId}` : status.deepRead ? 'deep read' : status.deepRead===false ? 'uid only' : '';

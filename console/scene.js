@@ -10,8 +10,8 @@ import {parkedAt, preloadPark} from './scene-state.js';
 import {gateToolLabel} from './ttg-map.js';
 import {unitLogo, ICONS} from './unit-icons.js';
 import {isBypass, BYPASS_UNIT} from './bypass.js';
-import {td1Scanner, td1Markup, td1BenchMarkup, td1BenchPlace, BENCH_ROOM} from './td1.js';
-import {readerStatus, readerMarkup, readerPlace, READER_ROOM, READER_PULSE_MS} from './nfc-reader.js';
+import {td1Scanner, td1Markup, td1BenchMarkup, BENCH_ROOM, BENCH_WAITING_ROOM} from './td1.js';
+import {readerStatus, readerMarkup, rowPlace, READER_ROOM, READER_IDLE_ROOM, ROW_GAP, READER_PULSE_MS} from './nfc-reader.js';
 
 // A gate with no filament and no known weight has had its spool taken away: Happy Hare clears both on an eject
 export function spoolFill(state, gate) {
@@ -660,28 +660,28 @@ function rack(c) {
       const info=view.unitInfo?.find(entry=>entry.name===unit.name);
       if (info) svg += unitFooter(info,enclosureLeft,enclosureRight,611+unitLastRow+mmuOffset,dark,settings.unitLogos!==false,settings.unitNames!==false);
       if (!info?.nfcReader && !info?.td1Device) continue;
+      // On top of the unit, level with the entry sensors: right of the Bowden where the unit is selected, else at
+      // its left end. They stay in view, clear of the scroll arrow's fade
       const lanes=unit.name!==(s.rack_unit ?? s.unit) ? null : virtual ? virtual.branches.map(branch=>branch.x) : [lane.x];
-      // A unit that runs off the panel keeps its row's markers in view, clear of the scroll arrow's fade. The purge
-      // falls through this row under the nozzle
-      const busy=[...(lanes ? [[Math.min(...lanes)-62,Math.max(...lanes)+10]] : []),[E-100,E+50]];
-      const rowPlace=room=>readerPlace(Math.max(enclosureLeft,grid.overflow.left ? 50-bleed : -Infinity),
-        Math.min(enclosureRight,grid.overflow.right ? SCENE_WIDTH+bleed-50 : Infinity),busy,
-        Math.min(SCENE_WIDTH+bleed-(grid.overflow.right ? 50 : 4),...shells.map(shell=>shell.enclosureLeft-8).filter(x=>x>enclosureLeft)),room);
+      const status=info.nfcReader ? readerStatus(s.nfc,info.index,info.name,view.clock?.now) : null;
+      const waiting=s.nfc?.pending && s.nfc.pending.unit!==info.index ? null : s.nfc?.td;
+      const widths=[...(info.nfcReader ? [status ? READER_ROOM : READER_IDLE_ROOM] : []),...(info.td1Device ? [Number.isFinite(waiting) ? BENCH_WAITING_ROOM : BENCH_ROOM] : [])];
+      const min=grid.overflow.left ? 50-bleed : -Infinity, max=SCENE_WIDTH+bleed-(grid.overflow.right ? 50 : 4);
+      // A unit that is not selected keeps its row over itself, and shows none where too little of it is in view
+      const span=lanes ? {min,max} : {min:Math.max(min,enclosureLeft+8),max:Math.min(max,enclosureRight)};
+      if (span.max-span.min < widths.reduce((sum,width)=>sum+width,ROW_GAP*(widths.length-1))) continue;
+      const places=rowPlace(lanes ? Math.max(...lanes)+22 : enclosureLeft+8,widths,{...span,purge:[E-100,E+50]});
       if (info.nfcReader) {
-        // Above the unit's left corner, level with the entry sensors. The rings turn only while the countdown runs
-        const status=readerStatus(s.nfc,info.index,info.name,view.clock?.now);
+        // The rings turn only while the countdown runs
         const counting=Boolean(status) && status.remaining!==null && view.clock?.running;
         const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
-        const place=rowPlace();
-        busy.push(place.side>0 ? [place.x-16,place.x+READER_ROOM-16] : [place.x-READER_ROOM+16,place.x+16]);
-        svg += readerMarkup({name:info.nfcReader,unit:info.index,status,...place,
+        svg += readerMarkup({name:info.nfcReader,unit:info.index,status,x:places[0]+10,
           spool:status?.spoolId ? view.spools?.find(entry=>entry.id===status.spoolId) : null,y:465+c.hardwareOffset,
           phase:!status ? null : counting && !still ? (animationNow()%READER_PULSE_MS)/READER_PULSE_MS : .4});
         if (counting) draw();
       }
-      // The off-path scanner shares the row. Its reading waits with the tag, for the unit that staged it
-      if (info.td1Device) svg += td1BenchMarkup({serial:info.td1Device,unit:info.index,...td1BenchPlace(rowPlace(BENCH_ROOM),busy),y:465+c.hardwareOffset,
-        td:s.nfc?.pending && s.nfc.pending.unit!==info.index ? null : s.nfc?.td});
+      // The reading waits with the tag, for the unit that staged it
+      if (info.td1Device) svg += td1BenchMarkup({serial:info.td1Device,unit:info.index,x:places.at(-1)+14,y:465+c.hardwareOffset,td:waiting});
     }
     // Narrow vertical arrows at the panel edges scroll to units that are off screen; the rack fades out beneath them.
     if (grid.overflow.left || grid.overflow.right) rackFade={left:grid.overflow.left,right:grid.overflow.right,bleed,top:440+mmuOffset,bottom:enclosureBottom};

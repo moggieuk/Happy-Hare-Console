@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readerStatus, readerMarkup, readerPlace, readerTooltip} from './nfc-reader.js';
+import {readerStatus, readerMarkup, rowPlace, readerTooltip} from './nfc-reader.js';
 import {unitInfo, savedUnits, recordedUnitInfo} from './unit-info.js';
 import {visibleSteps} from './playback.js';
 
@@ -46,17 +46,15 @@ test('the reader is drawn idle, and with the uid, time left and deep read once i
   assert.match(readerTooltip('unit0_nfc',status),/Discarded in 0:12/);
 });
 
-test('the reader sits at the left of its unit, and at the right when the selected gate is in the way',()=>{
-  assert.deepEqual(readerPlace(100,500),{x:116,side:1});
-  assert.deepEqual(readerPlace(100,500,[[400,470]]),{x:116,side:1});
-  assert.deepEqual(readerPlace(100,500,[[110,180]]),{x:484,side:-1});
-  // The purge under the nozzle is kept clear too: the reader stops short of it
-  assert.deepEqual(readerPlace(100,500,[[110,180],[420,570]]),{x:404,side:-1});
-  assert.deepEqual(readerPlace(450,700,[[420,570]]),{x:684,side:-1});
-  // A narrow unit filled by the selected gate's lanes: the text runs on past its right edge, where that is clear
-  assert.deepEqual(readerPlace(134,406,[[80,384]],850),{x:396,side:1});
-  assert.deepEqual(readerPlace(134,406,[[80,384]],420),{x:390,side:-1});
-  assert.match(readerMarkup({name:'r',unit:0,status:null,x:484,y:515,side:-1}),/text-anchor="end"/);
+test('a unit\'s markers go in a row from just right of its Bowden, kept in view and clear of the purge',()=>{
+  assert.deepEqual(rowPlace(373,[46,62]),[373,429]);
+  assert.deepEqual(rowPlace(373,[120]),[373]);
+  // A unit running off the panel's right edge: the row stops at the edge
+  assert.deepEqual(rowPlace(700,[46,62],{max:780}),[662,718]);
+  assert.deepEqual(rowPlace(-40,[46],{min:20}),[20]);
+  // A row that would cross where the purge falls under the nozzle starts past it
+  assert.deepEqual(rowPlace(300,[46,62],{purge:[420,570]}),[300,356]);
+  assert.deepEqual(rowPlace(340,[46,62],{purge:[420,570]}),[570,626]);
 });
 
 test('a unit says which shared reader it has, live and in a recording',()=>{
