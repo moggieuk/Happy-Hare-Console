@@ -9,6 +9,7 @@ import {measurePath} from './path-measure.js';
 import {parkedAt, preloadPark} from './scene-state.js';
 import {gateToolLabel} from './ttg-map.js';
 import {unitLogo, ICONS} from './unit-icons.js';
+import {readerStatus, readerMarkup, readerPlace, READER_PULSE_MS} from './nfc-reader.js';
 
 // A gate with no filament and no known weight has had its spool taken away: Happy Hare clears both on an eject
 export function spoolFill(state, gate) {
@@ -627,6 +628,22 @@ function rack(c) {
     for (const {unit,enclosureLeft,enclosureRight,unitLastRow} of shells) {
       const info=view.unitInfo?.find(entry=>entry.name===unit.name);
       if (info) svg += unitFooter(info,enclosureLeft,enclosureRight,611+unitLastRow+mmuOffset,dark,settings.unitLogos!==false,settings.unitNames!==false);
+      if (info?.nfcReader) {
+        // Above the unit's left corner, level with the entry sensors. The rings turn only while the countdown runs
+        const status=readerStatus(s.nfc,info.index,info.name,view.clock?.now);
+        const counting=Boolean(status) && status.remaining!==null && view.clock?.running;
+        const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const lanes=unit.name!==s.unit ? null : virtual ? virtual.branches.map(branch=>branch.x) : [lane.x];
+        // A unit that runs off the panel keeps its reader in view, clear of the scroll arrow's fade. The purge falls
+        // through this row under the nozzle
+        const place=readerPlace(Math.max(enclosureLeft,grid.overflow.left ? 50-bleed : -Infinity),
+          Math.min(enclosureRight,grid.overflow.right ? SCENE_WIDTH+bleed-50 : Infinity),[...(lanes ? [[Math.min(...lanes)-62,Math.max(...lanes)+10]] : []),[E-100,E+50]],
+          Math.min(SCENE_WIDTH+bleed-(grid.overflow.right ? 50 : 4),...shells.map(shell=>shell.enclosureLeft-8).filter(x=>x>enclosureLeft)));
+        svg += readerMarkup({name:info.nfcReader,unit:info.index,status,...place,
+          spool:status?.spoolId ? view.spools?.find(entry=>entry.id===status.spoolId) : null,y:465+c.hardwareOffset,
+          phase:!status ? null : counting && !still ? (animationNow()%READER_PULSE_MS)/READER_PULSE_MS : .4});
+        if (counting) draw();
+      }
     }
     // Narrow vertical arrows at the panel edges scroll to units that are off screen; the rack fades out beneath them.
     if (grid.overflow.left || grid.overflow.right) rackFade={left:grid.overflow.left,right:grid.overflow.right,bleed,top:440+mmuOffset,bottom:enclosureBottom};

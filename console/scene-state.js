@@ -188,6 +188,8 @@ export class SceneModel {
       unloaded_gates:[...this.unloaded],
       preload_reference:{endstop:up.gate_preload_endstop || up.gate_homing_endstop,parking:number(up.gate_preload_parking_distance,number(up.gate_parking_distance))},
       retained_segment:this.fragments[extruder.name] || null,extruded_mm:hotend.extruded,purge_base_mm:hotend.base,purge_transition:hotend.plan,
+      nfc:{pending:m.pending_nfc_tag,spool_id:m.pending_spool_id ?? null,deadline:m.pending_spool_id_timeout ?? null,td:m.pending_td ?? null,
+        timeout:number(machine.parameters?.spoolman_pending_id_timeout,null),readers:m.nfc ?? null},
       nozzle_color:hotend.nozzle,nozzle_outlet_color:hotend.outlet ?? purgeOutletColor({purge_transition:hotend.plan},hotend.extruded),bowden_unabsorbed_mm:devices[`${m.unit}:buffer`]?.excess ?? (this.excess[m.gate] || 0),sensor_conflicts:[]});
   }
 

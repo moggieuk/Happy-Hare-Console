@@ -1046,6 +1046,14 @@ function sceneSettings() {
     spoolRealism:$('spool-realism').checked, heatingPreview:$('heating-preview').checked, unitLogos:$('unit-logos').checked, unitNames:$('unit-names').checked, toolNumbers:$('tool-numbers').checked,
     previewGateCount:Number($('preview-gate-count').value), nozzleDiameter:Number($("nozzle-diameter").value)};
 }
+// Klipper's time for the state drawn, for a countdown to a deadline it carries: now where the printer's present state
+// is shown, else the moment of the recorded step, or of the last update folded into it
+function sceneClock(event) {
+  const connected=!store.offline && store.socket?.readyState===1 && Number.isFinite(store.liveState.eventtime);
+  const latest=store.viewMode==='live' || (store.live && !store.paused && !store.playing && store.played >= store.events.at(-1)?.seq);
+  return connected && latest ? {now:store.liveState.eventtime+performance.now()/1000-store.liveReceived,running:true}
+    : {now:(event?.settled_state ? event.settled_time : null) ?? event?.time ?? null,running:false};
+}
 // Everything one frame draws from, derived once: the scene, the controls and the readout all take it.
 function currentView() {
   store.cursor = Math.max(0, Math.min(store.cursor, store.events.length - 1));
@@ -1065,6 +1073,7 @@ function currentView() {
   const connected = store.socket?.readyState===1;
   return {viewMode:store.viewMode, offline:store.offline, live:store.live, paused:store.paused, playing:store.playing, played:store.played, events:store.viewMode==='live' ? [] : store.events, sensorPulse:store.sensorPulse, event:e, state:s,
     extruderTarget:store.offline ? null : extruderTarget(store.unitObjects,s.filament?.extruder),
+    clock:sceneClock(e), spools:store.offline ? null : library.entries,
     unitInfo:store.offline && store.viewMode==='playback' ? recordedUnitInfo(store.sourceRecords[0],s.gate) : unitInfo(store.unitObjects,s.gate),
     homing:store.viewMode==='live' && !store.replay.following ? s.homing : store.liveTarget?.homing, simulator:isSimulator(), connected:isIdentified(), running, index, count:store.events.length, pauseAfterStep:store.pauseAfterStep,
     previousToolchange:toolchangeIndex(store.events, index, -1) >= 0, nextToolchange:toolchangeIndex(store.events, index, 1) >= 0,

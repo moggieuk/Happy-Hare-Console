@@ -3,8 +3,8 @@ import {brightness} from './util.js';
 const BRIGHT_FILAMENT = .5;  // Luminance above which white text is lost on the winding
 
 // The tag's scan rings, alternately red and white: each grows and fades over one period, evenly spaced
-const PULSE_RINGS=['#e53935','#fff','#e53935','#fff'];
-function pulseRing(phase,index) {
+export const PULSE_RINGS=['#e53935','#fff','#e53935','#fff'];
+export function pulseRing(phase,index) {
   const t=(phase+index/PULSE_RINGS.length)%1;
   return {radius:1.6+6*t,opacity:Math.min(1,2*(1-t))};
 }
