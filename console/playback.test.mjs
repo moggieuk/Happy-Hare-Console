@@ -214,8 +214,9 @@ test('cooling tube length starts at the configured cooling position', () => {
 
 test('dimension shortcuts select the parameter or configured macro variable', () => {
  const s={unit:'unit0',units:['unit0'],configuration:{parameters:{0:{form_tip_macro:'_MMU_FORM_TIP'}},
-  macros:{'macro:_MMU_FORM_TIP_VARS:cooling_tube_length':10}}};
+  macros:{'macro:_MMU_FORM_TIP_VARS:cooling_tube_length':10,'macro:_MMU_FORM_TIP_VARS:cooling_tube_position':35}}};
  assert.equal(dimensionParameter(s,'Cooling tube length'),'macro:_MMU_FORM_TIP_VARS:cooling_tube_length');
+ assert.equal(dimensionParameter(s,'Cooling tube'),'macro:_MMU_FORM_TIP_VARS:cooling_tube_position');
  assert.equal(dimensionParameter(s,'Extruder sensor'),'toolhead_entry_to_extruder');
  assert.equal(dimensionParameter(s,'Bowden'),'calibrated_bowden_length');
  assert.equal(dimensionParameter(s,'Nozzle'),null);

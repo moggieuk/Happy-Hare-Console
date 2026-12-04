@@ -734,7 +734,7 @@ export function dimensionParameter(state, label) {
     'Residual': 'toolhead_residual_filament'};
   if (parameters[label]) return parameters[label];
   if (label === 'Blade position') return ['macro:_MMU_SERVO_CUTTER_VARS:blade_pos'].find(key => Object.hasOwn(state.configuration?.macros || {}, key)) || null;
-  const variable = {'Blade':'blade_pos', 'Cooling tube position':'cooling_tube_position',
+  const variable = {'Blade':'blade_pos', 'Cooling tube':'cooling_tube_position',
     'Cooling tube length':'cooling_tube_length'}[label];
   if (!variable) return null;
   const unit = state.units?.indexOf(state.unit) ?? 0;
