@@ -281,8 +281,9 @@ function measure(c) {
     const encoderBefore=s.encoder_reference?.endstop==='mmu_shared_exit' && s.encoder_reference.offset<0;
     gateSlots.sharedExit=shared && encoder ? (encoderBefore ? 158 : 177) : 170;
     gateSlots.encoder=shared && encoder ? (encoderBefore ? 177 : 158) : 170;
-    // A shared scanner goes on the one Bowden, past whatever else is there
-    if (td1Scanner(s,gate)?.shared) gateSlots.td1=shared && encoder ? 139 : shared || encoder ? 151 : 170;
+    // A shared scanner goes on the one Bowden, past whatever else is there: further past the encoder's wheel
+    const above=encoder && !(shared && encoderBefore) ? 26 : 19;
+    if (td1Scanner(s,gate)?.shared) gateSlots.td1=shared && encoder ? 158-above : shared || encoder ? 170-above : 170;
     else delete gateSlots.td1;
   }
   for (const key of Object.keys(gateSlots)) if (Number.isFinite(gateSlots[key])) gateSlots[key]+=hardwareOffset;
