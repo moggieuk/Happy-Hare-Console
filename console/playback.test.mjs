@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parkedTipShown, syncIndicatorSide, bowdenAttachment, BOWDEN_EXIT_X, EXTRUDER_X, bowdenLane, bowdenLaneOffset, gateSelectionLit, timelineMarkers, homingHold, spoolTooltip, tweenTo, rackGrid, rackIdleReturn, movingTip, drawnStart, withdrawTip, nfcScan, scanMove, pastHomeDistance, bladeDrawnPosition, parkedSpan, dimensionFollowsTip, filamentAbsent, heldByGateSensors, sceneLinksActive, directFeedDistance} from './playback.js';
+import { parkedTipShown, clearLabelY, syncIndicatorSide, bowdenAttachment, BOWDEN_EXIT_X, EXTRUDER_X, bowdenLane, bowdenLaneOffset, gateSelectionLit, timelineMarkers, homingHold, spoolTooltip, tweenTo, rackGrid, rackIdleReturn, movingTip, drawnStart, withdrawTip, nfcScan, scanMove, pastHomeDistance, bladeDrawnPosition, parkedSpan, dimensionFollowsTip, filamentAbsent, heldByGateSensors, sceneLinksActive, directFeedDistance} from './playback.js';
 
 test('a position past the gate homing endstop is drawn from where that endstop is drawn',()=>{
  const path=mm=>mm*2;
@@ -1349,4 +1349,11 @@ test('the selected gate keeps a dim cone tip in its branch while its bright one 
  assert.equal(parkedTipShown(1,2,1),true);
  assert.equal(parkedTipShown(2,2,1),false);    // the bright tip covers it
  assert.equal(parkedTipShown(2,2,.4),true);
+});
+
+test('a parking label too near the one before it moves clear on the side its own dimension is on',()=>{
+ assert.equal(clearLabelY(446,466),438);     // a preload parked above the gate park's span
+ assert.equal(clearLabelY(480,466),494);
+ assert.equal(clearLabelY(520,466),520);
+ assert.equal(clearLabelY(446,-Infinity),446);
 });

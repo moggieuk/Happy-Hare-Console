@@ -2,7 +2,7 @@
 // The main view: draws one scene state into the host <svg>. It reads nothing from the page outside the host and
 // changes nothing outside it; the caller passes what to draw (view) and how (settings).
 import { SpoolRenderer, renderSpool, spoolWindingRadius, espoolerActive, translucent } from './spool.js';
-import { SCENE_WIDTH, BUFFER_CENTER_X, BOWDEN_EXIT_X as EXIT, EXTRUDER_X as E, gateSelectionLit, branchFade, parkedTipShown, rackIdleReturn, spoolTooltip, coneSeat, offcutSpan, pastHomeDistance, bladeDrawnPosition, parkedSpan, dimensionFollowsTip, filamentAbsent, heldByGateSensors, sceneLinksActive, directFeedDistance, parkedAnchor, parkingDimensions, parkingSpanEnd, encoderParkOffset, separatedPark, sensorParkReach, preloadReach, tweenTo, virtualSelectorLayout, syncIndicatorSide, bowdenLane, rackGrid, bowdenAttachment, toolheadProgress, toolheadDrawingRange, switchFilamentDistance, syncForDisplay, encoderFilamentDistance, excessFilamentLabel, constrainFilament, gearAngle, homingTarget, bladeStroke, bowdenLengthLabel, bowdenProgressLabel, toolheadReferences, coolingTubeMeasurements, dimensionParameter, lastEncoderReading, encoderReference, gateDevicePositions, purgeOutletColor, purgeCoils, purgeStrandLength, fragmentTipShape, meltColor, retractionLabel, movingTip, visualTip, withdrawTip, drawnStart} from './playback.js';
+import { SCENE_WIDTH, BUFFER_CENTER_X, BOWDEN_EXIT_X as EXIT, EXTRUDER_X as E, gateSelectionLit, branchFade, parkedTipShown, rackIdleReturn, spoolTooltip, coneSeat, offcutSpan, pastHomeDistance, bladeDrawnPosition, parkedSpan, clearLabelY, dimensionFollowsTip, filamentAbsent, heldByGateSensors, sceneLinksActive, directFeedDistance, parkedAnchor, parkingDimensions, parkingSpanEnd, encoderParkOffset, separatedPark, sensorParkReach, preloadReach, tweenTo, virtualSelectorLayout, syncIndicatorSide, bowdenLane, rackGrid, bowdenAttachment, toolheadProgress, toolheadDrawingRange, switchFilamentDistance, syncForDisplay, encoderFilamentDistance, excessFilamentLabel, constrainFilament, gearAngle, homingTarget, bladeStroke, bowdenLengthLabel, bowdenProgressLabel, toolheadReferences, coolingTubeMeasurements, dimensionParameter, lastEncoderReading, encoderReference, gateDevicePositions, purgeOutletColor, purgeCoils, purgeStrandLength, fragmentTipShape, meltColor, retractionLabel, movingTip, visualTip, withdrawTip, drawnStart} from './playback.js';
 import {climateIconsFit} from './unit-info.js';
 import {$, escape, short as sensorName, DEFAULT_COLOR, round1, clamp01, dimensionArrow, spanArrow} from './util.js';
 import {renderBuffer} from './buffer-view.js';
@@ -900,7 +900,7 @@ function parking(c) {
       const lean = Math.max(0,Math.min(1,(virtual.shoulder-parkY)/(virtual.shoulder-virtual.hub)));
       const x = Math.max(...virtual.branches.map(branch=>branch.x+(EXIT-branch.x)*lean))+28;
       let labelY = parkY-13;
-      if (Math.abs(labelY-previousLabelY) < 26) labelY = previousLabelY+28;
+      labelY = clearLabelY(labelY,previousLabelY);
       previousLabelY = labelY;
       shape = `M${x-6} ${parkY} H${x+6} M${x} ${parkY} V${tip} M${x-3} ${tip+4} L${x} ${tip} L${x+3} ${tip+4}`;
       text = label(d,value,x+10,labelY);
@@ -923,7 +923,7 @@ function parking(c) {
       const labelX = first+10+(dimensions.filter(other=>other.endstop === d.endstop).length > 1 ? 12 : 0);
       previousEndstop = d.endstop;
       let labelY = (from.y+parkY)/2;
-      if (Math.abs(labelY-previousLabelY) < 26) labelY = previousLabelY+28;
+      labelY = clearLabelY(labelY,previousLabelY);
       previousLabelY = labelY;
       // Too short a span for arrowheads inside it has them outside, pointing in
       const span = Math.abs(parkY-from.y), top = Math.min(from.y,parkY), bottom = Math.max(from.y,parkY);
