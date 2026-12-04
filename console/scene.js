@@ -2,7 +2,8 @@
 // The main view: draws one scene state into the host <svg>. It reads nothing from the page outside the host and
 // changes nothing outside it; the caller passes what to draw (view) and how (settings).
 import { SpoolRenderer, renderSpool, spoolWindingRadius, espoolerActive, translucent } from './spool.js';
-import { SCENE_WIDTH, BUFFER_CENTER_X, BOWDEN_EXIT_X as EXIT, EXTRUDER_X as E, gateSelectionLit, branchFade, rackIdleReturn, spoolTooltip, coneSeat, offcutSpan, pastHomeDistance, bladeDrawnPosition, parkedSpan, dimensionFollowsTip, filamentAbsent, heldByGateSensors, sceneLinksActive, directFeedDistance, parkedAnchor, parkingDimensions, parkingSpanEnd, encoderParkOffset, separatedPark, sensorParkReach, preloadReach, tweenTo, virtualSelectorLayout, syncIndicatorSide, bowdenLane, rackGrid, bowdenAttachment, toolheadProgress, toolheadDrawingRange, switchFilamentDistance, syncForDisplay, encoderFilamentDistance, excessFilamentLabel, constrainFilament, gearAngle, homingTarget, bladeStroke, bowdenLengthLabel, bowdenProgressLabel, toolheadReferences, coolingTubeMeasurements, dimensionParameter, lastEncoderReading, encoderReference, gateDevicePositions, purgeOutletColor, purgeCoils, purgeStrandLength, fragmentTipShape, meltColor, retractionLabel, movingTip, visualTip, withdrawTip, drawnStart} from './playback.js';
+import { SCENE_WIDTH, BUFFER_CENTER_X, BOWDEN_EXIT_X as EXIT, EXTRUDER_X as E, gateSelectionLit, branchFade, parkedTipShown, rackIdleReturn, spoolTooltip, coneSeat, offcutSpan, pastHomeDistance, bladeDrawnPosition, parkedSpan, clearLabelY, dimensionFollowsTip, filamentAbsent, heldByGateSensors, sceneLinksActive, directFeedDistance, parkedAnchor, parkingDimensions, parkingSpanEnd, encoderParkOffset, separatedPark, sensorParkReach, preloadReach, tweenTo, virtualSelectorLayout, syncIndicatorSide, bowdenLane, rackGrid, bowdenAttachment, toolheadProgress, toolheadDrawingRange, switchFilamentDistance, syncForDisplay, encoderFilamentDistance, excessFilamentLabel, constrainFilament, gearAngle, homingTarget, bladeStroke, bowdenLengthLabel, bowdenProgressLabel, toolheadReferences, coolingTubeMeasurements, dimensionParameter, lastEncoderReading, encoderReference, gateDevicePositions, purgeOutletColor, purgeCoils, purgeStrandLength, fragmentTipShape, meltColor, retractionLabel, movingTip, visualTip, withdrawTip, drawnStart} from './playback.js';
+import {climateIconsFit} from './unit-info.js';
 import {$, escape, short as sensorName, DEFAULT_COLOR, round1, clamp01, dimensionArrow, spanArrow} from './util.js';
 import {renderBuffer} from './buffer-view.js';
 import {measurePath} from './path-measure.js';
@@ -10,8 +11,8 @@ import {parkedAt, preloadPark} from './scene-state.js';
 import {gateToolLabel} from './ttg-map.js';
 import {unitLogo, ICONS} from './unit-icons.js';
 import {isBypass, BYPASS_UNIT} from './bypass.js';
-import {td1Scanner, td1Markup, td1BenchMarkup, BENCH_ROOM} from './td1.js';
-import {readerStatus, readerMarkup, readerPlace, READER_ROOM, READER_PULSE_MS} from './nfc-reader.js';
+import {td1Scanner, td1Markup, td1BenchMarkup, BENCH_ROOM, BENCH_WAITING_ROOM} from './td1.js';
+import {readerStatus, readerMarkup, rowPlace, READER_ROOM, READER_IDLE_ROOM, ROW_GAP, READER_PULSE_MS} from './nfc-reader.js';
 
 // A gate with no filament and no known weight has had its spool taken away: Happy Hare clears both on an eject
 export function spoolFill(state, gate) {
@@ -72,7 +73,7 @@ function advanceSpools(now, {espoolers, running, session, scan, backward=false})
   return spoolFading || spoolRotating || scanned || Boolean(spoolScan);
 }
 // The rack of units scrolls to the selected gate; the edge arrows add a temporary manual shift until the gate changes.
-let rackGate = null, rackManualShift = 0, rackTween = null, bowdenDetached = false;
+let rackGate = null, rackManualShift = 0, rackTween = null, bowdenDetached = false, rackShift = null, rackSlideStart = null, rackSlideHidden = false, rackSliding = false;
 // The tip as last drawn, and the hold a playing move started with
 let lastTip = null, moveHold = null;
 const SPOOL_TIP=570-504;   // How far along its tube a filament is drawn from: just inside the upper spool rim
@@ -238,7 +239,7 @@ function measure(c) {
         const cone=s.tip_shapes?.[branch.gate] === 'cone';
         const front=feedFront(branch.gate);
         if (front<484+mmuOffset) branches+=`<path data-part="virtual-parked-filament" data-gate="${branch.gate}" mask="url(#bowden-end-fade)" d="M${branch.x} ${484+mmuOffset} V${Math.max(front,virtual.bottom-parkAt(branch.gate)+(cone ? toolheadHeight/(end-entry) : 0))}" fill="none" stroke="#${s.gate_colors[branch.gate] || DEFAULT_COLOR}" stroke-width="7"/><!--parked-reach-${branch.gate}-->`;
-        if (cone && branch.gate !== gate && front<484+mmuOffset) {
+        if (cone && parkedTipShown(branch.gate,gate,branchOpacity) && front<484+mmuOffset) {
           parkedTips.push(branch);
           branches+=`<!--parked-tip-${branch.gate}-->`;
         }
@@ -281,8 +282,9 @@ function measure(c) {
     const encoderBefore=s.encoder_reference?.endstop==='mmu_shared_exit' && s.encoder_reference.offset<0;
     gateSlots.sharedExit=shared && encoder ? (encoderBefore ? 158 : 177) : 170;
     gateSlots.encoder=shared && encoder ? (encoderBefore ? 177 : 158) : 170;
-    // A shared scanner goes on the one Bowden, past whatever else is there
-    if (td1Scanner(s,gate)?.shared) gateSlots.td1=shared && encoder ? 139 : shared || encoder ? 151 : 170;
+    // A shared scanner goes on the one Bowden, past whatever else is there: further past the encoder's wheel
+    const above=encoder && !(shared && encoderBefore) ? 34 : 28;
+    if (td1Scanner(s,gate)?.shared) gateSlots.td1=shared && encoder ? 158-above : shared || encoder ? 170-above : 170;
     else delete gateSlots.td1;
   }
   for (const key of Object.keys(gateSlots)) if (Number.isFinite(gateSlots[key])) gateSlots[key]+=hardwareOffset;
@@ -500,7 +502,7 @@ function measure(c) {
 // The rack of units: enclosures, spools, gate pills and the scroll arrows
 // One 24x24 glyph drawn `size` high with its top left at (x, y)
 const glyph=(path,x,y,size,attrs)=>`<path d="${path}" transform="translate(${x} ${y}) scale(${size/24})" ${attrs}/>`;
-// The strip under a unit's gate pills: logo, display name, then humidity, temperature and the heater or drying state
+// The strip under a unit's gate pills: logo, display name, then temperature, humidity and the heater or drying state
 function unitFooter(info,left,right,top,dark,showLogo,showName) {
   const logo=unitLogo(info.vendor,dark), size=logo.square ? 30 : 38;
   const textLeft=left+12+(showLogo ? 38+12 : 0), row=top+(showName ? 33 : 23), id=`unit-footer-${escape(info.name)}`;
@@ -517,9 +519,10 @@ function unitFooter(info,left,right,top,dark,showLogo,showName) {
   const tooltip=info.tooltip ? ` data-tooltip="${escape(info.tooltip)}"` : '';
   svg += `<g data-part="unit-climate"${tooltip}>`;
   let x=textLeft;
-  for (const [text,icon,color] of [[info.humidity,ICONS.water,'#2196f3'],[info.temperature,ICONS.thermometer,'#ff5722']]) {
+  const icons=climateIconsFit(info,right-8-textLeft);
+  for (const [text,icon,color] of [[info.temperature,ICONS.thermometer,'#ff5722'],[info.humidity,ICONS.water,'#2196f3']]) {
     if (!text) continue;
-    if (info.climateIcons) { svg += glyph(icon,x-3,row-7.5,15,`fill="${color}"`); x += 12; }
+    if (icons) { svg += glyph(icon,x-3,row-7.5,15,`fill="${color}"`); x += 12; }
     svg += `<text x="${x}" y="${row}" dominant-baseline="middle">${escape(text)}</text>`;
     x += text.length*6.2+8;
   }
@@ -543,11 +546,16 @@ function rack(c) {
     const layouts=(s.unit_layouts?.length ? s.unit_layouts : [{name:s.unit,gates:unitGates,selector_type:s.selector_type}])
       .map(layout=>layout.name===(s.rack_unit ?? s.unit) ? {...layout,gates:displayGates} : layout);
     // A change of gate takes the rack with it, whatever was open over it
-    if (s.gate!==rackGate || s.gate_slide!==undefined) { rackGate=s.gate; rackManualShift=0; rackMoved?.(); }
+    // One that starts with the rack scrolled by hand slides straight from where it is
+    const sliding=s.gate_slide!==undefined;
+    if (!sliding) rackSlideStart=null;
+    else if (!rackSliding && rackTween?.value && !c.playing?.reverse && rackShift!==null) { rackSlideStart=rackShift; rackSlideHidden=bowdenDetached; rackTween=null; }
+    rackSliding=sliding;
+    if (s.gate!==rackGate || sliding) { rackGate=s.gate; rackManualShift=0; rackMoved?.(); }
     // The scene reaches the panel edges: it bleeds into the card padding, at the same scale.
     const sceneWidth=host.clientWidth, bleed=sceneWidth>2*rackBleedPx ? rackBleedPx*SCENE_WIDTH/(sceneWidth-2*rackBleedPx) : 0;
     const rackOptions={focus:focusGate,spacing:settings.spoolSpacing,angle:spoolViewAngle,bleed,
-      fullOpacity:s.gate_full_opacity ?? 1,slide:s.gate_slide!==undefined ? {from:s.gate_from,to:s.gate_to,t:s.gate_slide} : null};
+      fullOpacity:s.gate_full_opacity ?? 1,slide:sliding ? {from:s.gate_from,to:s.gate_to,t:s.gate_slide,start:rackSlideStart,hidden:rackSlideHidden,progress:s.gate_progress} : null};
     const targetGrid=rackGrid(layouts,{...rackOptions,manual:rackManualShift});
     rackManualShift=targetGrid.manual;
     // The arrows scroll with a short ease instead of jumping.
@@ -555,6 +563,7 @@ function rack(c) {
     rackTween=tweenTo(reducedMotion ? null : rackTween,rackManualShift,animationNow(),rackScrollTime);
     if (!rackTween.done) draw();
     const grid=rackTween.value===rackManualShift ? targetGrid : rackGrid(layouts,{...rackOptions,manual:rackTween.value});
+    rackShift=grid.shift;
     ({detached:bowdenDetached,reach:bowdenReach}=bowdenAttachment(bowdenDetached,grid.reach,grid.manual,rackOptions.spacing,s.gate_slide!==undefined));
     const visible=grid.lanes.filter(lane=>lane.x>-140 && lane.x<SCENE_WIDTH+140).sort((a,b)=>a.row-b.row || b.x-a.x);
     const rowSpacing=135;
@@ -660,28 +669,28 @@ function rack(c) {
       const info=view.unitInfo?.find(entry=>entry.name===unit.name);
       if (info) svg += unitFooter(info,enclosureLeft,enclosureRight,611+unitLastRow+mmuOffset,dark,settings.unitLogos!==false,settings.unitNames!==false);
       if (!info?.nfcReader && !info?.td1Device) continue;
+      // On top of the unit, level with the entry sensors: right of the Bowden where the unit is selected, else at
+      // its left end. They stay in view, clear of the scroll arrow's fade
       const lanes=unit.name!==(s.rack_unit ?? s.unit) ? null : virtual ? virtual.branches.map(branch=>branch.x) : [lane.x];
-      // A unit that runs off the panel keeps its row's markers in view, clear of the scroll arrow's fade. The purge
-      // falls through this row under the nozzle
-      const busy=[...(lanes ? [[Math.min(...lanes)-62,Math.max(...lanes)+10]] : []),[E-100,E+50]];
-      const rowPlace=room=>readerPlace(Math.max(enclosureLeft,grid.overflow.left ? 50-bleed : -Infinity),
-        Math.min(enclosureRight,grid.overflow.right ? SCENE_WIDTH+bleed-50 : Infinity),busy,
-        Math.min(SCENE_WIDTH+bleed-(grid.overflow.right ? 50 : 4),...shells.map(shell=>shell.enclosureLeft-8).filter(x=>x>enclosureLeft)),room);
+      const status=info.nfcReader ? readerStatus(s.nfc,info.index,info.name,view.clock?.now) : null;
+      const waiting=s.nfc?.pending && s.nfc.pending.unit!==info.index ? null : s.nfc?.td;
+      const widths=[...(info.nfcReader ? [status ? READER_ROOM : READER_IDLE_ROOM] : []),...(info.td1Device ? [Number.isFinite(waiting) ? BENCH_WAITING_ROOM : BENCH_ROOM] : [])];
+      const min=grid.overflow.left ? 50-bleed : -Infinity, max=SCENE_WIDTH+bleed-(grid.overflow.right ? 50 : 4);
+      // A unit that is not selected keeps its row over itself, and shows none where too little of it is in view
+      const span=lanes ? {min,max} : {min:Math.max(min,enclosureLeft+8),max:Math.min(max,enclosureRight)};
+      if (span.max-span.min < widths.reduce((sum,width)=>sum+width,ROW_GAP*(widths.length-1))) continue;
+      const places=rowPlace(lanes ? Math.max(...lanes)+22 : enclosureLeft+8,widths,{...span,purge:[E-100,E+50]});
       if (info.nfcReader) {
-        // Above the unit's left corner, level with the entry sensors. The rings turn only while the countdown runs
-        const status=readerStatus(s.nfc,info.index,info.name,view.clock?.now);
+        // The rings turn only while the countdown runs
         const counting=Boolean(status) && status.remaining!==null && view.clock?.running;
         const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
-        const place=rowPlace();
-        busy.push(place.side>0 ? [place.x-16,place.x+READER_ROOM-16] : [place.x-READER_ROOM+16,place.x+16]);
-        svg += readerMarkup({name:info.nfcReader,unit:info.index,status,...place,
+        svg += readerMarkup({name:info.nfcReader,unit:info.index,status,x:places[0]+10,
           spool:status?.spoolId ? view.spools?.find(entry=>entry.id===status.spoolId) : null,y:465+c.hardwareOffset,
           phase:!status ? null : counting && !still ? (animationNow()%READER_PULSE_MS)/READER_PULSE_MS : .4});
         if (counting) draw();
       }
-      // The off-path scanner shares the row. Its reading waits with the tag, for the unit that staged it
-      if (info.td1Device) svg += td1BenchMarkup({serial:info.td1Device,unit:info.index,...rowPlace(BENCH_ROOM),y:465+c.hardwareOffset,
-        td:s.nfc?.pending && s.nfc.pending.unit!==info.index ? null : s.nfc?.td});
+      // The reading waits with the tag, for the unit that staged it
+      if (info.td1Device) svg += td1BenchMarkup({serial:info.td1Device,unit:info.index,x:places.at(-1)+14,y:465+c.hardwareOffset,td:waiting});
     }
     // Narrow vertical arrows at the panel edges scroll to units that are off screen; the rack fades out beneath them.
     if (grid.overflow.left || grid.overflow.right) rackFade={left:grid.overflow.left,right:grid.overflow.right,bleed,top:440+mmuOffset,bottom:enclosureBottom};
@@ -752,10 +761,11 @@ function syncIndicators(c) {
     // Beside the unit, on the side the gears are nearer.
     const syncSide=virtual ? syncIndicatorSide(virtual) : 1;
     const syncEdge=virtual ? (syncSide<0 ? virtual.branches[0] : virtual.branches.at(-1)) : {x:lane.x+45-15};
-    const syncX=syncEdge.x+syncSide*((virtual?.active === syncEdge ? 38 : 15)+18);
+    // Its text runs right from the icon, so on the left the pair sits further out to keep it off the gate
+    const syncX=syncEdge.x+syncSide*((virtual?.active === syncEdge ? 38 : 15)+18)-(syncSide<0 ? 40 : 0);
     const syncIcon=(x,y,scale=1)=>`<g transform="translate(${x} ${y}) scale(${scale}) rotate(35)" fill="none" stroke="#53b9b0" stroke-width="2.2"><rect x="-12" y="-5" width="15" height="10" rx="5"/><rect x="-3" y="-5" width="15" height="10" rx="5"/></g>`;
     svg += `<g id="extruder-synced-indicator" aria-label="Extruder and MMU gears synced">${syncIcon(E+47,extruderGearY,.7)}</g>`;
-    svg += `<g id="synced-indicator" aria-label="Extruder and MMU gears synced">${syncIcon(syncX,syncY)}<text x="${syncX}" y="${syncY+21}" text-anchor="middle" font-size="10" fill="var(--scene-text, #304c65)">Synced</text></g>`;
+    svg += `<g id="synced-indicator" aria-label="Extruder and MMU gears synced">${syncIcon(syncX,syncY)}<text x="${syncX+17}" y="${syncY}" dominant-baseline="central" font-size="10" fill="var(--scene-text, #304c65)">Synced</text></g>`;
   } else if (!virtual) {
     const gripState=e.kind === 'movement' && (playing || !live || paused) ? e.before : s;
     if (gripState?.mmu_gripped === true)
@@ -867,7 +877,7 @@ function gears(c) {
 
 // Where an unload and a preload park the filament, each measured from its own endstop
 function parking(c) {
-  let {s, gate, svg, gateScale, homeSensor, homeEndstop, unitSensors, presenceSensors, sensorPoint, encoderPoint, tube, dimensionLink, virtual, mmuDistanceAtY, encoderPark, descentX, hardwareOffset, pastHome, selectedTip, directFeed}=c;
+  let {s, gate, svg, gateScale, homeSensor, homeEndstop, unitSensors, presenceSensors, sensorPoint, encoderPoint, tube, dimensionLink, virtual, mmuDistanceAtY, encoderPark, descentX, hardwareOffset, pastHome, selectedTip, constrained, directFeed}=c;
   if (!(s.gate >= 0) || !gateScale) return;
   const home = homeEndstop === 'encoder' ? s.layout.mmu_encoder : homeSensor[1].position;
   const line = 'fill="none" stroke="var(--scene-border, #96abba)"';
@@ -890,7 +900,7 @@ function parking(c) {
       const lean = Math.max(0,Math.min(1,(virtual.shoulder-parkY)/(virtual.shoulder-virtual.hub)));
       const x = Math.max(...virtual.branches.map(branch=>branch.x+(EXIT-branch.x)*lean))+28;
       let labelY = parkY-13;
-      if (Math.abs(labelY-previousLabelY) < 26) labelY = previousLabelY+28;
+      labelY = clearLabelY(labelY,previousLabelY);
       previousLabelY = labelY;
       shape = `M${x-6} ${parkY} H${x+6} M${x} ${parkY} V${tip} M${x-3} ${tip+4} L${x} ${tip} L${x+3} ${tip+4}`;
       text = label(d,value,x+10,labelY);
@@ -901,7 +911,7 @@ function parking(c) {
       text = label(d,value,x+8,from.y+way*13);
     } else {
       const position = !d.preload ? home+d.distance : sensor && sensor !== homeSensor ? preloadPark(s,home,sensor[1].position) : home+d.distance;
-      const parkedHere = dimensionFollowsTip({parked:parkedAt(s,gate),preload:d.preload,empty:s.gate_status?.[gate] === 0,absent:filamentAbsent(presenceSensors,d.endstop,gate),feeding:s.gate_feed !== undefined});
+      const parkedHere = dimensionFollowsTip({parked:parkedAt(s,gate),preload:d.preload,empty:s.gate_status?.[gate] === 0,absent:filamentAbsent(presenceSensors,d.endstop,gate),feeding:s.gate_feed !== undefined,withdrawn:selectedTip !== constrained.tip});
       const nominal = !virtual && !sensor && encoderPark ? encoderPark(d.distance) : gateScale(position);
       const along = parkedSpan(position,parkedHere ? s.tips[gate] : NaN,nominal,selectedTip);
       const scaled = tube.getPointAtLength(along).y;
@@ -913,7 +923,7 @@ function parking(c) {
       const labelX = first+10+(dimensions.filter(other=>other.endstop === d.endstop).length > 1 ? 12 : 0);
       previousEndstop = d.endstop;
       let labelY = (from.y+parkY)/2;
-      if (Math.abs(labelY-previousLabelY) < 26) labelY = previousLabelY+28;
+      labelY = clearLabelY(labelY,previousLabelY);
       previousLabelY = labelY;
       // Too short a span for arrowheads inside it has them outside, pointing in
       const span = Math.abs(parkY-from.y), top = Math.min(from.y,parkY), bottom = Math.max(from.y,parkY);

@@ -1,12 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {td1Scanner, td1Tooltip, td1Markup, td1BenchMarkup, td1BenchTooltip, BENCH_ROOM} from './td1.js';
+import {td1Scanner, td1Tooltip, td1Markup, td1BenchMarkup, td1BenchTooltip} from './td1.js';
 import {gateDevicePositions} from './playback.js';
 import {TelemetryReplay} from './telemetry.js';
 import {liveMachine} from './live-config.js';
 import {unitInfo, savedUnits, recordedUnitInfo} from './unit-info.js';
-import {readerPlace} from './nfc-reader.js';
 
 const state=(fields={})=>({unit_layouts:[{name:'unit0',gates:[0,1,2,3]}],gate_map:{td:[1.5,null,null,null]},
   td1:{devices:['A','B','','A'],colors:['ff8800','','',''],modes:['auto','enabled','','disabled']},...fields});
@@ -67,14 +66,12 @@ test('a connected printer\'s td1_devices is read as Klipper reports it or as it 
   assert.deepEqual(liveMachine(objects('A, , A')).units.unit0.td1_devices,['A','','A']);
 });
 
-test('a unit says which off-path scanner it has, and that goes on its row clear of the NFC reader',()=>{
+test('a unit says which off-path scanner it has, live and in a recording, and it shows a waiting TD',()=>{
   const machine={num_units:1,unit_0:{name:'unit0',first_gate:0,num_gates:2,td1_device:'TD1-BENCH'}};
   assert.equal(unitInfo({mmu_machine:machine},0)[0].td1Device,'TD1-BENCH');
   assert.equal(savedUnits(machine).unit_0.td1_device,'TD1-BENCH');
   const recorded={state:{printer:{mmu_machine:{units:{unit0:{gates:[0,1],td1_device:'TD1-BENCH'}}}}}};
   assert.equal(recordedUnitInfo(recorded,0)[0].td1Device,'TD1-BENCH');
-  // The reader has the left end: the scanner takes the right, in less room than the reader needs
-  assert.deepEqual(readerPlace(100,300,[[100,220]],300,BENCH_ROOM),{x:284,side:-1});
-  assert.match(td1BenchMarkup({serial:'TD1-BENCH',unit:0,td:1.8,x:284,y:515,side:-1}),/data-waiting="true"[^]*>TD 1\.8</);
+  assert.match(td1BenchMarkup({serial:'TD1-BENCH',unit:0,td:1.8,x:284,y:515}),/data-waiting="true"[^]*>TD 1\.8</);
   assert.equal(td1BenchTooltip('TD1-BENCH',null),'Off-path TD-1 scanner TD1-BENCH\nNo reading waiting');
 });

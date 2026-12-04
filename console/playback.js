@@ -86,23 +86,27 @@ export function rackGrid(layouts, {focus, slide=null, spacing, angle, manual=0, 
   const low=Math.floor(focus), high=Math.ceil(focus);
   const anchor=slide ? anchorOf(slide.from)+(anchorOf(slide.to)-anchorOf(slide.from))*slide.t
     : anchorOf(low)+(anchorOf(high)-anchorOf(low))*(focus-low);
-  const base=BOWDEN_EXIT_X-anchor;
   const rackRight=Math.max(0,left-gap);
-  const applied=Math.max(Math.min(0,availableWidth-margin-(rackRight+base)),Math.min(Math.max(0,margin-base),manual));
+  // A slide that starts with the rack scrolled by hand goes straight from there to the gate it is selecting.
+  // `hidden` is one scrolled far enough to have hidden the Bowden already
+  const direct=Number.isFinite(slide?.start), hidden=direct && Boolean(slide.hidden), travelled=direct ? clamp01(slide.progress ?? slide.t) : 0;
+  const base=direct ? slide.start+(BOWDEN_EXIT_X-anchorOf(slide.to)-slide.start)*travelled*travelled*(3-2*travelled) : BOWDEN_EXIT_X-anchor;
+  const applied=direct ? 0 : Math.max(Math.min(0,availableWidth-margin-(rackRight+base)),Math.min(Math.max(0,margin-base),manual));
   const shift=base+applied;
   // Everything on the MMU side of the exit (Bowden, gears, sensors) stays attached to the unit holding the
   // selected gate. When the gate change crosses units it fades before the slide starts (`fullOpacity` is the
   // animation's own fade phase), stays hidden while the units pass, and fades in again once the new unit is in
-  // place. Moving between gates of one unit never fades. Scrolled by hand, it fades as the exit leaves the unit.
+  // place. Moving between gates of one unit never fades. Scrolled by hand, it fades as the exit leaves the unit, and
+  // a slide that starts with it hidden keeps it so until the new unit is in place.
   const unitOf=gate=>units.find(unit=>unit.gates.includes(gate)) ?? units[0];
   const attached=(unit,role)=>{
     if (!unit) return 1;
-    if (slide) return (role==='from' && slide.t===0) || (role==='to' && slide.t===1) ? fullOpacity : 0;
+    if (slide) return (role==='from' && slide.t===0 && !hidden) || (role==='to' && slide.t===1) ? fullOpacity : 0;
     return unit.virtual ? clamp01(Math.min(BOWDEN_EXIT_X-(unit.left+shift),unit.right+shift-BOWDEN_EXIT_X)/padding)
       : clamp01(1-Math.max(0,unit.first+shift-laneExit,laneExit-(unit.last+shift))/spacing);
   };
   const from=slide ? slide.from : low, to=slide ? slide.to : high;
-  const reach=unitOf(from)===unitOf(to) && slide ? 1 : Math.max(attached(unitOf(from),'from'),attached(unitOf(to),'to'));
+  const reach=unitOf(from)===unitOf(to) && slide && !hidden ? 1 : Math.max(attached(unitOf(from),'from'),attached(unitOf(to),'to'));
   return {rows:Math.max(1,...units.map(unit=>unit.rows)),shift,manual:applied,reach,
     // Only units actually clipped by the panel edge (which bleeds out by `bleed`) call for an arrow.
     overflow:{left:shift<-bleed,right:rackRight+shift>availableWidth+bleed},
@@ -128,6 +132,10 @@ export function branchFade(state) {
   const arriving=state.gate===state.gate_to;
   return clamp01(1-(arriving ? 1-state.gate_slide : state.gate_slide)/BRANCH_FADE);
 }
+
+// Whether a gate's branch draws its own dim cone tip. The selected gate's is drawn bright over it, and fades with
+// its path during a gate change: the dim one is then what is left showing
+export const parkedTipShown=(branchGate,gate,fade)=>branchGate!==gate || fade<1;
 
 // How selected a gate looks while the selection moves. Only the gate being left and the gate being reached
 // change; gates the selection passes over stay unselected.
@@ -835,9 +843,12 @@ export const sceneLinksActive=({offline,connected,running})=>!offline && Boolean
 // Where along the path a parking dimension ends: where the scene's scale puts the park, or where the tip parked at that
 // distance is drawn if sensor readings hold it somewhere else
 export const parkedSpan=(position,tip,scaled,drawn)=>Number.isFinite(drawn) && Math.abs(tip-position) < 1e-6 ? drawn : scaled;
+// Where a dimension's two-line label goes when its own place is too near the label before it: clear of that one, on
+// the side its dimension is on
+export const clearLabelY=(labelY,previous,room=26,step=28)=>Math.abs(labelY-previous) < room ? previous+(labelY < previous ? -step : step) : labelY;
 // Whether a dimension ends at the gate's tip: the filament is parked at that dimension's place. An empty gate has no
-// filament, and its tip is drawn withdrawn to the spool
-export const dimensionFollowsTip=({parked,preload,empty=false,absent=false,feeding=false})=>!feeding && !empty && !absent && parked === (preload ? 'preload' : 'gate');
+// filament, and its tip is drawn withdrawn to the spool, as is any gate's while the rack slides to it
+export const dimensionFollowsTip=({parked,preload,empty=false,absent=false,feeding=false,withdrawn=false})=>!feeding && !withdrawn && !empty && !absent && parked === (preload ? 'preload' : 'gate');
 // Whether the gate's own sensors show there is no filament where its status says it is parked: an entry or exit
 // sensor reading clear, other than the endstop the dimension is measured from, which a park before it leaves clear
 export function filamentAbsent(sensors, endstop, gate) {
@@ -1241,11 +1252,13 @@ export function playbackFrame(event, elapsed, movementMs, selectionGrip = event.
       Math.min(1,Math.max(0,elapsed)/PRELOAD_FADE_MS),true).gate_eject};   // The spool appears as the filament comes in
   if (event.kind === 'gate_changed' && elapsed < movementMs) {
     // Keep the gears released through retreat, both fades, the slide, and advance.
-    state={...state,gate_full_opacity:fullOpacity,
+    const {retract,fade,slide}=gatePhases(event);
+    // How far through the time to the rack's arrival: retreat, fade and slide
+    state={...state,gate_full_opacity:fullOpacity,gate_progress:clamp01(elapsed/(retract+fade+slide)),
       mmu_gripped:elapsed > 0 && elapsed < movementMs ? false : selectionGrip};
     if (event.before?.unit !== event.state.unit) {
       // Virtual feeds retract into their spools first, and rise again only once the new unit is in place and the Bowden has faded in.
-      const {fade,slide,retract,advance}=gatePhases(event), slideEnd=retract+fade+slide;
+      const {advance}=gatePhases(event), slideEnd=retract+fade+slide;
       state.gate_feed=clamp01(elapsed<retract ? 1-elapsed/retract : elapsed<slideEnd+fade ? 0 : (elapsed-slideEnd-fade)/advance);
     }
   }

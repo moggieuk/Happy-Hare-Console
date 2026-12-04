@@ -62,10 +62,11 @@ espooler: the way an espooler assists on a forward move and the way it rewinds o
 moves that park the filament straight after it. Rings pulse from the tag mark on its face during the scan moves. Live
 status mode has no record of a scan, so shows neither.
 
-A unit with a shared NFC reader (`nfc_reader` on its `[mmu_unit]`) shows it as a small target above the unit's left
-corner, level with the entry sensors; it moves right when the selected gate's filament is in the way, its text running
-on past a narrow unit's right edge, keeps clear of where the purge falls under the nozzle, and stays in view when the
-unit runs off the panel. A tag shown to that reader is held for the gate loaded next. While it is
+A unit with a shared NFC reader (`nfc_reader` on its `[mmu_unit]`) shows it as a small target on top of the unit, level
+with the entry sensors: just right of the Bowden while the unit is selected, else at the unit's left end. An off-path
+TD-1 scanner follows it on the same row, each with its name to its right. The row keeps clear of where the purge falls
+under the nozzle and stays in view when the selected unit runs off the panel; a unit that is not selected shows none
+when too little of it is in view. A tag shown to that reader is held for the gate loaded next. While it is
 held the target turns red and pulses, a ring around it empties as the wait (`spoolman_pending_id_timeout`) runs out, and
 beside it are the tag's uid, the time left and "deep read" or "uid only", replaced by "Spool N" once Spoolman has
 resolved it. The time and ring turn orange for the last five seconds. Both connected modes show it, and a recording
@@ -81,7 +82,7 @@ scanner shows on its branch. The lens, and a swatch beside it where there is roo
 gate (`gate_td1_color`): for a shared scanner the selected gate's. That is the reading Happy Hare has stored, not what
 is in front of the scanner now, which is not published; the lens is struck through and the swatch empty when there is
 none. The tooltip gives the serial, the color, the TD and how Happy Hare uses the scanner, and a disabled scanner is
-dimmed. A unit's off-path scanner (`td1_device`) is drawn on the unit's row with the shared NFC reader, with the TD it
+dimmed. A unit's off-path scanner (`td1_device`) is drawn on the unit's row after the shared NFC reader, with the TD it
 holds for the gate loaded next. Both connected modes show all of this; a recording does when made by a Happy Hare that
 records the scanners.
 
@@ -213,7 +214,7 @@ Under each unit's gate numbers the scene shows what Mainsail Happy Hare Edition 
 
 - **Logo and name:** the vendor's logo (Happy Hare's own for a vendor without one) and the unit's `display_name`
   beside it. "Show unit logos" and "Show unit names" in Settings hide either.
-- **Climate:** humidity and temperature from the unit's environment sensor, and at the right the heater's
+- **Climate:** temperature and humidity from the unit's environment sensor, and at the right the heater's
   target with a heating-coil icon, or a rotating-orbit icon while any of the unit's gates is drying or queued to dry.
 - **Per-gate heaters or sensors:** the row shows the selected gate's values followed by `...`, and a tooltip lists every gate.
 

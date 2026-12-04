@@ -10,11 +10,21 @@ const DRYING_TEXT = {queued: 'Drying queued', complete: 'Drying complete', cance
 const stripQuotes = name => typeof name === 'string' ? name.replace(/^"(.*)"$/, '$1') : name;
 const reading = (value, suffix) => finite(value) ? `${value.toFixed(0)}${suffix}` : undefined;
 
+// Happy Hare names the sensor as a [temperature_sensor], which reports no humidity: the chip's own object of the
+// same name does
 function sensorObject(objects, name) {
   if (!name) return undefined;
-  if (objects[name]) return objects[name];
   const bare = name.split(' ').pop();
-  return SENSOR_TYPES.map(type => objects[`${type} ${bare}`]).find(Boolean);
+  const typed = SENSOR_TYPES.map(type => objects[`${type} ${bare}`]).filter(Boolean);
+  return typed.find(sensor => finite(sensor.humidity)) ?? objects[name] ?? typed[0];
+}
+
+// Whether the icons beside a footer's readings fit in `room`, the width from the readings' left to the unit's edge
+export const CHARACTER = 6.2;
+export function climateIconsFit(info, room) {
+  const readings = [info.humidity, info.temperature].filter(Boolean);
+  const heater = info.heaterIcon ? (info.heater || '').length*CHARACTER+26 : 0;
+  return readings.reduce((width, text) => width+text.length*CHARACTER+20, 0)+heater <= room;
 }
 
 // The printer objects the footers read, as a subscription: {object name: fields}
@@ -62,7 +72,7 @@ export function unitInfo(objects, selectedGate) {
       tooltip = gates.map((gate, i) => {
         const parts = [];
         const gateSensor = sensorObject(objects, stripQuotes(unit.environment_sensors?.[i]));
-        const climate = [reading(gateSensor?.humidity, '%'), reading(gateSensor?.temperature, '°C')].filter(Boolean).join('/');
+        const climate = [reading(gateSensor?.temperature, '°C'), reading(gateSensor?.humidity, '%')].filter(Boolean).join('/');
         if (climate) parts.push(climate);
         const gateHeater = objects[stripQuotes(unit.filament_heaters?.[i])];
         if (gateHeater) {
@@ -79,7 +89,7 @@ export function unitInfo(objects, selectedGate) {
       humidity: perGateSensors && !sensor ? '...' : reading(sensor?.humidity, '%'),
       temperature: perGateSensors && !sensor ? '...' : several(reading(sensor?.temperature, '°C'), perGateSensors),
       heater: heaterTarget, heating, heatingGates, heaterIcon: drying ? 'drying' : heating ? 'heater' : null,
-      climateIcons: count > 2, tooltip, index, nfcReader: stripQuotes(unit.nfc_reader) || null,
+      tooltip, index, nfcReader: stripQuotes(unit.nfc_reader) || null,
       td1Device: stripQuotes(unit.td1_device) || null,
     };
   });
