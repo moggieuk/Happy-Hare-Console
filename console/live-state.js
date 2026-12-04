@@ -1,5 +1,6 @@
 /* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
 import {SceneModel} from './scene-state.js';
+import {BYPASS} from './bypass.js';
 import {liveMachine,qualifySensors} from './live-config.js';
 import {short as sensorName, DEFAULT_COLOR, clamp} from './util.js';
 import {duration, playbackFrame, purgeColor, purgeOutletColor, gateTransition, gateTransitionMs, gateTransitionFrame, withGate} from './playback.js';
@@ -137,7 +138,11 @@ export class LiveState {
         else Object.assign(hotend.plan,{nozzle_arrival_mm:this.purge.outletAt,old_color:this.purge.outletOld,
           start_mm:Math.min(hotend.plan.start_mm,this.purge.outletAt-hotend.plan.retained_mm)});
       }
-    } else this.tip=null;
+    } else {
+      this.tip=null;
+      // No position is followed for the bypass: its filament is placed by the state Happy Hare reports
+      if (m.gate===BYPASS) { const slot=machine.num_gates; model.tips[slot]=model.logicalTip({...s,gate:slot,bypass_gate:slot},m.filament_pos,true); }
+    }
     // Buffer position is reported state, never a result of integrating motor travel.
     model.bufferPositions={};
     const buffer=machine.units[unitName].buffer;

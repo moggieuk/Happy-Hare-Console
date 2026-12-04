@@ -114,6 +114,29 @@ test('a change to and from the bypass is named, and starts from the bypass slot'
  const step=r.events.at(-1);
  assert.deepEqual([step.label,step.before.gate,step.before.rack_unit],['Bypass → Gate 1',slot,'(bypass)']);
 });
+test('a bypass load starts at the extruder gears, and an unload leaves the filament there',()=>{
+ const r=stream(), slot=r.facts.printer.mmu_machine.num_gates;
+ event(r,'state_delta',{changes:[{path:['printer','mmu','gate'],value:-2}]});
+ event(r,'gate_changed',{previous_gate:0,gate:-2});
+ const {extruder_gears:gears,nozzle}=r.snapshot().layout;
+ assert.equal(r.snapshot().tips[slot],-20);
+ // The command takes the filament as offered up to the gears, before anything moves
+ event(r,'toolchange',{command:'MMU_LOAD',label:'MMU_LOAD'});
+ assert.deepEqual([r.events.at(-1).kind,r.events.at(-1).state.tips[slot],r.events.at(-1).state.gate_status[slot]],['toolchange',gears,1]);
+ const load=move(r,30,{gate:-2});
+ assert.deepEqual([load.before.tips[slot],load.state.tips[slot]],[gears,gears+30]);
+ // Tip forming moves it both ways, and the gears let go of it where it leaves them
+ assert.equal(move(r,-10,{gate:-2}).state.tips[slot],gears+20);
+ assert.equal(move(r,5,{gate:-2}).state.tips[slot],gears+25);
+ assert.equal(move(r,-60,{gate:-2}).state.tips[slot],gears);
+ event(r,'filament_pos_changed',{previous:6,filament_pos:0,gate:-2});
+ assert.deepEqual([r.snapshot().tips[slot],r.snapshot().gate_status[slot]],[gears,1]);
+ // Another gate selected, the bypass is empty again
+ event(r,'state_delta',{changes:[{path:['printer','mmu','gate'],value:1}]});
+ event(r,'gate_changed',{previous_gate:-2,gate:1});
+ assert.deepEqual([r.snapshot().tips[slot],r.snapshot().gate_status[slot]],[-20,0]);
+ assert.ok(nozzle > gears);
+});
 test('a gate change unsyncs in the same delta, so its animation starts from the synced scene',()=>{
  const r=stream();
  r.facts.printer.mmu.sync_mode=1;

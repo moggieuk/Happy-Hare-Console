@@ -347,9 +347,10 @@ export const drawnStart=(last,gate,from,reverse)=>!reverse && last?.gate===gate 
 
 // An empty gate has no filament to show: what was drawn there withdraws into the spool, and returns the same way.
 // `previous` is the last result (null at first); the result's `tip` is the one to draw.
-export function withdrawTip(previous, {gate, tip, empty, spool, now, animate = true}) {
+// `placed` is a filament put there by hand, which is there at once.
+export function withdrawTip(previous, {gate, tip, empty, spool, now, animate = true, placed = false}) {
   const last = previous?.gate === gate ? previous : {tween: null, shown: empty ? spool : tip};
-  const tween = tweenTo(animate ? last.tween : null, empty ? 1 : 0, now, 450);
+  const tween = tweenTo(animate && !(placed && !empty) ? last.tween : null, empty ? 1 : 0, now, 450);
   const shown = !empty && tween.value === 0 ? tip : last.shown;
   const from = empty ? shown : tip;
   return {gate, tween, shown, tip: from + (Math.min(from, spool) - from)*tween.value};
@@ -468,7 +469,7 @@ const gateStatusNames = {'-1': 'Unknown', 0: 'Empty', 1: 'Available', 2: 'Availa
 const gateValue = value => value !== undefined && value !== null && value !== '' && value !== -1;
 export function spoolTooltip(state, index) {
   const map = state.gate_map || {}, at = name => map[name]?.[index];
-  const lines = [isBypass(state,index) ? `Bypass · ${state.gate !== index ? 'Not selected' : state.gate_status?.[index] > 0 ? 'Loaded' : 'Selected'}`
+  const lines = [isBypass(state,index) ? `Bypass · ${state.gate !== index ? 'Not selected' : state.filament_pos > 0 ? 'Loaded' : 'Selected'}`
     : `Gate ${index} · ${gateStatusNames[state.gate_status?.[index]] ?? 'Unknown'}`];
   const add = (label, value, unit = '') => { if (gateValue(value)) lines.push(`${label}: ${value}${unit}`); };
   add('Material', at('material')); add('Filament', at('filament_name')); add('Vendor', at('vendor'));

@@ -109,7 +109,8 @@ export class TelemetryReplay extends SceneModel {
       const state = this.snapshot();
       // The unit's other gates hold their filament parked, as the Live view places them
       for (const g of state.unit_gates || []) this.tips[g]=this.logicalTip({...state,gate:g},0,true);
-      if (mmu.gate >= 0) this.tips[mmu.gate] = this.logicalTip(state, mmu.filament_pos, true);
+      this.tips[machine.num_gates]=-20;
+      if (this.slot(mmu.gate) >= 0) this.tips[this.slot(mmu.gate)] = this.logicalTip(state, mmu.filament_pos, true);
       this.emit(record, 'session', this.checkpoint ? 'Recording checkpoint · earlier motion unavailable' : 'Session ready');
       return;
     }
@@ -164,6 +165,11 @@ export class TelemetryReplay extends SceneModel {
     }
     if (record.event === 'movement_start') {
       this.drivePosition(record,record);
+      // A bypass load starts with the filament already pushed in by hand as far as the extruder gears
+      if (record.gate === BYPASS && number(record.requested_mm) > 0 && (record.motor_mode || '').includes('extruder')) {
+        const slot=this.slot(BYPASS), gears=this.snapshot().layout.extruder_gears;
+        if (this.tips[slot] < gears) this.tips[slot]=gears;
+      }
       this.pending.set(record.move_id, {start:copy(record), before:this.snapshot()});
       this.emit(record,'pending_move',record.label || 'Movement',{internal:true,telemetry:record});
       return;
@@ -186,8 +192,8 @@ export class TelemetryReplay extends SceneModel {
       else if (record.filament_pos === 0) delete this.overshoot[mmu.gate];
       if (record.filament_pos === 0 && before.filament_pos > 0 && mmu.gate >= 0) this.unloaded.add(mmu.gate);
       const state = this.snapshot();
-      if (mmu.gate >= 0 && (record.filament_pos === 0 || !this.fragments[state.filament.extruder] || record.source === '_MMU_TEST'))
-        this.tips[mmu.gate] = this.logicalTip(state, record.filament_pos, record.source === '_MMU_TEST');
+      if (this.slot(mmu.gate) >= 0 && (record.filament_pos === 0 || !this.fragments[state.filament.extruder] || record.source === '_MMU_TEST'))
+        this.tips[this.slot(mmu.gate)] = this.logicalTip(state, record.filament_pos, record.source === '_MMU_TEST');
       this.emit(record, 'state', record.filament_pos_name || positions[record.filament_pos] || 'UNKNOWN', {before,telemetry:record});
     } else if (record.event === 'gate_changed') {
       // The delta precedes this event, so recover the old selection for animation.
@@ -199,6 +205,8 @@ export class TelemetryReplay extends SceneModel {
       if (record.unit) mmu.unit = record.unit;
       // An unloaded selection uses this gate's configured home and parking distance,
       // not the generic initial position of an unvisited filament.
+      // Whatever was left in the bypass goes with it
+      this.tips[this.facts.printer.mmu_machine.num_gates]=-20;
       if (mmu.gate >= 0 && mmu.filament_pos === 0) {
         delete this.overshoot[mmu.gate];
         this.tips[mmu.gate]=this.logicalTip(this.snapshot(),0);
@@ -220,7 +228,12 @@ export class TelemetryReplay extends SceneModel {
       this.emit(record,'espooler',`Gate ${record.gate} · ${record.direction}`,{before,telemetry:record,internal:Boolean(pending),during_move:Boolean(pending)},state);
 } else if (record.event === 'toolchange') {
       this.pathStart = this.moves.length;
-      this.emit(record, 'toolchange', record.label || record.command, {telemetry:record});
+      // MMU_LOAD on the bypass only loads the extruder: the filament is taken as offered up to its gears by hand
+      if (mmu.gate === BYPASS && /^MMU_LOAD\b/.test(record.command || record.label || '')) {
+        const slot=this.slot(BYPASS);
+        if (this.tips[slot] < before.layout.extruder_gears) this.tips[slot]=before.layout.extruder_gears;
+      }
+      this.emit(record, 'toolchange', record.label || record.command, {before,telemetry:record});
     } else if (record.event === 'toolhead_move') {
       const move=this.toolheadMove(record,record.context);
       this.emit(record,'toolhead',record.commandline || 'Toolhead move',{telemetry:record,move,toolhead:record,
@@ -246,7 +259,7 @@ export class TelemetryReplay extends SceneModel {
       this.mmuOffcut = null;
       this.emit(record,'release','MMU cutter release',{before,cutter:'mmu',telemetry:record});
     } else if (record.event === 'cut' || record.event === 'filament_cut') {
-      const gate = mmu.gate, nozzle = before.layout.nozzle;
+      const gate = this.slot(mmu.gate), nozzle = before.layout.nozzle;
       const blade = finite(record.blade_pos) ? nozzle-record.blade_pos : before.cutters.find(c=>c.kind === 'toolhead')?.position;
       this.cutter = record.phase === 'CUT';
       if (gate >= 0 && finite(blade) && this.tips[gate] > blade+.001) {
@@ -272,7 +285,7 @@ export class TelemetryReplay extends SceneModel {
       this.facts.printer.mmu.filament_position=record.position_mm;
   }
   move(outcome,{start,before}) {
-    const state=this.snapshot(), gate=start.gate, d=number(outcome.actual_mm);
+    const state=this.snapshot(), gate=this.slot(start.gate), bypass=gate === state.bypass_gate, d=number(outcome.actual_mm);
     for (const [name,value] of Object.entries(outcome.sensors || {})) if (state.sensors[name]) state.sensors[name].state=value;
     const mode=start.motor_mode || 'gear';
     const extruding=mode.includes('extruder') || mode === 'synced';
@@ -289,7 +302,10 @@ export class TelemetryReplay extends SceneModel {
       homing:start.homing,endstop:start.endstop,homed:outcome.homed,error:outcome.error,outcome:outcome.status,
       motors:Object.fromEntries([...motors].map(n=>[n,d])),fast_bowden:/Fast (loading|unloading) move through bowden/.test(start.label)};
     if (gate >= 0 && gate < this.tips.length) {
-      const tip=this.tips[gate], gears=state.layout.extruder_gears,nozzle=state.layout.nozzle;
+      const gears=state.layout.extruder_gears,nozzle=state.layout.nozzle;
+      // Nothing at the MMU holds the bypass's filament
+      if (bypass) before={...before,mmu_gripped:false};
+      const tip=this.tips[gate];
       const gripped=tip > gears+.001;
       const engaging=extruding && d > 0 && tip >= gears-.001;
       let travel=extruding ? (gripped || engaging || gearing ? d : 0) : gearing ? d : 0;

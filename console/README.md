@@ -213,7 +213,11 @@ The bypass (`MMU_SELECT BYPASS=1`, filament fed straight to the extruder) has a 
 `has_bypass`); where no unit does, it stands alone as a single-slot unit on the right of the rack, with none of the
 selected unit's gears, buffer or gate sensors on its path. Selected, the rack slides to it as to any gate. Its spool is
 empty until the bypass is loaded, then full and in the color given with `MMU_GATE_MAP BYPASS=1`; the tooltip adds
-whatever else is known of that filament. It has no tool, takes no dropped spool and is not in the tool mapping. A
+whatever else is known of that filament. `MMU_LOAD` on the bypass loads the extruder alone, taking
+the filament as offered up to its gears by hand: in telemetry playback the filament is at the gears, at once and without
+rising from the spool, as soon as the command starts, then runs to the nozzle and through the purge as a gate's does; an unload replays
+the tip forming and the withdrawal and leaves the filament at the gears, where it stays until another gate is selected.
+Live status mode follows no position for the bypass, so places the filament by the state Happy Hare reports. It has no tool, takes no dropped spool and is not in the tool mapping. A
 recording places it in its unit only if its Happy Hare recorded `has_bypass`; an older one shows it standing alone.
 
 ## Gate action menu
