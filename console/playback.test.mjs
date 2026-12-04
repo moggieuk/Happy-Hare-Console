@@ -1253,6 +1253,7 @@ test('a parking dimension follows the tip only of a filament parked at it: an em
  assert.equal(dimensionFollowsTip({parked:'preload',preload:false}),false);
  assert.equal(dimensionFollowsTip({parked:'gate',preload:false,empty:true}),false);   // its tip is drawn withdrawn to the spool
  assert.equal(dimensionFollowsTip({parked:'gate',preload:false,feeding:true}),false);
+ assert.equal(dimensionFollowsTip({parked:'gate',preload:false,withdrawn:true}),false);   // the rack is sliding to the gate
 });
 
 test('a parking dimension does not follow a tip that another of the gate\'s sensors shows is not there', ()=>{

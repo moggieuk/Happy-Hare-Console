@@ -868,7 +868,7 @@ function gears(c) {
 
 // Where an unload and a preload park the filament, each measured from its own endstop
 function parking(c) {
-  let {s, gate, svg, gateScale, homeSensor, homeEndstop, unitSensors, presenceSensors, sensorPoint, encoderPoint, tube, dimensionLink, virtual, mmuDistanceAtY, encoderPark, descentX, hardwareOffset, pastHome, selectedTip, directFeed}=c;
+  let {s, gate, svg, gateScale, homeSensor, homeEndstop, unitSensors, presenceSensors, sensorPoint, encoderPoint, tube, dimensionLink, virtual, mmuDistanceAtY, encoderPark, descentX, hardwareOffset, pastHome, selectedTip, constrained, directFeed}=c;
   if (!(s.gate >= 0) || !gateScale) return;
   const home = homeEndstop === 'encoder' ? s.layout.mmu_encoder : homeSensor[1].position;
   const line = 'fill="none" stroke="var(--scene-border, #96abba)"';
@@ -902,7 +902,7 @@ function parking(c) {
       text = label(d,value,x+8,from.y+way*13);
     } else {
       const position = !d.preload ? home+d.distance : sensor && sensor !== homeSensor ? preloadPark(s,home,sensor[1].position) : home+d.distance;
-      const parkedHere = dimensionFollowsTip({parked:parkedAt(s,gate),preload:d.preload,empty:s.gate_status?.[gate] === 0,absent:filamentAbsent(presenceSensors,d.endstop,gate),feeding:s.gate_feed !== undefined});
+      const parkedHere = dimensionFollowsTip({parked:parkedAt(s,gate),preload:d.preload,empty:s.gate_status?.[gate] === 0,absent:filamentAbsent(presenceSensors,d.endstop,gate),feeding:s.gate_feed !== undefined,withdrawn:selectedTip !== constrained.tip});
       const nominal = !virtual && !sensor && encoderPark ? encoderPark(d.distance) : gateScale(position);
       const along = parkedSpan(position,parkedHere ? s.tips[gate] : NaN,nominal,selectedTip);
       const scaled = tube.getPointAtLength(along).y;
