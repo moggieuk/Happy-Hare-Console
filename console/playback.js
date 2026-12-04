@@ -87,8 +87,9 @@ export function rackGrid(layouts, {focus, slide=null, spacing, angle, manual=0, 
   const anchor=slide ? anchorOf(slide.from)+(anchorOf(slide.to)-anchorOf(slide.from))*slide.t
     : anchorOf(low)+(anchorOf(high)-anchorOf(low))*(focus-low);
   const rackRight=Math.max(0,left-gap);
-  // A slide that starts with the rack scrolled away goes straight from there to the gate it is selecting
-  const direct=Number.isFinite(slide?.start), travelled=direct ? clamp01(slide.progress ?? slide.t) : 0;
+  // A slide that starts with the rack scrolled by hand goes straight from there to the gate it is selecting.
+  // `hidden` is one scrolled far enough to have hidden the Bowden already
+  const direct=Number.isFinite(slide?.start), hidden=direct && Boolean(slide.hidden), travelled=direct ? clamp01(slide.progress ?? slide.t) : 0;
   const base=direct ? slide.start+(BOWDEN_EXIT_X-anchorOf(slide.to)-slide.start)*travelled*travelled*(3-2*travelled) : BOWDEN_EXIT_X-anchor;
   const applied=direct ? 0 : Math.max(Math.min(0,availableWidth-margin-(rackRight+base)),Math.min(Math.max(0,margin-base),manual));
   const shift=base+applied;
@@ -96,16 +97,16 @@ export function rackGrid(layouts, {focus, slide=null, spacing, angle, manual=0, 
   // selected gate. When the gate change crosses units it fades before the slide starts (`fullOpacity` is the
   // animation's own fade phase), stays hidden while the units pass, and fades in again once the new unit is in
   // place. Moving between gates of one unit never fades. Scrolled by hand, it fades as the exit leaves the unit, and
-  // a slide that starts from there keeps it hidden until the new unit is in place.
+  // a slide that starts with it hidden keeps it so until the new unit is in place.
   const unitOf=gate=>units.find(unit=>unit.gates.includes(gate)) ?? units[0];
   const attached=(unit,role)=>{
     if (!unit) return 1;
-    if (slide) return (role==='from' && slide.t===0 && !direct) || (role==='to' && slide.t===1) ? fullOpacity : 0;
+    if (slide) return (role==='from' && slide.t===0 && !hidden) || (role==='to' && slide.t===1) ? fullOpacity : 0;
     return unit.virtual ? clamp01(Math.min(BOWDEN_EXIT_X-(unit.left+shift),unit.right+shift-BOWDEN_EXIT_X)/padding)
       : clamp01(1-Math.max(0,unit.first+shift-laneExit,laneExit-(unit.last+shift))/spacing);
   };
   const from=slide ? slide.from : low, to=slide ? slide.to : high;
-  const reach=unitOf(from)===unitOf(to) && slide && !direct ? 1 : Math.max(attached(unitOf(from),'from'),attached(unitOf(to),'to'));
+  const reach=unitOf(from)===unitOf(to) && slide && !hidden ? 1 : Math.max(attached(unitOf(from),'from'),attached(unitOf(to),'to'));
   return {rows:Math.max(1,...units.map(unit=>unit.rows)),shift,manual:applied,reach,
     // Only units actually clipped by the panel edge (which bleeds out by `bleed`) call for an arrow.
     overflow:{left:shift<-bleed,right:rackRight+shift>availableWidth+bleed},

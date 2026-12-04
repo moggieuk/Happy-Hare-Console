@@ -900,7 +900,7 @@ test('a gate change that starts with the rack scrolled away slides straight from
  const layouts=[{name:'unit0',gates:[0,1,2,3],selector_type:'LinearSelector'},{name:'unit1',gates:[4,5,6,7],selector_type:'LinearSelector'}];
  const options={spacing:54,angle:77*Math.PI/180,focus:1};
  const arrived=rackGrid(layouts,{...options,focus:6}).shift, start=arrived+40;
- const slide=more=>rackGrid(layouts,{...options,slide:{from:1,to:6,t:0,start,progress:0,...more}});
+ const slide=more=>rackGrid(layouts,{...options,slide:{from:1,to:6,t:0,start,hidden:true,progress:0,...more}});
  assert.equal(slide().shift,start);                              // not back at the gate being left
  assert.equal(slide().reach,0);
  const moving=slide({progress:.5}).shift;                        // already on its way before the slide proper
@@ -908,6 +908,9 @@ test('a gate change that starts with the rack scrolled away slides straight from
  assert.equal(slide({t:1,progress:1}).shift,arrived);
  assert.equal(slide({t:1,progress:1}).reach,1);
  assert.equal(rackGrid(layouts,{...options,slide:{from:1,to:6,t:0}}).reach,1);   // not scrolled: the Bowden shows until it fades
+ const near=slide({hidden:false});                               // scrolled, but not far enough to hide the Bowden
+ assert.equal(near.shift,start);
+ assert.equal(near.reach,1);
 });
 test('the rack places every unit in sequence and slides to keep the focused gate under the Bowden exit',()=>{
  const layouts=[{name:'unit0',gates:[0,1,2,3],selector_type:'LinearSelector'},{name:'unit1',gates:[4,5,6,7,8,9,10,11],selector_type:'VirtualSelector'}];

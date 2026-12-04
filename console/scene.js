@@ -72,7 +72,7 @@ function advanceSpools(now, {espoolers, running, session, scan, backward=false})
   return spoolFading || spoolRotating || scanned || Boolean(spoolScan);
 }
 // The rack of units scrolls to the selected gate; the edge arrows add a temporary manual shift until the gate changes.
-let rackGate = null, rackManualShift = 0, rackTween = null, bowdenDetached = false, rackShift = null, rackSlideStart = null, rackSliding = false;
+let rackGate = null, rackManualShift = 0, rackTween = null, bowdenDetached = false, rackShift = null, rackSlideStart = null, rackSlideHidden = false, rackSliding = false;
 // The tip as last drawn, and the hold a playing move started with
 let lastTip = null, moveHold = null;
 const SPOOL_TIP=570-504;   // How far along its tube a filament is drawn from: just inside the upper spool rim
@@ -543,16 +543,16 @@ function rack(c) {
     const layouts=(s.unit_layouts?.length ? s.unit_layouts : [{name:s.unit,gates:unitGates,selector_type:s.selector_type}])
       .map(layout=>layout.name===(s.rack_unit ?? s.unit) ? {...layout,gates:displayGates} : layout);
     // A change of gate takes the rack with it, whatever was open over it
-    // One that starts with the rack scrolled away, the Bowden already hidden, slides straight from where it is
+    // One that starts with the rack scrolled by hand slides straight from where it is
     const sliding=s.gate_slide!==undefined;
     if (!sliding) rackSlideStart=null;
-    else if (!rackSliding && bowdenDetached && !c.playing?.reverse && rackShift!==null) { rackSlideStart=rackShift; rackTween=null; }
+    else if (!rackSliding && rackTween?.value && !c.playing?.reverse && rackShift!==null) { rackSlideStart=rackShift; rackSlideHidden=bowdenDetached; rackTween=null; }
     rackSliding=sliding;
     if (s.gate!==rackGate || sliding) { rackGate=s.gate; rackManualShift=0; rackMoved?.(); }
     // The scene reaches the panel edges: it bleeds into the card padding, at the same scale.
     const sceneWidth=host.clientWidth, bleed=sceneWidth>2*rackBleedPx ? rackBleedPx*SCENE_WIDTH/(sceneWidth-2*rackBleedPx) : 0;
     const rackOptions={focus:focusGate,spacing:settings.spoolSpacing,angle:spoolViewAngle,bleed,
-      fullOpacity:s.gate_full_opacity ?? 1,slide:sliding ? {from:s.gate_from,to:s.gate_to,t:s.gate_slide,start:rackSlideStart,progress:s.gate_progress} : null};
+      fullOpacity:s.gate_full_opacity ?? 1,slide:sliding ? {from:s.gate_from,to:s.gate_to,t:s.gate_slide,start:rackSlideStart,hidden:rackSlideHidden,progress:s.gate_progress} : null};
     const targetGrid=rackGrid(layouts,{...rackOptions,manual:rackManualShift});
     rackManualShift=targetGrid.manual;
     // The arrows scroll with a short ease instead of jumping.
