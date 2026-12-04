@@ -53,6 +53,9 @@ test('the reader sits at the left of its unit, and at the right when the selecte
   // The purge under the nozzle is kept clear too: the reader stops short of it
   assert.deepEqual(readerPlace(100,500,[[110,180],[420,570]]),{x:404,side:-1});
   assert.deepEqual(readerPlace(450,700,[[420,570]]),{x:684,side:-1});
+  // A narrow unit filled by the selected gate's lanes: the text runs on past its right edge, where that is clear
+  assert.deepEqual(readerPlace(134,406,[[80,384]],850),{x:396,side:1});
+  assert.deepEqual(readerPlace(134,406,[[80,384]],420),{x:390,side:-1});
   assert.match(readerMarkup({name:'r',unit:0,status:null,x:484,y:515,side:-1}),/text-anchor="end"/);
 });
 

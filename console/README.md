@@ -61,8 +61,9 @@ moves that park the filament straight after it. Rings pulse from the tag mark on
 status mode has no record of a scan, so shows neither.
 
 A unit with a shared NFC reader (`nfc_reader` on its `[mmu_unit]`) shows it as a small target above the unit's left
-corner, level with the entry sensors; it moves right when the selected gate's filament is in the way, keeps clear of
-where the purge falls under the nozzle, and stays in view when the unit runs off the panel. A tag shown to that reader is held for the gate loaded next. While it is
+corner, level with the entry sensors; it moves right when the selected gate's filament is in the way, its text running
+on past a narrow unit's right edge, keeps clear of where the purge falls under the nozzle, and stays in view when the
+unit runs off the panel. A tag shown to that reader is held for the gate loaded next. While it is
 held the target turns red and pulses, a ring around it empties as the wait (`spoolman_pending_id_timeout`) runs out, and
 beside it are the tag's uid, the time left and "deep read" or "uid only", replaced by "Spool N" once Spoolman has
 resolved it. The time and ring turn orange for the last five seconds. Both connected modes show it, and a recording

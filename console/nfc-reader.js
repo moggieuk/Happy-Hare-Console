@@ -30,15 +30,22 @@ export function readerStatus(nfc, unit, name, now) {
 
 // Where the reader goes on its row. `busy` lists the spans of x it must keep out of: the selected gate's filament and
 // sensors, and the purge under the nozzle. It takes the unit's left end when that is free, else the free stretch
-// furthest right, its text running back from that stretch's end. `side` is where the text runs to.
+// furthest right: its text runs back from that stretch's end, or on past the unit's right edge, as far as `limit`,
+// when the room is out there. `side` is where the text runs to.
 export const READER_ROOM=120;
 export const READER_PULSE_MS=1600;
-export function readerPlace(left, right, busy=[]) {
-  let free=[[left,right]];
+export function readerPlace(left, right, busy=[], limit=right) {
+  let free=[[left,Math.max(right,limit)]];
   for (const [from,to] of busy) free=free.flatMap(([a,b])=>to<=a || from>=b ? [[a,b]] : [[a,from],[to,b]]).filter(([a,b])=>b>a);
   const width=([a,b])=>b-a, roomy=free.filter(span=>width(span)>=READER_ROOM);
-  const span=roomy.find(([a])=>a===left) || roomy.at(-1) || [...free].sort((a,b)=>width(b)-width(a))[0] || [left,right];
-  return span[0]===left ? {x:left+16,side:1} : {x:span[1]-16,side:-1};
+  if (roomy.some(([a])=>a===left)) return {x:left+16,side:1};
+  for (const [a,b] of roomy.reverse()) {
+    if (Math.min(b,right)-a>=READER_ROOM) return {x:Math.min(b,right)-16,side:-1};
+    if (a<=right-18) return {x:Math.min(Math.max(a,right-28),b-READER_ROOM)+12,side:1};
+  }
+  // Nowhere has room: the widest stretch inside the unit
+  const [a,b]=free.map(([a,b])=>[a,Math.min(b,right)]).filter(([a,b])=>b>a).sort((a,b)=>width(b)-width(a))[0] || [left,right];
+  return a===left ? {x:left+16,side:1} : {x:b-16,side:-1};
 }
 
 // Everything known of the held tag. `spool` is the Spoolman library's entry for the spool it resolved to
