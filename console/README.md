@@ -251,7 +251,25 @@ geometry: tools on the left, gates on the right, a line from each tool to the ga
 lettered bracket for each endless-spool group of more than one gate. The selected tool's line, the selected
 gate and that gate's group are highlighted. It is drawn from the scene's own state (`ttg_map`,
 `endless_spool_groups`, the selected tool and gate), so it follows playback and works for a loaded recording.
-It is read-only.
+
+The map and the groups are edited in the chart while it shows the printer as it is now: connected, the MMU
+enabled, and the view following the printer rather than paused, playing or on a loaded recording.
+
+- **Begin** with a click in the panel. A click on a tool or an arrow picks that arrow; a click on a gate picks
+  every arrow that ends there. **Edit** shows in the heading while the edit lasts.
+- **Remap** by dragging a gate onto another: the picked arrows that end on it go with it, or all of its arrows
+  where none of them is picked.
+- **Endless-spool groups** are changed by dragging a gate's group handle onto another's: the two gates are
+  joined, or parted where they are already together. The handles are not offered while Happy Hare sets the
+  groups itself (`endless_spool_auto_groups`).
+- **Undo** takes back the last change and the edit goes on.
+- **Apply** with Return. Nothing is sent until then: the changes are held and sent together, the map as one
+  `MMU_TTG_MAP MAP=` and the groups as one `MMU_ENDLESS_SPOOL GROUPS=`. A click outside the panel, or ten
+  seconds without a change, asks whether to apply or keep editing; after **Keep editing** the edit waits for
+  Return or a click outside.
+- **Escape** abandons the changes.
+- **Reset**, shown when no edit is under way, puts the map and the groups back to their configured defaults
+  after asking.
 
 ## Toolhead movement
 
