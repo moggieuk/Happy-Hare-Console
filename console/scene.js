@@ -10,7 +10,8 @@ import {parkedAt, preloadPark} from './scene-state.js';
 import {gateToolLabel} from './ttg-map.js';
 import {unitLogo, ICONS} from './unit-icons.js';
 import {isBypass, BYPASS_UNIT} from './bypass.js';
-import {readerStatus, readerMarkup, readerPlace, READER_PULSE_MS} from './nfc-reader.js';
+import {td1Scanner, td1Markup, td1BenchMarkup, BENCH_ROOM} from './td1.js';
+import {readerStatus, readerMarkup, readerPlace, READER_ROOM, READER_PULSE_MS} from './nfc-reader.js';
 
 // A gate with no filament and no known weight has had its spool taken away: Happy Hare clears both on an eject
 export function spoolFill(state, gate) {
@@ -280,6 +281,9 @@ function measure(c) {
     const encoderBefore=s.encoder_reference?.endstop==='mmu_shared_exit' && s.encoder_reference.offset<0;
     gateSlots.sharedExit=shared && encoder ? (encoderBefore ? 158 : 177) : 170;
     gateSlots.encoder=shared && encoder ? (encoderBefore ? 177 : 158) : 170;
+    // A shared scanner goes on the one Bowden, past whatever else is there
+    if (td1Scanner(s,gate)?.shared) gateSlots.td1=shared && encoder ? 139 : shared || encoder ? 151 : 170;
+    else delete gateSlots.td1;
   }
   for (const key of Object.keys(gateSlots)) if (Number.isFinite(gateSlots[key])) gateSlots[key]+=hardwareOffset;
   // Where the Bowden is at a given height within the MMU.
@@ -317,6 +321,25 @@ function measure(c) {
   const isBufferSensor = name => /(?:^|:)filament_(compression|tension)$/.test(name);
   const sensorFill = state => state === true ? '#399b64' : state === false ? '#fff' : '#9ba5ae';
   const encoderPoint = () => { const y=gateSlots.encoder ?? 360+hardwareOffset; return {x:descentX(y), y}; };
+  // Scanners on the path: the selected gate's on the Bowden, and on a virtual selector each gate's own on its branch.
+  // Each is turned to sit across its tube
+  const across=(route,distance)=>{
+    const a=route.getPointAtLength(distance-4), b=route.getPointAtLength(distance+4);
+    return Math.atan2(b.x-a.x,a.y-b.y)*180/Math.PI;
+  };
+  const scanners=[];
+  if (Number.isFinite(gateSlots.td1)) {
+    const distance=mmuDistanceAtY(gateSlots.td1);
+    scanners.push({scanner:td1Scanner(s,gate),...tube.getPointAtLength(distance),y:gateSlots.td1,angle:across(tube,distance),side:virtual ? 1 : -1});
+  }
+  if (virtual) for (const branch of virtual.branches) {
+    const scanner=td1Scanner(s,branch.gate);
+    if (!scanner || scanner.shared) continue;
+    const route=measurePath(virtual.branchPath(branch.x,470+mmuOffset)), distance=routeDistanceAtY(route,376+hardwareOffset);
+    const point=route.getPointAtLength(distance);
+    scanners.push({scanner,x:point.x,y:point.y,angle:across(route,distance),side:-1,branch:true,swatch:false,
+      labelX:scanners.some(item=>item.branch) ? null : virtual.branches[0].x-29});
+  }
   const tipAtPathDistance = distance => {
     const target = Math.max(0,distance)/length;
     let low = Math.min(-100,(s.layout.mmu_entry ?? -150)-40), high = end;
@@ -471,7 +494,7 @@ function measure(c) {
   const macroUnit=s.units?.indexOf(s.unit) ?? 0;
   const macroParams=s.configuration?.parameters?.[macroUnit] || {};
   const filamentDash = `0 ${start} ${Math.max(0, stop - start)} ${length + 1}`;
-  Object.assign(c, {directFeed, coneLead, bodyLead, pastHome, gateScale, encoderPark, homeSensor, homeEndstop, filamentDash, spoolRequests, gate, tip, entry, end, toolheadHeight, sensorEntry, sensorGap, unitGates, previewCount, displayGates, mmuOffset, hardwareOffset, virtual, lane, guide, mmuColumn, mmuDistanceAtY, path, dimensionLink, macroLink, nozzleDiameter, nozzleWidth, funnelShoulder, nozzleExit, shadowEndX, shadowEndY, nozzleFunnel, nozzleBody, nozzleEntrance, bodyTop, bowdenPath, branchOpacity, branchShade, selectionLit, branchMask, svg, parkedTips, feedFront, tube, length, mmuExitFraction, toolheadFraction, progress, pathDistance, unitSensors, parkReach, isTouchSensor, encoderAnchor, gateSlots, descentX, sensorPoint, isBufferSensor, sensorFill, encoderPoint, tipAtPathDistance, schematicDistance, schematicTip, tipScale, coneOffset, displayedSensors, presenceSensors, fragments, constrained, focus, fullTipOpacity, slidingRack, spoolTip, selectedTip, shapedTipOpacity, start, macroUnit, macroParams});
+  Object.assign(c, {directFeed, coneLead, bodyLead, pastHome, gateScale, encoderPark, homeSensor, homeEndstop, filamentDash, spoolRequests, gate, tip, entry, end, toolheadHeight, sensorEntry, sensorGap, unitGates, previewCount, displayGates, mmuOffset, hardwareOffset, virtual, lane, guide, mmuColumn, mmuDistanceAtY, path, dimensionLink, macroLink, nozzleDiameter, nozzleWidth, funnelShoulder, nozzleExit, shadowEndX, shadowEndY, nozzleFunnel, nozzleBody, nozzleEntrance, bodyTop, bowdenPath, branchOpacity, branchShade, selectionLit, branchMask, svg, parkedTips, feedFront, tube, length, mmuExitFraction, toolheadFraction, progress, pathDistance, unitSensors, parkReach, isTouchSensor, encoderAnchor, gateSlots, descentX, sensorPoint, isBufferSensor, sensorFill, encoderPoint, scanners, tipAtPathDistance, schematicDistance, schematicTip, tipScale, coneOffset, displayedSensors, presenceSensors, fragments, constrained, focus, fullTipOpacity, slidingRack, spoolTip, selectedTip, shapedTipOpacity, start, macroUnit, macroParams});
 }
 
 // The rack of units: enclosures, spools, gate pills and the scroll arrows
@@ -636,22 +659,29 @@ function rack(c) {
     for (const {unit,enclosureLeft,enclosureRight,unitLastRow} of shells) {
       const info=view.unitInfo?.find(entry=>entry.name===unit.name);
       if (info) svg += unitFooter(info,enclosureLeft,enclosureRight,611+unitLastRow+mmuOffset,dark,settings.unitLogos!==false,settings.unitNames!==false);
-      if (info?.nfcReader) {
+      if (!info?.nfcReader && !info?.td1Device) continue;
+      const lanes=unit.name!==(s.rack_unit ?? s.unit) ? null : virtual ? virtual.branches.map(branch=>branch.x) : [lane.x];
+      // A unit that runs off the panel keeps its row's markers in view, clear of the scroll arrow's fade. The purge
+      // falls through this row under the nozzle
+      const busy=[...(lanes ? [[Math.min(...lanes)-62,Math.max(...lanes)+10]] : []),[E-100,E+50]];
+      const rowPlace=room=>readerPlace(Math.max(enclosureLeft,grid.overflow.left ? 50-bleed : -Infinity),
+        Math.min(enclosureRight,grid.overflow.right ? SCENE_WIDTH+bleed-50 : Infinity),busy,
+        Math.min(SCENE_WIDTH+bleed-(grid.overflow.right ? 50 : 4),...shells.map(shell=>shell.enclosureLeft-8).filter(x=>x>enclosureLeft)),room);
+      if (info.nfcReader) {
         // Above the unit's left corner, level with the entry sensors. The rings turn only while the countdown runs
         const status=readerStatus(s.nfc,info.index,info.name,view.clock?.now);
         const counting=Boolean(status) && status.remaining!==null && view.clock?.running;
         const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
-        const lanes=unit.name!==(s.rack_unit ?? s.unit) ? null : virtual ? virtual.branches.map(branch=>branch.x) : [lane.x];
-        // A unit that runs off the panel keeps its reader in view, clear of the scroll arrow's fade. The purge falls
-        // through this row under the nozzle
-        const place=readerPlace(Math.max(enclosureLeft,grid.overflow.left ? 50-bleed : -Infinity),
-          Math.min(enclosureRight,grid.overflow.right ? SCENE_WIDTH+bleed-50 : Infinity),[...(lanes ? [[Math.min(...lanes)-62,Math.max(...lanes)+10]] : []),[E-100,E+50]],
-          Math.min(SCENE_WIDTH+bleed-(grid.overflow.right ? 50 : 4),...shells.map(shell=>shell.enclosureLeft-8).filter(x=>x>enclosureLeft)));
+        const place=rowPlace();
+        busy.push(place.side>0 ? [place.x-16,place.x+READER_ROOM-16] : [place.x-READER_ROOM+16,place.x+16]);
         svg += readerMarkup({name:info.nfcReader,unit:info.index,status,...place,
           spool:status?.spoolId ? view.spools?.find(entry=>entry.id===status.spoolId) : null,y:465+c.hardwareOffset,
           phase:!status ? null : counting && !still ? (animationNow()%READER_PULSE_MS)/READER_PULSE_MS : .4});
         if (counting) draw();
       }
+      // The off-path scanner shares the row. Its reading waits with the tag, for the unit that staged it
+      if (info.td1Device) svg += td1BenchMarkup({serial:info.td1Device,unit:info.index,...rowPlace(BENCH_ROOM),y:465+c.hardwareOffset,
+        td:s.nfc?.pending && s.nfc.pending.unit!==info.index ? null : s.nfc?.td});
     }
     // Narrow vertical arrows at the panel edges scroll to units that are off screen; the rack fades out beneath them.
     if (grid.overflow.left || grid.overflow.right) rackFade={left:grid.overflow.left,right:grid.overflow.right,bleed,top:440+mmuOffset,bottom:enclosureBottom};
@@ -909,7 +939,8 @@ function parking(c) {
 
 // Encoder and buffer
 function devices(c) {
-  let {viewMode, live, playing, played, events, sensorPulse, e, s, end, path, dimensionLink, svg, unitSensors, encoderAnchor, sensorPoint, isBufferSensor, sensorFill, encoderPoint, start}=c;
+  let {viewMode, live, playing, played, events, sensorPulse, e, s, end, path, dimensionLink, svg, unitSensors, encoderAnchor, sensorPoint, isBufferSensor, sensorFill, encoderPoint, scanners, selectionLit, start}=c;
+  for (const {scanner,branch,...place} of scanners) svg += td1Markup({...place,scanner,lit:branch ? selectionLit(scanner.gate) : 1});
   for (const [name, d] of Object.entries(s.devices)) {
     if (name.includes(':') && name.split(':')[0] !== s.unit) continue;
     if (name.endsWith(":encoder")) {
@@ -1103,12 +1134,12 @@ function finish(c) {
     renderer.update(spoolRequests.get(index));
     renderer.mount(spoolHost);
   }
-  const encoderMarker=$("encoder-marker");
-  if (encoderMarker) {
+  const raised=[$("encoder-marker"),...host.querySelectorAll('[data-part="td1"]')].filter(Boolean);
+  if (raised.length) {
     // Raised above the spools, but still faded with the rest of the MMU side.
     const layer=document.createElementNS('http://www.w3.org/2000/svg','g');
     layer.setAttribute('mask','url(#bowden-reach-fade)');
-    layer.append(encoderMarker);
+    layer.append(...raised);
     host.append(layer);
   }
   const excessLabel = $("bowden-excess");
