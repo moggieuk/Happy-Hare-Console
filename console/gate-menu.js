@@ -1,6 +1,7 @@
 /* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
 // The action menu on a gate's spool or number: which commands it offers and when each can be sent.
 // The rules are Mainsail Happy Hare Edition's, from its gate menu and its MMU control buttons.
+import {BYPASS} from './bypass.js';
 
 const FILAMENT_POS_UNLOADED = 0, FILAMENT_POS_LOADED = 10, GATE_EMPTY = 0;
 
@@ -40,6 +41,15 @@ export function gateMenu(objects, gate, connected) {
   const mmu = objects?.mmu || {}, unit = unitOf(objects?.mmu_machine, gate);
   const send = canSend(objects || {}, connected);
   const selected = gate === (mmu.gate ?? -1), position = mmu.filament_pos ?? -1;
+  // The bypass is selected by name, and loads and unloads with the extruder alone: nothing else applies to it
+  if (gate === BYPASS) {
+    const entry = (id, label, command, disabled) => ({id, label, icon: ICONS[id], command, disabled: !send || disabled});
+    return [
+      entry('select', 'Select', 'MMU_SELECT BYPASS=1', selected || position > FILAMENT_POS_UNLOADED),
+      entry('load', 'Load', 'MMU_LOAD', !selected || position !== FILAMENT_POS_UNLOADED),
+      entry('unload', 'Unload', 'MMU_UNLOAD', !selected || position === FILAMENT_POS_UNLOADED),
+    ];
+  }
   const loaded = position === FILAMENT_POS_LOADED, crossload = unit?.can_crossload ?? false;
   // A gate that is not selected can only be worked on where filament can be driven with another gate loaded
   const reachable = selected ? !loaded : crossload;

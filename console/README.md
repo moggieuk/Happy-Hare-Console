@@ -19,7 +19,8 @@ the simulator.
 | `unit-info.js` | What the footer under each unit shows, worked out from live printer objects |
 | `unit-icons.js` | The vendor logos and climate glyphs, as SVG paths |
 | `nfc-reader.js` | A unit's shared NFC reader: the tag it holds, its countdown and how it is drawn |
-| `gate-menu.js` | The action menu on a gate: its commands and when each can be sent |
+| `gate-menu.js` | The action menu on a gate or the bypass: its commands and when each can be sent |
+| `bypass.js` | The bypass's place in the scene state (the slot after the last gate) and its names |
 | `gate-menu-view.js` | That menu as a pop-up over the scene |
 | `ttg-map.js` | The tool-to-gate mapping chart, as SVG markup |
 | `toolhead-map.js` | The toolhead movement chart: the build plate, the macros' positions, the path and its height, as SVG markup |
@@ -207,6 +208,14 @@ Under each unit's gate numbers the scene shows what Mainsail Happy Hare Edition 
 It is read from live printer objects (`mmu_machine`, the unit's heater and sensor objects, `mmu.drying_state`)
 in both connected modes. A loaded recording has no connection, so it shows no footer.
 
+The bypass (`MMU_SELECT BYPASS=1`, filament fed straight to the extruder) has a spool slot of its own, its pill reading
+"bypass". It is the rightmost slot of the unit that shows it (`show_bypass` on its `[mmu_unit]`, published as
+`has_bypass`); where no unit does, it stands alone as a single-slot unit on the right of the rack, with none of the
+selected unit's gears, buffer or gate sensors on its path. Selected, the rack slides to it as to any gate. Its spool is
+empty until the bypass is loaded, then full and in the color given with `MMU_GATE_MAP BYPASS=1`; the tooltip adds
+whatever else is known of that filament. It has no tool, takes no dropped spool and is not in the tool mapping. A
+recording places it in its unit only if its Happy Hare recorded `has_bypass`; an older one shows it standing alone.
+
 ## Gate action menu
 
 Clicking a spool or a gate number, while connected, opens a menu of commands for that gate. The rules for
@@ -222,6 +231,14 @@ when each can be sent are Mainsail Happy Hare Edition's (its gate menu and its M
 | Eject | `MMU_EJECT GATE=n` | the selected gate, or another gate on a unit that can crossload |
 | Check Gate | `MMU_CHECK_GATE GATE=n` | always |
 | Scan NFC Tag | `MMU_NFC_SCAN GATE=n` | as Preload; shown only where the gate has its own NFC reader (a reader shared by the unit cannot be scanned this way) |
+
+The bypass slot's menu has three items:
+
+| Item | Sends | Can be sent when |
+|---|---|---|
+| Select | `MMU_SELECT BYPASS=1` | the bypass is not selected, and no filament is loaded |
+| Load | `MMU_LOAD` | the bypass is selected, unloaded |
+| Unload | `MMU_UNLOAD` | the bypass is selected, not unloaded |
 
 Nothing can be sent while printing, with the MMU disabled, or when not connected. The menu closes on a
 choice, Escape, a click elsewhere, the pointer leaving it, or after eight seconds. It reads `mmu`,

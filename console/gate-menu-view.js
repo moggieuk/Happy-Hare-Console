@@ -1,5 +1,7 @@
 /* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
 // The gate action menu as a pop-up over the scene. What it offers comes from gate-menu.js.
+import {BYPASS} from './bypass.js';
+
 const CLOSE_AFTER_MS = 8000;
 
 // `items(gate)` returns the menu for a gate; `run(command)` sends one
@@ -19,7 +21,7 @@ export function createGateMenu(container, {items, run}) {
   function fill() {
     const title = document.createElement('div');
     title.className = 'gate-menu-title';
-    title.textContent = `Gate ${gate}`;
+    title.textContent = gate === BYPASS ? 'Bypass' : `Gate ${gate}`;
     const buttons = items(gate).map(item => {
       const button = document.createElement('button');
       button.type = 'button';

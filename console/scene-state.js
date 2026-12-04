@@ -1,6 +1,7 @@
 /* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
 import {purgeOutletColor} from './playback.js';
 import {DEFAULT_COLOR, DEFAULT_ALPHA, finite, number, clamp, short, positions} from './util.js';
+import {BYPASS, BYPASS_UNIT} from './bypass.js';
 const copy = value => structuredClone(value);
 const MMU_BLADE = 35;
 const color = value => /^[0-9a-f]{6}$/i.test(String(value)) ? String(value) : DEFAULT_COLOR;
@@ -172,7 +173,7 @@ export class SceneModel {
     // The cutter at the MMU is drawn a fixed distance beyond the gate homing endstop; blade is where it cuts
     if (machine.mmu_cutter) cutters.push({kind:'mmu',position:gateHome+MMU_BLADE,blade:gateHome+number(machine.mmu_cutter.blade_pos,MMU_BLADE),
       blade_pos:finite(machine.mmu_cutter.blade_pos) ? machine.mmu_cutter.blade_pos : null});
-    return copy({unit:m.unit,units,unit_layouts:units.map(name=>({name,gates:machine.units[name].gates,selector_type:machine.units[name].selector_type || null,buffer:machine.units[name].buffer?.name ?? null})),unit_gates:unit.gates,selector_type:unit.selector_type || null,has_per_gate_heaters:unit.has_per_gate_heaters === true,tool:m.tool,gate:m.gate,filament_pos:m.filament_pos,filament_position:finite(m.filament_position) ? m.filament_position : null,filament_pos_name:positions[m.filament_pos] || 'UNKNOWN',
+    const state={unit:m.unit,units,unit_layouts:units.map(name=>({name,gates:machine.units[name].gates,selector_type:machine.units[name].selector_type || null,buffer:machine.units[name].buffer?.name ?? null})),unit_gates:unit.gates,selector_type:unit.selector_type || null,has_per_gate_heaters:unit.has_per_gate_heaters === true,tool:m.tool,gate:m.gate,filament_pos:m.filament_pos,filament_position:finite(m.filament_position) ? m.filament_position : null,filament_pos_name:positions[m.filament_pos] || 'UNKNOWN',
       tips:this.tips,tails:this.tips.map(()=>null),tip_shapes:this.shapes,hair_lengths:this.hairLengths,gate_colors:m.gate_color.map(color),gate_color_alpha:m.gate_color.map((value,gate)=>/^[0-9a-f]{2}$/i.test(m.gate_color_alpha?.[gate] || '') ? m.gate_color_alpha[gate].toLowerCase()
         : color(value) === DEFAULT_COLOR ? DEFAULT_ALPHA : ''),gate_status:m.gate_status || [],layout,sensors,active_sensors:m.active_sensors,
       spool_percentages:m.gate_color.map((_,gate)=>spoolPercentage(m.gate_initial_weight?.[gate],m.gate_remaining_weight?.[gate])),
@@ -190,7 +191,43 @@ export class SceneModel {
       retained_segment:this.fragments[extruder.name] || null,extruded_mm:hotend.extruded,purge_base_mm:hotend.base,purge_transition:hotend.plan,
       nfc:{pending:m.pending_nfc_tag,spool_id:m.pending_spool_id ?? null,deadline:m.pending_spool_id_timeout ?? null,td:m.pending_td ?? null,
         timeout:number(machine.parameters?.spoolman_pending_id_timeout,null),readers:m.nfc ?? null},
-      nozzle_color:hotend.nozzle,nozzle_outlet_color:hotend.outlet ?? purgeOutletColor({purge_transition:hotend.plan},hotend.extruded),bowden_unabsorbed_mm:devices[`${m.unit}:buffer`]?.excess ?? (this.excess[m.gate] || 0),sensor_conflicts:[]});
+      nozzle_color:hotend.nozzle,nozzle_outlet_color:hotend.outlet ?? purgeOutletColor({purge_transition:hotend.plan},hotend.extruded),bowden_unabsorbed_mm:devices[`${m.unit}:buffer`]?.excess ?? (this.excess[m.gate] || 0),sensor_conflicts:[]};
+    return copy(this.withBypass(state));
+  }
+
+  // The bypass as the slot after the last gate: in the unit that shows it, else in a unit of its own on the right
+  withBypass(state) {
+    const f=this.facts, m=f.printer.mmu, machine=f.printer.mmu_machine, slot=machine.num_gates;
+    const selected=m.gate === BYPASS, owner=Object.keys(machine.units).find(name=>machine.units[name].has_bypass) ?? null;
+    // Happy Hare keeps the bypass filament only while the bypass is selected
+    const filament=selected ? m.bypass_filament ?? m.active_filament ?? {} : {};
+    const loaded=selected && m.filament_pos > 0;
+    const {extruder_entry:entry,extruder_gears:gears,nozzle,toolhead}=state.layout;
+    const tip={5:entry,6:gears,7:(gears+toolhead)/2,8:toolhead,9:(toolhead+nozzle)/2,10:nozzle}[selected ? m.filament_pos : 0] ?? -20;
+    const add=(array,value)=>{ const all=[...array || []]; while (all.length < slot) all.push(undefined); all[slot]=value; return all; };
+    const translucent=/^[0-9a-f]{8}$/i.test(filament.color || '');
+    const shade=color(String(filament.color || '').slice(0,6));
+    const map=state.gate_map;
+    // A bypass of its own has none of the selected unit's hardware on its path, only the toolhead's sensors
+    if (selected && !owner) {
+      const toolhead=name=>['extruder','toolhead'].includes(short(name));
+      state={...state,sensors:Object.fromEntries(Object.entries(state.sensors).filter(([name])=>toolhead(name))),
+        active_sensors:state.active_sensors?.filter(toolhead),unit_sensors:state.unit_sensors?.filter(toolhead),
+        devices:{},mmu_gripped:false,synced:false};
+    }
+    return {...state,num_gates:slot,bypass_gate:slot,bypass_colored:Boolean(filament.color),gate:selected ? slot : state.gate,
+      rack_unit:selected && !owner ? BYPASS_UNIT : state.unit,
+      unit_layouts:[...state.unit_layouts.map(layout=>layout.name === owner ? {...layout,gates:[...layout.gates,slot]} : layout),
+        ...(owner ? [] : [{name:BYPASS_UNIT,gates:[slot],selector_type:'LinearSelector',buffer:null,bypass:true}])],
+      unit_gates:selected && !owner ? [slot] : state.unit === owner ? [...state.unit_gates,slot] : state.unit_gates,
+      selector_type:selected && !owner ? 'LinearSelector' : state.selector_type,
+      tips:add(state.tips,tip),tails:add(state.tails,null),tip_shapes:add(state.tip_shapes,state.tip_shapes[0] ?? 'cone'),
+      hair_lengths:add(state.hair_lengths,15),gate_colors:add(state.gate_colors,shade),
+      gate_color_alpha:add(state.gate_color_alpha,translucent ? filament.color.slice(6).toLowerCase() : shade === DEFAULT_COLOR ? DEFAULT_ALPHA : ''),
+      gate_status:add(state.gate_status,loaded ? 1 : 0),spool_percentages:add(state.spool_percentages,null),
+      gate_map:{...map,filament_name:add(map.filament_name,filament.filament_name ?? ''),material:add(map.material,filament.material ?? ''),
+        vendor:add(map.vendor,filament.vendor ?? ''),temperature:add(map.temperature,filament.temperature ?? null),
+        spool_id:add(map.spool_id,filament.spool_id ?? -1)}};
   }
 
 }

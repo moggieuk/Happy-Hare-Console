@@ -20,6 +20,15 @@ test('each item sends its command for the gate, and load and unload act on the s
   assert.equal(command(o,2,'unload'),'MMU_UNLOAD');
 });
 
+test('the bypass is selected by name, and loaded and unloaded once selected',()=>{
+ assert.deepEqual(gateMenu(objects(),-2,true).map(item=>[item.label,item.command]),
+  [['Select','MMU_SELECT BYPASS=1'],['Load','MMU_LOAD'],['Unload','MMU_UNLOAD']]);
+ assert.deepEqual(enabled(objects(),-2),['select']);
+ assert.deepEqual(enabled(objects({filament_pos:10}),-2),[]);            // Not while a gate's filament is loaded
+ assert.deepEqual(enabled(objects({gate:-2}),-2),['load']);
+ assert.deepEqual(enabled(objects({gate:-2,filament_pos:10}),-2),['unload']);
+});
+
 test('nothing can be sent while printing, disconnected or with the MMU disabled',()=>{
   assert.deepEqual(enabled(objects(),0,false),[]);
   assert.deepEqual(enabled(objects({enabled:false}),0),[]);

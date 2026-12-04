@@ -104,6 +104,16 @@ test('a recording mode record is internal bookkeeping',()=>{
  assert.equal(r.events.at(-1).label,'Recording toolchange');assert.ok(r.events.at(-1).internal);
  assert.equal(visibleSteps(r.events).at(-1).kind,r.events.find(e=>!e.internal).kind);
 });
+test('a change to and from the bypass is named, and starts from the bypass slot',()=>{
+ const r=stream(), slot=r.facts.printer.mmu_machine.num_gates;
+ event(r,'state_delta',{changes:[{path:['printer','mmu','gate'],value:-2}]});
+ event(r,'gate_changed',{previous_gate:0,gate:-2});
+ assert.deepEqual([r.events.at(-1).label,r.events.at(-1).state.gate],['Gate 0 → Bypass',slot]);
+ event(r,'state_delta',{changes:[{path:['printer','mmu','gate'],value:1}]});
+ event(r,'gate_changed',{previous_gate:-2,gate:1});
+ const step=r.events.at(-1);
+ assert.deepEqual([step.label,step.before.gate,step.before.rack_unit],['Bypass → Gate 1',slot,'(bypass)']);
+});
 test('a gate change unsyncs in the same delta, so its animation starts from the synced scene',()=>{
  const r=stream();
  r.facts.printer.mmu.sync_mode=1;
