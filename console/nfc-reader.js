@@ -70,7 +70,12 @@ export function readerMarkup({name, unit, status, spool=null, x, y, side=1, phas
     const {radius,opacity}=pulseRing(phase,index);
     return `<circle cx="${x}" cy="${y}" r="${(radius*1.7).toFixed(2)}" fill="none" stroke="${color}" stroke-width="1.4" opacity="${opacity.toFixed(2)}"/>`;
   }).join('')}</g>`;
-  if (status?.fraction!==null && status?.fraction!==undefined) svg += `<circle data-part="nfc-reader-countdown" cx="${x}" cy="${y}" r="${RING}" fill="none" stroke="${status.expiring ? '#e8590c' : '#399b64'}" stroke-width="3.2" stroke-linecap="butt" stroke-dasharray="${(CIRCUMFERENCE*status.fraction).toFixed(2)} ${CIRCUMFERENCE.toFixed(2)}" transform="rotate(-90 ${x} ${y})"/>`;
+  if (status?.fraction!==null && status?.fraction!==undefined) {
+    // A dark edge under the arc keeps it distinct from the rings pulsing through it
+    const color=status.expiring ? '#e8590c' : '#399b64';
+    const arc=`cx="${x}" cy="${y}" r="${RING}" fill="none" stroke-dasharray="${(CIRCUMFERENCE*status.fraction).toFixed(2)} ${CIRCUMFERENCE.toFixed(2)}" transform="rotate(-90 ${x} ${y})"`;
+    svg += `<circle data-part="nfc-reader-countdown-edge" ${arc} stroke="color-mix(in srgb, ${color}, black 60%)" stroke-width="5"/><circle data-part="nfc-reader-countdown" ${arc} stroke="${color}" stroke-width="3.2"/>`;
+  }
   svg += `<circle cx="${x}" cy="${y}" r="5" fill="#fff" stroke="#698394"/><circle cx="${x}" cy="${y}" r="2.2" fill="${status ? '#c62828' : '#9ba5ae'}"/>`;
   const left=x+15*side;
   // A halo keeps the text legible where a narrow unit leaves it over the other gates' lanes
