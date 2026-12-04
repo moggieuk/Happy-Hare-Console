@@ -199,6 +199,8 @@ export class SceneModel {
       unloaded_gates:[...this.unloaded],
       preload_reference:{endstop:up.gate_preload_endstop || up.gate_homing_endstop,parking:number(up.gate_preload_parking_distance,number(up.gate_parking_distance))},
       retained_segment:this.fragments[extruder.name] || null,extruded_mm:hotend.extruded,purge_base_mm:hotend.base,purge_transition:hotend.plan,
+      td1:{devices:units.flatMap(name=>machine.units[name].gates.map((_,index)=>machine.units[name].td1_devices?.[index] || '')),
+        colors:m.gate_td1_color || [],modes:m.td1 || []},
       nfc:{pending:m.pending_nfc_tag,spool_id:m.pending_spool_id ?? null,deadline:m.pending_spool_id_timeout ?? null,td:m.pending_td ?? null,
         timeout:number(machine.parameters?.spoolman_pending_id_timeout,null),readers:m.nfc ?? null},
       nozzle_color:hotend.nozzle,nozzle_outlet_color:hotend.outlet ?? purgeOutletColor({purge_transition:hotend.plan},hotend.extruded),bowden_unabsorbed_mm:devices[`${m.unit}:buffer`]?.excess ?? (this.excess[selected] || 0),sensor_conflicts:[]};
@@ -233,7 +235,7 @@ export class SceneModel {
       tips:add(state.tips,tip),tails:add(state.tails,null),tip_shapes:add(state.tip_shapes,state.tip_shapes[slot] ?? state.tip_shapes[0] ?? 'cone'),
       hair_lengths:add(state.hair_lengths,state.hair_lengths[slot] ?? 15),gate_colors:add(state.gate_colors,shade),
       gate_color_alpha:add(state.gate_color_alpha,translucent ? filament.color.slice(6).toLowerCase() : shade === DEFAULT_COLOR ? DEFAULT_ALPHA : ''),
-      gate_status:add(state.gate_status,loaded ? 1 : 0),spool_percentages:add(state.spool_percentages,null),
+      td1:{...state.td1,devices:add(state.td1.devices,'')},gate_status:add(state.gate_status,loaded ? 1 : 0),spool_percentages:add(state.spool_percentages,null),
       gate_map:{...map,filament_name:add(map.filament_name,filament.filament_name ?? ''),material:add(map.material,filament.material ?? ''),
         vendor:add(map.vendor,filament.vendor ?? ''),temperature:add(map.temperature,filament.temperature ?? null),
         spool_id:add(map.spool_id,filament.spool_id ?? -1)}};

@@ -2,6 +2,7 @@ import {short as sensorName, DEFAULT_COLOR, round1, clamp, clamp01} from './util
 
 // The drawing's vertical axes: the MMU side (Bowden exit, gears, sensors) on the left, the extruder column on the right.
 import {isBypass} from './bypass.js';
+import {td1Scanner} from './td1.js';
 export const SCENE_WIDTH=850, BOWDEN_EXIT_X=270, EXTRUDER_X=680;
 // The buffer sits on the Bowden's horizontal run; everything left of its centre belongs to the MMU side.
 export const BUFFER_CENTER_X=BOWDEN_EXIT_X+200;
@@ -938,6 +939,12 @@ export function gateDevicePositions(state, sensors) {
     const target = reference?.name.split(':').at(-1) === 'mmu_shared_exit' ? 'sharedExit' : 'exit';
     const index = reference ? devices.indexOf(target)+(reference.offset < 0 ? 0 : 1) : 0;
     devices.splice(index,0,'encoder');
+  }
+  // A gate's own scanner sits just past its exit sensor, a shared one just past the shared exit
+  const scanner=td1Scanner(state,state.gate >= 0 ? state.gate : 0);
+  if (scanner) {
+    const below=devices.indexOf(scanner.shared ? 'sharedExit' : 'exit');
+    devices.splice(below >= 0 ? below+1 : scanner.shared ? devices.length : 0,0,'td1');
   }
   // Allocate the unused straight section, rather than a fixed expansion per gap.
   const available=100-Math.max(0,devices.length-1)*32;

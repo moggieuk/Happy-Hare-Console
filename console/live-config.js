@@ -8,6 +8,8 @@ const SHARED_SENSOR=/^(extruder|toolhead)$/;
 const BUFFER_SENSOR=/^filament_(compression|tension|proportional)$/;
 const UNREGISTERED=/^mmu_(pre_gate|gate|gear)$/; // Reported as active but never part of the sensor map
 const list=value=>Array.isArray(value) ? value : value ? [value] : [];
+// A list option as Klipper reports it, or as it was written
+const listed=value=>(Array.isArray(value) ? value : String(value ?? '').split(',')).map(name=>String(name).trim());
 const first=name=>String(name || '').trim().split(/\s+/)[0];
 
 export function effective(objects,section) {
@@ -30,7 +32,7 @@ export function liveMachine(objects) {
     const buffer=settings[`mmu_buffer ${bufferName}`.toLowerCase()] ? effective(objects,`mmu_buffer ${bufferName}`) : null;
     const lengths=list(variables[`mmu_${name}_bowden_lengths`]);
     units[name]={
-      gates,selector_type:unit.selector_type,has_bypass:!!Number(unit.show_bypass),filament_always_gripped:!!Number(unit.filament_always_gripped),
+      gates,selector_type:unit.selector_type,has_bypass:!!Number(unit.show_bypass),td1_devices:listed(unit.td1_devices),filament_always_gripped:!!Number(unit.filament_always_gripped),
       require_bowden_move:unit.require_bowden_move === undefined ? undefined : !!Number(unit.require_bowden_move),
       has_per_gate_heaters:heaters.length>0,heaters:heaters.length ? heaters : [unit.filament_heater || ''],
       parameters:{...unit,...effective(objects,`mmu_unit_parameters ${name}`)},

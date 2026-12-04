@@ -19,6 +19,7 @@ the simulator.
 | `unit-info.js` | What the footer under each unit shows, worked out from live printer objects |
 | `unit-icons.js` | The vendor logos and climate glyphs, as SVG paths |
 | `nfc-reader.js` | A unit's shared NFC reader: the tag it holds, its countdown and how it is drawn |
+| `td1.js` | The TD-1 scanner: which gates pass through one, the color it last measured, and how it is drawn |
 | `gate-menu.js` | The action menu on a gate or the bypass: its commands and when each can be sent |
 | `bypass.js` | The bypass's place in the scene state (the slot after the last gate) and its names |
 | `gate-menu-view.js` | That menu as a pop-up over the scene |
@@ -72,6 +73,17 @@ replays it, the time standing still at the step shown. Its tooltip gives all tha
 was read, whether it is still on the reader, a TD-1 reading waiting with it, and the resolved spool's details from the
 Spoolman library once that has been opened. What a deep read found in the tag's memory is not published, so is not shown. The countdown needs a Happy Hare that publishes
 `pending_nfc_tag`; an older one shows the uid only while the tag is on the reader.
+
+A TD-1 scanner in the filament path (`td1_devices` on its `[mmu_unit]`) is drawn on the tube as a small housing whose
+lens is ringed by the spectrum. One that several gates pass through is in the shared Bowden, just past the shared exit
+sensor; a gate's own is just past its exit sensor, and on a selector whose gates merge into the Bowden every gate's own
+scanner shows on its branch. The lens, and a swatch beside it where there is room, show the color last measured for the
+gate (`gate_td1_color`): for a shared scanner the selected gate's. That is the reading Happy Hare has stored, not what
+is in front of the scanner now, which is not published; the lens is struck through and the swatch empty when there is
+none. The tooltip gives the serial, the color, the TD and how Happy Hare uses the scanner, and a disabled scanner is
+dimmed. A unit's off-path scanner (`td1_device`) is drawn on the unit's row with the shared NFC reader, with the TD it
+holds for the gate loaded next. Both connected modes show all of this; a recording does when made by a Happy Hare that
+records the scanners.
 
 ## Simulator-only features
 Profile switching and sensor toggles use `sim.console.*` RPCs that only
