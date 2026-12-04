@@ -6,7 +6,7 @@ import {PULSE_RINGS, pulseRing} from './spool.js';
 import {clock} from './pause-status.js';
 
 const WARNING=5;   // Seconds, as Happy Hare's LED warning: never more than half the wait
-const RING=8.5, CIRCUMFERENCE=2*Math.PI*RING;
+const RING=9, CIRCUMFERENCE=2*Math.PI*RING;
 
 // `nfc` is the scene state's: {pending, spool_id, deadline, timeout, readers}. `unit` is the unit's index and name.
 // Null unless this unit's reader holds a tag. An older Happy Hare publishes no pending tag, only what is on the
@@ -25,12 +25,17 @@ export function readerStatus(nfc, unit, name, now) {
     expiring:remaining!==null && remaining<=Math.min(WARNING,timeout/2)};
 }
 
-// Where the reader goes on its row: the unit's left end, or its right when the selected gate's filament and sensors
-// (`busy`, a span of x) leave no room on the left. `side` is where the text runs to.
-export const READER_ROOM=118;
-export function readerPlace(left, right, busy=null) {
-  const leftRoom=(busy ? Math.min(right,busy[0]) : right)-left, rightRoom=busy ? right-Math.max(left,busy[1]) : 0;
-  return leftRoom>=READER_ROOM || leftRoom>=rightRoom ? {x:left+16,side:1} : {x:right-16,side:-1};
+// Where the reader goes on its row. `busy` lists the spans of x it must keep out of: the selected gate's filament and
+// sensors, and the purge under the nozzle. It takes the unit's left end when that is free, else the free stretch
+// furthest right, its text running back from that stretch's end. `side` is where the text runs to.
+export const READER_ROOM=120;
+export const READER_PULSE_MS=1600;
+export function readerPlace(left, right, busy=[]) {
+  let free=[[left,right]];
+  for (const [from,to] of busy) free=free.flatMap(([a,b])=>to<=a || from>=b ? [[a,b]] : [[a,from],[to,b]]).filter(([a,b])=>b>a);
+  const width=([a,b])=>b-a, roomy=free.filter(span=>width(span)>=READER_ROOM);
+  const span=roomy.find(([a])=>a===left) || roomy.at(-1) || [...free].sort((a,b)=>width(b)-width(a))[0] || [left,right];
+  return span[0]===left ? {x:left+16,side:1} : {x:span[1]-16,side:-1};
 }
 
 export function readerTooltip(name, status) {
@@ -50,9 +55,9 @@ export function readerMarkup({name, unit, status, x, y, side=1, phase=null}) {
     const {radius,opacity}=pulseRing(phase,index);
     return `<circle cx="${x}" cy="${y}" r="${(radius*1.7).toFixed(2)}" fill="none" stroke="${color}" stroke-width="1.4" opacity="${opacity.toFixed(2)}"/>`;
   }).join('')}</g>`;
-  if (status?.fraction!==null && status?.fraction!==undefined) svg += `<circle data-part="nfc-reader-countdown" cx="${x}" cy="${y}" r="${RING}" fill="none" stroke="${status.expiring ? '#e8590c' : '#399b64'}" stroke-width="2" stroke-dasharray="${(CIRCUMFERENCE*status.fraction).toFixed(2)} ${CIRCUMFERENCE.toFixed(2)}" transform="rotate(-90 ${x} ${y})"/>`;
+  if (status?.fraction!==null && status?.fraction!==undefined) svg += `<circle data-part="nfc-reader-countdown" cx="${x}" cy="${y}" r="${RING}" fill="none" stroke="${status.expiring ? '#e8590c' : '#399b64'}" stroke-width="3.2" stroke-linecap="butt" stroke-dasharray="${(CIRCUMFERENCE*status.fraction).toFixed(2)} ${CIRCUMFERENCE.toFixed(2)}" transform="rotate(-90 ${x} ${y})"/>`;
   svg += `<circle cx="${x}" cy="${y}" r="5" fill="#fff" stroke="#698394"/><circle cx="${x}" cy="${y}" r="2.2" fill="${status ? '#c62828' : '#9ba5ae'}"/>`;
-  const left=x+13*side;
+  const left=x+15*side;
   // A halo keeps the text legible where a narrow unit leaves it over the other gates' lanes
   svg += `<g text-anchor="${side>0 ? 'start' : 'end'}" stroke="var(--scene-background, white)" stroke-width="3" stroke-linejoin="round" paint-order="stroke">`;
   if (!status) svg += `<text x="${left}" y="${y}" dominant-baseline="central" fill="${muted}">NFC</text>`;

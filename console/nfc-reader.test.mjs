@@ -48,8 +48,11 @@ test('the reader is drawn idle, and with the uid, time left and deep read once i
 
 test('the reader sits at the left of its unit, and at the right when the selected gate is in the way',()=>{
   assert.deepEqual(readerPlace(100,500),{x:116,side:1});
-  assert.deepEqual(readerPlace(100,500,[400,470]),{x:116,side:1});
-  assert.deepEqual(readerPlace(100,500,[110,180]),{x:484,side:-1});
+  assert.deepEqual(readerPlace(100,500,[[400,470]]),{x:116,side:1});
+  assert.deepEqual(readerPlace(100,500,[[110,180]]),{x:484,side:-1});
+  // The purge under the nozzle is kept clear too: the reader stops short of it
+  assert.deepEqual(readerPlace(100,500,[[110,180],[420,570]]),{x:404,side:-1});
+  assert.deepEqual(readerPlace(450,700,[[420,570]]),{x:684,side:-1});
   assert.match(readerMarkup({name:'r',unit:0,status:null,x:484,y:515,side:-1}),/text-anchor="end"/);
 });
 
