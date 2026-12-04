@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { syncIndicatorSide, bowdenAttachment, BOWDEN_EXIT_X, EXTRUDER_X, bowdenLane, bowdenLaneOffset, gateSelectionLit, timelineMarkers, homingHold, spoolTooltip, tweenTo, rackGrid, rackIdleReturn, movingTip, drawnStart, withdrawTip, nfcScan, scanMove, pastHomeDistance, bladeDrawnPosition, parkedSpan, dimensionFollowsTip, filamentAbsent, heldByGateSensors, sceneLinksActive, directFeedDistance} from './playback.js';
+import { parkedTipShown, syncIndicatorSide, bowdenAttachment, BOWDEN_EXIT_X, EXTRUDER_X, bowdenLane, bowdenLaneOffset, gateSelectionLit, timelineMarkers, homingHold, spoolTooltip, tweenTo, rackGrid, rackIdleReturn, movingTip, drawnStart, withdrawTip, nfcScan, scanMove, pastHomeDistance, bladeDrawnPosition, parkedSpan, dimensionFollowsTip, filamentAbsent, heldByGateSensors, sceneLinksActive, directFeedDistance} from './playback.js';
 
 test('a position past the gate homing endstop is drawn from where that endstop is drawn',()=>{
  const path=mm=>mm*2;
@@ -1340,4 +1340,10 @@ test('the header names a G0 or G1 by what it moved, and any other step by its la
  assert.equal(stepHeading({label:'G1 E5 F300',source:'mmu_gcode',motor_mode:'extruder'}),'G1 · EXTRUDER');   // A move still under way
  assert.equal(stepHeading({kind:'movement',label:'Loading filament to nozzle',telemetry:{start:{source:'move_filament',motor_mode:'extruder'}}}),'Loading filament to nozzle');
  assert.equal(stepHeading({kind:'toolchange',label:'MMU_LOAD'}),'MMU_LOAD');
+});
+
+test('the selected gate keeps a dim cone tip in its branch while its bright one fades during a gate change',()=>{
+ assert.equal(parkedTipShown(1,2,1),true);
+ assert.equal(parkedTipShown(2,2,1),false);    // the bright tip covers it
+ assert.equal(parkedTipShown(2,2,.4),true);
 });

@@ -132,6 +132,10 @@ export function branchFade(state) {
   return clamp01(1-(arriving ? 1-state.gate_slide : state.gate_slide)/BRANCH_FADE);
 }
 
+// Whether a gate's branch draws its own dim cone tip. The selected gate's is drawn bright over it, and fades with
+// its path during a gate change: the dim one is then what is left showing
+export const parkedTipShown=(branchGate,gate,fade)=>branchGate!==gate || fade<1;
+
 // How selected a gate looks while the selection moves. Only the gate being left and the gate being reached
 // change; gates the selection passes over stay unselected.
 export function gateSelectionLit(state, gate) {
