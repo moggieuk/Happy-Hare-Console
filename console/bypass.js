@@ -1,0 +1,14 @@
+/* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
+// The bypass: filament fed straight to the extruder, Happy Hare's gate and tool -2. A scene state gives it the slot
+// after the last real gate (`bypass_gate`), with an entry in every per-gate array, so it is drawn and slid to as any
+// other gate. Happy Hare's own values and G-code keep -2.
+export const BYPASS=-2;
+// The rack unit that holds the bypass when no MMU unit shows it as its own: no Klipper section can have this name
+export const BYPASS_UNIT='(bypass)';
+export const isBypass=(state, index)=>Number.isInteger(index) && index===state?.bypass_gate;
+// Happy Hare's own gate number, as text
+export const gateLabel=gate=>gate===BYPASS ? 'Bypass' : `Gate ${gate}`;
+export const gateName=(state, index)=>isBypass(state,index) ? 'Bypass' : `Gate ${index}`;
+// Real gates only: what a per-gate array held before the bypass entry was added
+export const realGates=state=>state?.num_gates ?? state?.gate_colors?.length ?? 0;
+export const gateChange=(from, to)=>from===BYPASS || to===BYPASS ? `${gateLabel(from)} → ${gateLabel(to)}` : `Gate ${from} → ${to}`;

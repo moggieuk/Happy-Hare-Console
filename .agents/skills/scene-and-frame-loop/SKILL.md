@@ -22,6 +22,18 @@ description: Explains how the Happy Hare Console draws — the split between app
 Known and accepted: the scene is rebuilt from one SVG string on every animated frame. Spools are the
 exception; `SpoolRenderer` keeps its nodes and updates only what changed.
 
+## The bypass
+
+- Happy Hare's bypass is gate and tool `-2`. **In the scene state it is gate index `num_gates`**, the slot after the
+  last real gate: `SceneModel.withBypass` (`scene-state.js`) gives every per-gate array one more entry, sets
+  `bypass_gate`, and makes a selected bypass `gate === bypass_gate`. Facts, telemetry records and G-code keep `-2`.
+- `num_gates` is the real count. Anything that is about real gates only (tool mapping, preload and eject transitions,
+  spool drops) loops to `num_gates` (`realGates(state)`), never to an array's length.
+- Name a gate with `gateName(state, index)` and test with `isBypass(state, index)` (`bypass.js`); never print
+  "Gate N" from a scene index directly.
+- `rack_unit` is the rack layout holding the selected gate: the unit's name, or `(bypass)` for a bypass no unit
+  shows. `unit` stays the real unit, since parameters, Bowden and sensors come from it.
+
 ## Spools
 
 - Rotation sign: **positive is the espooler assist direction, negative is rewind.** A forward

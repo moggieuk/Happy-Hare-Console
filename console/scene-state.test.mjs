@@ -105,3 +105,26 @@ test('a translucent filament\'s alpha is in the scene beside its six-digit colou
  r.facts.printer.mmu.gate_color[1]='808182';
  assert.deepEqual([r.snapshot().gate_colors[1],r.snapshot().gate_color_alpha[1]],['808182','e3']);
 });
+
+test('the bypass is the slot after the last gate, in the unit that shows it or else in one of its own',()=>{
+ const r=new TelemetryReplay();
+ r.accept(JSON.parse(fs.readFileSync(new URL('./fixtures/ercf-vvd.json',import.meta.url))));
+ const mmu=r.facts.printer.mmu, machine=r.facts.printer.mmu_machine, slot=machine.num_gates, units=Object.keys(machine.units);
+ let s=r.snapshot();
+ assert.deepEqual([s.bypass_gate,s.num_gates,s.gate_colors.length,s.gate_status[slot]],[slot,slot,slot+1,0]);
+ assert.deepEqual(s.unit_layouts.at(-1),{name:'(bypass)',gates:[slot],selector_type:'LinearSelector',buffer:null,bypass:true});
+ machine.units[units[0]].has_bypass=true;
+ s=r.snapshot();
+ assert.deepEqual([s.unit_layouts.length,s.unit_layouts[0].gates.at(-1)],[units.length,slot]);
+ // Selected, it is the scene's gate and takes the filament Happy Hare holds for it
+ Object.assign(mmu,{gate:-2,tool:-2,unit:units[0],filament_pos:0,bypass_filament:{color:'ff0000',material:'PLA'}});
+ s=r.snapshot();
+ assert.deepEqual([s.gate,s.rack_unit,s.gate_colors[slot],s.gate_map.material[slot],s.gate_status[slot]],[slot,units[0],'ff0000','PLA',0]);
+ assert.ok(s.unit_gates.includes(slot));
+ mmu.filament_pos=10;
+ assert.equal(r.snapshot().gate_status[slot],1);
+ // With no unit showing it, its lane has none of the selected unit's hardware
+ machine.units[units[0]].has_bypass=false;
+ s=r.snapshot();
+ assert.deepEqual([s.rack_unit,s.unit_gates,s.devices],['(bypass)',[slot],{}]);
+});

@@ -1298,3 +1298,14 @@ test('the Bowden heading says when the unit makes no fast bowden move', ()=>{
  assert.equal(bowdenLengthLabel({gate:0,unit:'u',no_bowden_move:true,configuration:{calibration:{u:{bowden_lengths:{0:-1}}}}}),'Bowden · No fast bowden move');
  assert.equal(bowdenLengthLabel({gate:0,unit:'u',configuration:{calibration:{u:{bowden_lengths:{0:-1}}}}}),'Bowden · Uncalibrated length');
 });
+
+test('the bypass slot is named in its tooltip and on the Bowden, and is never a preload or an eject',()=>{
+ const s={bypass_gate:2,num_gates:2,gate:0,gate_status:[1,1,0],gate_colors:['aa0000','00bb00','808182'],gate_color_alpha:['','','e3'],gate_map:{material:['PLA','PLA','']}};
+ assert.equal(spoolTooltip(s,2),'Bypass · Not selected');
+ const loaded={...s,gate:2,gate_status:[1,1,1],bypass_colored:true,gate_colors:['aa0000','00bb00','ff0000'],gate_color_alpha:['','',''],gate_map:{material:['PLA','PLA','PETG']}};
+ assert.equal(spoolTooltip(loaded,2),'Bypass · Loaded\nMaterial: PETG\nColor: #ff0000');
+ assert.equal(spoolTooltip({...loaded,gate_status:[1,1,0]},2).split('\n')[0],'Bypass · Selected');
+ assert.equal(bowdenLengthLabel(loaded),'Bowden · Bypass');
+ assert.equal(gateTransition(s,loaded),null);
+ assert.deepEqual(gateTransition({...s,gate_status:[0,1,0]},loaded),{gate:0,kind:'preloaded'});
+});

@@ -320,7 +320,11 @@ export function liveFrame(from,to,fraction) {
       }
     }
   }
-  if (from.unit===to.unit) s.gate_focus=(from.gate_focus ?? from.gate)+(to.gate-(from.gate_focus ?? from.gate))*f;
+  if (from.unit===to.unit) {
+    s.gate_focus=(from.gate_focus ?? from.gate)+(to.gate-(from.gate_focus ?? from.gate))*f;
+    // The bypass is not beside its unit's last gate by number: the rack goes to it by distance
+    if (from.gate!==to.gate && [from.gate,to.gate].includes(to.bypass_gate) && f<1) Object.assign(s,{gate_slide:f,gate_from:from.gate,gate_to:to.gate});
+  }
   for (const [name,d] of Object.entries(s.devices)) {
     const a=from.devices[name];
     if (a && Number.isFinite(d.travel)) d.travel=a.travel+(d.travel-a.travel)*f;

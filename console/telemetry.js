@@ -2,6 +2,7 @@ import {SceneModel, preloadEndstop} from './scene-state.js';
 /* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
 import {purgeColor, shortenedHair} from './playback.js';
 import {finite, number, short, positions} from './util.js';
+import {BYPASS, gateChange} from './bypass.js';
 
 const copy = value => structuredClone(value);
 const forbidden = new Set(['__proto__', 'prototype', 'constructor']);
@@ -192,7 +193,8 @@ export class TelemetryReplay extends SceneModel {
       // The delta precedes this event, so recover the old selection for animation.
       Object.assign(before,this.selectionBefore || {});
       this.selectionBefore=null;
-      before.gate = record.previous_gate;
+      before.gate = record.previous_gate === BYPASS ? before.bypass_gate : record.previous_gate;
+      before.rack_unit = before.unit_layouts?.find(layout=>layout.gates.includes(before.gate))?.name ?? before.unit;
       mmu.gate = record.gate;
       if (record.unit) mmu.unit = record.unit;
       // An unloaded selection uses this gate's configured home and parking distance,
@@ -201,7 +203,7 @@ export class TelemetryReplay extends SceneModel {
         delete this.overshoot[mmu.gate];
         this.tips[mmu.gate]=this.logicalTip(this.snapshot(),0);
       }
-      this.emit(record, 'gate_changed', `Gate ${record.previous_gate} → ${record.gate}`, {before,telemetry:record});
+      this.emit(record, 'gate_changed', gateChange(record.previous_gate,record.gate), {before,telemetry:record});
     } else if (record.event === 'espooler_started' || record.event === 'espooler_stopped') {
       const unit=this.facts.printer.mmu_machine.units[record.unit];
       if (unit) {

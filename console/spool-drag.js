@@ -16,7 +16,7 @@ export function createSpoolDrag({wall, library, aside, scene, sourceOf, actionFo
   const targetAt=(x,y)=>{
     const stack=document.elementsFromPoint(x,y);
     const gate=stack.map(element=>element.closest?.(GATE)).find(Boolean);
-    if (gate && scene.contains(gate)) return {gate:Number(gate.dataset.gate)};
+    if (gate && scene.contains(gate)) return 'bypass' in gate.dataset ? null : {gate:Number(gate.dataset.gate)};
     // Anywhere on the library puts a spool back, its heading too: that is all there is of it when it is shut. What
     // is said under the rack is not part of it
     return stack.some(element=>library.contains(element)) && !stack.some(element=>aside?.contains(element)) ? {rack:true} : null;

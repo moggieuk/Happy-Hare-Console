@@ -1,6 +1,7 @@
 import {short as sensorName, DEFAULT_COLOR, round1, clamp, clamp01} from './util.js';
 
 // The drawing's vertical axes: the MMU side (Bowden exit, gears, sensors) on the left, the extruder column on the right.
+import {isBypass} from './bypass.js';
 export const SCENE_WIDTH=850, BOWDEN_EXIT_X=270, EXTRUDER_X=680;
 // The buffer sits on the Bowden's horizontal run; everything left of its centre belongs to the MMU side.
 export const BUFFER_CENTER_X=BOWDEN_EXIT_X+200;
@@ -391,7 +392,8 @@ const gripChanges = event => event.kind === 'selector_move' && event.before
 export function gateTransition(before, after) {
   const was=before?.gate_status, now=after?.gate_status;
   if (!Array.isArray(was) || !Array.isArray(now)) return null;
-  for (let gate=0; gate<now.length; gate++) {
+  // The bypass entry fills and empties as it is loaded: no spool is put in or taken out
+  for (let gate=0; gate<(after.num_gates ?? now.length); gate++) {
     const a=was[gate], b=now[gate];
     if (a === undefined || b === undefined || a === b) continue;
     if (a === 0) return {gate,kind:'preloaded'};
@@ -466,15 +468,17 @@ const gateStatusNames = {'-1': 'Unknown', 0: 'Empty', 1: 'Available', 2: 'Availa
 const gateValue = value => value !== undefined && value !== null && value !== '' && value !== -1;
 export function spoolTooltip(state, index) {
   const map = state.gate_map || {}, at = name => map[name]?.[index];
-  const lines = [`Gate ${index} · ${gateStatusNames[state.gate_status?.[index]] ?? 'Unknown'}`];
+  const lines = [isBypass(state,index) ? `Bypass · ${state.gate !== index ? 'Not selected' : state.gate_status?.[index] > 0 ? 'Loaded' : 'Selected'}`
+    : `Gate ${index} · ${gateStatusNames[state.gate_status?.[index]] ?? 'Unknown'}`];
   const add = (label, value, unit = '') => { if (gateValue(value)) lines.push(`${label}: ${value}${unit}`); };
   add('Material', at('material')); add('Filament', at('filament_name')); add('Vendor', at('vendor'));
-  add('Color', state.gate_colors?.[index] && `#${state.gate_colors[index]}${state.gate_color_alpha?.[index] || ''}`);
+  const bypass = isBypass(state, index);
+  if (!bypass || state.bypass_colored) add('Color', state.gate_colors?.[index] && `#${state.gate_colors[index]}${state.gate_color_alpha?.[index] || ''}`);
   add('Temperature', at('temperature'), ' °C');
   if (at('speed_override') !== 100) add('Speed override', at('speed_override'), '%');
   add('Spool ID', at('spool_id')); add('TD', at('td')); add('RFID', at('rfid'));
   const initial = at('initial_weight'), remaining = at('remaining_weight'), percent = state.spool_percentages?.[index];
-  lines.push(Number.isFinite(percent) && initial > 0 && remaining >= 0
+  if (!bypass) lines.push(Number.isFinite(percent) && initial > 0 && remaining >= 0
     ? `Weight: ${remaining} of ${initial} g (${Math.round(percent)}%)` : 'Weight: unavailable');
   const tools = (map.ttg_map || []).flatMap((gate, tool) => gate === index ? [`T${tool}`] : []);
   if (tools.length) lines.push(`Tool: ${tools.join(', ')}`);
@@ -664,6 +668,7 @@ export function configurationLabel(name) {
 }
 
 export function bowdenLengthLabel(state) {
+  if (isBypass(state, state.gate)) return 'Bowden · Bypass';
   if (state.no_bowden_move) return 'Bowden · No fast bowden move';
   const length = state.configuration?.calibration?.[state.unit]?.bowden_lengths?.[state.gate];
   return state.gate >= 0 && Number.isFinite(length) && length > 0

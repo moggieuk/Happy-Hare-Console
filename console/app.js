@@ -1,6 +1,7 @@
 import {TelemetryStream, recordControl, connectionControls, historyEnd, historyPending, streamKept, streamLabel, WAITING, connectIdle} from './telemetry-stream.js';
 import {LiveState, liveFrame, liveDuration, liveProgress, liveSteady, liveTransition, gateChanged, liveMmuFields, homedSensor} from './live-state.js';
 import {lastingWarnings} from './live-tip.js';
+import {BYPASS, gateName, realGates} from './bypass.js';
 import {pauseStatus} from './pause-status.js';
 import {createAlerts} from './alerts.js';
 import {actionMotion, actionProgress, settleMotion, withMotion, motionActive, offcutHeld} from './live-action.js';
@@ -674,7 +675,7 @@ const gateMenuView=createGateMenu($('scene').parentNode,{
   run:script=>sendScript(script)});
 $('scene').addEventListener('click',event=>{
   const target=event.target.closest('[data-part="espooler"],[data-part="gate-status-pill"]');
-  if (target && !store.offline) gateMenuView.open(Number(target.dataset.gate),event.clientX,event.clientY);
+  if (target && !store.offline) gateMenuView.open('bypass' in target.dataset ? BYPASS : Number(target.dataset.gate),event.clientX,event.clientY);
 });
 store.unitObjectsChanged=()=>gateMenuView.refresh();  // What can be sent follows the printer's state
 $('scene').addEventListener('keydown', selectDimension);
@@ -820,7 +821,7 @@ function draggedSpool(element) {
     return spool && !(spool.place && !spool.place.here) ? {spool,fromGate:null} : null;
   }
   const gate=Number(element.dataset.gate), id=map.spool_id?.[gate];
-  if (!(id > 0)) return null;
+  if (!(id > 0) || 'bypass' in element.dataset) return null;
   // A spool Spoolman has not told of is carried as the gate describes it
   const spool=library.entries?.find(entry=>entry.id===id) || {id,color:state.gate_colors?.[gate],alpha:state.gate_color_alpha?.[gate] || 'ff',colored:true,
     material:map.material?.[gate] || '',name:map.filament_name?.[gate] || '',vendor:map.vendor?.[gate] || '',temperature:map.temperature?.[gate],
@@ -831,6 +832,7 @@ function refusedSpool(element) {
   const context={mode:store.unitObjects.mmu?.spoolman_support,connected:!store.offline && store.socket?.readyState===1};
   if (element.classList.contains('library-spool')) return dragRefusal({...context,place:library.entries?.find(entry=>entry.id===Number(element.dataset.spoolId))?.place});
   const gate=Number(element.dataset.gate);
+  if ('bypass' in element.dataset) return '';
   return dragRefusal({...context,gate,spoolId:library.state?.gate_map?.spool_id?.[gate]});
 }
 const spoolDrag=createSpoolDrag({wall:$('spool-wall'),library:$('spool-library'),aside:$('library-mode'),scene:$('scene'),sourceOf:draggedSpool,refusal:refusedSpool,
@@ -844,7 +846,7 @@ const spoolDrag=createSpoolDrag({wall:$('spool-wall'),library:$('spool-library')
 $('spool-library').addEventListener('click',event=>{ if (event.target.closest('.collapse-toggle')) setTimeout(()=>{ refreshLibrary(); draw(); }); });
 setInterval(refreshLibrary,30000);
 function renderToolMapping(state) {
-  const map=state?.gate_map, numGates=state?.gate_colors?.length || 0;
+  const map=state?.gate_map, numGates=realGates(state);
   toolMapState=state; toolMapLive=map?.ttg_map || []; toolGroupsLive=map?.endless_spool_groups || [];
   const edit=ttgEdit.state();
   const inputs={numGates,ttgMap:mappedWith(toolMapLive,edit.edits),groups:mappedWith(toolGroupsLive,edit.groupEdits),gateStatus:state?.gate_status || [],tool:state?.tool ?? -1,gate:state?.gate ?? -1,
@@ -1079,7 +1081,7 @@ function currentView() {
     previousToolchange:toolchangeIndex(store.events, index, -1) >= 0, nextToolchange:toolchangeIndex(store.events, index, 1) >= 0,
     modeText: store.viewMode==='live' ? `Live view · ${connected ? s.action || s.filament_pos_name : 'Disconnected'}`
       : `Telemetry playback · ${modeLabel} · event ${annotatedEvent.seq}` + (moveReason ? ` · ${moveReason}` : ''),
-    positionText: [`Gate ${gate}`, s.filament_pos_name || "Unknown state", positionLabel(s)].filter(Boolean).join(' · '),
+    positionText: [gateName(s,gate), s.filament_pos_name || "Unknown state", positionLabel(s)].filter(Boolean).join(' · '),
     timelineValue: store.live ? eventIndex : store.cursor,
     atLatest: store.viewMode==='live' || (store.live && !store.paused && !store.playing && store.played >= store.events.at(-1)?.seq),
     ...(store.viewMode==='live' ? statusControls(s,connected) : {})};

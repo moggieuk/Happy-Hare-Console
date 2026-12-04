@@ -9,6 +9,7 @@ import {measurePath} from './path-measure.js';
 import {parkedAt, preloadPark} from './scene-state.js';
 import {gateToolLabel} from './ttg-map.js';
 import {unitLogo, ICONS} from './unit-icons.js';
+import {isBypass, BYPASS_UNIT} from './bypass.js';
 import {readerStatus, readerMarkup, readerPlace, READER_PULSE_MS} from './nfc-reader.js';
 
 // A gate with no filament and no known weight has had its spool taken away: Happy Hare clears both on an eject
@@ -514,7 +515,7 @@ function rack(c) {
     const focusGate=s.gate>=0 ? focus : displayGates[0];
     // Every unit sits side by side on one rack that slides to keep the selected spool under the Bowden exit.
     const layouts=(s.unit_layouts?.length ? s.unit_layouts : [{name:s.unit,gates:unitGates,selector_type:s.selector_type}])
-      .map(layout=>layout.name===s.unit ? {...layout,gates:displayGates} : layout);
+      .map(layout=>layout.name===(s.rack_unit ?? s.unit) ? {...layout,gates:displayGates} : layout);
     // A change of gate takes the rack with it, whatever was open over it
     if (s.gate!==rackGate || s.gate_slide!==undefined) { rackGate=s.gate; rackManualShift=0; rackMoved?.(); }
     // The scene reaches the panel edges: it bleeds into the card padding, at the same scale.
@@ -585,7 +586,7 @@ function rack(c) {
       const title=spoolTooltip(s,index);
       const shelfY=575+row*rowSpacing+mmuOffset;
       svg += `<defs><linearGradient id="spool-shelf-edge-${index}" gradientUnits="userSpaceOnUse" x1="0" y1="${shelfY-3}" x2="0" y2="${shelfY}"><stop stop-color="white"/><stop offset="1" stop-color="black"/></linearGradient><mask id="spool-shelf-mask-${index}" maskUnits="userSpaceOnUse" x="${x-80}" y="${y-70}" width="160" height="150"><rect x="${x-80}" y="${y-70}" width="160" height="150" fill="url(#spool-shelf-edge-${index})"/></mask></defs><g mask="url(#spool-shelf-mask-${index})">`;
-      svg += `<g data-part="espooler" data-gate="${index}"${s.gate_map?.spool_id?.[index] > 0 ? ` data-spool-id="${s.gate_map.spool_id[index]}"` : ''} data-active="${active}" data-fill-percent="${percent}" data-tooltip="${escape(title)}" transform="translate(${x} ${y}) scale(${spoolScale})" filter="url(#spool-separation-shadow)">`;
+      svg += `<g data-part="espooler" data-gate="${index}"${isBypass(s,index) ? ' data-bypass' : s.gate_map?.spool_id?.[index] > 0 ? ` data-spool-id="${s.gate_map.spool_id[index]}"` : ''} data-active="${active}" data-fill-percent="${percent}" data-tooltip="${escape(title)}" transform="translate(${x} ${y}) scale(${spoolScale})" filter="url(#spool-separation-shadow)">`;
       spoolRequests.set(index,{idPrefix:`gate-${index}`, style:spoolStyle, color:translucent(color,s.gate_color_alpha?.[index]),
         fillPercent:percent, showFillPercent:knownWeight, windingOpacity:s.gate_eject?.gate === index ? 1-s.gate_eject.fade : 1, shadowStyle:settings.spoolRealism ? 'blur' : 'crisp',windingLines:settings.spoolRealism, viewAngle:spoolViewAngle, ...spoolMotion(index,operation),
         glow:index===s.gate ? Math.max(0,1-Math.abs(index-focus)) : 0});
@@ -622,7 +623,9 @@ function rack(c) {
       // A smaller badge of the gate's own kind, without its border, overlapping the gate badge's top left corner
       const toolWidth=toolLabel.length*4.8+8, toolRight=x-8, toolTop=582+row*rowSpacing+mmuOffset;
       const toolBadge=toolLabel ? `<g data-part="gate-tool"><rect x="${toolRight-toolWidth}" y="${toolTop}" width="${toolWidth}" height="11" rx="5.5" fill="color-mix(in srgb, var(--scene-body, #edf2f6), black 12%)"/><text x="${toolRight-toolWidth/2}" y="${toolTop+5.5}" dominant-baseline="central" text-anchor="middle" font-size="8" font-weight="600" fill="var(--scene-muted, #6e8190)">${toolLabel}</text></g>` : '';
-      svg += `<g data-part="gate-status-pill" data-gate="${index}" data-tooltip="Gate ${index} · ${status===0 ? 'Empty' : status>0 ? 'Available' : 'Unknown'}"><rect x="${x-16}" y="${587+row*rowSpacing+mmuOffset}" width="32" height="18" rx="9" fill="${selected ? '#36ca42' : 'color-mix(in srgb, var(--scene-body, #edf2f6), black 12%)'}" stroke="${border}" stroke-width="2"/><text x="${x}" y="${596+row*rowSpacing+mmuOffset}" dominant-baseline="central" text-anchor="middle" font-size="11" font-weight="700" fill="${selected ? '#102514' : 'var(--scene-text, #304c65)'}">${index}</text>${toolBadge}</g>`;
+      // The bypass has a name where a gate has its number, and no tool of its own
+      const bypass=isBypass(s,index), half=bypass ? 22 : 16;
+      svg += `<g data-part="gate-status-pill" data-gate="${index}"${bypass ? ' data-bypass' : ''} data-tooltip="${escape(bypass ? spoolTooltip(s,index) : `Gate ${index} · ${status===0 ? 'Empty' : status>0 ? 'Available' : 'Unknown'}`)}"><rect x="${x-half}" y="${587+row*rowSpacing+mmuOffset}" width="${2*half}" height="18" rx="9" fill="${selected ? '#36ca42' : 'color-mix(in srgb, var(--scene-body, #edf2f6), black 12%)'}" stroke="${border}" stroke-width="2"/><text x="${x}" y="${596+row*rowSpacing+mmuOffset}" dominant-baseline="central" text-anchor="middle" font-size="${bypass ? 9 : 11}" font-weight="700" fill="${selected ? '#102514' : 'var(--scene-text, #304c65)'}">${bypass ? 'bypass' : index}</text>${bypass ? '' : toolBadge}</g>`;
     }
     const dark=document.documentElement.dataset.theme==='dark';
     for (const {unit,enclosureLeft,enclosureRight,unitLastRow} of shells) {
@@ -633,7 +636,7 @@ function rack(c) {
         const status=readerStatus(s.nfc,info.index,info.name,view.clock?.now);
         const counting=Boolean(status) && status.remaining!==null && view.clock?.running;
         const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
-        const lanes=unit.name!==s.unit ? null : virtual ? virtual.branches.map(branch=>branch.x) : [lane.x];
+        const lanes=unit.name!==(s.rack_unit ?? s.unit) ? null : virtual ? virtual.branches.map(branch=>branch.x) : [lane.x];
         // A unit that runs off the panel keeps its reader in view, clear of the scroll arrow's fade. The purge falls
         // through this row under the nozzle
         const place=readerPlace(Math.max(enclosureLeft,grid.overflow.left ? 50-bleed : -Infinity),
@@ -809,6 +812,7 @@ function gears(c) {
     [(virtual?.active ?? lane).x,435+hardwareOffset,"gear",gate],
     [E, extruderGearY, "extruder"],
   ]) {
+    if (type === 'gear' && s.rack_unit === BYPASS_UNIT) continue;
     const names = s.drive_motors?.[type] || Object.keys(s.motors).filter(n => n.includes(type));
     // Coupled motors share travel; do not add their distances or inactive gates.
     const distance = names.length ? (s.motors[names[0]] || 0) : 0;
