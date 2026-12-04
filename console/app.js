@@ -20,7 +20,7 @@ import {createTtgEdit} from './ttg-edit.js';
 import {parameterCommand, macroCommand, editorParameters, macroCatalog, editorMacroParameters, toolheadObjects} from './editor.js';
 import {TelemetryReplay, parseRecords, checkTelemetry} from './telemetry.js';
 import {timelineMarkers, scanMove, sceneLinksActive} from './playback.js';
-import {selectorNotice, orderedSteps, homingHold, holdsAfterStep, arrowKeySteps, nozzleArrivalTime, playbackFrame, isInternalUpdate, changeRows, visibleSteps, toolchangeIndex, annotatedStep, interpolate, duration, CommandHistory, traceText, toolheadText, homingPulse, configurationLabel} from './playback.js';
+import {selectorNotice, orderedSteps, homingHold, holdsAfterStep, arrowKeySteps, nozzleArrivalTime, playbackFrame, isInternalUpdate, changeRows, visibleSteps, toolchangeIndex, annotatedStep, stepHeading, interpolate, duration, CommandHistory, traceText, toolheadText, homingPulse, configurationLabel} from './playback.js';
 import {$, options, syncChildren, spoolSpacingPixels, positionLabel, recordingFile, escape} from './util.js';
 import {consoleLine, consoleEndsWith, scrollConsoleToEnd} from './console-log.js';
 import {captureStatus, captureRows, clearStatusCapture, highlightCapture, statusRow} from './status-capture.js';
@@ -1071,7 +1071,7 @@ function currentView() {
   const modeLabel = streamLabel({paused:store.paused, live:store.live, playing:Boolean(store.playing), behind:eventsBehind, offline:store.offline, awaiting:Boolean(awaited)});
   // Bookkeeping events must not clear the last animated movement's annotation.
   const annotatedEvent = store.viewMode==='live' ? e : annotatedStep(store.events, e, !store.live || store.paused);
-  const moveReason = modeLabel === WAITING ? awaited.label : annotatedEvent.label || annotatedEvent.telemetry?.start?.label;
+  const moveReason = stepHeading(modeLabel === WAITING ? awaited : annotatedEvent);
   const connected = store.socket?.readyState===1;
   return {viewMode:store.viewMode, offline:store.offline, live:store.live, paused:store.paused, playing:store.playing, played:store.played, events:store.viewMode==='live' ? [] : store.events, sensorPulse:store.sensorPulse, event:e, state:s,
     extruderTarget:store.offline ? null : extruderTarget(store.unitObjects,s.filament?.extruder),

@@ -25,7 +25,7 @@ test('timeline retains ticks but omits labels at thirty operations',()=>{
    assert.ok(markers.every(marker=>marker.label===''));
  }
 });
-import { coneSeat, offcutSpan, parkedAnchor, parkingDimensions, parkingSpanEnd, encoderParkOffset, separatedPark, sensorParkReach, preloadReach, changeRows, gateTransition, virtualSelectorLayout, toolheadProgress, toolheadDrawingRange, playbackFrame, motionFraction, switchFilamentDistance, syncForDisplay, encoderFilamentDistance, visibleSteps, toolchangeIndex, annotatedStep, excessFilamentLabel, bufferSpringPath, bufferPiston, interpolate, constrainFilament, duration, gearAngle, CommandHistory, traceText, homingTarget, homingPulse, bladeStroke, bowdenLengthLabel, toolheadReferences, coolingTubeMeasurements, dimensionParameter, lastEncoderReading, encoderReference, gateDevicePositions, branchFade, purgeColor, purgeOutletColor, purgeCoils, purgeStrandLength } from './playback.js';
+import { coneSeat, offcutSpan, parkedAnchor, parkingDimensions, parkingSpanEnd, encoderParkOffset, separatedPark, sensorParkReach, preloadReach, changeRows, gateTransition, stepHeading, virtualSelectorLayout, toolheadProgress, toolheadDrawingRange, playbackFrame, motionFraction, switchFilamentDistance, syncForDisplay, encoderFilamentDistance, visibleSteps, toolchangeIndex, annotatedStep, excessFilamentLabel, bufferSpringPath, bufferPiston, interpolate, constrainFilament, duration, gearAngle, CommandHistory, traceText, homingTarget, homingPulse, bladeStroke, bowdenLengthLabel, toolheadReferences, coolingTubeMeasurements, dimensionParameter, lastEncoderReading, encoderReference, gateDevicePositions, branchFade, purgeColor, purgeOutletColor, purgeCoils, purgeStrandLength } from './playback.js';
 const state=(tip,on)=>({gate:0,tips:[tip],tails:[null],motors:{gear:tip},devices:{encoder:{distance:tip}},buffers:{},sensors:{toolhead:{state:on,position:5}}});
 test('sensor crosses at geometric position with exact endpoints',()=>{
  const e={before:state(0,false),state:state(10,true)};
@@ -1314,4 +1314,15 @@ test('a filament placed by hand is there at once, where one fed from the spool r
  const gone=withdrawTip(null,{gate:2,tip:300,empty:true,spool:10,now:0});
  assert.equal(withdrawTip(gone,{gate:2,tip:300,empty:false,spool:10,now:100}).tip<300,true);
  assert.equal(withdrawTip(gone,{gate:2,tip:300,empty:false,spool:10,now:100,placed:true}).tip,300);
+});
+
+test('the header names a G0 or G1 by what it moved, and any other step by its label',()=>{
+ const move=(label,motor_mode,more={})=>({kind:'movement',label,source:'mmu_gcode',telemetry:{start:{label,source:'mmu_gcode',motor_mode}},...more});
+ assert.equal(stepHeading(move('G1 E-2.6 F323.99999999999994','extruder')),'G1 · EXTRUDER');
+ assert.equal(stepHeading(move('G1 E10 F600','synced')),'G1 · GEAR+EXTRUDER');
+ assert.equal(stepHeading(move('G1 X10 E2 F600','extruder',{toolhead:{}})),'G1 · EXTRUDER+TOOLHEAD');
+ assert.equal(stepHeading({kind:'toolhead',command:'G0',label:'G0 X10 Y20 F6000'}),'G0 · TOOLHEAD');
+ assert.equal(stepHeading({label:'G1 E5 F300',source:'mmu_gcode',motor_mode:'extruder'}),'G1 · EXTRUDER');   // A move still under way
+ assert.equal(stepHeading({kind:'movement',label:'Loading filament to nozzle',telemetry:{start:{source:'move_filament',motor_mode:'extruder'}}}),'Loading filament to nozzle');
+ assert.equal(stepHeading({kind:'toolchange',label:'MMU_LOAD'}),'MMU_LOAD');
 });

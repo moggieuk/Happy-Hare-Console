@@ -576,6 +576,18 @@ export function toolheadText(path) {
     (Number.isFinite(path.acceleration_mm_s2) ? ` · accel=${Math.round(path.acceleration_mm_s2)}` : '');
 }
 
+// What a step is called in the header. A G0 or G1 is named by what it moved: the trace has the line itself.
+// `step` is a replayed event, or the start record of a move still under way
+export function stepHeading(step) {
+  const label=step.label || step.telemetry?.start?.label || '', start=step.telemetry?.start || step;
+  const command=/^G[01]\b/i.test(label) ? label.slice(0,2).toUpperCase() : null;
+  if (step.kind === 'toolhead') return /^G[01]$/i.test(step.command || '') ? `${step.command.toUpperCase()} · TOOLHEAD` : label;
+  if ((step.source || start.source) !== 'mmu_gcode' || !command) return label;
+  const mode=start.motor_mode || 'extruder';
+  const motors=mode === 'synced' ? 'GEAR+EXTRUDER' : mode.toUpperCase();
+  return `${command} · ${motors}${step.toolhead ? '+TOOLHEAD' : ''}`;
+}
+
 export function traceText(event) {
   let type = {state:'state changed', gate_changed:'gate changed', gate_emptied:'gate emptied',move_completed:'move completed',selector_move:'selector',selector_completed:'selector'}[event.kind] || event.kind;
   if (event.kind === 'movement') {
