@@ -1169,8 +1169,10 @@ export function visibleSteps(records) {
     if (internal) {
       const previous=steps.at(-1);
       // Gate deltas belong to the following selection animation, not the prior step.
-      if (previous && !record.during_move && record.state.gate === previous.state.gate)
+      if (previous && !record.during_move && record.state.gate === previous.state.gate) {
         previous.settled_state = record.state;
+        previous.settled_time = record.time;
+      }
     } else {
       steps.push({...record});
     }

@@ -1,0 +1,68 @@
+/* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
+// A unit's shared NFC reader: what it holds and how it is drawn beside the unit. A tag shown to it is kept for the
+// gate loaded next, until Happy Hare's pending timer runs out.
+import {escape} from './util.js';
+import {PULSE_RINGS, pulseRing} from './spool.js';
+import {clock} from './pause-status.js';
+
+const WARNING=5;   // Seconds, as Happy Hare's LED warning: never more than half the wait
+const RING=8.5, CIRCUMFERENCE=2*Math.PI*RING;
+
+// `nfc` is the scene state's: {pending, spool_id, deadline, timeout, readers}. `unit` is the unit's index and name.
+// Null unless this unit's reader holds a tag. An older Happy Hare publishes no pending tag, only what is on the
+// reader now, so that shows with no countdown.
+export function readerStatus(nfc, unit, name, now) {
+  if (!nfc) return null;
+  if (nfc.pending===undefined) {
+    const shared=(nfc.readers || []).find(reader=>reader.unit===unit || reader.unit===name)?.shared;
+    return shared?.present && shared.uid ? {uid:String(shared.uid),deepRead:null,spoolId:null,remaining:null,fraction:null,expiring:false} : null;
+  }
+  if (!nfc.pending || nfc.pending.unit!==unit) return null;
+  const timeout=nfc.timeout>0 ? nfc.timeout : 20;
+  const remaining=Number.isFinite(nfc.deadline) && Number.isFinite(now) ? Math.max(0,nfc.deadline-now) : null;
+  return {uid:String(nfc.pending.uid),deepRead:Boolean(nfc.pending.deep_read),spoolId:nfc.spool_id>0 ? nfc.spool_id : null,remaining,
+    fraction:remaining===null ? null : Math.min(1,remaining/timeout),
+    expiring:remaining!==null && remaining<=Math.min(WARNING,timeout/2)};
+}
+
+// Where the reader goes on its row: the unit's left end, or its right when the selected gate's filament and sensors
+// (`busy`, a span of x) leave no room on the left. `side` is where the text runs to.
+export const READER_ROOM=118;
+export function readerPlace(left, right, busy=null) {
+  const leftRoom=(busy ? Math.min(right,busy[0]) : right)-left, rightRoom=busy ? right-Math.max(left,busy[1]) : 0;
+  return leftRoom>=READER_ROOM || leftRoom>=rightRoom ? {x:left+16,side:1} : {x:right-16,side:-1};
+}
+
+export function readerTooltip(name, status) {
+  if (!status) return `Shared NFC reader ${name}\nNo tag held`;
+  const lines=[`Shared NFC reader ${name}`,`Tag ${status.uid}`];
+  if (status.deepRead!==null) lines.push(status.deepRead ? 'Deep read: tag memory was read' : 'Uid only');
+  if (status.spoolId) lines.push(`Spool ${status.spoolId}`);
+  lines.push(status.remaining===null ? 'On the reader' : `Discarded in ${clock(status.remaining)} unless a gate is loaded`);
+  return lines.join('\n');
+}
+
+// The target at (x, y) with its text to the right. `phase` is the pulse rings' place in their period, null for none.
+export function readerMarkup({name, unit, status, x, y, side=1, phase=null}) {
+  const text='var(--scene-text, #304c65)', muted='var(--scene-muted, #6e8190)';
+  let svg=`<g data-part="nfc-reader" data-unit="${unit}" data-captured="${Boolean(status)}" data-tooltip="${escape(readerTooltip(name,status))}" font-size="10">`;
+  if (status && phase!==null) svg += `<g data-part="nfc-reader-pulse" pointer-events="none">${PULSE_RINGS.map((color,index)=>{
+    const {radius,opacity}=pulseRing(phase,index);
+    return `<circle cx="${x}" cy="${y}" r="${(radius*1.7).toFixed(2)}" fill="none" stroke="${color}" stroke-width="1.4" opacity="${opacity.toFixed(2)}"/>`;
+  }).join('')}</g>`;
+  if (status?.fraction!==null && status?.fraction!==undefined) svg += `<circle data-part="nfc-reader-countdown" cx="${x}" cy="${y}" r="${RING}" fill="none" stroke="${status.expiring ? '#e8590c' : '#399b64'}" stroke-width="2" stroke-dasharray="${(CIRCUMFERENCE*status.fraction).toFixed(2)} ${CIRCUMFERENCE.toFixed(2)}" transform="rotate(-90 ${x} ${y})"/>`;
+  svg += `<circle cx="${x}" cy="${y}" r="5" fill="#fff" stroke="#698394"/><circle cx="${x}" cy="${y}" r="2.2" fill="${status ? '#c62828' : '#9ba5ae'}"/>`;
+  const left=x+13*side;
+  // A halo keeps the text legible where a narrow unit leaves it over the other gates' lanes
+  svg += `<g text-anchor="${side>0 ? 'start' : 'end'}" stroke="var(--scene-background, white)" stroke-width="3" stroke-linejoin="round" paint-order="stroke">`;
+  if (!status) svg += `<text x="${left}" y="${y}" dominant-baseline="central" fill="${muted}">NFC</text>`;
+  else {
+    const detail=status.spoolId ? `Spool ${status.spoolId}` : status.deepRead ? 'deep read' : status.deepRead===false ? 'uid only' : '';
+    svg += `<text data-part="nfc-reader-uid" x="${left}" y="${y-6}" dominant-baseline="central" font-weight="600" fill="${text}">${escape(status.uid)}</text>`;
+    svg += `<text x="${left}" y="${y+6}" dominant-baseline="central" fill="${muted}">`;
+    if (status.remaining!==null) svg += `<tspan data-part="nfc-reader-time" font-weight="600" fill="${status.expiring ? '#e8590c' : text}">${clock(status.remaining)}</tspan>`;
+    if (detail) svg += `<tspan data-part="nfc-reader-detail"${status.remaining!==null ? ' dx="6"' : ''}>${escape(detail)}</tspan>`;
+    svg += '</text>';
+  }
+  return svg+'</g></g>';
+}

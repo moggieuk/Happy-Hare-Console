@@ -18,6 +18,7 @@ the simulator.
 | `path-measure.js` | Length and point-at-length of the scene's paths, computed without the page |
 | `unit-info.js` | What the footer under each unit shows, worked out from live printer objects |
 | `unit-icons.js` | The vendor logos and climate glyphs, as SVG paths |
+| `nfc-reader.js` | A unit's shared NFC reader: the tag it holds, its countdown and how it is drawn |
 | `gate-menu.js` | The action menu on a gate: its commands and when each can be sent |
 | `gate-menu-view.js` | That menu as a pop-up over the scene |
 | `ttg-map.js` | The tool-to-gate mapping chart, as SVG markup |
@@ -58,6 +59,15 @@ During an NFC scan in telemetry playback the scanned gate's spool turns with the
 espooler: the way an espooler assists on a forward move and the way it rewinds on a retract, through the scan and the
 moves that park the filament straight after it. Rings pulse from the tag mark on its face during the scan moves. Live
 status mode has no record of a scan, so shows neither.
+
+A unit with a shared NFC reader (`nfc_reader` on its `[mmu_unit]`) shows it as a small target above the unit's left
+corner, level with the entry sensors; it moves to the right corner when the selected gate's filament is in the way, and
+stays in view when the unit runs off the panel. A tag shown to that reader is held for the gate loaded next. While it is
+held the target turns red and pulses, a ring around it empties as the wait (`spoolman_pending_id_timeout`) runs out, and
+beside it are the tag's uid, the time left and "deep read" or "uid only", replaced by "Spool N" once Spoolman has
+resolved it. The time and ring turn orange for the last five seconds. Both connected modes show it, and a recording
+replays it, the time standing still at the step shown. The countdown needs a Happy Hare that publishes
+`pending_nfc_tag`; an older one shows the uid only while the tag is on the reader.
 
 ## Simulator-only features
 Profile switching and sensor toggles use `sim.console.*` RPCs that only

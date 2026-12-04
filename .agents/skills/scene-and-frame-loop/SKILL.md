@@ -33,6 +33,10 @@ exception; `SpoolRenderer` keeps its nodes and updates only what changed.
   is emitted **after** the white rim marking so the rings draw over it. It is on the face only: an
   attempt to pulse the spool's edge for near edge-on viewing angles was tried and removed.
 - Anything drawn on the spool face must respect the viewing angle (it is an ellipse, not a circle).
+- **A countdown drawn in the scene takes its time from `view.clock`**, never from the wall clock. `sceneClock` in
+  `app.js` gives Klipper's present time (`running: true`) where the printer's current state is shown, and otherwise the
+  time of the recorded step, or of the last update folded into it (`settled_time`), with `running: false`. The shared
+  NFC reader (`nfc-reader.js`) asks for frames only while `running`, so a paused or loaded recording does not loop.
 
 ## Test traps
 

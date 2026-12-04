@@ -40,7 +40,7 @@ export function unitInfo(objects, selectedGate) {
   if (!machine) return null;
   const dryingStates = objects.mmu?.drying_state || [];
   const units = Array.from({length: machine.num_units ?? 1}, (_, i) => machine[`unit_${i}`]).filter(Boolean);
-  return units.map(unit => {
+  return units.map((unit, index) => {
     const start = unit.first_gate, count = unit.num_gates;
     const gates = Array.from({length: count}, (_, i) => start+i);
     // With one heater or sensor per gate, the unit's row shows the selected gate's
@@ -79,7 +79,7 @@ export function unitInfo(objects, selectedGate) {
       humidity: perGateSensors && !sensor ? '...' : reading(sensor?.humidity, '%'),
       temperature: perGateSensors && !sensor ? '...' : several(reading(sensor?.temperature, '°C'), perGateSensors),
       heater: heaterTarget, heating, heatingGates, heaterIcon: drying ? 'drying' : heating ? 'heater' : null,
-      climateIcons: count > 2, tooltip,
+      climateIcons: count > 2, tooltip, index, nfcReader: stripQuotes(unit.nfc_reader) || null,
     };
   });
 }
@@ -92,7 +92,7 @@ export function savedUnits(machine) {
   for (let i = 0; i < saved.num_units; i++) {
     const unit = machine[`unit_${i}`];
     if (unit) saved[`unit_${i}`] = {name: unit.name, display_name: unit.display_name, vendor: unit.vendor,
-      first_gate: unit.first_gate, num_gates: unit.num_gates,
+      first_gate: unit.first_gate, num_gates: unit.num_gates, ...(unit.nfc_reader ? {nfc_reader: unit.nfc_reader} : {}),
       ...(typeof unit.require_bowden_move === 'boolean' ? {require_bowden_move: unit.require_bowden_move} : {})};
   }
   return saved;
@@ -101,15 +101,18 @@ export function savedUnits(machine) {
 // Unit footers for a loaded recording: the saved units, else the recording's own unit names under the default logo
 export function recordedUnitInfo(session, selectedGate) {
   let machine = session?.console_units;
+  const recorded = session?.state?.printer?.mmu_machine?.units || {};
   if (!machine) {
-    const units = Object.entries(session?.state?.printer?.mmu_machine?.units || {});
+    const units = Object.entries(recorded);
     if (!units.length) return null;
     machine = {num_units: units.length};
     units.forEach(([name, unit], i) => {
       machine[`unit_${i}`] = {name, first_gate: unit.gates?.[0] ?? 0, num_gates: unit.gates?.length ?? 0};
     });
   }
-  return unitInfo({mmu_machine: machine}, selectedGate);
+  // The recording says which units have a shared NFC reader, whatever the Console knew
+  return unitInfo({mmu_machine: machine}, selectedGate)
+    ?.map(info => ({...info, nfcReader: recorded[info.name]?.nfc_reader || info.nfcReader}));
 }
 
 export function extruderObjectFields(available) {
