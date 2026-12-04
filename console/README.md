@@ -210,7 +210,7 @@ in both connected modes. A loaded recording has no connection, so it shows no fo
 
 The bypass (`MMU_SELECT BYPASS=1`, filament fed straight to the extruder) has a spool slot of its own, its pill reading
 "bypass". It is the rightmost slot of the unit that shows it (`show_bypass` on its `[mmu_unit]`, published as
-`has_bypass`); where no unit does, it stands alone as a single-slot unit on the right of the rack, with none of the
+`has_bypass`); where no unit does, it stands alone as a single-slot unit on the right of the rack, a spool in the open with no glass cover, with none of the
 selected unit's gears, buffer or gate sensors on its path. Selected, the rack slides to it as to any gate. Its spool is
 empty until the bypass is loaded, then full and in the color given with `MMU_GATE_MAP BYPASS=1`; the tooltip adds
 whatever else is known of that filament. `MMU_LOAD` on the bypass loads the extruder alone, taking
