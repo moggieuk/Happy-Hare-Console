@@ -68,6 +68,14 @@ document.addEventListener('pointerdown', e => {
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !settingsMenu.hidden) { showSettings(false); settingsToggle.focus(); } });
 
 // Collapsible panels remember their state in this browser; one marked data-collapsed starts closed until then
+// A filled button dims for a moment when pressed, as one that is busy does: some have no other sign they took the click
+document.addEventListener('click', e => {
+  const button = e.target.closest?.('button');
+  if (!button || button.closest('#trace, #gate-menu') || button.matches('.sensor-chip, .collapse-toggle')) return;
+  button.classList.add('pressed');
+  setTimeout(() => button.classList.remove('pressed'), 300);
+});
+
 export function makeCollapsible(card) {
   const title = card.querySelector(':scope > h2, :scope > .heading > h2');
   if (!title || card.querySelector('.collapse-toggle')) return;
