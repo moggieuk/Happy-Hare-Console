@@ -51,14 +51,14 @@ export function td1Markup({x, y, side=-1, angle=0, scanner, lit=1, swatch=true, 
   return svg+'</g>';
 }
 
-// The off-path scanner beside the Bowden, its text to its left. `td` is the reading waiting, if any
+// The off-path scanner beside the Bowden, its text to its right. `td` is the reading waiting, if any
 export function td1BenchTooltip(serial, td) {
   return `Off-path TD-1 scanner ${serial}\n${Number.isFinite(td) ? `TD ${td} waiting for the gate loaded next` : 'No reading waiting'}`;
 }
 export function td1BenchMarkup({serial, unit, td=null, x, y}) {
-  const waiting=Number.isFinite(td), text=x-20;
+  const waiting=Number.isFinite(td), text=x+20;
   let svg=`<g data-part="td1-bench" data-unit="${unit}" data-waiting="${waiting}" data-tooltip="${escape(td1BenchTooltip(serial,td))}" font-size="10">${housing(x,y)}`;
-  svg += `<g text-anchor="end" stroke="var(--scene-background, white)" stroke-width="3" stroke-linejoin="round" paint-order="stroke">`;
+  svg += `<g stroke="var(--scene-background, white)" stroke-width="3" stroke-linejoin="round" paint-order="stroke">`;
   svg += waiting
     ? `<text x="${text}" y="${y-6}" dominant-baseline="central" fill="var(--scene-muted, #6e8190)">TD-1</text><text data-part="td1-bench-td" x="${text}" y="${y+6}" dominant-baseline="central" font-weight="600" fill="var(--scene-text, #304c65)">TD ${td}</text>`
     : `<text x="${text}" y="${y}" dominant-baseline="central" fill="var(--scene-muted, #6e8190)">TD-1</text>`;

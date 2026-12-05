@@ -64,8 +64,8 @@ status mode has no record of a scan, so shows neither.
 
 A unit with a shared NFC reader (`nfc_reader` on its `[mmu_unit]`) shows it in the strip under the unit, at the right
 and centered on the strip's height: `NFC` and then a small target with the red center of a spool's tag mark, which keeps its place when a tag arrives. The selected unit's off-path TD-1 scanner is drawn
-just left of the Bowden at the top of its straight run, where a shared in-line one sits on the tube, with its name to
-its left; a unit that is not selected shows none. A tag shown to the NFC reader is
+just right of the Bowden at the top of its straight run, past a shared in-line one where the tube has one there, with its name to
+its right; a unit that is not selected shows none. A tag shown to the NFC reader is
 held for the gate loaded next. While it is held the target pulses, a ring around it empties as the wait
 (`spoolman_pending_id_timeout`) runs out, and in place of `NFC` is the time left and, under the time and target and right-justified with them, "deep read" or
 "uid only", replaced by "Spool N" once Spoolman has resolved it. The time and ring turn orange for the last five seconds. Both connected modes show it, and a recording
@@ -85,7 +85,7 @@ scanner shows on its branch. The lens, and a swatch beside it where there is roo
 gate (`gate_td1_color`): for a shared scanner the selected gate's. That is the reading Happy Hare has stored, not what
 is in front of the scanner now, which is not published; the lens is struck through and the swatch empty when there is
 none. The tooltip gives the serial, the color, the TD and how Happy Hare uses the scanner, and a disabled scanner is
-dimmed. The selected unit's off-path scanner (`td1_device`) is drawn left of the Bowden, with the TD it
+dimmed. The selected unit's off-path scanner (`td1_device`) is drawn right of the Bowden, with the TD it
 holds for the gate loaded next. Both connected modes show all of this; a recording does when made by a Happy Hare that
 records the scanners.
 

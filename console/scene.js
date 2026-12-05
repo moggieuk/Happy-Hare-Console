@@ -697,11 +697,11 @@ function rack(c) {
           phase:!status || status.uid===null ? null : counting && !still ? (animationNow()%READER_PULSE_MS)/READER_PULSE_MS : .4});
         if (counting) draw();
       }
-      // The selected unit's off-path scanner sits left of the Bowden, where a shared in-line one is drawn on it,
-      // with the reading that waits for the unit that staged it
+      // The selected unit's off-path scanner sits right of the Bowden, past a shared in-line one drawn on it there
+      // with its swatch and label, with the reading that waits for the unit that staged it
       if (!info?.td1Device || unit.name!==(s.rack_unit ?? s.unit)) continue;
       const waiting=s.nfc?.pending && s.nfc.pending.unit!==info.index ? null : s.nfc?.td;
-      unitRows += td1BenchMarkup({serial:info.td1Device,unit:info.index,x:EXIT-26,y:BOWDEN_STRAIGHT_TOP+12,td:waiting});
+      unitRows += td1BenchMarkup({serial:info.td1Device,unit:info.index,x:EXIT+(virtual && td1Scanner(s,gate)?.shared ? 84 : 26),y:BOWDEN_STRAIGHT_TOP+12,td:waiting});
     }
     // Narrow vertical arrows at the panel edges scroll to units that are off screen; the rack fades out beneath them.
     if (grid.overflow.left || grid.overflow.right) rackFade={left:grid.overflow.left,right:grid.overflow.right,bleed,top:440+mmuOffset,bottom:enclosureBottom};
