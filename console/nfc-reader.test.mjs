@@ -33,6 +33,7 @@ test('a Happy Hare that publishes no pending tag shows what is on the reader, wi
 test('the reader is drawn idle, and with the time left and deep read once it holds a tag, or its uid where there is neither',()=>{
   const idle=readerMarkup({name:'unit0_nfc',unit:0,status:null,right:120,y:515});
   assert.match(idle,/data-captured="false"/);
+  assert.match(idle,/r="2.2" fill="#c62828"/);
   assert.match(idle,/>NFC</);
   assert.doesNotMatch(idle,/nfc-reader-(pulse|countdown|time)/);
   const status=readerStatus(held(),0,'unit0',108);
