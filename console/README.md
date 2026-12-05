@@ -222,7 +222,9 @@ Under each unit's gate numbers the scene shows what Mainsail Happy Hare Edition 
   target with a heating-coil icon, or a rotating-orbit icon while any of the unit's gates is drying or queued to dry.
 - **Narrow units:** where the readings do not fit beside everything else, the strip gives up, in order and only as far
   as needed: the temperature and humidity icons, an idle shared NFC reader (one holding a tag, or showing a waiting
-  spool, always stays), the logo, then the heater's icon and target. The tooltip still lists the readings.
+  spool, always stays), the logo, then the heater's icon and target. While the reader holds a tag or shows a waiting spool and even that is
+  not enough, the readings and the name go too, leaving the reader alone. A strip that has given up anything but the icons has a tooltip anywhere along it with the
+  name, vendor, readings, heater and reader.
 - **Per-gate heaters or sensors:** the row shows the selected gate's values followed by `...`, and a tooltip lists every gate.
 
 It is read from live printer objects (`mmu_machine`, the unit's heater and sensor objects, `mmu.drying_state`)

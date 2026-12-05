@@ -23,21 +23,35 @@ function sensorObject(objects, name) {
 // icon beside a reading and the heater's icon take
 export const CLIMATE = {character: 5.7, gap: 6, icon: 11, heaterIcon: 18};
 // What a footer `width` wide keeps beside its readings. Until they fit it gives up, in order: the readings' icons,
-// an idle NFC reader (`reader` is the room it takes; an `active` one stays), the logo, then the heater
+// an idle NFC reader (`reader` is the room it takes; an `active` one stays), the logo, the heater, and last, for an
+// active reader only, the readings and the name (`text`)
 export function footerFit(info, width, {logo = true, reader = 0, active = false} = {}) {
-  const keep = {icons: true, reader: reader > 0, logo, heater: Boolean(info.heaterIcon)};
+  const keep = {icons: true, reader: reader > 0, logo, heater: Boolean(info.heaterIcon), text: true};
   const readings = [info.temperature, info.humidity].filter(Boolean);
   // A strip with no readings has nothing to make room for
   const fits = () => {
-    const need = readings.reduce((sum, text) => sum+text.length*CLIMATE.character+CLIMATE.gap+(keep.icons ? CLIMATE.icon : 0), 0)
+    const need = (keep.text ? readings : []).reduce((sum, text) => sum+text.length*CLIMATE.character+CLIMATE.gap+(keep.icons ? CLIMATE.icon : 0), 0)
       +(keep.heater ? (info.heater || '').length*CLIMATE.character+CLIMATE.heaterIcon : 0);
     return !need || need <= width-20-(keep.logo ? 48 : 2)-(keep.reader ? reader+8 : 0);
   };
-  for (const part of ['icons', ...(active ? [] : ['reader']), 'logo', 'heater']) {
+  for (const part of ['icons', ...(active ? [] : ['reader']), 'logo', 'heater', ...(active ? ['text'] : [])]) {
     if (fits()) break;
     keep[part] = false;
   }
   return keep;
+}
+// Everything a footer would show, for one that has given something up (`fit`, of what was `asked` of footerFit); null
+// for one showing it all
+export function footerTooltip(info, fit, {logo = true, reader = 0} = {}) {
+  if (fit.text && fit.heater === Boolean(info.heaterIcon) && fit.logo === logo && fit.reader === reader > 0) return null;
+  const lines = [info.display_name];
+  if (info.vendor && info.vendor !== 'Unknown') lines.push(`Vendor: ${info.vendor}`);
+  if (info.temperature) lines.push(`Temperature: ${info.temperature}`);
+  if (info.humidity) lines.push(`Humidity: ${info.humidity}`);
+  if (info.heaterIcon) lines.push(`${info.heaterIcon === 'drying' ? 'Drying' : 'Heater'}: ${info.heater || 'on'}`);
+  if (info.nfcReader) lines.push(`Shared NFC reader: ${info.nfcReader}`);
+  if (info.tooltip) lines.push(info.tooltip);
+  return lines.join('\n');
 }
 
 // The printer objects the footers read, as a subscription: {object name: fields}
