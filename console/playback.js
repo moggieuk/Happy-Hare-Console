@@ -38,7 +38,7 @@ function bowdenDescent(verticalOffset) {
   // Where devices sit on a merged selector's path, as heights: A the top of a gate's vertical section before its
   // bend, B past that bend on every gate's diagonal, C where the gates have merged, T just before the Bowden's top
   // bend, D halfway from C to T. `near0` and `near1` are a pair drawn close together around C, the first met and then the second
-  const refs={A:shoulder+bend,B:shoulder-sweep-4,C:joined,D:(joined+TD1_TOP)/2,T:TD1_TOP,near0:joined+7,near1:joined-12};
+  const refs={A:shoulder+bend,B:shoulder-sweep+6,C:joined,D:(joined+TD1_TOP)/2,T:TD1_TOP,near0:joined+7,near1:joined-12};
   return {bottom,shoulder,hub,joined,refs,branchPath,lane};
 }
 

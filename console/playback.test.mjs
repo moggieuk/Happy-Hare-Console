@@ -793,7 +793,7 @@ test('a merged selector\'s devices take the path\'s reference places',()=>{
  assert.deepEqual(mergedDevicePositions(state({endstop:'mmu_exit',parking:-23,offset:40},null,true),[exit,shared]),{exit:'A',sharedExit:'near0',encoder:'near1'});
  // The places are in the path's order, the long-park place on every gate's diagonal
  const {refs,shoulder,hub}=virtualSelectorLayout({selector_type:'VirtualSelector',tips:[0,0,0,0],gate:0},54,84);
- assert.deepEqual([refs.A,refs.B,refs.near0,refs.C,refs.near1,refs.D,refs.T].map(Math.round),[450,380,227,220,208,191,162]);
+ assert.deepEqual([refs.A,refs.B,refs.near0,refs.C,refs.near1,refs.D,refs.T].map(Math.round),[450,390,227,220,208,191,162]);
  assert.ok(refs.B < shoulder && refs.B > hub);
 });
 

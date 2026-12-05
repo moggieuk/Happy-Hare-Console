@@ -71,5 +71,9 @@ test('a unit says which off-path scanner it has, live and in a recording, and it
   assert.equal(recordedUnitInfo(recorded,0)[0].td1Device,'TD1-BENCH');
   // Its text is to its right, away from the Bowden
   assert.match(td1BenchMarkup({serial:'TD1-BENCH',unit:0,td:1.8,x:284,y:162}),/data-waiting="true"[^]*x="304"[^]*>TD 1\.8</);
+  // Beside a scanner on the Bowden it has no name of its own, and its reading is on the side given
+  const beside=td1BenchMarkup({serial:'TD1-BENCH',unit:0,td:1.8,x:232,y:162,side:-1,label:false});
+  assert.doesNotMatch(beside,/>TD-1</);
+  assert.match(beside,/x="212" text-anchor="end"[^]*>TD 1\.8</);
   assert.equal(td1BenchTooltip('TD1-BENCH',null),'Off-path TD-1 scanner TD1-BENCH\nNo reading waiting');
 });

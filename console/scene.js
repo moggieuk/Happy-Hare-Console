@@ -344,8 +344,7 @@ function measure(c) {
     if (!scanner || scanner.shared) continue;
     const route=measurePath(virtual.branchPath(branch.x,470+mmuOffset)), distance=routeDistanceAtY(route,exitY-24);
     const point=route.getPointAtLength(distance);
-    scanners.push({scanner,x:point.x,y:point.y,angle:across(route,distance),side:-1,branch:true,swatch:false,
-      labelX:scanners.some(item=>item.branch) ? null : virtual.branches[0].x-29});
+    scanners.push({scanner,x:point.x,y:point.y,angle:across(route,distance),side:-1,branch:true,swatch:false});
   }
   const tipAtPathDistance = distance => {
     const target = Math.max(0,distance)/length;
@@ -680,32 +679,35 @@ function rack(c) {
       svg += `<g data-part="gate-status-pill" data-gate="${index}"${bypass ? ' data-bypass' : ''} data-tooltip="${escape(bypass ? spoolTooltip(s,index) : `Gate ${index} · ${status===0 ? 'Empty' : status>0 ? 'Available' : 'Unknown'}`)}"><rect x="${x-half}" y="${587+row*rowSpacing+mmuOffset}" width="${2*half}" height="18" rx="9" fill="${selected ? '#36ca42' : 'color-mix(in srgb, var(--scene-body, #edf2f6), black 12%)'}" stroke="${border}" stroke-width="2"/><text x="${x}" y="${596+row*rowSpacing+mmuOffset}" dominant-baseline="central" text-anchor="middle" font-size="${bypass ? 9 : 11}" font-weight="700" fill="${selected ? '#102514' : 'var(--scene-text, #304c65)'}">${bypass ? 'bypass' : index}</text>${bypass ? '' : toolBadge}</g>`;
     }
     const dark=document.documentElement.dataset.theme==='dark';
-    // A spool waiting with no tag shows on the selected unit, the first where none is, in place of its reader
+    // A spool waiting with no tag shows on the selected unit, a bypass of its own included, and on the first where
+    // none is, in place of its reader
     const known=shells.filter(({unit})=>view.unitInfo?.some(entry=>entry.name===unit.name));
-    const selectedUnit=(known.find(({unit})=>unit.name===(s.rack_unit ?? s.unit)) ?? known[0])?.unit.name;
+    const selectedUnit=([...known,...shells.filter(({unit})=>unit.name===BYPASS_UNIT)].find(({unit})=>unit.name===(s.rack_unit ?? s.unit)) ?? known[0])?.unit.name;
     for (const {unit,enclosureLeft,enclosureRight,unitLastRow} of shells) {
       const info=view.unitInfo?.find(entry=>entry.name===unit.name);
-      const status=(info && unit.name===selectedUnit ? pendingSpool(s.nfc,view.clock?.now) : null)
+      const status=(unit.name===selectedUnit ? pendingSpool(s.nfc,view.clock?.now) : null)
         ?? (info?.nfcReader ? readerStatus(s.nfc,info.index,info.name,view.clock?.now) : null);
       const footerTop=611+unitLastRow+mmuOffset;
       const asked={logo:settings.unitLogos!==false,reader:info?.nfcReader || status ? readerWidth(status) : 0,active:Boolean(status),name:settings.unitNames!==false};
       const fit=info ? footerFit(info,enclosureRight-enclosureLeft,asked) : null;
-      const reader=Boolean(fit?.reader);
+      const reader=info ? fit.reader : Boolean(status);
       if (info) svg += unitFooter(info,enclosureLeft,enclosureRight,footerTop,dark,fit,settings.unitNames!==false,reader ? readerWidth(status) : 0,footerTooltip(info,fit,asked));
       if (reader) {
         // The rings turn only while the countdown runs
         const counting=Boolean(status) && status.remaining!==null && view.clock?.running;
         const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
-        svg += readerMarkup({name:info.nfcReader,unit:info.index,status,right:enclosureRight-10,
+        svg += readerMarkup({name:info?.nfcReader,unit:info?.index ?? unit.name,status,right:enclosureRight-10,
           spool:status?.spoolId ? view.spools?.find(entry=>entry.id===status.spoolId) : null,y:footerTop+23,
           phase:!status || status.uid===null ? null : counting && !still ? (animationNow()%READER_PULSE_MS)/READER_PULSE_MS : .4});
         if (counting) draw();
       }
-      // The selected unit's off-path scanner sits right of the Bowden, past a shared in-line one drawn on it there
-      // with its swatch and label, with the reading that waits for the unit that staged it
+      // The selected unit's off-path scanner sits right of the Bowden with its name. Beside a scanner on the Bowden
+      // it has no name, and is on the side that one's swatch and label leave free. The reading shown is the one
+      // waiting for the unit that staged it
       if (!info?.td1Device || unit.name!==(s.rack_unit ?? s.unit)) continue;
       const waiting=s.nfc?.pending && s.nfc.pending.unit!==info.index ? null : s.nfc?.td;
-      unitRows += td1BenchMarkup({serial:info.td1Device,unit:info.index,x:EXIT+(virtual && td1Scanner(s,gate)?.shared ? 84 : 26),y:TD1_TOP,td:waiting});
+      const inline=virtual ? td1Scanner(s,gate)?.shared : Boolean(td1Scanner(s,gate)), side=inline && virtual ? -1 : 1;
+      unitRows += td1BenchMarkup({serial:info.td1Device,unit:info.index,x:EXIT+26*side,y:TD1_TOP,td:waiting,side,label:!inline});
     }
     // Narrow vertical arrows at the panel edges scroll to units that are off screen; the rack fades out beneath them.
     if (grid.overflow.left || grid.overflow.right) rackFade={left:grid.overflow.left,right:grid.overflow.right,bleed,top:440+mmuOffset,bottom:enclosureBottom};
