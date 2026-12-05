@@ -340,6 +340,7 @@ function measure(c) {
   // How far along its own branch an unselected gate's parked filament reaches
   const parkReach = (gateIndex, route) => directFeed && s.gate_feed === undefined ? routeDistanceAtY(route,directParkY(parkedAt(s,gateIndex)))
     : s.gate_feed === undefined && backPark(y=>routeDistanceAtY(route,y),parkedAt(s,gateIndex)) !== null ? backPark(y=>routeDistanceAtY(route,y),parkedAt(s,gateIndex))
+    : s.gate_feed === undefined && parkedAt(s,gateIndex) === 'preload' && forwardPreload(y=>routeDistanceAtY(route,y)) !== null ? forwardPreload(y=>routeDistanceAtY(route,y))
     : unloadedParkY !== null && s.gate_feed === undefined && parkedAt(s,gateIndex) === 'gate' ? routeDistanceAtY(route,unloadedParkY) : parkAt(gateIndex);
   const isBufferSensor = name => /(?:^|:)filament_(compression|tension)$/.test(name);
   const sensorFill = state => state === true ? '#399b64' : state === false ? '#fff' : '#9ba5ae';
@@ -407,6 +408,14 @@ function measure(c) {
     const reach=sharedParkReach(s.encoder_reference.parking,samePreload,home-distanceAtY(unloadedParkY ?? virtual.refs.B));
     return kind === 'preload' ? (reach.preload === null ? null : home-reach.preload) : home-reach.unload;
   };
+  // A preload past a gate's own exit sensor, where an unload parks back from a sensor further on, has the room up to
+  // that park: it is drawn on the unload's scale, short of where the unload's park ends
+  const forwardPreload = distanceAtY => {
+    if (backHomeY === null || !exitSensor || !onExit(s.preload_reference) || !(s.preload_reference.parking > 0)) return null;
+    const home=distanceAtY(exitY), park=backPark(distanceAtY,'gate');
+    const reach=(distanceAtY(backHomeY)-park)*s.preload_reference.parking/Math.abs(s.encoder_reference.parking);
+    return home+Math.max(8,Math.min(park-5-home,reach));
+  };
   if (homeEndstop === 'encoder' && virtual) {
     gateScale=position=>switchFilamentDistance(position,s.layout.mmu_encoder,
       s.encoder_reference.parking,sensorEntry,mmuDistanceAtY(encoderPoint().y),pathDistance,
@@ -439,7 +448,7 @@ function measure(c) {
         ? {position:sensor[1].position+encoderAnchor.offset,distance:mmuDistanceAtY(encoderPoint().y)} : null,
       backPark(mmuDistanceAtY,'gate') ?? (endstop === 'mmu_exit' ? exitParks(mmuDistanceAtY)?.unload : null) ?? (longPark ? mmuDistanceAtY(virtual.refs.A) : null),
       exitSensor && exitSensor !== sensor && s.preload_reference?.endstop?.split(':').at(-1).replace(/_\d+$/,'') === 'mmu_exit'
-        ? {position:preloadPark(s,sensor[1].position,exitSensor[1].position),distance:virtual ? preloadBefore(gate) ?? virtual.parkDistance
+        ? {position:preloadPark(s,sensor[1].position,exitSensor[1].position),distance:virtual ? forwardPreload(mmuDistanceAtY) ?? preloadBefore(gate) ?? virtual.parkDistance
           : mmuDistanceAtY(sensorPoint(...exitSensor).y)+Math.sign(s.preload_reference.parking)*8,
           sensor:{position:preloadPark(s,sensor[1].position,exitSensor[1].position)-s.preload_reference.parking,distance:mmuDistanceAtY(sensorPoint(...exitSensor).y)}} : null,
       entrySensor ? {position:entrySensor[1].position,distance:mmuDistanceAtY(sensorPoint(...entrySensor).y)} : null,samePreload,

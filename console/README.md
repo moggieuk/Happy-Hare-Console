@@ -90,7 +90,8 @@ past the bend above it where an unload or a preload parks 25mm or more back from
 park: an unload's that long ends where the sensor would otherwise be. A park back from the shared exit sensor or the
 encoder is drawn past the gate's bend. Wherever an unload and a preload park on the same side of the one sensor at
 their own distances, on any selector, they share the room the scene has there: the longer of the two is at its far
-end and the shorter in proportion to it, never closer than a few pixels. The shared exit sensor or the encoder is where the gates' tubes have merged; with both, the one the filament
+end and the shorter in proportion to it, never closer than a few pixels. A preload past a gate's own exit sensor, where an
+unload parks back from the shared exit or the encoder, is drawn on that unload's scale in the room short of its park. The shared exit sensor or the encoder is where the gates' tubes have merged; with both, the one the filament
 meets first is there and the other halfway up to the scanner's place when they are 10mm or more apart, and they are
 drawn close together when nearer or when their distance is not known. A linear selector's sensors are stacked and
 open out for long parks and encoder offsets, as before. The lens, and a swatch beside it where there is room, show the color last measured for the
