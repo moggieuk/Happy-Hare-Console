@@ -72,13 +72,13 @@ const TARGET_INSET=6;
 const textGap=status=>status ? RING+6 : 10;
 // The time left over what was read, or the uid where Happy Hare reports neither
 const timed=status=>status.remaining!==null || Boolean(detailOf(status));
-const textWidth=status=>!status ? 19 : status.uid===null ? detailOf(status).length*5.4 : !timed(status) ? status.uid.length*6.4
+const textWidth=status=>!status ? 19 : !timed(status) ? status.uid.length*6.4
   : Math.max(status.remaining!==null ? clock(status.remaining).length*6.2 : 0,detailOf(status).length*5.2);
 // The room the reader takes in the unit's footer: its text, then its target
 export const readerWidth=status=>textWidth(status)+textGap(status)+TARGET_INSET;
 
 // The reader's text followed by its target, which ends at `right`, centered on `y`. `phase` is the pulse rings' place
-// in their period, null for none. A spool waiting with no tag is its countdown ring alone, named to its left.
+// in their period, null for none. A spool waiting with no tag is its countdown ring alone, with the time and its name to its left.
 export function readerMarkup({name, unit, status, spool=null, right, y, phase=null}) {
   const text='var(--scene-text, #304c65)', muted='var(--scene-muted, #6e8190)', x=right-TARGET_INSET, end=x-textGap(status);
   const tagless=status?.uid===null;
@@ -96,7 +96,6 @@ export function readerMarkup({name, unit, status, spool=null, right, y, phase=nu
   if (!tagless) svg += `<circle cx="${x}" cy="${y}" r="5" fill="#fff" stroke="#698394"/><circle cx="${x}" cy="${y}" r="2.2" fill="${status ? '#c62828' : '#9ba5ae'}"/>`;
   svg += `<g text-anchor="end">`;
   if (!status) svg += `<text x="${end}" y="${y}" dominant-baseline="central" fill="${muted}">NFC</text>`;
-  else if (tagless) svg += `<text data-part="next-spool-name" x="${end}" y="${y}" dominant-baseline="central" fill="${status.expiring ? '#e8590c' : text}">${escape(detailOf(status))}</text>`;
   else if (!timed(status)) svg += `<text data-part="nfc-reader-uid" x="${end}" y="${y}" dominant-baseline="central" font-weight="600" fill="${text}">${escape(status.uid)}</text>`;
   else {
     const detail=detailOf(status), counting=status.remaining!==null;
