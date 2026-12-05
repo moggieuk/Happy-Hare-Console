@@ -76,7 +76,7 @@ Spoolman library once that has been opened. What a deep read found in the tag's 
 `pending_nfc_tag`; an older one shows the uid only while the tag is on the reader. A spool ID waiting with no tag behind it
 (`MMU_GATE_MAP NEXT_SPOOLID=n`) belongs to no unit, so the selected unit shows it in the same place (the first unit
 where none is selected), following the selection to another unit: the countdown ring alone, with no target or pulse,
-the time left to its left and "Next spool N" under both, in place of the unit's reader where it has one. The reader, or nothing, returns when
+the time left to its left and "next spool N" under both, in place of the unit's reader where it has one. The reader, or nothing, returns when
 the wait ends. The menu on a gate's spool or number is the same while something waits.
 
 A TD-1 scanner in the filament path (`td1_devices` on its `[mmu_unit]`) is drawn on the tube as a small housing whose

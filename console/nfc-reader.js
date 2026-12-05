@@ -66,7 +66,7 @@ export function readerTooltip(name, status, spool=null) {
   return lines.join('\n');
 }
 
-const detailOf=status=>status.uid===null ? `Next spool ${status.spoolId}` : status.spoolId ? `Spool ${status.spoolId}` : status.deepRead ? 'deep read' : status.deepRead===false ? 'uid only' : '';
+const detailOf=status=>status.uid===null ? `next spool ${status.spoolId}` : status.spoolId ? `Spool ${status.spoolId}` : status.deepRead ? 'deep read' : status.deepRead===false ? 'uid only' : '';
 // The target keeps its place at the right, held or not; its text is to its left, clear of the countdown ring
 const TARGET_INSET=6;
 const textGap=status=>status ? RING+6 : 10;
@@ -74,7 +74,7 @@ const textGap=status=>status ? RING+6 : 10;
 const timed=status=>status.remaining!==null || Boolean(detailOf(status));
 const textWidth=status=>!status || status.remaining===null && timed(status) ? 19 : !timed(status) ? status.uid.length*6.4 : clock(status.remaining).length*6.2;
 // What was read goes under the target and its text, ending level with the countdown ring
-const DETAIL_DROP=15, detailEnd=RING-TARGET_INSET;
+const DETAIL_DROP=17, detailEnd=RING-TARGET_INSET;
 // The room the reader takes in the unit's footer: its text and then its target, or the line under them where longer
 export const readerWidth=status=>Math.max(textWidth(status)+textGap(status)+TARGET_INSET,status ? detailOf(status).length*5.2-detailEnd : 0);
 
