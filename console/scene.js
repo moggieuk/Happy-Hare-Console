@@ -504,8 +504,8 @@ function measure(c) {
 // One 24x24 glyph drawn `size` high with its top left at (x, y)
 const glyph=(path,x,y,size,attrs)=>`<path d="${path}" transform="translate(${x} ${y}) scale(${size/24})" ${attrs}/>`;
 // The strip under a unit's gate pills: logo, display name, then temperature, humidity and the heater or drying state.
-// `reader` is the room the shared NFC reader takes at the right of the name's line
-// The name's line, which the reader shares: level with the middle of the logo where there are no readings under it
+// `reader` is the room the shared NFC reader takes at the right, centered on the strip's height
+// The name's line: level with the middle of the logo where there are no readings under it
 const footerNameRow=info=>info.humidity || info.temperature || info.heaterIcon ? 15 : 23;
 function unitFooter(info,left,right,top,dark,showLogo,showName,reader=0) {
   const logo=unitLogo(info.vendor,dark), size=logo.square ? 30 : 38;
@@ -525,7 +525,7 @@ function unitFooter(info,left,right,top,dark,showLogo,showName,reader=0) {
   const tooltip=info.tooltip ? ` data-tooltip="${escape(info.tooltip)}"` : '';
   svg += `<g data-part="unit-climate"${tooltip} font-size="10">`;
   let x=textLeft;
-  const end=right-10, icons=climateIconsFit(info,end-textLeft);
+  const end=right-10-(reader ? reader+8 : 0), icons=climateIconsFit(info,end-textLeft);
   for (const [text,icon,color] of [[info.temperature,ICONS.thermometer,'#ff5722'],[info.humidity,ICONS.water,'#2196f3']]) {
     if (!text) continue;
     if (icons) { svg += glyph(icon,x-2,row-6.5,13,`fill="${color}"`); x += CLIMATE.icon; }
@@ -671,10 +671,13 @@ function rack(c) {
       svg += `<g data-part="gate-status-pill" data-gate="${index}"${bypass ? ' data-bypass' : ''} data-tooltip="${escape(bypass ? spoolTooltip(s,index) : `Gate ${index} · ${status===0 ? 'Empty' : status>0 ? 'Available' : 'Unknown'}`)}"><rect x="${x-half}" y="${587+row*rowSpacing+mmuOffset}" width="${2*half}" height="18" rx="9" fill="${selected ? '#36ca42' : 'color-mix(in srgb, var(--scene-body, #edf2f6), black 12%)'}" stroke="${border}" stroke-width="2"/><text x="${x}" y="${596+row*rowSpacing+mmuOffset}" dominant-baseline="central" text-anchor="middle" font-size="${bypass ? 9 : 11}" font-weight="700" fill="${selected ? '#102514' : 'var(--scene-text, #304c65)'}">${bypass ? 'bypass' : index}</text>${bypass ? '' : toolBadge}</g>`;
     }
     const dark=document.documentElement.dataset.theme==='dark';
+    // A spool waiting with no tag shows on the selected unit, the first where none is, in place of its reader
+    const known=shells.filter(({unit})=>view.unitInfo?.some(entry=>entry.name===unit.name));
+    const selectedUnit=(known.find(({unit})=>unit.name===(s.rack_unit ?? s.unit)) ?? known[0])?.unit.name;
     for (const {unit,enclosureLeft,enclosureRight,unitLastRow} of shells) {
       const info=view.unitInfo?.find(entry=>entry.name===unit.name);
-      // A spool waiting with no tag shows on every unit, where a shared reader would be
-      const status=(info?.nfcReader ? readerStatus(s.nfc,info.index,info.name,view.clock?.now) : null) ?? (info ? pendingSpool(s.nfc,view.clock?.now) : null);
+      const status=(info && unit.name===selectedUnit ? pendingSpool(s.nfc,view.clock?.now) : null)
+        ?? (info?.nfcReader ? readerStatus(s.nfc,info.index,info.name,view.clock?.now) : null);
       const reader=Boolean(info?.nfcReader || status);
       const footerTop=611+unitLastRow+mmuOffset;
       if (info) svg += unitFooter(info,enclosureLeft,enclosureRight,footerTop,dark,settings.unitLogos!==false,settings.unitNames!==false,reader ? readerWidth(status) : 0);
@@ -683,8 +686,8 @@ function rack(c) {
         const counting=Boolean(status) && status.remaining!==null && view.clock?.running;
         const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
         svg += readerMarkup({name:info.nfcReader,unit:info.index,status,right:enclosureRight-10,
-          spool:status?.spoolId ? view.spools?.find(entry=>entry.id===status.spoolId) : null,y:footerTop+footerNameRow(info),
-          phase:!status ? null : counting && !still ? (animationNow()%READER_PULSE_MS)/READER_PULSE_MS : .4});
+          spool:status?.spoolId ? view.spools?.find(entry=>entry.id===status.spoolId) : null,y:footerTop+23,
+          phase:!status || status.uid===null ? null : counting && !still ? (animationNow()%READER_PULSE_MS)/READER_PULSE_MS : .4});
         if (counting) draw();
       }
       if (!info?.td1Device) continue;

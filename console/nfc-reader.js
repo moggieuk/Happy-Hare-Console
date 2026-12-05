@@ -29,7 +29,7 @@ export function readerStatus(nfc, unit, name, now) {
 }
 
 // A spool ID waiting for the next gate loaded with no tag behind it (MMU_GATE_MAP NEXT_SPOOLID): it belongs to no
-// unit, so every unit shows it. Null where there is none, or a tag holds the pending
+// unit, so the selected one shows it. Null where there is none, or a tag holds the pending
 export function pendingSpool(nfc, now) {
   if (!nfc || nfc.pending || !(nfc.spool_id>0)) return null;
   const timeout=nfc.timeout>0 ? nfc.timeout : 20;
@@ -66,23 +66,24 @@ export function readerTooltip(name, status, spool=null) {
   return lines.join('\n');
 }
 
-const detailOf=status=>status.spoolId ? `Spool ${status.spoolId}` : status.deepRead ? 'deep read' : status.deepRead===false ? 'uid only' : '';
+const detailOf=status=>status.uid===null ? `Next spool ${status.spoolId}` : status.spoolId ? `Spool ${status.spoolId}` : status.deepRead ? 'deep read' : status.deepRead===false ? 'uid only' : '';
 // The target keeps its place at the right, held or not; its text is to its left, clear of the countdown ring
 const TARGET_INSET=6;
 const textGap=status=>status ? RING+6 : 10;
 // The time left over what was read, or the uid where Happy Hare reports neither
 const timed=status=>status.remaining!==null || Boolean(detailOf(status));
-const textWidth=status=>!status ? 19 : !timed(status) ? status.uid.length*6.4
+const textWidth=status=>!status ? 19 : status.uid===null ? detailOf(status).length*5.4 : !timed(status) ? status.uid.length*6.4
   : Math.max(status.remaining!==null ? clock(status.remaining).length*6.2 : 0,detailOf(status).length*5.2);
 // The room the reader takes in the unit's footer: its text, then its target
 export const readerWidth=status=>textWidth(status)+textGap(status)+TARGET_INSET;
 
 // The reader's text followed by its target, which ends at `right`, centered on `y`. `phase` is the pulse rings' place
-// in their period, null for none.
+// in their period, null for none. A spool waiting with no tag is its countdown ring alone, named to its left.
 export function readerMarkup({name, unit, status, spool=null, right, y, phase=null}) {
   const text='var(--scene-text, #304c65)', muted='var(--scene-muted, #6e8190)', x=right-TARGET_INSET, end=x-textGap(status);
-  let svg=`<g data-part="nfc-reader" data-unit="${unit}" data-captured="${Boolean(status)}" data-tooltip="${escape(readerTooltip(name,status,spool))}" font-size="10">`;
-  if (status && phase!==null) svg += `<g data-part="nfc-reader-pulse" pointer-events="none">${PULSE_RINGS.map((color,index)=>{
+  const tagless=status?.uid===null;
+  let svg=`<g data-part="${tagless ? 'next-spool' : 'nfc-reader'}" data-unit="${unit}" data-captured="${Boolean(status)}" data-tooltip="${escape(readerTooltip(name,status,spool))}" font-size="10">`;
+  if (status && !tagless && phase!==null) svg += `<g data-part="nfc-reader-pulse" pointer-events="none">${PULSE_RINGS.map((color,index)=>{
     const {radius,opacity}=pulseRing(phase,index);
     return `<circle cx="${x}" cy="${y}" r="${(radius*1.3).toFixed(2)}" fill="none" stroke="${color}" stroke-width="1.4" opacity="${opacity.toFixed(2)}"/>`;
   }).join('')}</g>`;
@@ -92,9 +93,10 @@ export function readerMarkup({name, unit, status, spool=null, right, y, phase=nu
     const arc=`cx="${x}" cy="${y}" r="${RING}" fill="none" stroke-dasharray="${(CIRCUMFERENCE*status.fraction).toFixed(2)} ${CIRCUMFERENCE.toFixed(2)}" transform="rotate(-90 ${x} ${y})"`;
     svg += `<circle data-part="nfc-reader-countdown-edge" ${arc} stroke="color-mix(in srgb, ${color}, black 60%)" stroke-width="5"/><circle data-part="nfc-reader-countdown" ${arc} stroke="${color}" stroke-width="3.2"/>`;
   }
-  svg += `<circle cx="${x}" cy="${y}" r="5" fill="#fff" stroke="#698394"/><circle cx="${x}" cy="${y}" r="2.2" fill="${status ? '#c62828' : '#9ba5ae'}"/>`;
+  if (!tagless) svg += `<circle cx="${x}" cy="${y}" r="5" fill="#fff" stroke="#698394"/><circle cx="${x}" cy="${y}" r="2.2" fill="${status ? '#c62828' : '#9ba5ae'}"/>`;
   svg += `<g text-anchor="end">`;
   if (!status) svg += `<text x="${end}" y="${y}" dominant-baseline="central" fill="${muted}">NFC</text>`;
+  else if (tagless) svg += `<text data-part="next-spool-name" x="${end}" y="${y}" dominant-baseline="central" fill="${status.expiring ? '#e8590c' : text}">${escape(detailOf(status))}</text>`;
   else if (!timed(status)) svg += `<text data-part="nfc-reader-uid" x="${end}" y="${y}" dominant-baseline="central" font-weight="600" fill="${text}">${escape(status.uid)}</text>`;
   else {
     const detail=detailOf(status), counting=status.remaining!==null;

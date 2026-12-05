@@ -63,7 +63,7 @@ moves that park the filament straight after it. Rings pulse from the tag mark on
 status mode has no record of a scan, so shows neither.
 
 A unit with a shared NFC reader (`nfc_reader` on its `[mmu_unit]`) shows it in the strip under the unit, at the right
-of the name's line: `NFC` and then a small target, which keeps its place when a tag arrives. An off-path TD-1 scanner is drawn on top of the unit, level with
+and centered on the strip's height: `NFC` and then a small target, which keeps its place when a tag arrives. An off-path TD-1 scanner is drawn on top of the unit, level with
 the entry sensors: just right of the Bowden while the unit is selected, else at the unit's left end, with its name to
 its right. It keeps clear of where the purge falls under the nozzle and stays in view when the selected unit runs off
 the panel; a unit that is not selected shows none when too little of it is in view. A tag shown to the NFC reader is
@@ -74,8 +74,10 @@ replays it, the time standing still at the step shown. Its tooltip gives all tha
 was read, whether it is still on the reader, a TD-1 reading waiting with it, and the resolved spool's details from the
 Spoolman library once that has been opened. What a deep read found in the tag's memory is not published, so is not shown. The countdown needs a Happy Hare that publishes
 `pending_nfc_tag`; an older one shows the uid only while the tag is on the reader. A spool ID waiting with no tag behind it
-(`MMU_GATE_MAP NEXT_SPOOLID=n`) belongs to no unit, so every unit shows it in the same place, as "Spool N" under its
-countdown, whether or not it has a reader. The menu on a gate's spool or number is the same while something waits.
+(`MMU_GATE_MAP NEXT_SPOOLID=n`) belongs to no unit, so the selected unit shows it in the same place (the first unit
+where none is selected), following the selection to another unit: the countdown ring alone, with no target or pulse,
+and "Next spool N" to its left, in place of the unit's reader where it has one. The reader, or nothing, returns when
+the wait ends. The menu on a gate's spool or number is the same while something waits.
 
 A TD-1 scanner in the filament path (`td1_devices` on its `[mmu_unit]`) is drawn on the tube as a small housing whose
 lens is ringed by the spectrum. One that several gates pass through is in the shared Bowden, just past the shared exit

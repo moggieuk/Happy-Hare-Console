@@ -45,8 +45,8 @@ exception; `SpoolRenderer` keeps its nodes and updates only what changed.
   each gate's own is drawn on its branch with no slot.
 - The off-path scanner is not in `state`: it comes from `unitInfo` (`td1Device`) and sits on the unit's row.
   `rowPlace` (`nfc-reader.js`) lays the row out from the widths given, so a new marker there adds its width. The
-  shared NFC reader is in the unit's footer instead, right-justified on the name's line with its text to its left, so the target
-  does not move when a tag arrives (`readerWidth` is the room the name gives up to it).
+  shared NFC reader is in the unit's footer instead, right-justified and centered on the strip's height with its text to its left, so the target
+  does not move when a tag arrives (`readerWidth` is the room the name and readings give up to it).
 
 ## Spools
 
