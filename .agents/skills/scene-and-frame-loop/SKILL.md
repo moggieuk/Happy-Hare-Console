@@ -51,7 +51,8 @@ exception; `SpoolRenderer` keeps its nodes and updates only what changed.
   parks and encoder offsets. Leave it as it is.
 - A merged selector's take named places from the path's own geometry (`bowdenDescent`'s `refs`), chosen by
   `mergedDevicePositions`: exit sensors at `A` (top of the branch's vertical) or `B` (past the bend, when a park
-  measured back from the exit is -25mm or longer: `exitReference`); the shared exit and encoder at `C` (where the
+  measured back from the exit is -25mm or longer: `exitReference`; an unload's
+  park that long is drawn ending at `A`); the shared exit and encoder at `C` (where the
   gates have merged) and `D` (halfway to `T`) in the filament's order when 10mm or more apart, the close pair
   `near0`/`near1` otherwise, one alone at `C`; a shared scanner at `T`. A new device gets a place there, not a
   constant in `scene.js`.

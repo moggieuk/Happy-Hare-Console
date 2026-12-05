@@ -219,10 +219,14 @@ function measure(c) {
   const branchX=gateIndex=>(virtual.branches.find(branch=>branch.gate === gateIndex) ?? virtual.active).x;
   const exitPark=(gateIndex,reach)=>exitPast ? heightOn(branchRoute(branchX(gateIndex)),exitY)+reach
     : Math.min(virtual.parkDistance+10,virtual.bottom-exitY+reach);
-  const unloadPark=gateIndex=>virtual && onExit(s.encoder_reference) && s.encoder_reference.parking < 0 ? exitPark(gateIndex,sensorParkReach(s.encoder_reference.parking)) : null;
+  // An unload's long park, for which the exit sensors moved past the bend, ends at the top of the vertical section
+  const longPark=exitPast && onExit(s.encoder_reference) && s.encoder_reference.parking <= -25;
+  const unloadPark=gateIndex=>!virtual || !onExit(s.encoder_reference) || s.encoder_reference.parking >= 0 ? null
+    : longPark ? virtual.bottom-virtual.refs.A : exitPark(gateIndex,sensorParkReach(s.encoder_reference.parking));
   const preloadBefore=gateIndex=>!virtual || !onExit(s.preload_reference) ? null
     : onExit(s.encoder_reference) && s.preload_reference.parking !== s.encoder_reference.parking
-      ? exitPark(gateIndex,preloadReach(s.preload_reference.parking,s.encoder_reference.parking))
+      ? exitPark(gateIndex,preloadReach(s.preload_reference.parking,s.encoder_reference.parking,
+        longPark ? heightOn(branchRoute(branchX(gateIndex)),exitY)-unloadPark(gateIndex) : undefined))
       : s.preload_reference.parking < 0 ? exitPark(gateIndex,-8) : null;
   const parkAt=gateIndex => (parkedAt(s,gateIndex) === 'preload' ? preloadBefore(gateIndex) : unloadPark(gateIndex)) ?? virtual.parkDistance;
   // Virtual feeds rise from the spool to the parked position; `feed` (cross-unit changes only) is the progress.
@@ -250,7 +254,7 @@ function measure(c) {
       if (s.gate_status?.[branch.gate]!==0 && spoolFill(s,branch.gate)>0) {
         const cone=s.tip_shapes?.[branch.gate] === 'cone';
         const front=feedFront(branch.gate);
-        if (front<484+mmuOffset) branches+=`<path data-part="virtual-parked-filament" data-gate="${branch.gate}" mask="url(#bowden-end-fade)" d="M${branch.x} ${484+mmuOffset} V${Math.max(front,virtual.bottom-parkAt(branch.gate)+(cone ? toolheadHeight/(end-entry) : 0))}" fill="none" stroke="#${s.gate_colors[branch.gate] || DEFAULT_COLOR}" stroke-width="7"/><!--parked-reach-${branch.gate}-->`;
+        if (front<484+mmuOffset) branches+=`<path data-part="virtual-parked-filament" data-gate="${branch.gate}" mask="url(#bowden-end-fade)" d="M${branch.x} ${484+mmuOffset} V${Math.max(front,virtual.bottom-Math.min(parkAt(branch.gate),virtual.parkDistance)+(cone && parkAt(branch.gate)<=virtual.parkDistance ? toolheadHeight/(end-entry) : 0))}" fill="none" stroke="#${s.gate_colors[branch.gate] || DEFAULT_COLOR}" stroke-width="7"/><!--parked-reach-${branch.gate}-->`;
         if (cone && parkedTipShown(branch.gate,gate,branchOpacity) && front<484+mmuOffset) {
           parkedTips.push(branch);
           branches+=`<!--parked-tip-${branch.gate}-->`;
@@ -404,7 +408,7 @@ function measure(c) {
       s.encoder_reference?.parking || 0,sensorEntry,mmuDistanceAtY(sensorPoint(...sensor).y),pathDistance,
       encoderAnchor?.name === sensor[0] && s.devices?.[`${s.unit}:encoder`]
         ? {position:sensor[1].position+encoderAnchor.offset,distance:mmuDistanceAtY(encoderPoint().y)} : null,
-      unloadedParkY !== null ? mmuDistanceAtY(unloadedParkY)
+      unloadedParkY !== null ? mmuDistanceAtY(unloadedParkY) : longPark ? mmuDistanceAtY(virtual.refs.A)
         : virtual && endstop==='mmu_shared_exit' && s.encoder_reference.parking<0 ? virtual.parkDistance : null,
       exitSensor && exitSensor !== sensor && s.preload_reference?.endstop?.split(':').at(-1).replace(/_\d+$/,'') === 'mmu_exit'
         ? {position:preloadPark(s,sensor[1].position,exitSensor[1].position),distance:virtual ? preloadBefore(gate) ?? virtual.parkDistance
@@ -684,7 +688,7 @@ function rack(c) {
       const status=(info && unit.name===selectedUnit ? pendingSpool(s.nfc,view.clock?.now) : null)
         ?? (info?.nfcReader ? readerStatus(s.nfc,info.index,info.name,view.clock?.now) : null);
       const footerTop=611+unitLastRow+mmuOffset;
-      const asked={logo:settings.unitLogos!==false,reader:info?.nfcReader || status ? readerWidth(status) : 0,active:Boolean(status)};
+      const asked={logo:settings.unitLogos!==false,reader:info?.nfcReader || status ? readerWidth(status) : 0,active:Boolean(status),name:settings.unitNames!==false};
       const fit=info ? footerFit(info,enclosureRight-enclosureLeft,asked) : null;
       const reader=Boolean(fit?.reader);
       if (info) svg += unitFooter(info,enclosureLeft,enclosureRight,footerTop,dark,fit,settings.unitNames!==false,reader ? readerWidth(status) : 0,footerTooltip(info,fit,asked));
@@ -833,7 +837,7 @@ function sensors(c) {
     // tube, toolhead-side labels right of it.
     const sensorX=pt.x-16;
     const mmuSide=isTouchSensor(name) || pt.x < BUFFER_CENTER_X;
-    const branchGate=virtual && ['entry','exit'].includes(sensorLabel) ? virtual.branches.find(branch=>branch.x===pt.x)?.gate : undefined;
+    const branchGate=virtual && ['entry','exit'].includes(sensorLabel) ? virtual.branches.find(branch=>branch.gate===(suffix ? Number(suffix[1]) : gate))?.gate : undefined;
     // A branch's sensors brighten with its gear as the selection arrives, rather than switching at once.
     const sensorClass=branchGate!==undefined ? ' virtual-gate-sensor' : '';
     const sensorLit=branchGate!==undefined ? selectionLit(branchGate) : 1;
@@ -842,7 +846,7 @@ function sensors(c) {
     if (branchLabel) (branchSensors[sensorLabel] ||= {y:pt.y,gates:new Set()}).gates.add(branchGate);
     const labelLeft=mmuSide && sensorLabel !== 'shared exit';
     const labelX=sensorLabel === 'shared exit' ? pt.x + 16 : mmuSide ? pt.x - 29 : pt.x + 29;
-    const showLabel=!branchLabel || pt.x===virtual.branches[0].x;
+    const showLabel=!branchLabel || branchGate===virtual.branches[0].gate;
     svg += `<g class="sensor-marker${sensorClass}${d.state === null ? ' sensor-disabled' : ''}" data-sensor="${escape(name)}"${sensorClass ? ` style="--sensor-lit:${sensorLit}"` : ''}>${showLabel ? `<text x="${labelX}" y="${sensorLabel === 'entry' ? pt.y : pt.y + 4}" dominant-baseline="${sensorLabel === 'entry' ? 'central' : 'auto'}" text-anchor="${labelLeft ? "end" : "start"}" font-size="10" fill="var(--scene-text, #456078)">${escape(sensorLabel)}</text>` : ''}<circle cx="${sensorX}" cy="${pt.y}" r="5" fill="${d.state === true ? "#399b64" : d.state === false ? "#fff" : "#9ba5ae"}" stroke="#698394"/></g>`;
     svg += homingRing(name,sensorX,pt.y);
     if (sensorPulse?.sensor === name) {
@@ -857,7 +861,8 @@ function sensors(c) {
   if (viewMode === 'live' && virtual) for (const [label,{y,gates}] of Object.entries(branchSensors)) {
     for (const branch of virtual.branches) {
       if (gates.has(branch.gate)) continue;
-      svg += `<g class="sensor-marker virtual-gate-sensor" data-part="sensor-unreported" data-gate="${branch.gate}" style="--sensor-lit:${selectionLit(branch.gate)}" data-tooltip="Not reported for a gate that is not selected">${branch === virtual.branches[0] ? `<text x="${branch.x - 29}" y="${label === 'entry' ? y : y + 4}" dominant-baseline="${label === 'entry' ? 'central' : 'auto'}" text-anchor="end" font-size="10" fill="var(--scene-text, #456078)">${label}</text>` : ''}<circle cx="${branch.x - 16}" cy="${y}" r="5" fill="none" stroke="#698394" stroke-dasharray="2 2"/></g>`;
+      const x=sensorPoint(`mmu_${label}_${branch.gate}`,{position:0},true).x;
+      svg += `<g class="sensor-marker virtual-gate-sensor" data-part="sensor-unreported" data-gate="${branch.gate}" style="--sensor-lit:${selectionLit(branch.gate)}" data-tooltip="Not reported for a gate that is not selected">${branch === virtual.branches[0] ? `<text x="${x - 29}" y="${label === 'entry' ? y : y + 4}" dominant-baseline="${label === 'entry' ? 'central' : 'auto'}" text-anchor="end" font-size="10" fill="var(--scene-text, #456078)">${label}</text>` : ''}<circle cx="${x - 16}" cy="${y}" r="5" fill="none" stroke="#698394" stroke-dasharray="2 2"/></g>`;
     }
   }
   Object.assign(c, {svg});

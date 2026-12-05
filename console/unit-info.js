@@ -20,23 +20,28 @@ function sensorObject(objects, name) {
 }
 
 // The footer's climate row: how wide a character of a reading is drawn, the gap after a reading, and the room an
-// icon beside a reading and the heater's icon take
-export const CLIMATE = {character: 5.7, gap: 6, icon: 11, heaterIcon: 18};
-// What a footer `width` wide keeps beside its readings. Until they fit it gives up, in order: the readings' icons,
-// an idle NFC reader (`reader` is the room it takes; an `active` one stays), the logo, the heater, and last, for an
-// active reader only, the readings and the name (`text`)
-export function footerFit(info, width, {logo = true, reader = 0, active = false} = {}) {
+// icon beside a reading and the heater's icon take; `name` is a character of the unit's name
+export const CLIMATE = {character: 5.7, gap: 6, icon: 11, heaterIcon: 18, name: 6.2};
+// What a footer `width` wide keeps beside its name (`name`, where shown) and readings. Until both fit it gives up,
+// in order, whichever of these makes room: the readings' icons, an idle NFC reader (`reader` is the room it takes;
+// an `active` one stays), the logo, the heater, and last, for an active reader only, the readings and the name (`text`)
+export function footerFit(info, width, {logo = true, reader = 0, active = false, name = true} = {}) {
   const keep = {icons: true, reader: reader > 0, logo, heater: Boolean(info.heaterIcon), text: true};
   const readings = [info.temperature, info.humidity].filter(Boolean);
-  // A strip with no readings has nothing to make room for
-  const fits = () => {
-    const need = (keep.text ? readings : []).reduce((sum, text) => sum+text.length*CLIMATE.character+CLIMATE.gap+(keep.icons ? CLIMATE.icon : 0), 0)
+  // How far the wider of the two rows overruns; a row with nothing in it has nothing to make room for
+  const over = () => {
+    const room = width-20-(keep.logo ? 48 : 2)-(keep.reader ? reader+8 : 0);
+    const climate = (keep.text ? readings : []).reduce((sum, text) => sum+text.length*CLIMATE.character+CLIMATE.gap+(keep.icons ? CLIMATE.icon : 0), 0)
       +(keep.heater ? (info.heater || '').length*CLIMATE.character+CLIMATE.heaterIcon : 0);
-    return !need || need <= width-20-(keep.logo ? 48 : 2)-(keep.reader ? reader+8 : 0);
+    const title = name && keep.text ? (info.display_name || '').length*CLIMATE.name : 0;
+    return Math.max(0, ...[climate, title].filter(Boolean).map(need => need-room));
   };
   for (const part of ['icons', ...(active ? [] : ['reader']), 'logo', 'heater', ...(active ? ['text'] : [])]) {
-    if (fits()) break;
+    const before = over();
+    if (!before) break;
+    if (!keep[part]) continue;
     keep[part] = false;
+    if (over() >= before) keep[part] = true;
   }
   return keep;
 }

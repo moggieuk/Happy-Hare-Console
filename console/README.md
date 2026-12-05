@@ -85,7 +85,7 @@ scanner shows on its branch, just past its exit sensor.
 
 On such a selector the sensors have set places. A gate's exit sensor is at the top of its tube's vertical section, and
 past the bend above it where an unload or a preload parks 25mm or more back from it, which leaves room to show that
-park. The shared exit sensor or the encoder is where the gates' tubes have merged; with both, the one the filament
+park: an unload's that long ends where the sensor would otherwise be. The shared exit sensor or the encoder is where the gates' tubes have merged; with both, the one the filament
 meets first is there and the other halfway up to the scanner's place when they are 10mm or more apart, and they are
 drawn close together when nearer or when their distance is not known. A linear selector's sensors are stacked and
 open out for long parks and encoder offsets, as before. The lens, and a swatch beside it where there is room, show the color last measured for the

@@ -82,6 +82,13 @@ test('a narrow footer gives up the reading icons, an idle reader, the logo, the 
   assert.equal(footerFit(info,400,{logo:false}).logo,false);
 });
 
+test('a footer too narrow for its name gives up what makes room for it, keeping the reading icons that do not',()=>{
+  const kept=(...args)=>Object.entries(footerFit(...args)).filter(([,keep])=>keep).map(([part])=>part).join(' ');
+  assert.equal(kept({display_name:'NightOwl-0'},120),'icons text');
+  assert.equal(kept({display_name:'NightOwl-0'},140),'icons logo text');
+  assert.equal(kept({display_name:'NightOwl-0'},120,{name:false}),'icons logo text');
+});
+
 test('humidity comes from the chip\'s own object where the sensor is named as a temperature_sensor',()=>{
   const objects={mmu_machine:machine(unit({environment_sensor:'temperature_sensor env'})),
     'temperature_sensor env':{temperature:25},'aht10 env':{temperature:25,humidity:40}};
