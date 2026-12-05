@@ -683,6 +683,8 @@ function rack(c) {
     // none is, in place of its reader
     const known=shells.filter(({unit})=>view.unitInfo?.some(entry=>entry.name===unit.name));
     const selectedUnit=([...known,...shells.filter(({unit})=>unit.name===BYPASS_UNIT)].find(({unit})=>unit.name===(s.rack_unit ?? s.unit)) ?? known[0])?.unit.name;
+    const benches=known.filter(({unit})=>view.unitInfo.find(entry=>entry.name===unit.name).td1Device);
+    const benchUnit=(benches.find(({unit})=>unit.name===(s.rack_unit ?? s.unit)) ?? benches[0])?.unit.name;
     for (const {unit,enclosureLeft,enclosureRight,unitLastRow} of shells) {
       const info=view.unitInfo?.find(entry=>entry.name===unit.name);
       const status=(unit.name===selectedUnit ? pendingSpool(s.nfc,view.clock?.now) : null)
@@ -701,10 +703,11 @@ function rack(c) {
           phase:!status || status.uid===null ? null : counting && !still ? (animationNow()%READER_PULSE_MS)/READER_PULSE_MS : .4});
         if (counting) draw();
       }
-      // The selected unit's off-path scanner sits right of the Bowden with its name. Beside a scanner on the Bowden
+      // One off-path scanner, the selected unit's or else the first unit's that has one, sits right of the Bowden
+      // with its name. Beside a scanner on the Bowden
       // it has no name, and is on the side that one's swatch and label leave free. The reading shown is the one
       // waiting for the unit that staged it
-      if (!info?.td1Device || unit.name!==(s.rack_unit ?? s.unit)) continue;
+      if (!info?.td1Device || unit.name!==benchUnit) continue;
       const waiting=s.nfc?.pending && s.nfc.pending.unit!==info.index ? null : s.nfc?.td;
       const inline=virtual ? td1Scanner(s,gate)?.shared : Boolean(td1Scanner(s,gate)), side=inline && virtual ? -1 : 1;
       unitRows += td1BenchMarkup({serial:info.td1Device,unit:info.index,x:EXIT+26*side,y:TD1_TOP,td:waiting,side,label:!inline});

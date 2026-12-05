@@ -63,10 +63,10 @@ moves that park the filament straight after it. Rings pulse from the tag mark on
 status mode has no record of a scan, so shows neither.
 
 A unit with a shared NFC reader (`nfc_reader` on its `[mmu_unit]`) shows it in the strip under the unit, at the right
-and centered on the strip's height: `NFC` and then a small target with the red center of a spool's tag mark, which keeps its place when a tag arrives. The selected unit's off-path TD-1 scanner is drawn
+and centered on the strip's height: `NFC` and then a small target with the red center of a spool's tag mark, which keeps its place when a tag arrives. The off-path TD-1 scanner of the selected unit, or of the first unit with one where that unit has none, is drawn
 just right of the Bowden at the top of its straight run, with its name to its right. Where the Bowden has a scanner of
 its own there, which is named, the off-path one has no name and is on the side that scanner's swatch and name leave free;
-a unit that is not selected shows none. A tag shown to the NFC reader is
+only the one is shown. A tag shown to the NFC reader is
 held for the gate loaded next. While it is held the target pulses, a ring around it empties as the wait
 (`spoolman_pending_id_timeout`) runs out, and in place of `NFC` is the time left and, under the time and target and right-justified with them, "deep read" or
 "uid only", replaced by "Spool N" once Spoolman has resolved it. The time and ring turn orange for the last five seconds. Both connected modes show it, and a recording
@@ -93,7 +93,7 @@ open out for long parks and encoder offsets, as before. The lens, and a swatch b
 gate (`gate_td1_color`): for a shared scanner the selected gate's. That is the reading Happy Hare has stored, not what
 is in front of the scanner now, which is not published; the lens is struck through and the swatch empty when there is
 none. The tooltip gives the serial, the color, the TD and how Happy Hare uses the scanner, and a disabled scanner is
-dimmed. A gate's own scanner on its tube shows the lens alone, with no name. The selected unit's off-path scanner (`td1_device`) is drawn beside the Bowden, with the TD it
+dimmed. A gate's own scanner on its tube shows the lens alone, with no name. That one off-path scanner (`td1_device`) is drawn beside the Bowden, with the TD it
 holds for the gate loaded next. Both connected modes show all of this; a recording does when made by a Happy Hare that
 records the scanners.
 

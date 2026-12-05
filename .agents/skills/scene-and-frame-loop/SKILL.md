@@ -58,7 +58,7 @@ exception; `SpoolRenderer` keeps its nodes and updates only what changed.
   constant in `scene.js`.
 - The off-path scanner is not in `state`: it comes from `unitInfo` (`td1Device`) and sits at a fixed place right of
   the Bowden's straight run with its name, or unnamed on the free side of a scanner on the Bowden there (left on a
-  merged selector), for the selected unit only. The
+  merged selector): the selected unit's, or the first unit's that has one when that unit has none. The
   shared NFC reader is in the unit's footer, right-justified and centered on the strip's height with its text to its left, so the target
   does not move when a tag arrives (`readerWidth` is the room the name and readings give up to it). `footerFit` (`unit-info.js`) decides what a narrow
   strip drops, in a fixed order; a new footer widget joins that order.
