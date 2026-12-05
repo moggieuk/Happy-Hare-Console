@@ -2,7 +2,7 @@
 // The main view: draws one scene state into the host <svg>. It reads nothing from the page outside the host and
 // changes nothing outside it; the caller passes what to draw (view) and how (settings).
 import { SpoolRenderer, renderSpool, spoolWindingRadius, espoolerActive, translucent } from './spool.js';
-import { SCENE_WIDTH, BUFFER_CENTER_X, BOWDEN_EXIT_X as EXIT, BOWDEN_STRAIGHT_TOP, EXTRUDER_X as E, gateSelectionLit, branchFade, parkedTipShown, rackIdleReturn, spoolTooltip, coneSeat, offcutSpan, pastHomeDistance, bladeDrawnPosition, parkedSpan, clearLabelY, dimensionFollowsTip, filamentAbsent, heldByGateSensors, sceneLinksActive, directFeedDistance, parkedAnchor, parkingDimensions, parkingSpanEnd, encoderParkOffset, separatedPark, sensorParkReach, preloadReach, tweenTo, virtualSelectorLayout, syncIndicatorSide, bowdenLane, rackGrid, bowdenAttachment, toolheadProgress, toolheadDrawingRange, switchFilamentDistance, syncForDisplay, encoderFilamentDistance, excessFilamentLabel, constrainFilament, gearAngle, homingTarget, bladeStroke, bowdenLengthLabel, bowdenProgressLabel, toolheadReferences, coolingTubeMeasurements, dimensionParameter, lastEncoderReading, encoderReference, gateDevicePositions, purgeOutletColor, purgeCoils, purgeStrandLength, fragmentTipShape, meltColor, retractionLabel, movingTip, visualTip, withdrawTip, drawnStart} from './playback.js';
+import { SCENE_WIDTH, BUFFER_CENTER_X, BOWDEN_EXIT_X as EXIT, TD1_TOP, exitReference, mergedDevicePositions, EXTRUDER_X as E, gateSelectionLit, branchFade, parkedTipShown, rackIdleReturn, spoolTooltip, coneSeat, offcutSpan, pastHomeDistance, bladeDrawnPosition, parkedSpan, clearLabelY, dimensionFollowsTip, filamentAbsent, heldByGateSensors, sceneLinksActive, directFeedDistance, parkedAnchor, parkingDimensions, parkingSpanEnd, encoderParkOffset, separatedPark, sensorParkReach, preloadReach, tweenTo, virtualSelectorLayout, syncIndicatorSide, bowdenLane, rackGrid, bowdenAttachment, toolheadProgress, toolheadDrawingRange, switchFilamentDistance, syncForDisplay, encoderFilamentDistance, excessFilamentLabel, constrainFilament, gearAngle, homingTarget, bladeStroke, bowdenLengthLabel, bowdenProgressLabel, toolheadReferences, coolingTubeMeasurements, dimensionParameter, lastEncoderReading, encoderReference, gateDevicePositions, purgeOutletColor, purgeCoils, purgeStrandLength, fragmentTipShape, meltColor, retractionLabel, movingTip, visualTip, withdrawTip, drawnStart} from './playback.js';
 import {footerFit, footerTooltip, CLIMATE} from './unit-info.js';
 import {$, escape, short as sensorName, DEFAULT_COLOR, round1, clamp01, dimensionArrow, spanArrow} from './util.js';
 import {renderBuffer} from './buffer-view.js';
@@ -207,14 +207,24 @@ function measure(c) {
   // Where a gate's filament parks along its branch. One measured from the gate's exit sensor is past or before that
   // sensor as its distance says, an unload's and a preload's apart; any other is at the nominal place just past it
   const onExit=reference=>reference?.endstop?.split(':').at(-1).replace(/_\d+$/,'') === 'mmu_exit';
-  const exitDistance=virtual ? virtual.bottom-(400+hardwareOffset) : 0;
-  const exitPark=reach=>Math.min(virtual.parkDistance+10,exitDistance+reach);
-  const unloadPark=virtual && onExit(s.encoder_reference) && s.encoder_reference.parking < 0 ? exitPark(sensorParkReach(s.encoder_reference.parking)) : null;
-  const preloadBefore=!virtual || !onExit(s.preload_reference) ? null
+  // The exit sensors are at the top of the branches' vertical section, or past the bend to make room for a long park
+  const exitPast=virtual && exitReference(s) === 'B', exitY=virtual ? virtual.refs[exitReference(s)] : null;
+  const branchRoutes=new Map();
+  const branchRoute=x=>branchRoutes.get(x) ?? branchRoutes.set(x,measurePath(virtual.branchPath(x))).get(x);
+  const heightOn=(route,y)=>{
+    let low=0, high=route.getTotalLength();
+    for (let i=0;i<24;i++) { const middle=(low+high)/2; if (route.getPointAtLength(middle).y>y) low=middle; else high=middle; }
+    return low;
+  };
+  const branchX=gateIndex=>(virtual.branches.find(branch=>branch.gate === gateIndex) ?? virtual.active).x;
+  const exitPark=(gateIndex,reach)=>exitPast ? heightOn(branchRoute(branchX(gateIndex)),exitY)+reach
+    : Math.min(virtual.parkDistance+10,virtual.bottom-exitY+reach);
+  const unloadPark=gateIndex=>virtual && onExit(s.encoder_reference) && s.encoder_reference.parking < 0 ? exitPark(gateIndex,sensorParkReach(s.encoder_reference.parking)) : null;
+  const preloadBefore=gateIndex=>!virtual || !onExit(s.preload_reference) ? null
     : onExit(s.encoder_reference) && s.preload_reference.parking !== s.encoder_reference.parking
-      ? exitPark(preloadReach(s.preload_reference.parking,s.encoder_reference.parking))
-      : s.preload_reference.parking < 0 ? exitPark(-8) : null;
-  const parkAt=gateIndex => (parkedAt(s,gateIndex) === 'preload' ? preloadBefore : unloadPark) ?? virtual.parkDistance;
+      ? exitPark(gateIndex,preloadReach(s.preload_reference.parking,s.encoder_reference.parking))
+      : s.preload_reference.parking < 0 ? exitPark(gateIndex,-8) : null;
+  const parkAt=gateIndex => (parkedAt(s,gateIndex) === 'preload' ? preloadBefore(gateIndex) : unloadPark(gateIndex)) ?? virtual.parkDistance;
   // Virtual feeds rise from the spool to the parked position; `feed` (cross-unit changes only) is the progress.
   // An emptied gate's filament is taken back in one movement, down its tube and on inside the unit, to where it
   // fades out at the spool's winding. `tip` is how far along the tube it still reaches, `front` the same place in the unit.
@@ -277,18 +287,11 @@ function measure(c) {
   });
   const isTouchSensor=name=>/(?:^|:)mmu_gear_touch(?:_\d+)?$/.test(name);
   const encoderAnchor = encoderReference(s, unitSensors);
-  const gateSlots = Object.fromEntries(Object.entries(gateDevicePositions(s, unitSensors)).map(([key,value])=>[key,Number.isFinite(value) ? value+100 : value]));
-  if (virtual) {
-    const shared=unitSensors.some(([name])=>name.endsWith(':mmu_shared_exit'));
-    const encoder=Boolean(s.devices?.[`${s.unit}:encoder`]);
-    const encoderBefore=s.encoder_reference?.endstop==='mmu_shared_exit' && s.encoder_reference.offset<0;
-    gateSlots.sharedExit=shared && encoder ? (encoderBefore ? 158 : 177) : 170;
-    gateSlots.encoder=shared && encoder ? (encoderBefore ? 177 : 158) : 170;
-    // A shared scanner goes at the top of the one Bowden's straight run, just before it curves away
-    if (td1Scanner(s,gate)?.shared) gateSlots.td1=BOWDEN_STRAIGHT_TOP+12-hardwareOffset;
-    else delete gateSlots.td1;
-  }
-  for (const key of Object.keys(gateSlots)) if (Number.isFinite(gateSlots[key])) gateSlots[key]+=hardwareOffset;
+  // The height of each device on the path: a merged selector's are at the path's reference places, a linear one's
+  // in a stack that opens out for long offsets, with a scanner in its one lane at the top of the straight run
+  const gateSlots = virtual ? Object.fromEntries(Object.entries(mergedDevicePositions(s, unitSensors)).map(([key,place])=>[key,virtual.refs[place]]))
+    : {...Object.fromEntries(Object.entries(gateDevicePositions(s, unitSensors)).map(([key,value])=>[key,value+100+hardwareOffset])),
+      ...(td1Scanner(s,gate) ? {td1:TD1_TOP} : {})};
   // Where the Bowden is at a given height within the MMU.
   const descentX = y => tube.getPointAtLength(mmuDistanceAtY(y)).x;
   // Sensors are drawn on the tip's schematic scale (`schematic`), but the scale itself is built from plain positions.
@@ -300,7 +303,8 @@ function measure(c) {
     if (virtual && branchSensor) {
       const sensorGate=branchSensor[2]===undefined ? gate : Number(branchSensor[2]);
       const branch=virtual.branches.find(item=>item.gate===sensorGate);
-      if (branch) return {x:branch.x,y:(branchSensor[1]==='entry' ? ENTRY_Y : 400)+hardwareOffset};
+      if (branch && branchSensor[1]==='entry') return {x:branch.x,y:ENTRY_Y+hardwareOffset};
+      if (branch) return exitPast ? {x:branchRoute(branch.x).getPointAtLength(heightOn(branchRoute(branch.x),exitY)).x,y:exitY} : {x:branch.x,y:exitY};
     }
     if (/^mmu_entry(?:_\d+)?$/.test(short)) { point.y = ENTRY_Y+hardwareOffset; point.x = descentX(point.y); }
     if (/^mmu_exit(?:_\d+)?$/.test(short)) { point.y = gateSlots.exit; point.x = descentX(point.y); }
@@ -313,11 +317,7 @@ function measure(c) {
   const sharedSensor = unitSensors.find(([name,d]) => Number.isFinite(d.position) && sensorName(name) === 'mmu_shared_exit');
   const unloadedParkY = virtual && exitSensor && sharedSensor && s.encoder_reference?.endstop?.split(':').at(-1) === 'mmu_shared_exit' &&
     s.encoder_reference.parking < 0 ? (sensorPoint(...exitSensor).y+sensorPoint(...sharedSensor).y)/2 : null;
-  const routeDistanceAtY = (route, y) => {
-    let low=0, high=route.getTotalLength();
-    for (let i=0;i<24;i++) { const middle=(low+high)/2; if (route.getPointAtLength(middle).y>y) low=middle; else high=middle; }
-    return low;
-  };
+  const routeDistanceAtY = heightOn;
   // How far along its own branch an unselected gate's parked filament reaches
   const parkReach = (gateIndex, route) => directFeed && s.gate_feed === undefined ? routeDistanceAtY(route,directParkY(parkedAt(s,gateIndex)))
     : unloadedParkY !== null && s.gate_feed === undefined && parkedAt(s,gateIndex) === 'gate' ? routeDistanceAtY(route,unloadedParkY) : parkAt(gateIndex);
@@ -338,7 +338,7 @@ function measure(c) {
   if (virtual) for (const branch of virtual.branches) {
     const scanner=td1Scanner(s,branch.gate);
     if (!scanner || scanner.shared) continue;
-    const route=measurePath(virtual.branchPath(branch.x,470+mmuOffset)), distance=routeDistanceAtY(route,376+hardwareOffset);
+    const route=measurePath(virtual.branchPath(branch.x,470+mmuOffset)), distance=routeDistanceAtY(route,exitY-24);
     const point=route.getPointAtLength(distance);
     scanners.push({scanner,x:point.x,y:point.y,angle:across(route,distance),side:-1,branch:true,swatch:false,
       labelX:scanners.some(item=>item.branch) ? null : virtual.branches[0].x-29});
@@ -407,7 +407,7 @@ function measure(c) {
       unloadedParkY !== null ? mmuDistanceAtY(unloadedParkY)
         : virtual && endstop==='mmu_shared_exit' && s.encoder_reference.parking<0 ? virtual.parkDistance : null,
       exitSensor && exitSensor !== sensor && s.preload_reference?.endstop?.split(':').at(-1).replace(/_\d+$/,'') === 'mmu_exit'
-        ? {position:preloadPark(s,sensor[1].position,exitSensor[1].position),distance:virtual ? preloadBefore ?? virtual.parkDistance
+        ? {position:preloadPark(s,sensor[1].position,exitSensor[1].position),distance:virtual ? preloadBefore(gate) ?? virtual.parkDistance
           : mmuDistanceAtY(sensorPoint(...exitSensor).y)+Math.sign(s.preload_reference.parking)*8,
           sensor:{position:preloadPark(s,sensor[1].position,exitSensor[1].position)-s.preload_reference.parking,distance:mmuDistanceAtY(sensorPoint(...exitSensor).y)}} : null,
       entrySensor ? {position:entrySensor[1].position,distance:mmuDistanceAtY(sensorPoint(...entrySensor).y)} : null,samePreload);
@@ -701,7 +701,7 @@ function rack(c) {
       // with its swatch and label, with the reading that waits for the unit that staged it
       if (!info?.td1Device || unit.name!==(s.rack_unit ?? s.unit)) continue;
       const waiting=s.nfc?.pending && s.nfc.pending.unit!==info.index ? null : s.nfc?.td;
-      unitRows += td1BenchMarkup({serial:info.td1Device,unit:info.index,x:EXIT+(virtual && td1Scanner(s,gate)?.shared ? 84 : 26),y:BOWDEN_STRAIGHT_TOP+12,td:waiting});
+      unitRows += td1BenchMarkup({serial:info.td1Device,unit:info.index,x:EXIT+(virtual && td1Scanner(s,gate)?.shared ? 84 : 26),y:TD1_TOP,td:waiting});
     }
     // Narrow vertical arrows at the panel edges scroll to units that are off screen; the rack fades out beneath them.
     if (grid.overflow.left || grid.overflow.right) rackFade={left:grid.overflow.left,right:grid.overflow.right,bleed,top:440+mmuOffset,bottom:enclosureBottom};

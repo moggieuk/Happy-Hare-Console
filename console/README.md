@@ -79,9 +79,16 @@ the time left to its left and "next spool N" under both; a reader's `NFC` gives 
 the wait ends. The menu on a gate's spool or number is the same while something waits.
 
 A TD-1 scanner in the filament path (`td1_devices` on its `[mmu_unit]`) is drawn on the tube as a small housing whose
-lens is ringed by the spectrum. One that several gates pass through is in the shared Bowden, just past the shared exit
-sensor; a gate's own is just past its exit sensor, and on a selector whose gates merge into the Bowden every gate's own
-scanner shows on its branch. The lens, and a swatch beside it where there is room, show the color last measured for the
+lens is ringed by the spectrum. One in the Bowden is at the top of its straight run, just before it bends away: one that several
+gates pass through, and a linear selector's gate's own. On a selector whose gates merge into the Bowden every gate's own
+scanner shows on its branch, just past its exit sensor.
+
+On such a selector the sensors have set places. A gate's exit sensor is at the top of its tube's vertical section, and
+past the bend above it where an unload or a preload parks 25mm or more back from it, which leaves room to show that
+park. The shared exit sensor or the encoder is where the gates' tubes have merged; with both, the one the filament
+meets first is there and the other halfway up to the scanner's place when they are 10mm or more apart, and they are
+drawn close together when nearer or when their distance is not known. A linear selector's sensors are stacked and
+open out for long parks and encoder offsets, as before. The lens, and a swatch beside it where there is room, show the color last measured for the
 gate (`gate_td1_color`): for a shared scanner the selected gate's. That is the reading Happy Hare has stored, not what
 is in front of the scanner now, which is not published; the lens is struck through and the swatch empty when there is
 none. The tooltip gives the serial, the color, the TD and how Happy Hare uses the scanner, and a disabled scanner is

@@ -40,9 +40,21 @@ exception; `SpoolRenderer` keeps its nodes and updates only what changed.
 
 - `state.td1` is `{devices, colors, modes}` by scene gate; `td1Scanner(state, gate)` (`td1.js`) says whether a gate has
   one and whether it is `shared` (another gate of the unit names the same serial).
-- The selected gate's scanner takes a `td1` slot in `gateDevicePositions`, above `exit` (own) or `sharedExit` (shared).
-  A merged selector overrides the slot: a shared scanner goes at the top of the one Bowden's straight run, and
-  each gate's own is drawn on its branch with no slot.
+- A scanner in the Bowden is at `TD1_TOP`, the top of its straight run, on every selector: a linear selector's
+  (its own or shared, it is the one lane) and a merged selector's shared one. A merged selector's gate's own is
+  drawn on its branch, just past that gate's exit sensor.
+
+## Devices on the MMU side of the path
+
+- Gears and entry sensors are at fixed heights on every selector.
+- A linear selector's exit, shared exit and encoder are `gateDevicePositions`' stack, which opens out for long
+  parks and encoder offsets. Leave it as it is.
+- A merged selector's take named places from the path's own geometry (`bowdenDescent`'s `refs`), chosen by
+  `mergedDevicePositions`: exit sensors at `A` (top of the branch's vertical) or `B` (past the bend, when a park
+  measured back from the exit is -25mm or longer: `exitReference`); the shared exit and encoder at `C` (where the
+  gates have merged) and `D` (halfway to `T`) in the filament's order when 10mm or more apart, the close pair
+  `near0`/`near1` otherwise, one alone at `C`; a shared scanner at `T`. A new device gets a place there, not a
+  constant in `scene.js`.
 - The off-path scanner is not in `state`: it comes from `unitInfo` (`td1Device`) and sits at a fixed place right of
   the Bowden's straight run (further right where a shared in-line scanner is there), for the selected unit only. The
   shared NFC reader is in the unit's footer, right-justified and centered on the strip's height with its text to its left, so the target
