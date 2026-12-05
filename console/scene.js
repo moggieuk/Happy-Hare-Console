@@ -518,7 +518,7 @@ function unitFooter(info,left,right,top,dark,showLogo,showName) {
   }
   if (showName) svg += `<text data-part="unit-name" x="${textLeft}" y="${top+(climate ? 15 : 23)}" dominant-baseline="middle">${escape(info.display_name)}</text>`;
   const tooltip=info.tooltip ? ` data-tooltip="${escape(info.tooltip)}"` : '';
-  svg += `<g data-part="unit-climate"${tooltip} font-size="9">`;
+  svg += `<g data-part="unit-climate"${tooltip} font-size="10">`;
   let x=textLeft;
   const end=right-10, icons=climateIconsFit(info,end-textLeft);
   for (const [text,icon,color] of [[info.temperature,ICONS.thermometer,'#ff5722'],[info.humidity,ICONS.water,'#2196f3']]) {
