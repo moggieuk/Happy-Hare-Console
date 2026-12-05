@@ -18,25 +18,50 @@ function hideTooltip() {
   }
   tooltipTarget = null;
 }
+// A scene that is animating replaces what is under the pointer on every frame: the element that took the place of
+// the one hovered carries its tooltip on, with the wait already served and its text as it now reads
+const samePlace = (a, b) => a.tagName === b.tagName && a.id === b.id
+  && ['part', 'gate', 'unit'].every(key => a.dataset[key] === b.dataset[key])
+  && (a.dataset.part !== undefined || a.dataset.tooltip === b.dataset.tooltip);
+let pointer = null;
+function replaced() {
+  if (!tooltipTarget || tooltipTarget.isConnected || !pointer) return null;
+  const next = document.elementFromPoint(pointer.x, pointer.y)?.closest('[data-tooltip]');
+  return next && samePlace(tooltipTarget, next) ? next : null;
+}
+function placeTooltip() {
+  const target = tooltipTarget;
+  tooltip.textContent = target.dataset.tooltip;
+  tooltip.hidden = false;
+  const rect = target.getBoundingClientRect();
+  const box = tooltip.getBoundingClientRect();
+  tooltip.style.left = `${Math.max(8, Math.min(rect.left + (rect.width - box.width) / 2, innerWidth - box.width - 8))}px`;
+  tooltip.style.top = `${Math.max(8, rect.bottom + box.height + 6 <= innerHeight ? rect.bottom + 6 : rect.top - box.height - 6)}px`;
+  target.setAttribute('aria-describedby', [target.getAttribute('aria-describedby'), tooltip.id].filter(Boolean).join(' '));
+}
 function showTooltipLater(target) {
   if (target === tooltipTarget) return;
+  if (target && target === replaced()) {
+    tooltipTarget = target;
+    if (!tooltip.hidden) placeTooltip();
+    return;
+  }
   hideTooltip();
   if (!target?.dataset.tooltip) return;
   tooltipTarget = target;
   tooltipTimer = setTimeout(() => {
-    if (!target.isConnected) return hideTooltip();
-    tooltip.textContent = target.dataset.tooltip;
-    tooltip.hidden = false;
-    const rect = target.getBoundingClientRect();
-    const box = tooltip.getBoundingClientRect();
-    tooltip.style.left = `${Math.max(8, Math.min(rect.left + (rect.width - box.width) / 2, innerWidth - box.width - 8))}px`;
-    tooltip.style.top = `${Math.max(8, rect.bottom + box.height + 6 <= innerHeight ? rect.bottom + 6 : rect.top - box.height - 6)}px`;
-    target.setAttribute('aria-describedby', [target.getAttribute('aria-describedby'), tooltip.id].filter(Boolean).join(' '));
+    tooltipTarget = replaced() ?? tooltipTarget;
+    if (!tooltipTarget.isConnected) return hideTooltip();
+    placeTooltip();
   }, target.closest('#sidebar-playback') ? 1000 : 500);
 }
+document.addEventListener('pointermove', e => { pointer = {x: e.clientX, y: e.clientY}; }, {passive: true});
 document.addEventListener('pointerover', e => showTooltipLater(e.target.closest('[data-tooltip]')));
 document.addEventListener('pointerout', e => {
-  if (!tooltipTarget?.contains(e.relatedTarget)) hideTooltip();
+  // What was hovered has been redrawn: what replaced it under the pointer keeps the tooltip
+  const next = replaced();
+  if (next) tooltipTarget = next;
+  else if (!tooltipTarget?.contains(e.relatedTarget)) hideTooltip();
 });
 document.addEventListener('focusin', e => showTooltipLater(e.target.closest('[data-tooltip]')));
 document.addEventListener('focusout', hideTooltip);
