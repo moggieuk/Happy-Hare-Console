@@ -107,7 +107,10 @@ test('a spool ID waiting with no tag is named beside its countdown ring alone, a
   assert.match(shown,/data-part="nfc-reader-time"[^>]*y="515"/);
   assert.match(shown,/data-part="nfc-reader-detail" x="123" y="532"[^>]*>next spool 7</);
   assert.match(shown,/data-part="nfc-reader-countdown"/);
-  assert.doesNotMatch(shown,/nfc-reader-pulse|fill="#fff"|>NFC</);
+  assert.doesNotMatch(shown,/nfc-reader-pulse|>NFC</);
+  // The ring goes around the unit's reader, and stands alone where it has none
+  assert.match(shown,/r="5" fill="#fff"/);
+  assert.doesNotMatch(readerMarkup({name:null,unit:1,status,right:120,y:515}),/fill="#fff"/);
   assert.match(readerTooltip(null,status),/^Spool waiting for the next gate loaded\nSpool ID: 7/);
   assert.equal(pendingSpool({...nfc,spool_id:-1},108),null);
   assert.equal(pendingSpool({...nfc,pending:{unit:0,uid:'CAFE'}},108),null);
