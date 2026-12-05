@@ -537,7 +537,7 @@ function unitFooter(info,left,right,top,dark,showLogo,showName) {
 
 function rack(c) {
   let {viewMode, live, events, s, spoolRequests, gate, unitGates, displayGates, mmuOffset, virtual, lane, path, selectionLit, svg, feedFront, focus}=c;
-  let rackArrows='', rackFade=null, bowdenReach=1, enclosurePaths='';
+  let rackArrows='', rackFade=null, bowdenReach=1, enclosurePaths='', unitRows='';
   // The filament ends inside the unit fade first, before the Bowden itself.
   const endReach=()=>clamp01((bowdenReach-.7)/.3);
   if (s.tips.length) {
@@ -685,13 +685,13 @@ function rack(c) {
         // The rings turn only while the countdown runs
         const counting=Boolean(status) && status.remaining!==null && view.clock?.running;
         const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
-        svg += readerMarkup({name:info.nfcReader,unit:info.index,status,x:places[0]+10,
+        unitRows += readerMarkup({name:info.nfcReader,unit:info.index,status,x:places[0]+10,
           spool:status?.spoolId ? view.spools?.find(entry=>entry.id===status.spoolId) : null,y:ENTRY_Y+c.hardwareOffset,
           phase:!status ? null : counting && !still ? (animationNow()%READER_PULSE_MS)/READER_PULSE_MS : .4});
         if (counting) draw();
       }
       // The reading waits with the tag, for the unit that staged it
-      if (info.td1Device) svg += td1BenchMarkup({serial:info.td1Device,unit:info.index,x:places.at(-1)+14,y:ENTRY_Y+c.hardwareOffset,td:waiting});
+      if (info.td1Device) unitRows += td1BenchMarkup({serial:info.td1Device,unit:info.index,x:places.at(-1)+14,y:ENTRY_Y+c.hardwareOffset,td:waiting});
     }
     // Narrow vertical arrows at the panel edges scroll to units that are off screen; the rack fades out beneath them.
     if (grid.overflow.left || grid.overflow.right) rackFade={left:grid.overflow.left,right:grid.overflow.right,bleed,top:440+mmuOffset,bottom:enclosureBottom};
@@ -703,7 +703,7 @@ function rack(c) {
       rackArrows += `<g data-part="rack-scroll" data-direction="${side}" role="button" tabindex="0" aria-label="${label}" data-tooltip="${label}"><rect x="${left}" y="${top}" width="${width}" height="${height}" rx="4" fill="var(--scene-body, #edf2f6)" fill-opacity=".85" stroke="var(--scene-border, #96abba)" stroke-width=".8"/><path d="M${left+width/2-side*4} ${middle-30} L${left+width/2+side*4} ${middle} L${left+width/2-side*4} ${middle+30}" fill="none" stroke="var(--scene-text, #304c65)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g>`;
     }
   }
-  Object.assign(c, {rackArrows, endReach, rackFade, bowdenReach, enclosurePaths, svg});
+  Object.assign(c, {rackArrows, endReach, rackFade, bowdenReach, enclosurePaths, unitRows, svg});
 }
 
 // Shaped filament tips, including the ones parked in other branches
@@ -1119,17 +1119,19 @@ function cutters(c) {
 
 // Fades over the whole scene, then the markup goes into the page and retained nodes are mounted
 function finish(c) {
-  let {s, spoolRequests, gate, path, svg, length, unitSensors, constrained, filamentDash, focus, fullTipOpacity, slidingRack, rackArrows, rackFade, bowdenReach, enclosurePaths, excess}=c;
+  let {s, spoolRequests, gate, path, svg, length, unitSensors, constrained, filamentDash, focus, fullTipOpacity, slidingRack, rackArrows, rackFade, bowdenReach, enclosurePaths, unitRows, excess, mmuOffset}=c;
   // Away from the exit, everything attached to the MMU side fades: Bowden, branches, gears, sensors, tips.
-  // The mask covers only the scene above the unit enclosures (y<534, except the enclosures themselves) and the MMU side (left of the buffer's centre, clear of the toolhead labels),
-  // so the rack, the toolhead and the top of the Bowden stay put.
+  // The mask covers only the scene above the unit enclosures, down to the top of their covers, and the MMU side
+  // (left of the buffer's centre, clear of the toolhead labels), so the rack, the toolhead and the top of the
+  // Bowden stay put. A unit's row of markers is its own, and stays with it.
   // Units sharing one buffer keep it; otherwise it fades away (leaving the plain Bowden) and back with the Bowden.
   const bufferOf=gate=>s.unit_layouts?.find(layout=>layout.gates.includes(gate))?.buffer ?? null;
   const bufferFade=s.gate_slide!==undefined && bufferOf(s.gate_from)!==bufferOf(s.gate_to);
   const bufferShown=bufferFade ? bowdenReach : 1, gapShade=Math.round(255*(1-bufferShown));
   svg=svg.replace('@@buffer-opacity@@',bufferShown).replace('@@buffer-gap@@',`rgb(${gapShade},${gapShade},${gapShade})`);
-  const reachCut=195+bowdenReach*380;
-  svg = `<defs><linearGradient id="bowden-reach-gradient" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${reachCut-40}" y2="${reachCut}"><stop stop-color="white"/><stop offset="1" stop-color="black"/></linearGradient><mask id="bowden-reach-fade" maskUnits="userSpaceOnUse" x="-1000" y="-100" width="3000" height="4000"><rect x="-1000" y="-100" width="3000" height="4000" fill="white"/><rect x="-1000" y="0" width="${1000+BUFFER_CENTER_X}" height="534" fill="url(#bowden-reach-gradient)"/><path d="${enclosurePaths}" fill="white"/></mask></defs><g mask="url(#bowden-reach-fade)">${svg}</g>`;
+  // Hidden, the MMU side is cut off from the cover's top upwards
+  const reachCut=195+bowdenReach*(320+mmuOffset);
+  svg = `<defs><linearGradient id="bowden-reach-gradient" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${reachCut-40}" y2="${reachCut}"><stop stop-color="white"/><stop offset="1" stop-color="black"/></linearGradient><mask id="bowden-reach-fade" maskUnits="userSpaceOnUse" x="-1000" y="-100" width="3000" height="4000"><rect x="-1000" y="-100" width="3000" height="4000" fill="white"/><rect x="-1000" y="0" width="${1000+BUFFER_CENTER_X}" height="${474+mmuOffset}" fill="url(#bowden-reach-gradient)"/><path d="${enclosurePaths}" fill="white"/></mask></defs><g mask="url(#bowden-reach-fade)">${svg}</g>${unitRows}`;
   // The scene is rebuilt every frame: put keyboard focus back on the same control afterwards.
   const focused=document.activeElement?.closest?.('#scene [data-part], #scene [data-parameter]');
   const focusKeys=focused ? ['part','gate','direction','parameter'].filter(key=>focused.dataset[key]!==undefined) : [];
