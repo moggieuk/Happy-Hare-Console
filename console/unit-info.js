@@ -21,7 +21,7 @@ function sensorObject(objects, name) {
 
 // The footer's climate row: how wide a character of a reading is drawn, the gap after a reading, and the room an
 // icon beside a reading and the heater's icon take
-export const CLIMATE = {character: 5.7, gap: 6, icon: 11, heaterIcon: 18};
+export const CLIMATE = {character: 5.1, gap: 6, icon: 11, heaterIcon: 18};
 // Whether the icons beside the readings fit in `room`, the width from the readings' left to where the heater ends
 export function climateIconsFit(info, room) {
   const readings = [info.temperature, info.humidity].filter(Boolean);

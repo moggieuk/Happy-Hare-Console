@@ -77,7 +77,7 @@ let rackGate = null, rackManualShift = 0, rackTween = null, bowdenDetached = fal
 // The tip as last drawn, and the hold a playing move started with
 let lastTip = null, moveHold = null;
 // Where the gears and a gate's entry sensor are, before `hardwareOffset`
-const GEAR_Y=454, ENTRY_Y=489;
+const GEAR_Y=459, ENTRY_Y=489;
 const SPOOL_TIP=570-504;   // How far along its tube a filament is drawn from: just inside the upper spool rim
 const rackScrollTime = 350, rackBleedPx = 12, MASK_HEIGHT = 700;
 // The MMU gears ease between gripped and released instead of snapping.
@@ -507,19 +507,19 @@ const glyph=(path,x,y,size,attrs)=>`<path d="${path}" transform="translate(${x} 
 // The strip under a unit's gate pills: logo, display name, then temperature, humidity and the heater or drying state
 function unitFooter(info,left,right,top,dark,showLogo,showName) {
   const logo=unitLogo(info.vendor,dark), size=logo.square ? 30 : 38;
-  const logoLeft=left+6, textLeft=logoLeft+(showLogo ? 38+8 : 6), row=top+(showName ? 33 : 23), id=`unit-footer-${escape(info.name)}`;
+  const logoLeft=left+10, textLeft=logoLeft+(showLogo ? 38+10 : 2), row=top+(showName ? 33 : 23), id=`unit-footer-${escape(info.name)}`;
   let svg=`<defs><clipPath id="${id}"><rect x="${left}" y="${top}" width="${right-left-8}" height="46"/></clipPath></defs><g data-part="unit-footer" data-unit="${escape(info.name)}" clip-path="url(#${id})" font-size="11" fill="var(--scene-text, #304c65)">`;
   // Alone, the name sits level with the middle of the logo
   const climate=info.humidity || info.temperature || info.heaterIcon;
   if (showLogo) {
     svg += glyph(logo.path,logoLeft+(38-size)/2,top+4+(38-size)/2,size,'data-part="unit-logo" fill="var(--scene-text, #304c65)" opacity=".7"');
     // A hairline between the logo and the text, fading out at both ends
-    const x=logoLeft+38+3;
+    const x=logoLeft+38+5;
     if (showName || climate) svg += `<defs><linearGradient id="${id}-rule" gradientUnits="userSpaceOnUse" x1="0" y1="${top+3}" x2="0" y2="${top+43}"><stop stop-color="var(--scene-border, #96abba)" stop-opacity="0"/><stop offset=".3" stop-color="var(--scene-border, #96abba)" stop-opacity=".8"/><stop offset=".7" stop-color="var(--scene-border, #96abba)" stop-opacity=".8"/><stop offset="1" stop-color="var(--scene-border, #96abba)" stop-opacity="0"/></linearGradient></defs><rect data-part="unit-logo-rule" x="${x-.4}" y="${top+3}" width=".8" height="40" fill="url(#${id}-rule)"/>`;
   }
   if (showName) svg += `<text data-part="unit-name" x="${textLeft}" y="${top+(climate ? 15 : 23)}" dominant-baseline="middle">${escape(info.display_name)}</text>`;
   const tooltip=info.tooltip ? ` data-tooltip="${escape(info.tooltip)}"` : '';
-  svg += `<g data-part="unit-climate"${tooltip} font-size="10">`;
+  svg += `<g data-part="unit-climate"${tooltip} font-size="9">`;
   let x=textLeft;
   const end=right-10, icons=climateIconsFit(info,end-textLeft);
   for (const [text,icon,color] of [[info.temperature,ICONS.thermometer,'#ff5722'],[info.humidity,ICONS.water,'#2196f3']]) {
