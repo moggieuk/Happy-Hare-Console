@@ -28,11 +28,11 @@ export function readerStatus(nfc, unit, name, now) {
     td:Number.isFinite(nfc.td) ? nfc.td : null};
 }
 
-// Where a unit's row of markers goes: the reader, then the off-path scanner, each with its text to its right. The row
-// starts at `start` (just right of the selected unit's Bowden, else the unit's left end) and holds one marker per
-// width given. It is kept within `min` to `max`, what is in view, and clear of `purge`, where the purge falls under
-// the nozzle, by starting past it. Returns each marker's left edge.
-export const READER_ROOM=120, READER_IDLE_ROOM=46, ROW_GAP=10;
+// Where a unit's row of markers goes, each with its text to its right. The row starts at `start` (just right of the
+// selected unit's Bowden, else the unit's left end) and holds one marker per width given. It is kept within `min` to
+// `max`, what is in view, and clear of `purge`, where the purge falls under the nozzle, by starting past it. Returns
+// each marker's left edge.
+export const ROW_GAP=10;
 export const READER_PULSE_MS=1600;
 export function rowPlace(start, widths, {min=-Infinity, max=Infinity, purge=null}={}) {
   const total=widths.reduce((sum,width)=>sum+width,0)+ROW_GAP*Math.max(0,widths.length-1);
@@ -55,13 +55,22 @@ export function readerTooltip(name, status, spool=null) {
   return lines.join('\n');
 }
 
-// The target at (x, y) with its text to the right. `phase` is the pulse rings' place in their period, null for none.
-export function readerMarkup({name, unit, status, spool=null, x, y, phase=null}) {
-  const text='var(--scene-text, #304c65)', muted='var(--scene-muted, #6e8190)';
+const detailOf=status=>status.spoolId ? `Spool ${status.spoolId}` : status.deepRead ? 'deep read' : status.deepRead===false ? 'uid only' : '';
+// One line: the time left and what was read, or the uid where Happy Hare reports neither
+const timed=status=>status.remaining!==null || Boolean(detailOf(status));
+const textWidth=status=>!status ? 19 : !timed(status) ? status.uid.length*6.4
+  : ((status.remaining!==null ? clock(status.remaining).length+1 : 0)+detailOf(status).length)*5.7;
+// The room the reader takes in the unit's footer: its target, then its text
+export const readerWidth=status=>textWidth(status)+20;
+
+// The target followed by its text, which ends at `right`, centered on `y`. `phase` is the pulse rings' place in their
+// period, null for none.
+export function readerMarkup({name, unit, status, spool=null, right, y, phase=null}) {
+  const text='var(--scene-text, #304c65)', muted='var(--scene-muted, #6e8190)', x=right-textWidth(status)-11;
   let svg=`<g data-part="nfc-reader" data-unit="${unit}" data-captured="${Boolean(status)}" data-tooltip="${escape(readerTooltip(name,status,spool))}" font-size="10">`;
   if (status && phase!==null) svg += `<g data-part="nfc-reader-pulse" pointer-events="none">${PULSE_RINGS.map((color,index)=>{
     const {radius,opacity}=pulseRing(phase,index);
-    return `<circle cx="${x}" cy="${y}" r="${(radius*1.7).toFixed(2)}" fill="none" stroke="${color}" stroke-width="1.4" opacity="${opacity.toFixed(2)}"/>`;
+    return `<circle cx="${x}" cy="${y}" r="${(radius*1.3).toFixed(2)}" fill="none" stroke="${color}" stroke-width="1.4" opacity="${opacity.toFixed(2)}"/>`;
   }).join('')}</g>`;
   if (status?.fraction!==null && status?.fraction!==undefined) {
     // A dark edge under the arc keeps it distinct from the rings pulsing through it
@@ -70,17 +79,17 @@ export function readerMarkup({name, unit, status, spool=null, x, y, phase=null})
     svg += `<circle data-part="nfc-reader-countdown-edge" ${arc} stroke="color-mix(in srgb, ${color}, black 60%)" stroke-width="5"/><circle data-part="nfc-reader-countdown" ${arc} stroke="${color}" stroke-width="3.2"/>`;
   }
   svg += `<circle cx="${x}" cy="${y}" r="5" fill="#fff" stroke="#698394"/><circle cx="${x}" cy="${y}" r="2.2" fill="${status ? '#c62828' : '#9ba5ae'}"/>`;
-  const left=x+15;
-  // A halo keeps the text legible where a narrow unit leaves it over the other gates' lanes
-  svg += `<g stroke="var(--scene-background, white)" stroke-width="3" stroke-linejoin="round" paint-order="stroke">`;
-  if (!status) svg += `<text x="${left}" y="${y}" dominant-baseline="central" fill="${muted}">NFC</text>`;
+  svg += `<g text-anchor="end">`;
+  if (!status) svg += `<text x="${right}" y="${y}" dominant-baseline="central" fill="${muted}">NFC</text>`;
   else {
-    const detail=status.spoolId ? `Spool ${status.spoolId}` : status.deepRead ? 'deep read' : status.deepRead===false ? 'uid only' : '';
-    svg += `<text data-part="nfc-reader-uid" x="${left}" y="${y-6}" dominant-baseline="central" font-weight="600" fill="${text}">${escape(status.uid)}</text>`;
-    svg += `<text x="${left}" y="${y+6}" dominant-baseline="central" fill="${muted}">`;
-    if (status.remaining!==null) svg += `<tspan data-part="nfc-reader-time" font-weight="600" fill="${status.expiring ? '#e8590c' : text}">${clock(status.remaining)}</tspan>`;
-    if (detail) svg += `<tspan data-part="nfc-reader-detail"${status.remaining!==null ? ' dx="6"' : ''}>${escape(detail)}</tspan>`;
-    svg += '</text>';
+    const detail=detailOf(status);
+    if (!timed(status)) svg += `<text data-part="nfc-reader-uid" x="${right}" y="${y}" dominant-baseline="central" font-weight="600" fill="${text}">${escape(status.uid)}</text>`;
+    else {
+      svg += `<text x="${right}" y="${y}" dominant-baseline="central" fill="${muted}">`;
+      if (status.remaining!==null) svg += `<tspan data-part="nfc-reader-time" font-weight="600" fill="${status.expiring ? '#e8590c' : text}">${clock(status.remaining)}</tspan>`;
+      if (detail) svg += `<tspan data-part="nfc-reader-detail"${status.remaining!==null ? ' dx="6"' : ''}>${escape(detail)}</tspan>`;
+      svg += '</text>';
+    }
   }
   return svg+'</g></g>';
 }

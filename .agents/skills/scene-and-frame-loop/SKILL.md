@@ -43,8 +43,10 @@ exception; `SpoolRenderer` keeps its nodes and updates only what changed.
 - The selected gate's scanner takes a `td1` slot in `gateDevicePositions`, above `exit` (own) or `sharedExit` (shared).
   A merged selector overrides the slot: a shared scanner goes at the top of the one Bowden's straight run, and
   each gate's own is drawn on its branch with no slot.
-- The off-path scanner is not in `state`: it comes from `unitInfo` (`td1Device`) and follows the NFC reader on the
-  unit's row. `rowPlace` (`nfc-reader.js`) lays the row out from the widths given, so a new marker there adds its width.
+- The off-path scanner is not in `state`: it comes from `unitInfo` (`td1Device`) and sits on the unit's row.
+  `rowPlace` (`nfc-reader.js`) lays the row out from the widths given, so a new marker there adds its width. The
+  shared NFC reader is in the unit's footer instead, right-justified on the name's line (`readerWidth` is the room
+  the name gives up to it).
 
 ## Spools
 

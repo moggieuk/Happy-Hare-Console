@@ -12,7 +12,7 @@ import {gateToolLabel} from './ttg-map.js';
 import {unitLogo, ICONS} from './unit-icons.js';
 import {isBypass, BYPASS_UNIT} from './bypass.js';
 import {td1Scanner, td1Markup, td1BenchMarkup, BENCH_ROOM, BENCH_WAITING_ROOM} from './td1.js';
-import {readerStatus, readerMarkup, rowPlace, READER_ROOM, READER_IDLE_ROOM, ROW_GAP, READER_PULSE_MS} from './nfc-reader.js';
+import {readerStatus, readerMarkup, readerWidth, rowPlace, READER_PULSE_MS} from './nfc-reader.js';
 
 // A gate with no filament and no known weight has had its spool taken away: Happy Hare clears both on an eject
 export function spoolFill(state, gate) {
@@ -503,12 +503,14 @@ function measure(c) {
 // The rack of units: enclosures, spools, gate pills and the scroll arrows
 // One 24x24 glyph drawn `size` high with its top left at (x, y)
 const glyph=(path,x,y,size,attrs)=>`<path d="${path}" transform="translate(${x} ${y}) scale(${size/24})" ${attrs}/>`;
-// The strip under a unit's gate pills: logo, display name, then temperature, humidity and the heater or drying state
-function unitFooter(info,left,right,top,dark,showLogo,showName) {
+// The strip under a unit's gate pills: logo, display name, then temperature, humidity and the heater or drying state.
+// `reader` is the room the shared NFC reader takes at the right of the name's line
+// The name's line, which the reader shares: level with the middle of the logo where there are no readings under it
+const footerNameRow=info=>info.humidity || info.temperature || info.heaterIcon ? 15 : 23;
+function unitFooter(info,left,right,top,dark,showLogo,showName,reader=0) {
   const logo=unitLogo(info.vendor,dark), size=logo.square ? 30 : 38;
-  const logoLeft=left+10, textLeft=logoLeft+(showLogo ? 38+10 : 2), row=top+(showName ? 33 : 23), id=`unit-footer-${escape(info.name)}`;
+  const logoLeft=left+10, textLeft=logoLeft+(showLogo ? 38+10 : 2), row=top+(showName || reader ? 33 : 23), nameRow=top+footerNameRow(info), id=`unit-footer-${escape(info.name)}`;
   let svg=`<defs><clipPath id="${id}"><rect x="${left}" y="${top}" width="${right-left-8}" height="46"/></clipPath></defs><g data-part="unit-footer" data-unit="${escape(info.name)}" clip-path="url(#${id})" font-size="11" fill="var(--scene-text, #304c65)">`;
-  // Alone, the name sits level with the middle of the logo
   const climate=info.humidity || info.temperature || info.heaterIcon;
   if (showLogo) {
     svg += glyph(logo.path,logoLeft+(38-size)/2,top+4+(38-size)/2,size,'data-part="unit-logo" fill="var(--scene-text, #304c65)" opacity=".7"');
@@ -516,7 +518,10 @@ function unitFooter(info,left,right,top,dark,showLogo,showName) {
     const x=logoLeft+38+5;
     if (showName || climate) svg += `<defs><linearGradient id="${id}-rule" gradientUnits="userSpaceOnUse" x1="0" y1="${top+3}" x2="0" y2="${top+43}"><stop stop-color="var(--scene-border, #96abba)" stop-opacity="0"/><stop offset=".3" stop-color="var(--scene-border, #96abba)" stop-opacity=".8"/><stop offset=".7" stop-color="var(--scene-border, #96abba)" stop-opacity=".8"/><stop offset="1" stop-color="var(--scene-border, #96abba)" stop-opacity="0"/></linearGradient></defs><rect data-part="unit-logo-rule" x="${x-.4}" y="${top+3}" width=".8" height="40" fill="url(#${id}-rule)"/>`;
   }
-  if (showName) svg += `<text data-part="unit-name" x="${textLeft}" y="${top+(climate ? 15 : 23)}" dominant-baseline="middle">${escape(info.display_name)}</text>`;
+  if (showName) {
+    const clip=reader ? `<defs><clipPath id="${id}-name"><rect x="${left}" y="${top}" width="${right-10-reader-4-left}" height="46"/></clipPath></defs>` : '';
+    svg += `${clip}<text data-part="unit-name"${reader ? ` clip-path="url(#${id}-name)"` : ''} x="${textLeft}" y="${nameRow}" dominant-baseline="middle">${escape(info.display_name)}</text>`;
+  }
   const tooltip=info.tooltip ? ` data-tooltip="${escape(info.tooltip)}"` : '';
   svg += `<g data-part="unit-climate"${tooltip} font-size="10">`;
   let x=textLeft;
@@ -668,30 +673,31 @@ function rack(c) {
     const dark=document.documentElement.dataset.theme==='dark';
     for (const {unit,enclosureLeft,enclosureRight,unitLastRow} of shells) {
       const info=view.unitInfo?.find(entry=>entry.name===unit.name);
-      if (info) svg += unitFooter(info,enclosureLeft,enclosureRight,611+unitLastRow+mmuOffset,dark,settings.unitLogos!==false,settings.unitNames!==false);
-      if (!info?.nfcReader && !info?.td1Device) continue;
-      // On top of the unit, level with the entry sensors: right of the Bowden where the unit is selected, else at
-      // its left end. They stay in view, clear of the scroll arrow's fade
-      const lanes=unit.name!==(s.rack_unit ?? s.unit) ? null : virtual ? virtual.branches.map(branch=>branch.x) : [lane.x];
-      const status=info.nfcReader ? readerStatus(s.nfc,info.index,info.name,view.clock?.now) : null;
-      const waiting=s.nfc?.pending && s.nfc.pending.unit!==info.index ? null : s.nfc?.td;
-      const widths=[...(info.nfcReader ? [status ? READER_ROOM : READER_IDLE_ROOM] : []),...(info.td1Device ? [Number.isFinite(waiting) ? BENCH_WAITING_ROOM : BENCH_ROOM] : [])];
-      const min=grid.overflow.left ? 50-bleed : -Infinity, max=SCENE_WIDTH+bleed-(grid.overflow.right ? 50 : 4);
-      // A unit that is not selected keeps its row over itself, and shows none where too little of it is in view
-      const span=lanes ? {min,max} : {min:Math.max(min,enclosureLeft+8),max:Math.min(max,enclosureRight)};
-      if (span.max-span.min < widths.reduce((sum,width)=>sum+width,ROW_GAP*(widths.length-1))) continue;
-      const places=rowPlace(lanes ? Math.max(...lanes)+22 : enclosureLeft+8,widths,{...span,purge:[E-100,E+50]});
-      if (info.nfcReader) {
+      const status=info?.nfcReader ? readerStatus(s.nfc,info.index,info.name,view.clock?.now) : null;
+      const footerTop=611+unitLastRow+mmuOffset;
+      if (info) svg += unitFooter(info,enclosureLeft,enclosureRight,footerTop,dark,settings.unitLogos!==false,settings.unitNames!==false,info.nfcReader ? readerWidth(status) : 0);
+      if (info?.nfcReader) {
         // The rings turn only while the countdown runs
         const counting=Boolean(status) && status.remaining!==null && view.clock?.running;
         const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
-        unitRows += readerMarkup({name:info.nfcReader,unit:info.index,status,x:places[0]+10,
-          spool:status?.spoolId ? view.spools?.find(entry=>entry.id===status.spoolId) : null,y:ENTRY_Y+c.hardwareOffset,
+        svg += readerMarkup({name:info.nfcReader,unit:info.index,status,right:enclosureRight-10,
+          spool:status?.spoolId ? view.spools?.find(entry=>entry.id===status.spoolId) : null,y:footerTop+footerNameRow(info),
           phase:!status ? null : counting && !still ? (animationNow()%READER_PULSE_MS)/READER_PULSE_MS : .4});
         if (counting) draw();
       }
+      if (!info?.td1Device) continue;
+      // On top of the unit, level with the entry sensors: right of the Bowden where the unit is selected, else at
+      // its left end. It stays in view, clear of the scroll arrow's fade
+      const lanes=unit.name!==(s.rack_unit ?? s.unit) ? null : virtual ? virtual.branches.map(branch=>branch.x) : [lane.x];
+      const waiting=s.nfc?.pending && s.nfc.pending.unit!==info.index ? null : s.nfc?.td;
+      const widths=[Number.isFinite(waiting) ? BENCH_WAITING_ROOM : BENCH_ROOM];
+      const min=grid.overflow.left ? 50-bleed : -Infinity, max=SCENE_WIDTH+bleed-(grid.overflow.right ? 50 : 4);
+      // A unit that is not selected keeps its row over itself, and shows none where too little of it is in view
+      const span=lanes ? {min,max} : {min:Math.max(min,enclosureLeft+8),max:Math.min(max,enclosureRight)};
+      if (span.max-span.min < widths[0]) continue;
+      const places=rowPlace(lanes ? Math.max(...lanes)+22 : enclosureLeft+8,widths,{...span,purge:[E-100,E+50]});
       // The reading waits with the tag, for the unit that staged it
-      if (info.td1Device) unitRows += td1BenchMarkup({serial:info.td1Device,unit:info.index,x:places.at(-1)+14,y:ENTRY_Y+c.hardwareOffset,td:waiting});
+      unitRows += td1BenchMarkup({serial:info.td1Device,unit:info.index,x:places[0]+14,y:ENTRY_Y+c.hardwareOffset,td:waiting});
     }
     // Narrow vertical arrows at the panel edges scroll to units that are off screen; the rack fades out beneath them.
     if (grid.overflow.left || grid.overflow.right) rackFade={left:grid.overflow.left,right:grid.overflow.right,bleed,top:440+mmuOffset,bottom:enclosureBottom};

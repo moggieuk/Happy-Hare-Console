@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readerStatus, readerMarkup, rowPlace, readerTooltip} from './nfc-reader.js';
+import {readerStatus, readerMarkup, readerWidth, rowPlace, readerTooltip} from './nfc-reader.js';
 import {unitInfo, savedUnits, recordedUnitInfo} from './unit-info.js';
 import {visibleSteps} from './playback.js';
 
@@ -30,20 +30,26 @@ test('a Happy Hare that publishes no pending tag shows what is on the reader, wi
   assert.equal(readerStatus(undefined,0,'unit0',50),null);
 });
 
-test('the reader is drawn idle, and with the uid, time left and deep read once it holds a tag',()=>{
-  const idle=readerMarkup({name:'unit0_nfc',unit:0,status:null,x:20,y:515});
+test('the reader is drawn idle, and with the time left and deep read once it holds a tag, or its uid where there is neither',()=>{
+  const idle=readerMarkup({name:'unit0_nfc',unit:0,status:null,right:120,y:515});
   assert.match(idle,/data-captured="false"/);
   assert.match(idle,/>NFC</);
   assert.doesNotMatch(idle,/nfc-reader-(pulse|countdown|time)/);
+  // The text ends at the right, with the target before it
+  assert.match(idle,/text-anchor="end"><text x="120"/);
+  assert.ok(Number(idle.match(/<circle cx="([\d.]+)"/)[1]) < 120-readerWidth(null)+12);
   const status=readerStatus(held(),0,'unit0',108);
-  const shown=readerMarkup({name:'unit0_nfc',unit:0,status,x:20,y:515,phase:.25});
-  assert.match(shown,/data-part="nfc-reader-uid"[^>]*>04A1B2C3</);
+  const shown=readerMarkup({name:'unit0_nfc',unit:0,status,right:120,y:515,phase:.25});
+  assert.doesNotMatch(shown,/nfc-reader-uid/);   // the uid is in the tooltip
+  assert.match(readerTooltip('unit0_nfc',status),/Tag: 04A1B2C3/);
   assert.match(shown,/data-part="nfc-reader-time"[^>]*>0:12</);
   assert.match(shown,/>deep read</);
   assert.match(shown,/nfc-reader-pulse/);
   assert.match(shown,/nfc-reader-countdown/);
-  assert.match(readerMarkup({name:'r',unit:0,status:{...status,spoolId:7},x:20,y:515}),/>Spool 7</);
+  assert.match(readerMarkup({name:'r',unit:0,status:{...status,spoolId:7},right:120,y:515}),/>Spool 7</);
   assert.match(readerTooltip('unit0_nfc',status),/Discarded in 0:12/);
+  const older=readerStatus({readers:[{unit:0,shared:{present:true,uid:'CAFE'}}]},0,'unit0',50);
+  assert.match(readerMarkup({name:'r',unit:0,status:older,right:120,y:515}),/data-part="nfc-reader-uid"[^>]*>CAFE</);
 });
 
 test('a unit\'s markers go in a row from just right of its Bowden, kept in view and clear of the purge',()=>{
