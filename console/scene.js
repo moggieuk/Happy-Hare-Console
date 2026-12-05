@@ -12,7 +12,7 @@ import {gateToolLabel} from './ttg-map.js';
 import {unitLogo, ICONS} from './unit-icons.js';
 import {isBypass, BYPASS_UNIT} from './bypass.js';
 import {td1Scanner, td1Markup, td1BenchMarkup, BENCH_ROOM, BENCH_WAITING_ROOM} from './td1.js';
-import {readerStatus, readerMarkup, readerWidth, rowPlace, READER_PULSE_MS} from './nfc-reader.js';
+import {readerStatus, pendingSpool, readerMarkup, readerWidth, rowPlace, READER_PULSE_MS} from './nfc-reader.js';
 
 // A gate with no filament and no known weight has had its spool taken away: Happy Hare clears both on an eject
 export function spoolFill(state, gate) {
@@ -673,10 +673,12 @@ function rack(c) {
     const dark=document.documentElement.dataset.theme==='dark';
     for (const {unit,enclosureLeft,enclosureRight,unitLastRow} of shells) {
       const info=view.unitInfo?.find(entry=>entry.name===unit.name);
-      const status=info?.nfcReader ? readerStatus(s.nfc,info.index,info.name,view.clock?.now) : null;
+      // A spool waiting with no tag shows on every unit, where a shared reader would be
+      const status=(info?.nfcReader ? readerStatus(s.nfc,info.index,info.name,view.clock?.now) : null) ?? (info ? pendingSpool(s.nfc,view.clock?.now) : null);
+      const reader=Boolean(info?.nfcReader || status);
       const footerTop=611+unitLastRow+mmuOffset;
-      if (info) svg += unitFooter(info,enclosureLeft,enclosureRight,footerTop,dark,settings.unitLogos!==false,settings.unitNames!==false,info.nfcReader ? readerWidth(status) : 0);
-      if (info?.nfcReader) {
+      if (info) svg += unitFooter(info,enclosureLeft,enclosureRight,footerTop,dark,settings.unitLogos!==false,settings.unitNames!==false,reader ? readerWidth(status) : 0);
+      if (reader) {
         // The rings turn only while the countdown runs
         const counting=Boolean(status) && status.remaining!==null && view.clock?.running;
         const still=matchMedia('(prefers-reduced-motion: reduce)').matches;

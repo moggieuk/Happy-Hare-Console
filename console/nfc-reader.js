@@ -28,6 +28,16 @@ export function readerStatus(nfc, unit, name, now) {
     td:Number.isFinite(nfc.td) ? nfc.td : null};
 }
 
+// A spool ID waiting for the next gate loaded with no tag behind it (MMU_GATE_MAP NEXT_SPOOLID): it belongs to no
+// unit, so every unit shows it. Null where there is none, or a tag holds the pending
+export function pendingSpool(nfc, now) {
+  if (!nfc || nfc.pending || !(nfc.spool_id>0)) return null;
+  const timeout=nfc.timeout>0 ? nfc.timeout : 20;
+  const remaining=Number.isFinite(nfc.deadline) && Number.isFinite(now) ? Math.max(0,nfc.deadline-now) : null;
+  return {uid:null,deepRead:null,spoolId:nfc.spool_id,remaining,fraction:remaining===null ? null : Math.min(1,remaining/timeout),
+    expiring:remaining!==null && remaining<=Math.min(WARNING,timeout/2),onReader:null,td:Number.isFinite(nfc.td) ? nfc.td : null};
+}
+
 // Where a unit's row of markers goes, each with its text to its right. The row starts at `start` (just right of the
 // selected unit's Bowden, else the unit's left end) and holds one marker per width given. It is kept within `min` to
 // `max`, what is in view, and clear of `purge`, where the purge falls under the nozzle, by starting past it. Returns
@@ -44,14 +54,15 @@ export function rowPlace(start, widths, {min=-Infinity, max=Infinity, purge=null
 // Everything known of the held tag. `spool` is the Spoolman library's entry for the spool it resolved to
 export function readerTooltip(name, status, spool=null) {
   if (!status) return `Shared NFC reader ${name}\nNo tag held`;
-  const lines=[`Shared NFC reader ${name}`,`Tag: ${status.uid}`];
+  const lines=status.uid===null ? ['Spool waiting for the next gate loaded'] : [`Shared NFC reader ${name}`,`Tag: ${status.uid}`];
   if (status.deepRead!==null) lines.push(status.deepRead ? 'Read: tag memory (deep read)' : 'Read: uid only');
   if (status.onReader!==null && status.remaining!==null) lines.push(status.onReader ? 'Tag is on the reader' : 'Tag has been taken away');
   if (spool) lines.push(libraryTooltip(spool));
   else if (status.spoolId) lines.push(`Spool ID: ${status.spoolId}`);
   else if (status.remaining!==null) lines.push('Spool: not resolved');
   if (status.td!==null) lines.push(`TD: ${status.td}`);
-  lines.push(status.remaining===null ? 'On the reader' : `Discarded in ${clock(status.remaining)} unless a gate is loaded`);
+  if (status.remaining!==null) lines.push(`Discarded in ${clock(status.remaining)} unless a gate is loaded`);
+  else if (status.uid!==null) lines.push('On the reader');
   return lines.join('\n');
 }
 

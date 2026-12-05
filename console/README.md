@@ -73,7 +73,9 @@ held for the gate loaded next. While it is held the target turns red and pulses,
 replays it, the time standing still at the step shown. Its tooltip gives all that status holds of the tag: the uid, how it
 was read, whether it is still on the reader, a TD-1 reading waiting with it, and the resolved spool's details from the
 Spoolman library once that has been opened. What a deep read found in the tag's memory is not published, so is not shown. The countdown needs a Happy Hare that publishes
-`pending_nfc_tag`; an older one shows the uid only while the tag is on the reader.
+`pending_nfc_tag`; an older one shows the uid only while the tag is on the reader. A spool ID waiting with no tag behind it
+(`MMU_GATE_MAP NEXT_SPOOLID=n`) belongs to no unit, so every unit shows it in the same place, as "Spool N" under its
+countdown, whether or not it has a reader. The menu on a gate's spool or number is the same while something waits.
 
 A TD-1 scanner in the filament path (`td1_devices` on its `[mmu_unit]`) is drawn on the tube as a small housing whose
 lens is ringed by the spectrum. One that several gates pass through is in the shared Bowden, just past the shared exit
