@@ -68,7 +68,7 @@ the entry sensors: just right of the Bowden while the unit is selected, else at 
 its right. It keeps clear of where the purge falls under the nozzle and stays in view when the selected unit runs off
 the panel; a unit that is not selected shows none when too little of it is in view. A tag shown to the NFC reader is
 held for the gate loaded next. While it is held the target pulses, a ring around it empties as the wait
-(`spoolman_pending_id_timeout`) runs out, and in place of `NFC` are the time left and, under it, "deep read" or
+(`spoolman_pending_id_timeout`) runs out, and in place of `NFC` is the time left and, under the time and target and right-justified with them, "deep read" or
 "uid only", replaced by "Spool N" once Spoolman has resolved it. The time and ring turn orange for the last five seconds. Both connected modes show it, and a recording
 replays it, the time standing still at the step shown. Its tooltip gives all that status holds of the tag: the uid, how it
 was read, whether it is still on the reader, a TD-1 reading waiting with it, and the resolved spool's details from the
@@ -76,7 +76,7 @@ Spoolman library once that has been opened. What a deep read found in the tag's 
 `pending_nfc_tag`; an older one shows the uid only while the tag is on the reader. A spool ID waiting with no tag behind it
 (`MMU_GATE_MAP NEXT_SPOOLID=n`) belongs to no unit, so the selected unit shows it in the same place (the first unit
 where none is selected), following the selection to another unit: the countdown ring alone, with no target or pulse,
-and the time left over "Next spool N" to its left, in place of the unit's reader where it has one. The reader, or nothing, returns when
+the time left to its left and "Next spool N" under both, in place of the unit's reader where it has one. The reader, or nothing, returns when
 the wait ends. The menu on a gate's spool or number is the same while something waits.
 
 A TD-1 scanner in the filament path (`td1_devices` on its `[mmu_unit]`) is drawn on the tube as a small housing whose

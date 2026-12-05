@@ -72,13 +72,15 @@ const TARGET_INSET=6;
 const textGap=status=>status ? RING+6 : 10;
 // The time left over what was read, or the uid where Happy Hare reports neither
 const timed=status=>status.remaining!==null || Boolean(detailOf(status));
-const textWidth=status=>!status ? 19 : !timed(status) ? status.uid.length*6.4
-  : Math.max(status.remaining!==null ? clock(status.remaining).length*6.2 : 0,detailOf(status).length*5.2);
-// The room the reader takes in the unit's footer: its text, then its target
-export const readerWidth=status=>textWidth(status)+textGap(status)+TARGET_INSET;
+const textWidth=status=>!status || status.remaining===null && timed(status) ? 19 : !timed(status) ? status.uid.length*6.4 : clock(status.remaining).length*6.2;
+// What was read goes under the target and its text, ending level with the countdown ring
+const DETAIL_DROP=15, detailEnd=RING-TARGET_INSET;
+// The room the reader takes in the unit's footer: its text and then its target, or the line under them where longer
+export const readerWidth=status=>Math.max(textWidth(status)+textGap(status)+TARGET_INSET,status ? detailOf(status).length*5.2-detailEnd : 0);
 
-// The reader's text followed by its target, which ends at `right`, centered on `y`. `phase` is the pulse rings' place
-// in their period, null for none. A spool waiting with no tag is its countdown ring alone, with the time and its name to its left.
+// The reader's text followed by its target, which ends at `right`, centered on `y`, and what was read under both.
+// `phase` is the pulse rings' place in their period, null for none. A spool waiting with no tag is its countdown
+// ring alone, with the time to its left and its name under them.
 export function readerMarkup({name, unit, status, spool=null, right, y, phase=null}) {
   const text='var(--scene-text, #304c65)', muted='var(--scene-muted, #6e8190)', x=right-TARGET_INSET, end=x-textGap(status);
   const tagless=status?.uid===null;
@@ -99,8 +101,9 @@ export function readerMarkup({name, unit, status, spool=null, right, y, phase=nu
   else if (!timed(status)) svg += `<text data-part="nfc-reader-uid" x="${end}" y="${y}" dominant-baseline="central" font-weight="600" fill="${text}">${escape(status.uid)}</text>`;
   else {
     const detail=detailOf(status), counting=status.remaining!==null;
-    if (counting) svg += `<text data-part="nfc-reader-time" x="${end}" y="${detail ? y-6 : y}" dominant-baseline="central" font-weight="600" fill="${status.expiring ? '#e8590c' : text}">${clock(status.remaining)}</text>`;
-    if (detail) svg += `<text data-part="nfc-reader-detail" x="${end}" y="${counting ? y+6 : y}" dominant-baseline="central" font-size="9" fill="${muted}">${escape(detail)}</text>`;
+    if (counting) svg += `<text data-part="nfc-reader-time" x="${end}" y="${y}" dominant-baseline="central" font-weight="600" fill="${status.expiring ? '#e8590c' : text}">${clock(status.remaining)}</text>`;
+    else svg += `<text x="${end}" y="${y}" dominant-baseline="central" fill="${muted}">NFC</text>`;
+    if (detail) svg += `<text data-part="nfc-reader-detail" x="${right+detailEnd}" y="${y+DETAIL_DROP}" dominant-baseline="central" font-size="9" fill="${muted}">${escape(detail)}</text>`;
   }
   return svg+'</g></g>';
 }
