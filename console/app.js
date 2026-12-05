@@ -655,28 +655,27 @@ async function selectDimension(event, pressed = null) {
     message('Parameter selected. Apply to update the live configuration.');
   } catch (error) { message(error.message, true); }
 }
-// A scene that is animating is redrawn before the button comes up, so no click follows: the link is taken at the
-// press and followed at the release, where a picker it opens stays open
-let pressedLink=null;
+// A scene that is animating is redrawn before the button comes up, so no click follows: the link or gate is taken
+// at the press and followed at the release, where a picker it opens stays open
+let pressedLink=null, pressedGate=null;
 $('scene').addEventListener('mousedown', event=>{
   const target=event.button === 0 ? event.target.closest('[data-parameter]') : null;
   pressedLink=target ? {...target.dataset} : null;
   if (target) event.preventDefault();
+  const gate=event.button === 0 && !target ? event.target.closest('[data-part="espooler"],[data-part="gate-status-pill"]') : null;
+  pressedGate=gate ? ('bypass' in gate.dataset ? BYPASS : Number(gate.dataset.gate)) : null;
 });
 $('scene').addEventListener('mouseup', event=>{
-  const link=pressedLink;
-  pressedLink=null;
+  const link=pressedLink, gate=pressedGate;
+  pressedLink=pressedGate=null;
   // after the click, if one follows: it would close the picker again
   if (link && event.button === 0) setTimeout(()=>selectDimension(event,link));
+  if (gate !== null && event.button === 0 && !store.offline) gateMenuView.open(gate,event.clientX,event.clientY);
 });
 // The action menu on a gate's spool or number, while connected to a printer or the simulator
 const gateMenuView=createGateMenu($('scene').parentNode,{
   items:gate=>gateMenu(store.unitObjects,gate,!store.offline && store.socket?.readyState===1),
   run:script=>sendScript(script)});
-$('scene').addEventListener('click',event=>{
-  const target=event.target.closest('[data-part="espooler"],[data-part="gate-status-pill"]');
-  if (target && !store.offline) gateMenuView.open('bypass' in target.dataset ? BYPASS : Number(target.dataset.gate),event.clientX,event.clientY);
-});
 store.unitObjectsChanged=()=>gateMenuView.refresh();  // What can be sent follows the printer's state
 $('scene').addEventListener('keydown', selectDimension);
 $('parameter').addEventListener('pointerdown',()=> $('parameter').style.removeProperty('--macro-picker-padding'));

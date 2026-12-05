@@ -1,4 +1,4 @@
-import {SceneModel, preloadEndstop} from './scene-state.js';
+import {SceneModel, preloadEndstop, noteFilamentPos} from './scene-state.js';
 /* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
 import {purgeColor, shortenedHair} from './playback.js';
 import {finite, number, short, positions} from './util.js';
@@ -111,6 +111,7 @@ export class TelemetryReplay extends SceneModel {
       for (const g of state.unit_gates || []) this.tips[g]=this.logicalTip({...state,gate:g},0,true);
       this.tips[machine.num_gates]=-20;
       if (this.slot(mmu.gate) >= 0) this.tips[this.slot(mmu.gate)] = this.logicalTip(state, mmu.filament_pos, true);
+      noteFilamentPos(this,mmu.gate,undefined,mmu.filament_pos);
       this.emit(record, 'session', this.checkpoint ? 'Recording checkpoint · earlier motion unavailable' : 'Session ready');
       return;
     }
@@ -123,7 +124,7 @@ export class TelemetryReplay extends SceneModel {
       applyDelta(this.facts, record.changes);
       validateFacts(this.facts);
       const unloaded=this.facts.printer.mmu;
-      if (before.filament_pos > 0 && unloaded.filament_pos === 0 && unloaded.gate >= 0) this.unloaded.add(unloaded.gate);
+      noteFilamentPos(this,unloaded.gate,before.filament_pos,unloaded.filament_pos);
       // Positive reports refine the cut length; zero during loading does not erase an unpurged fragment.
       for (const {path,value} of record.changes) {
         if (path.length !== 6 || path.slice(0,3).join('.') !== 'printer.mmu_machine.units' ||
@@ -190,7 +191,7 @@ export class TelemetryReplay extends SceneModel {
       mmu.filament_pos = record.filament_pos;
       if (finite(record.homing_overshoot_mm)) this.overshoot[mmu.gate] = record.homing_overshoot_mm;
       else if (record.filament_pos === 0) delete this.overshoot[mmu.gate];
-      if (record.filament_pos === 0 && before.filament_pos > 0 && mmu.gate >= 0) this.unloaded.add(mmu.gate);
+      noteFilamentPos(this,mmu.gate,before.filament_pos,record.filament_pos);
       const state = this.snapshot();
       if (this.slot(mmu.gate) >= 0 && (record.filament_pos === 0 || !this.fragments[state.filament.extruder] || record.source === '_MMU_TEST'))
         this.tips[this.slot(mmu.gate)] = this.logicalTip(state, record.filament_pos, record.source === '_MMU_TEST');
@@ -357,6 +358,8 @@ export class TelemetryReplay extends SceneModel {
         if (!/filament_(compression|tension)|encoder/.test(target) && finite(sensor.position)) {
           next=preloadEndstop(state,target,sensor.position)-(forward ? 0 : .001);
           details.homing_anchor=true;
+          // Filament that homed forward onto a sensor started that far short of it, wherever it was thought to be
+          if (forward && d > 0 && tip >= next) details.before=before={...before,tips:before.tips.map((t,i)=>i === gate ? next-d : t)};
         } else if (buffered) {
           const low=(buffered.maximum-buffered.range)/2,high=(buffered.maximum+buffered.range)/2;
           this.bufferPositions[gate]=target.endsWith('compression') ? high : low;

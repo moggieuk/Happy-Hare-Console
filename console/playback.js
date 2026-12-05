@@ -8,29 +8,38 @@ export const SCENE_WIDTH=850, BOWDEN_EXIT_X=270, EXTRUDER_X=680;
 export const BUFFER_CENTER_X=BOWDEN_EXIT_X+200;
 export const VIRTUAL_COLUMNS=6;
 // From the exit up and over to the top of the extruder: a vertical run, then a rounded horizontal run at y=75.
-const bowdenToExtruder=endY=>`L${BOWDEN_EXIT_X} 150 Q${BOWDEN_EXIT_X} 75 ${BOWDEN_EXIT_X+95} 75 L${EXTRUDER_X-95} 75 Q${EXTRUDER_X} 75 ${EXTRUDER_X} 170 L${EXTRUDER_X} ${endY}`;
+export const BOWDEN_STRAIGHT_TOP=150;
+// A scanner in the Bowden sits just before its top bend, whatever the selector
+export const TD1_TOP=BOWDEN_STRAIGHT_TOP+12;
+const bowdenToExtruder=endY=>`L${BOWDEN_EXIT_X} ${BOWDEN_STRAIGHT_TOP} Q${BOWDEN_EXIT_X} 75 ${BOWDEN_EXIT_X+95} 75 L${EXTRUDER_X-95} 75 Q${EXTRUDER_X} 75 ${EXTRUDER_X} 170 L${EXTRUDER_X} ${endY}`;
 
 // How the Bowden descends into the MMU: from the hub at the exit, over a diagonal, to the lane of a gate,
 // then on to the extruder. `pathFrom` starts at height `start` and ends at `endY` in the extruder.
+// The straight run below the shoulder holds a gate's exit sensor, its park, the gears and the entry sensor
 function bowdenDescent(verticalOffset) {
-  const bottom=570+verticalOffset, shoulder=370+verticalOffset, hub=180+verticalOffset;
+  const bottom=570+verticalOffset, shoulder=346+verticalOffset, hub=156+verticalOffset;
   const distanceAtY=laneX=>{
     const diagonal=Math.hypot(laneX-BOWDEN_EXIT_X,shoulder-hub);
     return y=>y>=shoulder ? bottom-y : y<=hub ? bottom-shoulder+diagonal+hub-y
       : bottom-shoulder+diagonal*(shoulder-y)/(shoulder-hub);
   };
-  const bend=20;
+  const bend=20, sweep=46;
   const branchPath=(x,start=bottom)=>{
     // Each bend starts `bend` along the vertical, just above an exit sensor, and sweeps `sweep` along the
     // diagonal, which softens the radius.
-    const sweep=46, diagonalLength=Math.hypot(BOWDEN_EXIT_X-x,hub-shoulder);
+    const diagonalLength=Math.hypot(BOWDEN_EXIT_X-x,hub-shoulder);
     const dx=(BOWDEN_EXIT_X-x)*sweep/diagonalLength, dy=(hub-shoulder)*sweep/diagonalLength;
     return `M${x} ${start} V${shoulder+bend} Q${x} ${shoulder} ${x+dx} ${shoulder+dy} L${BOWDEN_EXIT_X-dx} ${hub-dy} Q${BOWDEN_EXIT_X} ${hub} ${BOWDEN_EXIT_X} ${hub-bend}`;
   };
   const lane=x=>({distanceAtY:distanceAtY(x),
     pathFrom:(start=bottom,endY=449)=>`${branchPath(x,start)} ${bowdenToExtruder(endY)}`});
   // `joined` is where every gate's path has finished bending into the one Bowden
-  return {bottom,shoulder,hub,joined:hub-bend,branchPath,lane};
+  const joined=hub-bend;
+  // Where devices sit on a merged selector's path, as heights: A the top of a gate's vertical section before its
+  // bend, B past that bend on every gate's diagonal, C where the gates have merged, T just before the Bowden's top
+  // bend, D halfway from C to T. `near0` and `near1` are a pair drawn close together around C, the first met and then the second
+  const refs={A:shoulder+bend,B:shoulder-sweep+6,C:joined,D:(joined+TD1_TOP)/2,T:TD1_TOP,near0:joined+7,near1:joined-12};
+  return {bottom,shoulder,hub,joined,refs,branchPath,lane};
 }
 
 // A selector with one gate position (not virtual) uses the path of the right-most gate of a four gate virtual selector,
@@ -56,8 +65,8 @@ export function virtualSelectorLayout(state, spacing=54, verticalOffset=0) {
   const branches=rowGates.map((gate,column)=>({gate,x:BOWDEN_EXIT_X+(column-(columns-1)/2)*spacing}));
   const active=branches.find(branch=>branch.gate===state.gate) || branches[0];
   if (!active) return null;
-  const {bottom,shoulder,hub,joined,branchPath,lane}=bowdenDescent(verticalOffset);
-  return {branches,active,bottom,shoulder,hub,joined,branchPath,parkDistance:bottom-shoulder-12,...lane(active.x)};
+  const {bottom,shoulder,hub,joined,refs,branchPath,lane}=bowdenDescent(verticalOffset);
+  return {branches,active,bottom,shoulder,hub,joined,refs,branchPath,parkDistance:bottom-shoulder-12,...lane(active.x)};
 }
 
 // Every unit side by side as one scrollable rack. The rack slides so the focused gate (or, for a virtual
@@ -870,13 +879,32 @@ export function preloadReach(preloadParking, parking, unload = Math.abs(sensorPa
   return way*reach;
 }
 
+// The least room two parks on one side of a sensor share, however short they are
+export const SHARED_PARK_ROOM=24;
+// How far from the sensor they both home on an unload and a preload park on the same side of it, where `room` is
+// as far as a park is drawn: the longer is at that place and the shorter in proportion, the two kept `gap` apart.
+// `preload` is null without a preload parking on that side at its own distance
+export function sharedParkReach(parking, preloadParking, room, gap = 5) {
+  const both=Number.isFinite(preloadParking) && preloadParking !== parking && parking !== 0 && Math.sign(preloadParking) === Math.sign(parking);
+  const longest=Math.max(Math.abs(parking),both ? Math.abs(preloadParking) : 0);
+  let unload=room*Math.abs(parking)/longest, preload=both ? room*Math.abs(preloadParking)/longest : null;
+  if (both && Math.abs(unload-preload) < gap) {
+    if (unload < preload) unload=Math.max(0,preload-gap); else preload=Math.max(0,unload-gap);
+  }
+  return {unload,preload};
+}
+
 // Keep schematic parking and switch homing on the same continuous path.
-export function switchFilamentDistance(tip, home, parking, entry, sensorDistance, pathDistance, encoder = null, parkedDistance = null, preload = null, gateEntry = null, preloadParking = null) {
+export function switchFilamentDistance(tip, home, parking, entry, sensorDistance, pathDistance, encoder = null, parkedDistance = null, preload = null, gateEntry = null, preloadParking = null, preloadDistance = null) {
   const knots = [[home,sensorDistance],[entry,pathDistance(entry)]];
   if (encoder && encoder.position !== home && encoder.position < entry) knots.push([encoder.position,encoder.distance]);
   if (parking && home+parking < entry) {
     const parked=home+parking;
-    let distance=parkedDistance ?? sensorDistance+Math.sign(parking)*(8+24*gateSpacingScale(parking));
+    const both=Boolean(preloadParking) && preloadParking !== parking && home+preloadParking < entry;
+    // Left to place both on one side of the sensor, the longer is where it would be alone and the shorter in proportion
+    const longer=Math.abs(preloadParking) > Math.abs(parking) ? preloadParking : parking;
+    const shared=both && parkedDistance === null && preloadDistance === null ? sharedParkReach(parking,preloadParking,Math.max(SHARED_PARK_ROOM,Math.abs(sensorParkReach(longer)))) : null;
+    let distance=parkedDistance ?? sensorDistance+Math.sign(parking)*(shared?.unload ?? 8+24*gateSpacingScale(parking));
     for (const [position, landmark] of knots) {
       if (parked < position) distance=Math.min(distance,landmark-8);
       else if (parked > position) distance=Math.max(distance,landmark+8);
@@ -884,8 +912,9 @@ export function switchFilamentDistance(tip, home, parking, entry, sensorDistance
     }
     knots.push([parked,distance]);
     // A preload that homes here too but parks at its own distance has its own place, apart from the unload's
-    if (preloadParking && preloadParking !== parking && home+preloadParking < entry) {
-      knots.push([home+preloadParking,sensorDistance+preloadReach(preloadParking,parking,Math.abs(distance-sensorDistance))]);
+    if (both) {
+      knots.push([home+preloadParking,preloadDistance ?? sensorDistance+(shared?.preload !== null && shared ? Math.sign(preloadParking)*shared.preload
+        : preloadReach(preloadParking,parking,Math.abs(distance-sensorDistance)))]);
     }
   }
   // A preload on another sensor: known only to lie before every other place
@@ -939,7 +968,34 @@ function gateSpacingScale(distance) {
   return Number.isFinite(distance) ? clamp01((Math.abs(distance)-25)/75) : 0;
 }
 
-// Expand the ordered stack for long offsets, keeping every device below the curve.
+// A merged selector's exit sensors are at A, and at B where a park measured back from them is long enough to need
+// the room: an unload's or a preload's
+const LONG_PARK=-25, APART=10;
+const onGateExit=reference=>String(reference?.endstop || '').split(':').at(-1).replace(/_\d+$/,'') === 'mmu_exit';
+export const exitReference=state=>[state.encoder_reference,state.preload_reference]
+  .some(reference=>onGateExit(reference) && reference.parking <= LONG_PARK) ? 'B' : 'A';
+// Which reference each device on a merged selector's path takes (`bowdenDescent`'s `refs`), for those it has. The
+// shared exit and the encoder take C then D in the order the filament meets them where they are known to be `APART`
+// or more; closer, or how far not known, they are the `near` pair; one alone is at C. A shared scanner is at T.
+export function mergedDevicePositions(state, sensors) {
+  const has=names=>sensors.some(([name,d]) => Number.isFinite(d.position) && names.includes(sensorName(name)));
+  const places={};
+  if (has(['mmu_exit',`mmu_exit_${state.gate}`])) places.exit=exitReference(state);
+  const shared=has(['mmu_shared_exit']), encoder=Boolean(state.devices?.[`${state.unit}:encoder`]);
+  if (shared && encoder) {
+    const reference=state.encoder_reference, known=String(reference?.endstop || '').split(':').at(-1) === 'mmu_shared_exit' && Number.isFinite(reference.offset);
+    const encoderFirst=known && reference.offset < 0;
+    const [first,second]=known && Math.abs(reference.offset) >= APART ? ['C','D'] : ['near0','near1'];
+    places.sharedExit=encoderFirst ? second : first;
+    places.encoder=encoderFirst ? first : second;
+  } else if (shared) places.sharedExit='C';
+  else if (encoder) places.encoder='C';
+  if (td1Scanner(state,state.gate >= 0 ? state.gate : 0)?.shared) places.td1='T';
+  return places;
+}
+
+// A linear selector: expand the ordered stack for long offsets, keeping every device below the curve. A scanner is
+// not in it: it is at the top of the Bowden's straight run.
 export function gateDevicePositions(state, sensors) {
   const hasExit = sensors.some(([name,d]) => Number.isFinite(d.position) &&
     ['mmu_exit',`mmu_exit_${state.gate}`].includes(sensorName(name)));
@@ -950,12 +1006,6 @@ export function gateDevicePositions(state, sensors) {
     const target = reference?.name.split(':').at(-1) === 'mmu_shared_exit' ? 'sharedExit' : 'exit';
     const index = reference ? devices.indexOf(target)+(reference.offset < 0 ? 0 : 1) : 0;
     devices.splice(index,0,'encoder');
-  }
-  // A gate's own scanner sits just past its exit sensor, a shared one just past the shared exit
-  const scanner=td1Scanner(state,state.gate >= 0 ? state.gate : 0);
-  if (scanner) {
-    const below=devices.indexOf(scanner.shared ? 'sharedExit' : 'exit');
-    devices.splice(below >= 0 ? below+1 : scanner.shared ? devices.length : 0,0,'td1');
   }
   // Allocate the unused straight section, rather than a fixed expansion per gap.
   const available=100-Math.max(0,devices.length-1)*32;

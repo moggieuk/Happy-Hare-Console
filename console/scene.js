@@ -2,8 +2,8 @@
 // The main view: draws one scene state into the host <svg>. It reads nothing from the page outside the host and
 // changes nothing outside it; the caller passes what to draw (view) and how (settings).
 import { SpoolRenderer, renderSpool, spoolWindingRadius, espoolerActive, translucent } from './spool.js';
-import { SCENE_WIDTH, BUFFER_CENTER_X, BOWDEN_EXIT_X as EXIT, EXTRUDER_X as E, gateSelectionLit, branchFade, parkedTipShown, rackIdleReturn, spoolTooltip, coneSeat, offcutSpan, pastHomeDistance, bladeDrawnPosition, parkedSpan, clearLabelY, dimensionFollowsTip, filamentAbsent, heldByGateSensors, sceneLinksActive, directFeedDistance, parkedAnchor, parkingDimensions, parkingSpanEnd, encoderParkOffset, separatedPark, sensorParkReach, preloadReach, tweenTo, virtualSelectorLayout, syncIndicatorSide, bowdenLane, rackGrid, bowdenAttachment, toolheadProgress, toolheadDrawingRange, switchFilamentDistance, syncForDisplay, encoderFilamentDistance, excessFilamentLabel, constrainFilament, gearAngle, homingTarget, bladeStroke, bowdenLengthLabel, bowdenProgressLabel, toolheadReferences, coolingTubeMeasurements, dimensionParameter, lastEncoderReading, encoderReference, gateDevicePositions, purgeOutletColor, purgeCoils, purgeStrandLength, fragmentTipShape, meltColor, retractionLabel, movingTip, visualTip, withdrawTip, drawnStart} from './playback.js';
-import {climateIconsFit} from './unit-info.js';
+import { SCENE_WIDTH, BUFFER_CENTER_X, BOWDEN_EXIT_X as EXIT, TD1_TOP, exitReference, mergedDevicePositions, sharedParkReach, SHARED_PARK_ROOM, EXTRUDER_X as E, gateSelectionLit, branchFade, parkedTipShown, rackIdleReturn, spoolTooltip, coneSeat, offcutSpan, pastHomeDistance, bladeDrawnPosition, parkedSpan, clearLabelY, dimensionFollowsTip, filamentAbsent, heldByGateSensors, sceneLinksActive, directFeedDistance, parkedAnchor, parkingDimensions, parkingSpanEnd, encoderParkOffset, separatedPark, sensorParkReach, preloadReach, tweenTo, virtualSelectorLayout, syncIndicatorSide, bowdenLane, rackGrid, bowdenAttachment, toolheadProgress, toolheadDrawingRange, switchFilamentDistance, syncForDisplay, encoderFilamentDistance, excessFilamentLabel, constrainFilament, gearAngle, homingTarget, bladeStroke, bowdenLengthLabel, bowdenProgressLabel, toolheadReferences, coolingTubeMeasurements, dimensionParameter, lastEncoderReading, encoderReference, gateDevicePositions, purgeOutletColor, purgeCoils, purgeStrandLength, fragmentTipShape, meltColor, retractionLabel, movingTip, visualTip, withdrawTip, drawnStart} from './playback.js';
+import {footerFit, footerTooltip, CLIMATE} from './unit-info.js';
 import {$, escape, short as sensorName, DEFAULT_COLOR, round1, clamp01, dimensionArrow, spanArrow} from './util.js';
 import {renderBuffer} from './buffer-view.js';
 import {measurePath} from './path-measure.js';
@@ -11,8 +11,8 @@ import {parkedAt, preloadPark} from './scene-state.js';
 import {gateToolLabel} from './ttg-map.js';
 import {unitLogo, ICONS} from './unit-icons.js';
 import {isBypass, BYPASS_UNIT} from './bypass.js';
-import {td1Scanner, td1Markup, td1BenchMarkup, BENCH_ROOM, BENCH_WAITING_ROOM} from './td1.js';
-import {readerStatus, readerMarkup, rowPlace, READER_ROOM, READER_IDLE_ROOM, ROW_GAP, READER_PULSE_MS} from './nfc-reader.js';
+import {td1Scanner, td1Markup, td1BenchMarkup} from './td1.js';
+import {readerStatus, pendingSpool, readerMarkup, readerWidth, READER_PULSE_MS} from './nfc-reader.js';
 
 // A gate with no filament and no known weight has had its spool taken away: Happy Hare clears both on an eject
 export function spoolFill(state, gate) {
@@ -76,6 +76,8 @@ function advanceSpools(now, {espoolers, running, session, scan, backward=false})
 let rackGate = null, rackManualShift = 0, rackTween = null, bowdenDetached = false, rackShift = null, rackSlideStart = null, rackSlideHidden = false, rackSliding = false;
 // The tip as last drawn, and the hold a playing move started with
 let lastTip = null, moveHold = null;
+// Where the gears and a gate's entry sensor are, before `hardwareOffset`
+const GEAR_Y=459, ENTRY_Y=489;
 const SPOOL_TIP=570-504;   // How far along its tube a filament is drawn from: just inside the upper spool rim
 const rackScrollTime = 350, rackBleedPx = 12, MASK_HEIGHT = 700;
 // The MMU gears ease between gripped and released instead of snapping.
@@ -152,8 +154,8 @@ function measure(c) {
   const displayGates=previewCount ? Array.from({length:previewCount},(_,i)=>unitGates[i] ?? s.tips.length+i-unitGates.length) : unitGates;
   // Keep the real selected gate visible when previewing a smaller unit.
   if (previewCount && s.gate>=0 && !displayGates.includes(s.gate)) displayGates[displayGates.length-1]=s.gate;
-  const mmuOffset=60; // Keep the enclosure below the purge animation.
-  const hardwareOffset=mmuOffset-10; // Leave clearance above the enclosure.
+  const mmuOffset=84; // Keep the enclosure below the purge animation.
+  const hardwareOffset=mmuOffset-34; // Leave room above the enclosure for the gears and the sensors either side.
   const virtual=virtualSelectorLayout({...s,unit_gates:displayGates},settings.spoolSpacing,mmuOffset);
   // Without a virtual selector the Bowden follows the lane of a single gate position.
   const lane=virtual ? null : bowdenLane(settings.spoolSpacing,mmuOffset);
@@ -205,14 +207,43 @@ function measure(c) {
   // Where a gate's filament parks along its branch. One measured from the gate's exit sensor is past or before that
   // sensor as its distance says, an unload's and a preload's apart; any other is at the nominal place just past it
   const onExit=reference=>reference?.endstop?.split(':').at(-1).replace(/_\d+$/,'') === 'mmu_exit';
-  const exitDistance=virtual ? virtual.bottom-(400+hardwareOffset) : 0;
-  const exitPark=reach=>Math.min(virtual.parkDistance+10,exitDistance+reach);
-  const unloadPark=virtual && onExit(s.encoder_reference) && s.encoder_reference.parking < 0 ? exitPark(sensorParkReach(s.encoder_reference.parking)) : null;
-  const preloadBefore=!virtual || !onExit(s.preload_reference) ? null
+  // The exit sensors are at the top of the branches' vertical section, or past the bend to make room for a long park
+  const exitPast=virtual && exitReference(s) === 'B', exitY=virtual ? virtual.refs[exitReference(s)] : null;
+  const branchRoutes=new Map();
+  const branchRoute=x=>branchRoutes.get(x) ?? branchRoutes.set(x,measurePath(virtual.branchPath(x))).get(x);
+  const heightOn=(route,y)=>{
+    let low=0, high=route.getTotalLength();
+    for (let i=0;i<24;i++) { const middle=(low+high)/2; if (route.getPointAtLength(middle).y>y) low=middle; else high=middle; }
+    return low;
+  };
+  const branchX=gateIndex=>(virtual.branches.find(branch=>branch.gate === gateIndex) ?? virtual.active).x;
+  const exitPark=(gateIndex,reach)=>exitPast ? heightOn(branchRoute(branchX(gateIndex)),exitY)+reach
+    : Math.min(virtual.parkDistance+10,virtual.bottom-exitY+reach);
+  // An unload's long park, for which the exit sensors moved past the bend, ends at the top of the vertical section
+  const longPark=exitPast && onExit(s.encoder_reference) && s.encoder_reference.parking <= -25;
+  // An unload and a preload on the same side of the exit sensor share the room there in proportion: back to the top
+  // of the vertical section from a sensor past the bend, or as far as the longer would be drawn alone.
+  // `distanceAtY` is the route's; null where they are not both there
+  const exitParks=distanceAtY=>{
+    const unload=s.encoder_reference?.parking, preload=s.preload_reference?.parking;
+    if (!virtual || !onExit(s.encoder_reference) || !onExit(s.preload_reference)) return null;
+    const home=distanceAtY(exitY), way=Math.sign(unload);
+    const room=way < 0 && exitPast ? home-distanceAtY(virtual.refs.A) : Math.max(SHARED_PARK_ROOM,Math.abs(sensorParkReach(Math.abs(preload) > Math.abs(unload) ? preload : unload)));
+    const reach=sharedParkReach(unload,preload,room);
+    if (reach.preload === null) return null;
+    const place=offset=>exitPast ? home+way*offset : Math.min(virtual.parkDistance+10,home+way*offset);
+    return {unload:place(reach.unload),preload:place(reach.preload)};
+  };
+  const onBranch=gateIndex=>y=>heightOn(branchRoute(branchX(gateIndex)),y);
+  const unloadPark=gateIndex=>!virtual || !onExit(s.encoder_reference) ? null
+    : exitParks(onBranch(gateIndex))?.unload ?? (s.encoder_reference.parking >= 0 ? null
+    : longPark ? virtual.bottom-virtual.refs.A : exitPark(gateIndex,sensorParkReach(s.encoder_reference.parking)));
+  const preloadBefore=gateIndex=>!virtual || !onExit(s.preload_reference) ? null
     : onExit(s.encoder_reference) && s.preload_reference.parking !== s.encoder_reference.parking
-      ? exitPark(preloadReach(s.preload_reference.parking,s.encoder_reference.parking))
-      : s.preload_reference.parking < 0 ? exitPark(-8) : null;
-  const parkAt=gateIndex => (parkedAt(s,gateIndex) === 'preload' ? preloadBefore : unloadPark) ?? virtual.parkDistance;
+      ? exitParks(onBranch(gateIndex))?.preload ?? exitPark(gateIndex,preloadReach(s.preload_reference.parking,s.encoder_reference.parking,
+        longPark ? heightOn(branchRoute(branchX(gateIndex)),exitY)-unloadPark(gateIndex) : undefined))
+      : s.preload_reference.parking < 0 ? exitPark(gateIndex,-8) : null;
+  const parkAt=gateIndex => (parkedAt(s,gateIndex) === 'preload' ? preloadBefore(gateIndex) : unloadPark(gateIndex)) ?? virtual.parkDistance;
   // Virtual feeds rise from the spool to the parked position; `feed` (cross-unit changes only) is the progress.
   // An emptied gate's filament is taken back in one movement, down its tube and on inside the unit, to where it
   // fades out at the spool's winding. `tip` is how far along the tube it still reaches, `front` the same place in the unit.
@@ -238,7 +269,7 @@ function measure(c) {
       if (s.gate_status?.[branch.gate]!==0 && spoolFill(s,branch.gate)>0) {
         const cone=s.tip_shapes?.[branch.gate] === 'cone';
         const front=feedFront(branch.gate);
-        if (front<484+mmuOffset) branches+=`<path data-part="virtual-parked-filament" data-gate="${branch.gate}" mask="url(#bowden-end-fade)" d="M${branch.x} ${484+mmuOffset} V${Math.max(front,virtual.bottom-parkAt(branch.gate)+(cone ? toolheadHeight/(end-entry) : 0))}" fill="none" stroke="#${s.gate_colors[branch.gate] || DEFAULT_COLOR}" stroke-width="7"/><!--parked-reach-${branch.gate}-->`;
+        if (front<484+mmuOffset) branches+=`<path data-part="virtual-parked-filament" data-gate="${branch.gate}" mask="url(#bowden-end-fade)" d="M${branch.x} ${484+mmuOffset} V${Math.max(front,virtual.bottom-Math.min(parkAt(branch.gate),virtual.parkDistance)+(cone && parkAt(branch.gate)<=virtual.parkDistance ? toolheadHeight/(end-entry) : 0))}" fill="none" stroke="#${s.gate_colors[branch.gate] || DEFAULT_COLOR}" stroke-width="7"/><!--parked-reach-${branch.gate}-->`;
         if (cone && parkedTipShown(branch.gate,gate,branchOpacity) && front<484+mmuOffset) {
           parkedTips.push(branch);
           branches+=`<!--parked-tip-${branch.gate}-->`;
@@ -252,7 +283,7 @@ function measure(c) {
   // The tube is measured from its path alone, so nothing has to be in the page yet
   const tube = measurePath(path),
     length = tube.getTotalLength();
-  const mmuExitFraction = (virtual ? mmuDistanceAtY(400+hardwareOffset) : 200) / length;
+  const mmuExitFraction = (virtual ? mmuDistanceAtY(400+hardwareOffset) : 224) / length;
   const toolheadFraction=(length-toolheadHeight)/length;
   const progress = (p) =>
     p < 0
@@ -275,19 +306,11 @@ function measure(c) {
   });
   const isTouchSensor=name=>/(?:^|:)mmu_gear_touch(?:_\d+)?$/.test(name);
   const encoderAnchor = encoderReference(s, unitSensors);
-  const gateSlots = Object.fromEntries(Object.entries(gateDevicePositions(s, unitSensors)).map(([key,value])=>[key,Number.isFinite(value) ? value+100 : value]));
-  if (virtual) {
-    const shared=unitSensors.some(([name])=>name.endsWith(':mmu_shared_exit'));
-    const encoder=Boolean(s.devices?.[`${s.unit}:encoder`]);
-    const encoderBefore=s.encoder_reference?.endstop==='mmu_shared_exit' && s.encoder_reference.offset<0;
-    gateSlots.sharedExit=shared && encoder ? (encoderBefore ? 158 : 177) : 170;
-    gateSlots.encoder=shared && encoder ? (encoderBefore ? 177 : 158) : 170;
-    // A shared scanner goes on the one Bowden, past whatever else is there: further past the encoder's wheel
-    const above=encoder && !(shared && encoderBefore) ? 34 : 28;
-    if (td1Scanner(s,gate)?.shared) gateSlots.td1=shared && encoder ? 158-above : shared || encoder ? 170-above : 170;
-    else delete gateSlots.td1;
-  }
-  for (const key of Object.keys(gateSlots)) if (Number.isFinite(gateSlots[key])) gateSlots[key]+=hardwareOffset;
+  // The height of each device on the path: a merged selector's are at the path's reference places, a linear one's
+  // in a stack that opens out for long offsets, with a scanner in its one lane at the top of the straight run
+  const gateSlots = virtual ? Object.fromEntries(Object.entries(mergedDevicePositions(s, unitSensors)).map(([key,place])=>[key,virtual.refs[place]]))
+    : {...Object.fromEntries(Object.entries(gateDevicePositions(s, unitSensors)).map(([key,value])=>[key,value+100+hardwareOffset])),
+      ...(td1Scanner(s,gate) ? {td1:TD1_TOP} : {})};
   // Where the Bowden is at a given height within the MMU.
   const descentX = y => tube.getPointAtLength(mmuDistanceAtY(y)).x;
   // Sensors are drawn on the tip's schematic scale (`schematic`), but the scale itself is built from plain positions.
@@ -299,9 +322,10 @@ function measure(c) {
     if (virtual && branchSensor) {
       const sensorGate=branchSensor[2]===undefined ? gate : Number(branchSensor[2]);
       const branch=virtual.branches.find(item=>item.gate===sensorGate);
-      if (branch) return {x:branch.x,y:(branchSensor[1]==='entry' ? 465 : 400)+hardwareOffset};
+      if (branch && branchSensor[1]==='entry') return {x:branch.x,y:ENTRY_Y+hardwareOffset};
+      if (branch) return exitPast ? {x:branchRoute(branch.x).getPointAtLength(heightOn(branchRoute(branch.x),exitY)).x,y:exitY} : {x:branch.x,y:exitY};
     }
-    if (/^mmu_entry(?:_\d+)?$/.test(short)) { point.y = 465+hardwareOffset; point.x = descentX(point.y); }
+    if (/^mmu_entry(?:_\d+)?$/.test(short)) { point.y = ENTRY_Y+hardwareOffset; point.x = descentX(point.y); }
     if (/^mmu_exit(?:_\d+)?$/.test(short)) { point.y = gateSlots.exit; point.x = descentX(point.y); }
     if (short === 'mmu_shared_exit') { point.y = gateSlots.sharedExit; point.x = descentX(point.y); }
     return point;
@@ -312,13 +336,11 @@ function measure(c) {
   const sharedSensor = unitSensors.find(([name,d]) => Number.isFinite(d.position) && sensorName(name) === 'mmu_shared_exit');
   const unloadedParkY = virtual && exitSensor && sharedSensor && s.encoder_reference?.endstop?.split(':').at(-1) === 'mmu_shared_exit' &&
     s.encoder_reference.parking < 0 ? (sensorPoint(...exitSensor).y+sensorPoint(...sharedSensor).y)/2 : null;
-  const routeDistanceAtY = (route, y) => {
-    let low=0, high=route.getTotalLength();
-    for (let i=0;i<24;i++) { const middle=(low+high)/2; if (route.getPointAtLength(middle).y>y) low=middle; else high=middle; }
-    return low;
-  };
+  const routeDistanceAtY = heightOn;
   // How far along its own branch an unselected gate's parked filament reaches
   const parkReach = (gateIndex, route) => directFeed && s.gate_feed === undefined ? routeDistanceAtY(route,directParkY(parkedAt(s,gateIndex)))
+    : s.gate_feed === undefined && backPark(y=>routeDistanceAtY(route,y),parkedAt(s,gateIndex)) !== null ? backPark(y=>routeDistanceAtY(route,y),parkedAt(s,gateIndex))
+    : s.gate_feed === undefined && parkedAt(s,gateIndex) === 'preload' && forwardPreload(y=>routeDistanceAtY(route,y)) !== null ? forwardPreload(y=>routeDistanceAtY(route,y))
     : unloadedParkY !== null && s.gate_feed === undefined && parkedAt(s,gateIndex) === 'gate' ? routeDistanceAtY(route,unloadedParkY) : parkAt(gateIndex);
   const isBufferSensor = name => /(?:^|:)filament_(compression|tension)$/.test(name);
   const sensorFill = state => state === true ? '#399b64' : state === false ? '#fff' : '#9ba5ae';
@@ -337,10 +359,9 @@ function measure(c) {
   if (virtual) for (const branch of virtual.branches) {
     const scanner=td1Scanner(s,branch.gate);
     if (!scanner || scanner.shared) continue;
-    const route=measurePath(virtual.branchPath(branch.x,470+mmuOffset)), distance=routeDistanceAtY(route,376+hardwareOffset);
+    const route=measurePath(virtual.branchPath(branch.x,470+mmuOffset)), distance=routeDistanceAtY(route,exitY-24);
     const point=route.getPointAtLength(distance);
-    scanners.push({scanner,x:point.x,y:point.y,angle:across(route,distance),side:-1,branch:true,swatch:false,
-      labelX:scanners.some(item=>item.branch) ? null : virtual.branches[0].x-29});
+    scanners.push({scanner,x:point.x,y:point.y,angle:across(route,distance),side:-1,branch:true,swatch:false});
   }
   const tipAtPathDistance = distance => {
     const target = Math.max(0,distance)/length;
@@ -354,7 +375,7 @@ function measure(c) {
   const rawTip = tip;
   let drawnAt = pathDistance;
   // UNKNOWN uses an illustrative endpoint between the MMU gears and its outlet.
-  if (s.gate >= 0 && s.filament_pos === -1 && e.kind !== 'movement') tip = tipAtPathDistance(virtual ? virtual.parkDistance : 570-405);
+  if (s.gate >= 0 && s.filament_pos === -1 && e.kind !== 'movement') tip = tipAtPathDistance(virtual ? virtual.parkDistance : 570-381);
   // The schematic Bowden scale ends at the extruder sensor: beyond it positions use the toolhead's own scale, so the
   // sensor and the extruder never move as the tip enters.
   // How a position within the gate is drawn, wherever the tip is: the tip and the parking dimensions both use it
@@ -364,32 +385,54 @@ function measure(c) {
   let gateScale = null, encoderPark = null;
   // No bowden move: the gates home on the extruder sensor, and park back from it in their own branches
   const directFeed = Boolean(virtual && s.no_bowden_move && homeEndstop === 'extruder' && s.encoder_reference.parking < 0);
-  // Its park is up the branch, short of where the gates merge. Where a preload parks at another distance, the one
-  // drawn further back is just above the gears and the other short of the merge
+  // Its park is up the branch, short of where the gates merge. Where a preload parks at another distance, the longer
+  // is just above the gears and the shorter between the two places in proportion
   const directParkY = kind => {
     const near = virtual.hub+(virtual.shoulder-virtual.hub)*.3, back = virtual.bottom-virtual.parkDistance;
     if (samePreload === null) return near;
-    return (kind === 'preload') === (samePreload < s.encoder_reference.parking) ? back : near;
+    const reach=sharedParkReach(s.encoder_reference.parking,samePreload,back-near);
+    return reach.preload === null ? ((kind === 'preload') === (samePreload < s.encoder_reference.parking) ? back : near)
+      : near+(kind === 'preload' ? reach.preload : reach.unload);
   };
   // A preload that homes where an unload does, but parks at its own distance
   const samePreload = s.preload_reference && s.preload_reference.endstop?.split(':').at(-1).replace(/_\d+$/,'') === homeEndstop?.replace(/_\d+$/,'') &&
     s.preload_reference.parking !== s.encoder_reference.parking ? s.preload_reference.parking : null;
+  // On a merged selector a park back from the shared exit or the encoder is drawn past the gate's bend, or between
+  // the two sensors of a gate with its own exit sensor; a preload homing there too shares that room in proportion.
+  // `distanceAtY` is the route's; null for a park that is not one of these
+  const backHomeY = !virtual || !(s.encoder_reference?.parking < 0) ? null : homeEndstop === 'encoder' ? encoderPoint().y
+    : homeEndstop === 'mmu_shared_exit' && sharedSensor ? sensorPoint(...sharedSensor).y : null;
+  const backPark = (distanceAtY, kind) => {
+    if (backHomeY === null) return null;
+    const home=distanceAtY(backHomeY);
+    const reach=sharedParkReach(s.encoder_reference.parking,samePreload,home-distanceAtY(unloadedParkY ?? virtual.refs.B));
+    return kind === 'preload' ? (reach.preload === null ? null : home-reach.preload) : home-reach.unload;
+  };
+  // A preload past a gate's own exit sensor, where an unload parks back from a sensor further on, has the room up to
+  // that park: it is drawn on the unload's scale, short of where the unload's park ends
+  const forwardPreload = distanceAtY => {
+    if (backHomeY === null || !exitSensor || !onExit(s.preload_reference) || !(s.preload_reference.parking > 0)) return null;
+    const home=distanceAtY(exitY), park=backPark(distanceAtY,'gate');
+    const reach=(distanceAtY(backHomeY)-park)*s.preload_reference.parking/Math.abs(s.encoder_reference.parking);
+    return home+Math.max(8,Math.min(park-5-home,reach));
+  };
   if (homeEndstop === 'encoder' && virtual) {
     gateScale=position=>switchFilamentDistance(position,s.layout.mmu_encoder,
       s.encoder_reference.parking,sensorEntry,mmuDistanceAtY(encoderPoint().y),pathDistance,
-      null,s.encoder_reference.parking<0 ? virtual.parkDistance : null,null,null,samePreload);
+      null,backPark(mmuDistanceAtY,'gate'),null,null,samePreload,backPark(mmuDistanceAtY,'preload'));
   } else if (homeEndstop === 'encoder') {
     // Encoder loading keeps one reference across START OF BOWDEN bookkeeping. The Live view has no events to find it in
     // from: where this gate's filament is parked, which a preload on the encoder leaves at its own distance
     const preloaded=parkedAt(s,gate) === 'preload' && s.preload_reference.endstop?.split(':').at(-1) === 'encoder';
     const parked=c.viewMode === 'live' ? parkedAnchor(s,preloaded ? s.preload_reference.parking : s.encoder_reference.parking) : null;
     // Parks are drawn between the encoder and a little above the gears, however long the parking distance
-    const room=mmuDistanceAtY(encoderPoint().y)-mmuDistanceAtY(435+hardwareOffset-24);
-    // and a preload and an unload that park at different distances have different places
+    const room=mmuDistanceAtY(encoderPoint().y)-mmuDistanceAtY(GEAR_Y+hardwareOffset-24);
+    // and a preload and an unload that park at different distances share it in proportion, the longer where it would be alone
     const parks=[s.encoder_reference.parking, ...(samePreload === null ? [] : [samePreload])];
     const parkOffset=distance=>{
       const other=parks.length > 1 ? parks.find((park,index)=>Math.abs(parks[1-index]-distance) < 1e-6) : undefined;
-      return separatedPark(encoderParkOffset(distance,room),distance,other,encoderParkOffset(other,room));
+      const reach=other === undefined ? null : sharedParkReach(distance,other,encoderParkOffset(Math.abs(other) > Math.abs(distance) ? other : distance,room));
+      return reach && reach.preload !== null ? reach.unload : separatedPark(encoderParkOffset(distance,room),distance,other,encoderParkOffset(other,room));
     };
     encoderPark=distance=>mmuDistanceAtY(encoderPoint().y)-parkOffset(distance);
     gateScale=position=>encoderFilamentDistance(events,e,s,position,pathDistance,mmuDistanceAtY(encoderPoint().y),parked,parkOffset);
@@ -403,13 +446,13 @@ function measure(c) {
       s.encoder_reference?.parking || 0,sensorEntry,mmuDistanceAtY(sensorPoint(...sensor).y),pathDistance,
       encoderAnchor?.name === sensor[0] && s.devices?.[`${s.unit}:encoder`]
         ? {position:sensor[1].position+encoderAnchor.offset,distance:mmuDistanceAtY(encoderPoint().y)} : null,
-      unloadedParkY !== null ? mmuDistanceAtY(unloadedParkY)
-        : virtual && endstop==='mmu_shared_exit' && s.encoder_reference.parking<0 ? virtual.parkDistance : null,
+      backPark(mmuDistanceAtY,'gate') ?? (endstop === 'mmu_exit' ? exitParks(mmuDistanceAtY)?.unload : null) ?? (longPark ? mmuDistanceAtY(virtual.refs.A) : null),
       exitSensor && exitSensor !== sensor && s.preload_reference?.endstop?.split(':').at(-1).replace(/_\d+$/,'') === 'mmu_exit'
-        ? {position:preloadPark(s,sensor[1].position,exitSensor[1].position),distance:virtual ? preloadBefore ?? virtual.parkDistance
+        ? {position:preloadPark(s,sensor[1].position,exitSensor[1].position),distance:virtual ? forwardPreload(mmuDistanceAtY) ?? preloadBefore(gate) ?? virtual.parkDistance
           : mmuDistanceAtY(sensorPoint(...exitSensor).y)+Math.sign(s.preload_reference.parking)*8,
           sensor:{position:preloadPark(s,sensor[1].position,exitSensor[1].position)-s.preload_reference.parking,distance:mmuDistanceAtY(sensorPoint(...exitSensor).y)}} : null,
-      entrySensor ? {position:entrySensor[1].position,distance:mmuDistanceAtY(sensorPoint(...entrySensor).y)} : null,samePreload);
+      entrySensor ? {position:entrySensor[1].position,distance:mmuDistanceAtY(sensorPoint(...entrySensor).y)} : null,samePreload,
+      backPark(mmuDistanceAtY,'preload') ?? (endstop === 'mmu_exit' ? exitParks(mmuDistanceAtY)?.preload ?? null : null));
   }
   const homeAt = homeEndstop === 'encoder' ? s.layout.mmu_encoder : homeSensor?.[1].position;
   const homeDrawn = homeEndstop === 'encoder' ? mmuDistanceAtY(encoderPoint().y) : homeSensor ? mmuDistanceAtY(sensorPoint(...homeSensor).y) : null;
@@ -502,41 +545,51 @@ function measure(c) {
 // The rack of units: enclosures, spools, gate pills and the scroll arrows
 // One 24x24 glyph drawn `size` high with its top left at (x, y)
 const glyph=(path,x,y,size,attrs)=>`<path d="${path}" transform="translate(${x} ${y}) scale(${size/24})" ${attrs}/>`;
-// The strip under a unit's gate pills: logo, display name, then temperature, humidity and the heater or drying state
-function unitFooter(info,left,right,top,dark,showLogo,showName) {
+// The strip under a unit's gate pills: logo, display name, then temperature, humidity and the heater or drying state.
+// `reader` is the room the shared NFC reader takes at the right, centered on the strip's height; `fit` is what a
+// narrow strip keeps (`footerFit`)
+// The name's line: level with the middle of the logo where there are no readings under it
+const footerNameRow=(info,fit)=>(fit.text && (info.humidity || info.temperature)) || fit.heater ? 15 : 23;
+function unitFooter(info,left,right,top,dark,fit,showName,reader=0,details=null) {
+  const showLogo=fit.logo;
+  showName=showName && fit.text;
   const logo=unitLogo(info.vendor,dark), size=logo.square ? 30 : 38;
-  const textLeft=left+12+(showLogo ? 38+12 : 0), row=top+(showName ? 33 : 23), id=`unit-footer-${escape(info.name)}`;
-  let svg=`<defs><clipPath id="${id}"><rect x="${left}" y="${top}" width="${right-left-8}" height="46"/></clipPath></defs><g data-part="unit-footer" data-unit="${escape(info.name)}" clip-path="url(#${id})" font-size="11" fill="var(--scene-text, #304c65)">`;
-  // Alone, the name sits level with the middle of the logo
-  const climate=info.humidity || info.temperature || info.heaterIcon;
+  const logoLeft=left+10, textLeft=logoLeft+(showLogo ? 38+10 : 2), row=top+(showName || reader ? 33 : 23), nameRow=top+footerNameRow(info,fit), id=`unit-footer-${escape(info.name)}`;
+  let svg=`<defs><clipPath id="${id}"><rect x="${left}" y="${top}" width="${right-left-8}" height="46"/></clipPath></defs><g data-part="unit-footer" data-unit="${escape(info.name)}"${details ? ` data-tooltip="${escape(details)}"` : ''} clip-path="url(#${id})" font-size="11" fill="var(--scene-text, #304c65)">`;
+  // A strip that has given something up says it all on hover, anywhere along it
+  if (details) svg += `<rect x="${left}" y="${top}" width="${right-left}" height="46" fill="transparent"/>`;
+  const climate=(fit.text && (info.humidity || info.temperature)) || (fit.heater && info.heaterIcon);
   if (showLogo) {
-    svg += glyph(logo.path,left+12+(38-size)/2,top+4+(38-size)/2,size,'data-part="unit-logo" fill="var(--scene-text, #304c65)" opacity=".7"');
+    svg += glyph(logo.path,logoLeft+(38-size)/2,top+4+(38-size)/2,size,'data-part="unit-logo" fill="var(--scene-text, #304c65)" opacity=".7"');
     // A hairline between the logo and the text, fading out at both ends
-    const x=left+12+38+4;
+    const x=logoLeft+38+5;
     if (showName || climate) svg += `<defs><linearGradient id="${id}-rule" gradientUnits="userSpaceOnUse" x1="0" y1="${top+3}" x2="0" y2="${top+43}"><stop stop-color="var(--scene-border, #96abba)" stop-opacity="0"/><stop offset=".3" stop-color="var(--scene-border, #96abba)" stop-opacity=".8"/><stop offset=".7" stop-color="var(--scene-border, #96abba)" stop-opacity=".8"/><stop offset="1" stop-color="var(--scene-border, #96abba)" stop-opacity="0"/></linearGradient></defs><rect data-part="unit-logo-rule" x="${x-.4}" y="${top+3}" width=".8" height="40" fill="url(#${id}-rule)"/>`;
   }
-  if (showName) svg += `<text data-part="unit-name" x="${textLeft}" y="${top+(climate ? 15 : 23)}" dominant-baseline="middle">${escape(info.display_name)}</text>`;
-  const tooltip=info.tooltip ? ` data-tooltip="${escape(info.tooltip)}"` : '';
-  svg += `<g data-part="unit-climate"${tooltip}>`;
-  let x=textLeft;
-  const icons=climateIconsFit(info,right-8-textLeft);
-  for (const [text,icon,color] of [[info.temperature,ICONS.thermometer,'#ff5722'],[info.humidity,ICONS.water,'#2196f3']]) {
-    if (!text) continue;
-    if (icons) { svg += glyph(icon,x-3,row-7.5,15,`fill="${color}"`); x += 12; }
-    svg += `<text x="${x}" y="${row}" dominant-baseline="middle">${escape(text)}</text>`;
-    x += text.length*6.2+8;
+  if (showName) {
+    const clip=reader ? `<defs><clipPath id="${id}-name"><rect x="${left}" y="${top}" width="${right-10-reader-8-left}" height="46"/></clipPath></defs>` : '';
+    svg += `${clip}<text data-part="unit-name"${reader ? ` clip-path="url(#${id}-name)"` : ''} x="${textLeft}" y="${nameRow}" dominant-baseline="middle">${escape(info.display_name)}</text>`;
   }
-  if (info.heaterIcon) {
-    const text=info.heater || '', end=right-14;
+  const tooltip=info.tooltip && !details ? ` data-tooltip="${escape(info.tooltip)}"` : '';
+  svg += `<g data-part="unit-climate"${tooltip} font-size="10">`;
+  let x=textLeft;
+  const end=right-10-(reader ? reader+8 : 0), icons=fit.icons;
+  for (const [text,icon,color] of [[info.temperature,ICONS.thermometer,'#ff5722'],[info.humidity,ICONS.water,'#2196f3']]) {
+    if (!text || !fit.text) continue;
+    if (icons) { svg += glyph(icon,x-2,row-6.5,13,`fill="${color}"`); x += CLIMATE.icon; }
+    svg += `<text x="${x}" y="${row}" dominant-baseline="middle">${escape(text)}</text>`;
+    x += text.length*CLIMATE.character+CLIMATE.gap;
+  }
+  if (fit.heater) {
+    const text=info.heater || '';
     if (text) svg += `<text x="${end}" y="${row}" text-anchor="end" dominant-baseline="middle">${escape(text)}</text>`;
-    svg += glyph(ICONS[info.heaterIcon],end-text.length*6.2-(text ? 20 : 18),row-9,18,'data-part="unit-heater" fill="#f44336"');
+    svg += glyph(ICONS[info.heaterIcon],end-text.length*CLIMATE.character-(text ? CLIMATE.heaterIcon : 16),row-8,16,'data-part="unit-heater" fill="#f44336"');
   }
   return svg+'</g></g>';
 }
 
 function rack(c) {
   let {viewMode, live, events, s, spoolRequests, gate, unitGates, displayGates, mmuOffset, virtual, lane, path, selectionLit, svg, feedFront, focus}=c;
-  let rackArrows='', rackFade=null, bowdenReach=1, enclosurePaths='';
+  let rackArrows='', rackFade=null, bowdenReach=1, enclosurePaths='', unitRows='';
   // The filament ends inside the unit fade first, before the Bowden itself.
   const endReach=()=>clamp01((bowdenReach-.7)/.3);
   if (s.tips.length) {
@@ -665,32 +718,38 @@ function rack(c) {
       svg += `<g data-part="gate-status-pill" data-gate="${index}"${bypass ? ' data-bypass' : ''} data-tooltip="${escape(bypass ? spoolTooltip(s,index) : `Gate ${index} · ${status===0 ? 'Empty' : status>0 ? 'Available' : 'Unknown'}`)}"><rect x="${x-half}" y="${587+row*rowSpacing+mmuOffset}" width="${2*half}" height="18" rx="9" fill="${selected ? '#36ca42' : 'color-mix(in srgb, var(--scene-body, #edf2f6), black 12%)'}" stroke="${border}" stroke-width="2"/><text x="${x}" y="${596+row*rowSpacing+mmuOffset}" dominant-baseline="central" text-anchor="middle" font-size="${bypass ? 9 : 11}" font-weight="700" fill="${selected ? '#102514' : 'var(--scene-text, #304c65)'}">${bypass ? 'bypass' : index}</text>${bypass ? '' : toolBadge}</g>`;
     }
     const dark=document.documentElement.dataset.theme==='dark';
+    // A spool waiting with no tag shows on the selected unit, a bypass of its own included, and on the first where
+    // none is, in place of its reader
+    const known=shells.filter(({unit})=>view.unitInfo?.some(entry=>entry.name===unit.name));
+    const selectedUnit=([...known,...shells.filter(({unit})=>unit.name===BYPASS_UNIT)].find(({unit})=>unit.name===(s.rack_unit ?? s.unit)) ?? known[0])?.unit.name;
+    const benches=known.filter(({unit})=>view.unitInfo.find(entry=>entry.name===unit.name).td1Device);
+    const benchUnit=(benches.find(({unit})=>unit.name===(s.rack_unit ?? s.unit)) ?? benches[0])?.unit.name;
     for (const {unit,enclosureLeft,enclosureRight,unitLastRow} of shells) {
       const info=view.unitInfo?.find(entry=>entry.name===unit.name);
-      if (info) svg += unitFooter(info,enclosureLeft,enclosureRight,611+unitLastRow+mmuOffset,dark,settings.unitLogos!==false,settings.unitNames!==false);
-      if (!info?.nfcReader && !info?.td1Device) continue;
-      // On top of the unit, level with the entry sensors: right of the Bowden where the unit is selected, else at
-      // its left end. They stay in view, clear of the scroll arrow's fade
-      const lanes=unit.name!==(s.rack_unit ?? s.unit) ? null : virtual ? virtual.branches.map(branch=>branch.x) : [lane.x];
-      const status=info.nfcReader ? readerStatus(s.nfc,info.index,info.name,view.clock?.now) : null;
-      const waiting=s.nfc?.pending && s.nfc.pending.unit!==info.index ? null : s.nfc?.td;
-      const widths=[...(info.nfcReader ? [status ? READER_ROOM : READER_IDLE_ROOM] : []),...(info.td1Device ? [Number.isFinite(waiting) ? BENCH_WAITING_ROOM : BENCH_ROOM] : [])];
-      const min=grid.overflow.left ? 50-bleed : -Infinity, max=SCENE_WIDTH+bleed-(grid.overflow.right ? 50 : 4);
-      // A unit that is not selected keeps its row over itself, and shows none where too little of it is in view
-      const span=lanes ? {min,max} : {min:Math.max(min,enclosureLeft+8),max:Math.min(max,enclosureRight)};
-      if (span.max-span.min < widths.reduce((sum,width)=>sum+width,ROW_GAP*(widths.length-1))) continue;
-      const places=rowPlace(lanes ? Math.max(...lanes)+22 : enclosureLeft+8,widths,{...span,purge:[E-100,E+50]});
-      if (info.nfcReader) {
+      const status=(unit.name===selectedUnit ? pendingSpool(s.nfc,view.clock?.now) : null)
+        ?? (info?.nfcReader ? readerStatus(s.nfc,info.index,info.name,view.clock?.now) : null);
+      const footerTop=611+unitLastRow+mmuOffset;
+      const asked={logo:settings.unitLogos!==false,reader:info?.nfcReader || status ? readerWidth(status) : 0,active:Boolean(status),name:settings.unitNames!==false};
+      const fit=info ? footerFit(info,enclosureRight-enclosureLeft,asked) : null;
+      const reader=info ? fit.reader : Boolean(status);
+      if (info) svg += unitFooter(info,enclosureLeft,enclosureRight,footerTop,dark,fit,settings.unitNames!==false,reader ? readerWidth(status) : 0,footerTooltip(info,fit,asked));
+      if (reader) {
         // The rings turn only while the countdown runs
         const counting=Boolean(status) && status.remaining!==null && view.clock?.running;
         const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
-        svg += readerMarkup({name:info.nfcReader,unit:info.index,status,x:places[0]+10,
-          spool:status?.spoolId ? view.spools?.find(entry=>entry.id===status.spoolId) : null,y:465+c.hardwareOffset,
-          phase:!status ? null : counting && !still ? (animationNow()%READER_PULSE_MS)/READER_PULSE_MS : .4});
+        svg += readerMarkup({name:info?.nfcReader,unit:info?.index ?? unit.name,status,right:enclosureRight-10,
+          spool:status?.spoolId ? view.spools?.find(entry=>entry.id===status.spoolId) : null,y:footerTop+23,
+          phase:!status || status.uid===null ? null : counting && !still ? (animationNow()%READER_PULSE_MS)/READER_PULSE_MS : .4});
         if (counting) draw();
       }
-      // The reading waits with the tag, for the unit that staged it
-      if (info.td1Device) svg += td1BenchMarkup({serial:info.td1Device,unit:info.index,x:places.at(-1)+14,y:465+c.hardwareOffset,td:waiting});
+      // One off-path scanner, the selected unit's or else the first unit's that has one, sits left of the Bowden,
+      // clear of a scanner on it, with its name across the tube unless that scanner is named there. A linear
+      // selector's scanner on the Bowden has its swatch and name on the left, so the off-path one is on the right.
+      // The reading shown is the one waiting for the unit that staged it
+      if (!info?.td1Device || unit.name!==benchUnit) continue;
+      const waiting=s.nfc?.pending && s.nfc.pending.unit!==info.index ? null : s.nfc?.td;
+      const inline=virtual ? td1Scanner(s,gate)?.shared : Boolean(td1Scanner(s,gate)), side=inline && !virtual ? 1 : -1;
+      unitRows += td1BenchMarkup({serial:info.td1Device,unit:info.index,x:EXIT+34*side,y:TD1_TOP,td:waiting,side,labelX:inline ? null : EXIT+16});
     }
     // Narrow vertical arrows at the panel edges scroll to units that are off screen; the rack fades out beneath them.
     if (grid.overflow.left || grid.overflow.right) rackFade={left:grid.overflow.left,right:grid.overflow.right,bleed,top:440+mmuOffset,bottom:enclosureBottom};
@@ -702,7 +761,7 @@ function rack(c) {
       rackArrows += `<g data-part="rack-scroll" data-direction="${side}" role="button" tabindex="0" aria-label="${label}" data-tooltip="${label}"><rect x="${left}" y="${top}" width="${width}" height="${height}" rx="4" fill="var(--scene-body, #edf2f6)" fill-opacity=".85" stroke="var(--scene-border, #96abba)" stroke-width=".8"/><path d="M${left+width/2-side*4} ${middle-30} L${left+width/2+side*4} ${middle} L${left+width/2-side*4} ${middle+30}" fill="none" stroke="var(--scene-text, #304c65)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g>`;
     }
   }
-  Object.assign(c, {rackArrows, endReach, rackFade, bowdenReach, enclosurePaths, svg});
+  Object.assign(c, {rackArrows, endReach, rackFade, bowdenReach, enclosurePaths, unitRows, svg});
 }
 
 // Shaped filament tips, including the ones parked in other branches
@@ -757,7 +816,7 @@ function syncIndicators(c) {
   svg += `<defs><linearGradient id="bowden-fade-gradient" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${470+mmuOffset}" y2="${fadeEnd}"><stop stop-color="rgb(${shade},${shade},${shade})"/><stop offset="1" stop-color="black"/></linearGradient><mask id="bowden-end-fade" maskUnits="userSpaceOnUse" x="0" y="0" width="${SCENE_WIDTH}" height="${MASK_HEIGHT}"><rect width="${SCENE_WIDTH}" height="${MASK_HEIGHT}" fill="white"/><rect x="${mmuColumn.left}" y="${470+mmuOffset}" width="${mmuColumn.right-mmuColumn.left}" height="230" fill="${virtual ? 'black' : 'url(#bowden-fade-gradient)'}"/></mask></defs>`;
   const extruderGearY=tube.getPointAtLength(progress(s.layout.extruder_gears ?? entry) * length).y;
   if (syncForDisplay(e, s, Boolean(playing) || !live || paused)) {
-    const syncY=435+hardwareOffset;
+    const syncY=GEAR_Y+hardwareOffset;
     // Beside the unit, on the side the gears are nearer.
     const syncSide=virtual ? syncIndicatorSide(virtual) : 1;
     const syncEdge=virtual ? (syncSide<0 ? virtual.branches[0] : virtual.branches.at(-1)) : {x:lane.x+45-15};
@@ -769,7 +828,7 @@ function syncIndicators(c) {
   } else if (!virtual) {
     const gripState=e.kind === 'movement' && (playing || !live || paused) ? e.before : s;
     if (gripState?.mmu_gripped === true)
-      svg += `<text id="grip-indicator" x="${lane.x+68}" y="${435+hardwareOffset}" dominant-baseline="middle" text-anchor="middle" font-size="10" fill="var(--scene-text, #304c65)">Gripped</text>`;
+      svg += `<text id="grip-indicator" x="${lane.x+68}" y="${GEAR_Y+hardwareOffset}" dominant-baseline="middle" text-anchor="middle" font-size="10" fill="var(--scene-text, #304c65)">Gripped</text>`;
   }
   Object.assign(c, {extruderGearY, svg});
 }
@@ -822,17 +881,20 @@ function sensors(c) {
     // tube, toolhead-side labels right of it.
     const sensorX=pt.x-16;
     const mmuSide=isTouchSensor(name) || pt.x < BUFFER_CENTER_X;
-    const branchGate=virtual && ['entry','exit'].includes(sensorLabel) ? virtual.branches.find(branch=>branch.x===pt.x)?.gate : undefined;
+    const branchGate=virtual && ['entry','exit'].includes(sensorLabel) ? virtual.branches.find(branch=>branch.gate===(suffix ? Number(suffix[1]) : gate))?.gate : undefined;
     // A branch's sensors brighten with its gear as the selection arrives, rather than switching at once.
     const sensorClass=branchGate!==undefined ? ' virtual-gate-sensor' : '';
     const sensorLit=branchGate!==undefined ? selectionLit(branchGate) : 1;
     // The gates' own sensors share one label, left of the first gate
     const branchLabel=branchGate!==undefined;
     if (branchLabel) (branchSensors[sensorLabel] ||= {y:pt.y,gates:new Set()}).gates.add(branchGate);
-    const labelLeft=mmuSide && sensorLabel !== 'shared exit';
-    const labelX=sensorLabel === 'shared exit' ? pt.x + 16 : mmuSide ? pt.x - 29 : pt.x + 29;
-    const showLabel=!branchLabel || pt.x===virtual.branches[0].x;
-    svg += `<g class="sensor-marker${sensorClass}${d.state === null ? ' sensor-disabled' : ''}" data-sensor="${escape(name)}"${sensorClass ? ` style="--sensor-lit:${sensorLit}"` : ''}>${showLabel ? `<text x="${labelX}" y="${sensorLabel === 'entry' ? pt.y : pt.y + 4}" dominant-baseline="${sensorLabel === 'entry' ? 'central' : 'auto'}" text-anchor="${labelLeft ? "end" : "start"}" font-size="10" fill="var(--scene-text, #456078)">${escape(sensorLabel)}</text>` : ''}<circle cx="${sensorX}" cy="${pt.y}" r="5" fill="${d.state === true ? "#399b64" : d.state === false ? "#fff" : "#9ba5ae"}" stroke="#698394"/></g>`;
+    const labelLeft=mmuSide;
+    const labelX=mmuSide ? pt.x - 29 : pt.x + 29;
+    // The shared exit's label leans away from an encoder close by, whose label and reading are on the same side
+    const encoderY=sensorLabel === 'shared exit' && s.devices?.[`${s.unit}:encoder`] ? c.encoderPoint().y : null;
+    const labelY=sensorLabel === 'entry' ? pt.y : pt.y + 4 + (encoderY !== null && Math.abs(encoderY-pt.y) < 24 ? Math.sign(pt.y-encoderY)*3 : 0);
+    const showLabel=!branchLabel || branchGate===virtual.branches[0].gate;
+    svg += `<g class="sensor-marker${sensorClass}${d.state === null ? ' sensor-disabled' : ''}" data-sensor="${escape(name)}"${sensorClass ? ` style="--sensor-lit:${sensorLit}"` : ''}>${showLabel ? `<text x="${labelX}" y="${labelY}" dominant-baseline="${sensorLabel === 'entry' ? 'central' : 'auto'}" text-anchor="${labelLeft ? "end" : "start"}" font-size="10" fill="var(--scene-text, #456078)">${escape(sensorLabel)}</text>` : ''}<circle cx="${sensorX}" cy="${pt.y}" r="5" fill="${d.state === true ? "#399b64" : d.state === false ? "#fff" : "#9ba5ae"}" stroke="#698394"/></g>`;
     svg += homingRing(name,sensorX,pt.y);
     if (sensorPulse?.sensor === name) {
       const elapsed = (animationNow() - sensorPulse.start) / 650;
@@ -846,7 +908,8 @@ function sensors(c) {
   if (viewMode === 'live' && virtual) for (const [label,{y,gates}] of Object.entries(branchSensors)) {
     for (const branch of virtual.branches) {
       if (gates.has(branch.gate)) continue;
-      svg += `<g class="sensor-marker virtual-gate-sensor" data-part="sensor-unreported" data-gate="${branch.gate}" style="--sensor-lit:${selectionLit(branch.gate)}" data-tooltip="Not reported for a gate that is not selected">${branch === virtual.branches[0] ? `<text x="${branch.x - 29}" y="${label === 'entry' ? y : y + 4}" dominant-baseline="${label === 'entry' ? 'central' : 'auto'}" text-anchor="end" font-size="10" fill="var(--scene-text, #456078)">${label}</text>` : ''}<circle cx="${branch.x - 16}" cy="${y}" r="5" fill="none" stroke="#698394" stroke-dasharray="2 2"/></g>`;
+      const x=sensorPoint(`mmu_${label}_${branch.gate}`,{position:0},true).x;
+      svg += `<g class="sensor-marker virtual-gate-sensor" data-part="sensor-unreported" data-gate="${branch.gate}" style="--sensor-lit:${selectionLit(branch.gate)}" data-tooltip="Not reported for a gate that is not selected">${branch === virtual.branches[0] ? `<text x="${x - 29}" y="${label === 'entry' ? y : y + 4}" dominant-baseline="${label === 'entry' ? 'central' : 'auto'}" text-anchor="end" font-size="10" fill="var(--scene-text, #456078)">${label}</text>` : ''}<circle cx="${x - 16}" cy="${y}" r="5" fill="none" stroke="#698394" stroke-dasharray="2 2"/></g>`;
     }
   }
   Object.assign(c, {svg});
@@ -856,7 +919,7 @@ function sensors(c) {
 function gears(c) {
   let {live, paused, playing, e, s, gate, entry, end, hardwareOffset, virtual, lane, path, branchOpacity, svg, length, extruderGearY}=c;
   for (const [x, y, type, gearGate] of [
-    [(virtual?.active ?? lane).x,435+hardwareOffset,"gear",gate],
+    [(virtual?.active ?? lane).x,GEAR_Y+hardwareOffset,"gear",gate],
     [E, extruderGearY, "extruder"],
   ]) {
     if (type === 'gear' && s.rack_unit === BYPASS_UNIT) continue;
@@ -916,10 +979,9 @@ function parking(c) {
       const along = parkedSpan(position,parkedHere ? s.tips[gate] : NaN,nominal,selectedTip);
       const scaled = tube.getPointAtLength(along).y;
       const parkY = parkingSpanEnd(from.y,scaled,d.distance);
-      // A second dimension from the same endstop stands beside the first
-      // A sensor's name is beside it on this side; the encoder's is on the other
-      // and it stays put as the endstop climbs the slanted Bowden
-      const first = virtual ? Math.max(...virtual.branches.map(branch=>branch.x))+28 : descentX(360+hardwareOffset)+(sensor ? 80 : 30), x = first+(d.endstop === previousEndstop ? 12 : 0);
+      // A second dimension from the same endstop stands beside the first, and it stays put as the endstop climbs
+      // the slanted Bowden. The names of the sensors and the encoder are on the other side
+      const first = virtual ? Math.max(...virtual.branches.map(branch=>branch.x))+28 : descentX(360+hardwareOffset)+30, x = first+(d.endstop === previousEndstop ? 12 : 0);
       const labelX = first+10+(dimensions.filter(other=>other.endstop === d.endstop).length > 1 ? 12 : 0);
       previousEndstop = d.endstop;
       let labelY = (from.y+parkY)/2;
@@ -937,7 +999,7 @@ function parking(c) {
   if (cutter && Number.isFinite(cutter.blade_pos) && (homeEndstop === 'encoder' || homeSensor)) {
     const from = homeSensor ? sensorPoint(...homeSensor) : encoderPoint();
     const bladeY = virtual ? from.y-(pastHome(cutter.position)-pastHome(home)) : tube.getPointAtLength(pastHome(cutter.position)).y;
-    const x = virtual ? Math.max(...virtual.branches.map(branch=>branch.x))+28 : descentX(360+hardwareOffset)+(homeSensor ? 80 : 30);
+    const x = virtual ? Math.max(...virtual.branches.map(branch=>branch.x))+28 : descentX(360+hardwareOffset)+30;
     const span = Math.abs(bladeY-from.y), top = Math.min(from.y,bladeY), bottom = Math.max(from.y,bladeY);
     const shape = `M${x-6} ${from.y} H${x+6} M${x-6} ${bladeY} H${x+6} ${span >= 14 ? spanArrow(x,from.y,bladeY) : dimensionArrow(x,top,bottom,-4)}`;
     const value = `${cutter.blade_pos > 0 ? '+' : ''}${round1(cutter.blade_pos)}mm`;
@@ -1118,17 +1180,19 @@ function cutters(c) {
 
 // Fades over the whole scene, then the markup goes into the page and retained nodes are mounted
 function finish(c) {
-  let {s, spoolRequests, gate, path, svg, length, unitSensors, constrained, filamentDash, focus, fullTipOpacity, slidingRack, rackArrows, rackFade, bowdenReach, enclosurePaths, excess}=c;
+  let {s, spoolRequests, gate, path, svg, length, unitSensors, constrained, filamentDash, focus, fullTipOpacity, slidingRack, rackArrows, rackFade, bowdenReach, enclosurePaths, unitRows, excess, mmuOffset}=c;
   // Away from the exit, everything attached to the MMU side fades: Bowden, branches, gears, sensors, tips.
-  // The mask covers only the scene above the unit enclosures (y<534, except the enclosures themselves) and the MMU side (left of the buffer's centre, clear of the toolhead labels),
-  // so the rack, the toolhead and the top of the Bowden stay put.
+  // The mask covers only the scene above the unit enclosures, down to the top of their covers, and the MMU side
+  // (left of the buffer's centre, clear of the toolhead labels), so the rack, the toolhead and the top of the
+  // Bowden stay put. A unit's row of markers is its own, and stays with it.
   // Units sharing one buffer keep it; otherwise it fades away (leaving the plain Bowden) and back with the Bowden.
   const bufferOf=gate=>s.unit_layouts?.find(layout=>layout.gates.includes(gate))?.buffer ?? null;
   const bufferFade=s.gate_slide!==undefined && bufferOf(s.gate_from)!==bufferOf(s.gate_to);
   const bufferShown=bufferFade ? bowdenReach : 1, gapShade=Math.round(255*(1-bufferShown));
   svg=svg.replace('@@buffer-opacity@@',bufferShown).replace('@@buffer-gap@@',`rgb(${gapShade},${gapShade},${gapShade})`);
-  const reachCut=195+bowdenReach*380;
-  svg = `<defs><linearGradient id="bowden-reach-gradient" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${reachCut-40}" y2="${reachCut}"><stop stop-color="white"/><stop offset="1" stop-color="black"/></linearGradient><mask id="bowden-reach-fade" maskUnits="userSpaceOnUse" x="-1000" y="-100" width="3000" height="4000"><rect x="-1000" y="-100" width="3000" height="4000" fill="white"/><rect x="-1000" y="0" width="${1000+BUFFER_CENTER_X}" height="534" fill="url(#bowden-reach-gradient)"/><path d="${enclosurePaths}" fill="white"/></mask></defs><g mask="url(#bowden-reach-fade)">${svg}</g>`;
+  // Hidden, the MMU side is cut off from the cover's top upwards
+  const reachCut=195+bowdenReach*(320+mmuOffset);
+  svg = `<defs><linearGradient id="bowden-reach-gradient" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${reachCut-40}" y2="${reachCut}"><stop stop-color="white"/><stop offset="1" stop-color="black"/></linearGradient><mask id="bowden-reach-fade" maskUnits="userSpaceOnUse" x="-1000" y="-100" width="3000" height="4000"><rect x="-1000" y="-100" width="3000" height="4000" fill="white"/><rect x="-1000" y="0" width="${1000+BUFFER_CENTER_X}" height="${474+mmuOffset}" fill="url(#bowden-reach-gradient)"/><path d="${enclosurePaths}" fill="white"/></mask></defs><g mask="url(#bowden-reach-fade)">${svg}</g>${unitRows}`;
   // The scene is rebuilt every frame: put keyboard focus back on the same control afterwards.
   const focused=document.activeElement?.closest?.('#scene [data-part], #scene [data-parameter]');
   const focusKeys=focused ? ['part','gate','direction','parameter'].filter(key=>focused.dataset[key]!==undefined) : [];

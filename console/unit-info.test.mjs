@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {unitInfo, unitObjectFields, climateIconsFit} from './unit-info.js';
+import {unitInfo, unitObjectFields, footerFit, footerTooltip} from './unit-info.js';
 import {unitLogo} from './unit-icons.js';
 
 const machine=(...units)=>({num_units:units.length,...Object.fromEntries(units.map((u,i)=>[`unit_${i}`,u]))});
@@ -61,10 +61,32 @@ test('a drying unit shows the drying icon and each gate\'s drying state in the t
   assert.equal(info.tooltip,'Gate 0: Drying: 60°C\nGate 1: Drying queued\nGate 2: Drying complete\nGate 3: Drying cancelled');
 });
 
-test('icons beside the readings are dropped only where the unit is too narrow for them',()=>{
-  assert.equal(climateIconsFit({humidity:'40%',temperature:'25°C'},90),true);
-  assert.equal(climateIconsFit({humidity:'40%',temperature:'25°C',heaterIcon:'heater',heater:'60°C'},90),false);
-  assert.equal(climateIconsFit({temperature:'25°C'},30),false);
+test('a narrow footer gives up the reading icons, an idle reader, the logo, the heater and then its text, in that order',()=>{
+  const info={humidity:'40%',temperature:'25°C',heaterIcon:'heater',heater:'60°C'};
+  const kept=(...args)=>Object.entries(footerFit(...args)).filter(([,keep])=>keep).map(([part])=>part).join(' ');
+  assert.equal(kept(info,200),'icons logo heater text');
+  assert.equal(kept(info,170),'logo heater text');
+  assert.equal(kept(info,200,{reader:35}),'logo heater text');
+  assert.equal(kept(info,260,{reader:35}),'icons reader logo heater text');
+  // A reader holding a tag, or a spool waiting, is never the one to go: the readings and name go instead
+  assert.equal(kept(info,200,{reader:70,active:true}),'reader heater text');
+  assert.equal(kept(info,160,{reader:70,active:true}),'reader text');
+  assert.equal(kept(info,120,{reader:70,active:true}),'reader');
+  assert.equal(kept(info,120,{reader:35}),'heater text');
+  assert.equal(kept({},60,{reader:35}),'icons reader logo text');
+  // A strip that gave something up says it all in its tooltip; icons alone take nothing away
+  const unit={...info,display_name:'Night Owl',vendor:'Armored Turtle',nfcReader:'unit0_nfc'};
+  assert.equal(footerTooltip(unit,footerFit(unit,170)),null);
+  const asked={reader:70,active:true};
+  assert.equal(footerTooltip(unit,footerFit(unit,120,asked),asked),'Night Owl\nVendor: Armored Turtle\nTemperature: 25°C\nHumidity: 40%\nHeater: 60°C\nShared NFC reader: unit0_nfc');
+  assert.equal(footerFit(info,400,{logo:false}).logo,false);
+});
+
+test('a footer too narrow for its name gives up what makes room for it, keeping the reading icons that do not',()=>{
+  const kept=(...args)=>Object.entries(footerFit(...args)).filter(([,keep])=>keep).map(([part])=>part).join(' ');
+  assert.equal(kept({display_name:'NightOwl-0'},120),'icons text');
+  assert.equal(kept({display_name:'NightOwl-0'},140),'icons logo text');
+  assert.equal(kept({display_name:'NightOwl-0'},120,{name:false}),'icons logo text');
 });
 
 test('humidity comes from the chip\'s own object where the sensor is named as a temperature_sensor',()=>{

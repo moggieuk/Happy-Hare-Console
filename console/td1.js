@@ -39,7 +39,7 @@ function housing(x, y, angle=0, color) {
 
 // The scanner at (x, y) on the tube. `angle` turns the housing to follow a tube that is not upright. Where there is
 // room beside the tube a swatch of the color and the label go on the `side` given; a gate's branch has none, so it
-// shows the lens alone and `labelX` puts one label beside the row. `lit` is 0 to 1 as its gate is selected: a
+// shows the lens alone. `lit` is 0 to 1 as its gate is selected: a
 // scanner on an unselected gate's branch is dimmed as that branch's sensors are.
 export function td1Markup({x, y, side=-1, angle=0, scanner, lit=1, swatch=true, labelX=swatch ? x+34*side : null}) {
   let svg=`<g data-part="td1" data-gate="${scanner.gate}" data-shared="${scanner.shared}" data-tooltip="${escape(td1Tooltip(scanner))}" opacity="${((scanner.mode==='disabled' ? .45 : 1)*(.55+.45*lit)).toFixed(2)}" font-size="10">`;
@@ -51,17 +51,16 @@ export function td1Markup({x, y, side=-1, angle=0, scanner, lit=1, swatch=true, 
   return svg+'</g>';
 }
 
-// The off-path scanner on its unit's row, its text to its right. `td` is the reading waiting, if any
-export const BENCH_ROOM=62, BENCH_WAITING_ROOM=76;
+// The off-path scanner beside the Bowden. The reading waiting (`td`), if any, is on the `side` given, away from the
+// tube; its name is at `labelX`, across the tube, and left out (null) where a scanner on the Bowden is named there
 export function td1BenchTooltip(serial, td) {
   return `Off-path TD-1 scanner ${serial}\n${Number.isFinite(td) ? `TD ${td} waiting for the gate loaded next` : 'No reading waiting'}`;
 }
-export function td1BenchMarkup({serial, unit, td=null, x, y}) {
-  const waiting=Number.isFinite(td), text=x+20;
+export function td1BenchMarkup({serial, unit, td=null, x, y, side=-1, labelX=null}) {
+  const waiting=Number.isFinite(td);
   let svg=`<g data-part="td1-bench" data-unit="${unit}" data-waiting="${waiting}" data-tooltip="${escape(td1BenchTooltip(serial,td))}" font-size="10">${housing(x,y)}`;
   svg += `<g stroke="var(--scene-background, white)" stroke-width="3" stroke-linejoin="round" paint-order="stroke">`;
-  svg += waiting
-    ? `<text x="${text}" y="${y-6}" dominant-baseline="central" fill="var(--scene-muted, #6e8190)">TD-1</text><text data-part="td1-bench-td" x="${text}" y="${y+6}" dominant-baseline="central" font-weight="600" fill="var(--scene-text, #304c65)">TD ${td}</text>`
-    : `<text x="${text}" y="${y}" dominant-baseline="central" fill="var(--scene-muted, #6e8190)">TD-1</text>`;
+  if (labelX!==null) svg += `<text x="${labelX}" y="${y}" dominant-baseline="central" fill="var(--scene-text, #456078)">TD-1</text>`;
+  if (waiting) svg += `<text data-part="td1-bench-td" x="${x+20*side}" y="${y}" text-anchor="${side>0 ? 'start' : 'end'}" dominant-baseline="central" font-weight="600" fill="var(--scene-text, #304c65)">TD ${td}</text>`;
   return svg+'</g></g>';
 }

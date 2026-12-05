@@ -62,27 +62,43 @@ espooler: the way an espooler assists on a forward move and the way it rewinds o
 moves that park the filament straight after it. Rings pulse from the tag mark on its face during the scan moves. Live
 status mode has no record of a scan, so shows neither.
 
-A unit with a shared NFC reader (`nfc_reader` on its `[mmu_unit]`) shows it as a small target on top of the unit, level
-with the entry sensors: just right of the Bowden while the unit is selected, else at the unit's left end. An off-path
-TD-1 scanner follows it on the same row, each with its name to its right. The row keeps clear of where the purge falls
-under the nozzle and stays in view when the selected unit runs off the panel; a unit that is not selected shows none
-when too little of it is in view. A tag shown to that reader is held for the gate loaded next. While it is
-held the target turns red and pulses, a ring around it empties as the wait (`spoolman_pending_id_timeout`) runs out, and
-beside it are the tag's uid, the time left and "deep read" or "uid only", replaced by "Spool N" once Spoolman has
-resolved it. The time and ring turn orange for the last five seconds. Both connected modes show it, and a recording
+A unit with a shared NFC reader (`nfc_reader` on its `[mmu_unit]`) shows it in the strip under the unit, at the right
+and centered on the strip's height: `NFC` and then a small target with the red center of a spool's tag mark, which keeps its place when a tag arrives. The off-path TD-1 scanner of the selected unit, or of the first unit with one where that unit has none, is drawn
+left of the Bowden at the top of its straight run, clear of a scanner on the Bowden there, with its name across the
+tube on the right. Where the Bowden has a scanner of its own there, which is named, the off-path one has no name (and
+on a linear selector, whose scanner has its swatch and name on the left, it is on the right);
+only the one is shown. A tag shown to the NFC reader is
+held for the gate loaded next. While it is held the target pulses, a ring around it empties as the wait
+(`spoolman_pending_id_timeout`) runs out, and in place of `NFC` is the time left and, under the time and target and right-justified with them, "deep read" or
+"uid only", replaced by "Spool N" once Spoolman has resolved it. The time and ring turn orange for the last five seconds. Both connected modes show it, and a recording
 replays it, the time standing still at the step shown. Its tooltip gives all that status holds of the tag: the uid, how it
 was read, whether it is still on the reader, a TD-1 reading waiting with it, and the resolved spool's details from the
 Spoolman library once that has been opened. What a deep read found in the tag's memory is not published, so is not shown. The countdown needs a Happy Hare that publishes
-`pending_nfc_tag`; an older one shows the uid only while the tag is on the reader.
+`pending_nfc_tag`; an older one shows the uid only while the tag is on the reader. A spool ID waiting with no tag behind it
+(`MMU_GATE_MAP NEXT_SPOOLID=n`) belongs to no unit, so the selected unit shows it in the same place (the first unit
+where none is selected), following the selection to another unit: the countdown ring with no pulse, around the unit's reader target where it has one and alone where it has none,
+the time left to its left and "next spool N" under both; a reader's `NFC` gives way to the time. The idle reader, or nothing, returns when
+the wait ends. The menu on a gate's spool or number is the same while something waits.
 
 A TD-1 scanner in the filament path (`td1_devices` on its `[mmu_unit]`) is drawn on the tube as a small housing whose
-lens is ringed by the spectrum. One that several gates pass through is in the shared Bowden, just past the shared exit
-sensor; a gate's own is just past its exit sensor, and on a selector whose gates merge into the Bowden every gate's own
-scanner shows on its branch. The lens, and a swatch beside it where there is room, show the color last measured for the
+lens is ringed by the spectrum. One in the Bowden is at the top of its straight run, just before it bends away: one that several
+gates pass through, and a linear selector's gate's own. On a selector whose gates merge into the Bowden every gate's own
+scanner shows on its branch, just past its exit sensor.
+
+On such a selector the sensors have set places. A gate's exit sensor is at the top of its tube's vertical section, and
+past the bend above it where an unload or a preload parks 25mm or more back from it, which leaves room to show that
+park: an unload's that long ends where the sensor would otherwise be. A park back from the shared exit sensor or the
+encoder is drawn past the gate's bend. Wherever an unload and a preload park on the same side of the one sensor at
+their own distances, on any selector, they share the room the scene has there: the longer of the two is at its far
+end and the shorter in proportion to it, never closer than a few pixels. A preload past a gate's own exit sensor, where an
+unload parks back from the shared exit or the encoder, is drawn on that unload's scale in the room short of its park. The shared exit sensor or the encoder is where the gates' tubes have merged; with both, the one the filament
+meets first is there and the other halfway up to the scanner's place when they are 10mm or more apart, and they are
+drawn close together when nearer or when their distance is not known. A linear selector's sensors are stacked and
+open out for long parks and encoder offsets, as before. The lens, and a swatch beside it where there is room, show the color last measured for the
 gate (`gate_td1_color`): for a shared scanner the selected gate's. That is the reading Happy Hare has stored, not what
 is in front of the scanner now, which is not published; the lens is struck through and the swatch empty when there is
 none. The tooltip gives the serial, the color, the TD and how Happy Hare uses the scanner, and a disabled scanner is
-dimmed. A unit's off-path scanner (`td1_device`) is drawn on the unit's row after the shared NFC reader, with the TD it
+dimmed. A gate's own scanner on its tube shows the lens alone, with no name. That one off-path scanner (`td1_device`) is drawn beside the Bowden, with the TD it
 holds for the gate loaded next. Both connected modes show all of this; a recording does when made by a Happy Hare that
 records the scanners.
 
@@ -216,6 +232,11 @@ Under each unit's gate numbers the scene shows what Mainsail Happy Hare Edition 
   beside it. "Show unit logos" and "Show unit names" in Settings hide either.
 - **Climate:** temperature and humidity from the unit's environment sensor, and at the right the heater's
   target with a heating-coil icon, or a rotating-orbit icon while any of the unit's gates is drying or queued to dry.
+- **Narrow units:** where the readings do not fit beside everything else, the strip gives up, in order and only as far
+  as needed: the temperature and humidity icons, an idle shared NFC reader (one holding a tag, or showing a waiting
+  spool, always stays), the logo, then the heater's icon and target. While the reader holds a tag or shows a waiting spool and even that is
+  not enough, the readings and the name go too, leaving the reader alone. A strip that has given up anything but the icons has a tooltip anywhere along it with the
+  name, vendor, readings, heater and reader.
 - **Per-gate heaters or sensors:** the row shows the selected gate's values followed by `...`, and a tooltip lists every gate.
 
 It is read from live printer objects (`mmu_machine`, the unit's heater and sensor objects, `mmu.drying_state`)

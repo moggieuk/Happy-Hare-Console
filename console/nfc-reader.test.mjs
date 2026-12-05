@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readerStatus, readerMarkup, rowPlace, readerTooltip} from './nfc-reader.js';
+import {readerStatus, pendingSpool, readerMarkup, readerWidth, readerTooltip} from './nfc-reader.js';
 import {unitInfo, savedUnits, recordedUnitInfo} from './unit-info.js';
 import {visibleSteps} from './playback.js';
 
@@ -30,31 +30,28 @@ test('a Happy Hare that publishes no pending tag shows what is on the reader, wi
   assert.equal(readerStatus(undefined,0,'unit0',50),null);
 });
 
-test('the reader is drawn idle, and with the uid, time left and deep read once it holds a tag',()=>{
-  const idle=readerMarkup({name:'unit0_nfc',unit:0,status:null,x:20,y:515});
+test('the reader is drawn idle, and with the time left and deep read once it holds a tag, or its uid where there is neither',()=>{
+  const idle=readerMarkup({name:'unit0_nfc',unit:0,status:null,right:120,y:515});
   assert.match(idle,/data-captured="false"/);
+  assert.match(idle,/r="2.2" fill="#c62828"/);
   assert.match(idle,/>NFC</);
   assert.doesNotMatch(idle,/nfc-reader-(pulse|countdown|time)/);
   const status=readerStatus(held(),0,'unit0',108);
-  const shown=readerMarkup({name:'unit0_nfc',unit:0,status,x:20,y:515,phase:.25});
-  assert.match(shown,/data-part="nfc-reader-uid"[^>]*>04A1B2C3</);
+  const shown=readerMarkup({name:'unit0_nfc',unit:0,status,right:120,y:515,phase:.25});
+  assert.doesNotMatch(shown,/nfc-reader-uid/);   // the uid is in the tooltip
+  assert.match(readerTooltip('unit0_nfc',status),/Tag: 04A1B2C3/);
   assert.match(shown,/data-part="nfc-reader-time"[^>]*>0:12</);
   assert.match(shown,/>deep read</);
   assert.match(shown,/nfc-reader-pulse/);
+  // The target stays where it is when a tag arrives, with the text to its left
+  const target=markup=>markup.match(/<circle cx="([\d.]+)" cy="515" r="5"/)[1];
+  assert.equal(target(shown),target(idle));
+  assert.ok(Number(idle.match(/<text x="([\d.]+)"/)[1]) < Number(target(idle)));
   assert.match(shown,/nfc-reader-countdown/);
-  assert.match(readerMarkup({name:'r',unit:0,status:{...status,spoolId:7},x:20,y:515}),/>Spool 7</);
+  assert.match(readerMarkup({name:'r',unit:0,status:{...status,spoolId:7},right:120,y:515}),/>Spool 7</);
   assert.match(readerTooltip('unit0_nfc',status),/Discarded in 0:12/);
-});
-
-test('a unit\'s markers go in a row from just right of its Bowden, kept in view and clear of the purge',()=>{
-  assert.deepEqual(rowPlace(373,[46,62]),[373,429]);
-  assert.deepEqual(rowPlace(373,[120]),[373]);
-  // A unit running off the panel's right edge: the row stops at the edge
-  assert.deepEqual(rowPlace(700,[46,62],{max:780}),[662,718]);
-  assert.deepEqual(rowPlace(-40,[46],{min:20}),[20]);
-  // A row that would cross where the purge falls under the nozzle starts past it
-  assert.deepEqual(rowPlace(300,[46,62],{purge:[420,570]}),[300,356]);
-  assert.deepEqual(rowPlace(340,[46,62],{purge:[420,570]}),[570,626]);
+  const older=readerStatus({readers:[{unit:0,shared:{present:true,uid:'CAFE'}}]},0,'unit0',50);
+  assert.match(readerMarkup({name:'r',unit:0,status:older,right:120,y:515}),/data-part="nfc-reader-uid"[^>]*>CAFE</);
 });
 
 test('a unit says which shared reader it has, live and in a recording',()=>{
@@ -86,4 +83,24 @@ test('the tooltip gives all that is known of the held tag: the read, the reader,
   const lifted=readerStatus(held({spool_id:7,readers:[{unit:'unit0',shared:{present:false,uid:null}}]}),0,'unit0',108);
   assert.match(readerTooltip('unit0_nfc',lifted),/Tag has been taken away\nSpool ID: 7\n/);
   assert.match(readerTooltip('unit0_nfc',readerStatus(held(),0,'unit0',108)),/Spool: not resolved/);
+});
+
+test('a spool ID waiting with no tag is named beside its countdown ring alone, and a tag takes its place',()=>{
+  const nfc={pending:null,spool_id:7,deadline:120,timeout:20,readers:[]};
+  const status=pendingSpool(nfc,108);
+  assert.equal(status.spoolId,7);
+  assert.equal(status.remaining,12);
+  const shown=readerMarkup({name:'unit0_nfc',unit:1,status,right:120,y:515,phase:.4});
+  assert.match(shown,/data-part="nfc-reader-time"[^>]*>0:12</);
+  // The time is level with the ring; the name is under both, ending at the ring's right edge
+  assert.match(shown,/data-part="nfc-reader-time"[^>]*y="515"/);
+  assert.match(shown,/data-part="nfc-reader-detail" x="123" y="532"[^>]*>next spool 7</);
+  assert.match(shown,/data-part="nfc-reader-countdown"/);
+  assert.doesNotMatch(shown,/nfc-reader-pulse|>NFC</);
+  // The ring goes around the unit's reader, and stands alone where it has none
+  assert.match(shown,/r="5" fill="#fff"/);
+  assert.doesNotMatch(readerMarkup({name:null,unit:1,status,right:120,y:515}),/fill="#fff"/);
+  assert.match(readerTooltip(null,status),/^Spool waiting for the next gate loaded\nSpool ID: 7/);
+  assert.equal(pendingSpool({...nfc,spool_id:-1},108),null);
+  assert.equal(pendingSpool({...nfc,pending:{unit:0,uid:'CAFE'}},108),null);
 });

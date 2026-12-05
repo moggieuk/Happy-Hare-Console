@@ -19,12 +19,44 @@ function sensorObject(objects, name) {
   return typed.find(sensor => finite(sensor.humidity)) ?? objects[name] ?? typed[0];
 }
 
-// Whether the icons beside a footer's readings fit in `room`, the width from the readings' left to the unit's edge
-export const CHARACTER = 6.2;
-export function climateIconsFit(info, room) {
-  const readings = [info.humidity, info.temperature].filter(Boolean);
-  const heater = info.heaterIcon ? (info.heater || '').length*CHARACTER+26 : 0;
-  return readings.reduce((width, text) => width+text.length*CHARACTER+20, 0)+heater <= room;
+// The footer's climate row: how wide a character of a reading is drawn, the gap after a reading, and the room an
+// icon beside a reading and the heater's icon take; `name` is a character of the unit's name
+export const CLIMATE = {character: 5.7, gap: 6, icon: 11, heaterIcon: 18, name: 6.2};
+// What a footer `width` wide keeps beside its name (`name`, where shown) and readings. Until both fit it gives up,
+// in order, whichever of these makes room: the readings' icons, an idle NFC reader (`reader` is the room it takes;
+// an `active` one stays), the logo, the heater, and last, for an active reader only, the readings and the name (`text`)
+export function footerFit(info, width, {logo = true, reader = 0, active = false, name = true} = {}) {
+  const keep = {icons: true, reader: reader > 0, logo, heater: Boolean(info.heaterIcon), text: true};
+  const readings = [info.temperature, info.humidity].filter(Boolean);
+  // How far the wider of the two rows overruns; a row with nothing in it has nothing to make room for
+  const over = () => {
+    const room = width-20-(keep.logo ? 48 : 2)-(keep.reader ? reader+8 : 0);
+    const climate = (keep.text ? readings : []).reduce((sum, text) => sum+text.length*CLIMATE.character+CLIMATE.gap+(keep.icons ? CLIMATE.icon : 0), 0)
+      +(keep.heater ? (info.heater || '').length*CLIMATE.character+CLIMATE.heaterIcon : 0);
+    const title = name && keep.text ? (info.display_name || '').length*CLIMATE.name : 0;
+    return Math.max(0, ...[climate, title].filter(Boolean).map(need => need-room));
+  };
+  for (const part of ['icons', ...(active ? [] : ['reader']), 'logo', 'heater', ...(active ? ['text'] : [])]) {
+    const before = over();
+    if (!before) break;
+    if (!keep[part]) continue;
+    keep[part] = false;
+    if (over() >= before) keep[part] = true;
+  }
+  return keep;
+}
+// Everything a footer would show, for one that has given something up (`fit`, of what was `asked` of footerFit); null
+// for one showing it all
+export function footerTooltip(info, fit, {logo = true, reader = 0} = {}) {
+  if (fit.text && fit.heater === Boolean(info.heaterIcon) && fit.logo === logo && fit.reader === reader > 0) return null;
+  const lines = [info.display_name];
+  if (info.vendor && info.vendor !== 'Unknown') lines.push(`Vendor: ${info.vendor}`);
+  if (info.temperature) lines.push(`Temperature: ${info.temperature}`);
+  if (info.humidity) lines.push(`Humidity: ${info.humidity}`);
+  if (info.heaterIcon) lines.push(`${info.heaterIcon === 'drying' ? 'Drying' : 'Heater'}: ${info.heater || 'on'}`);
+  if (info.nfcReader) lines.push(`Shared NFC reader: ${info.nfcReader}`);
+  if (info.tooltip) lines.push(info.tooltip);
+  return lines.join('\n');
 }
 
 // The printer objects the footers read, as a subscription: {object name: fields}

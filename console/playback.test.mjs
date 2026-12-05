@@ -25,7 +25,7 @@ test('timeline retains ticks but omits labels at thirty operations',()=>{
    assert.ok(markers.every(marker=>marker.label===''));
  }
 });
-import { coneSeat, offcutSpan, parkedAnchor, parkingDimensions, parkingSpanEnd, encoderParkOffset, separatedPark, sensorParkReach, preloadReach, changeRows, gateTransition, stepHeading, virtualSelectorLayout, toolheadProgress, toolheadDrawingRange, playbackFrame, motionFraction, switchFilamentDistance, syncForDisplay, encoderFilamentDistance, visibleSteps, toolchangeIndex, annotatedStep, excessFilamentLabel, bufferSpringPath, bufferPiston, interpolate, constrainFilament, duration, gearAngle, CommandHistory, traceText, homingTarget, homingPulse, bladeStroke, bowdenLengthLabel, toolheadReferences, coolingTubeMeasurements, dimensionParameter, lastEncoderReading, encoderReference, gateDevicePositions, branchFade, purgeColor, purgeOutletColor, purgeCoils, purgeStrandLength } from './playback.js';
+import { coneSeat, offcutSpan, parkedAnchor, parkingDimensions, parkingSpanEnd, encoderParkOffset, separatedPark, sensorParkReach, preloadReach, sharedParkReach, changeRows, gateTransition, stepHeading, virtualSelectorLayout, toolheadProgress, toolheadDrawingRange, playbackFrame, motionFraction, switchFilamentDistance, syncForDisplay, encoderFilamentDistance, visibleSteps, toolchangeIndex, annotatedStep, excessFilamentLabel, bufferSpringPath, bufferPiston, interpolate, constrainFilament, duration, gearAngle, CommandHistory, traceText, homingTarget, homingPulse, bladeStroke, bowdenLengthLabel, toolheadReferences, coolingTubeMeasurements, dimensionParameter, lastEncoderReading, encoderReference, gateDevicePositions, mergedDevicePositions, exitReference, branchFade, purgeColor, purgeOutletColor, purgeCoils, purgeStrandLength } from './playback.js';
 const state=(tip,on)=>({gate:0,tips:[tip],tails:[null],motors:{gear:tip},devices:{encoder:{distance:tip}},buffers:{},sensors:{toolhead:{state:on,position:5}}});
 test('sensor crosses at geometric position with exact endpoints',()=>{
  const e={before:state(0,false),state:state(10,true)};
@@ -573,9 +573,12 @@ test('a preload and an unload that park at different distances from one endstop 
  assert.equal(separatedPark(18,-23,-200,160),18);
  const scale=p=>200+p, at=(tip,preload)=>switchFilamentDistance(tip,100,-20,700,300,scale,null,null,null,null,preload);
  assert.equal(at(80,null),292);
- assert.equal(at(90,-10),297);                     // 5 nearer the sensor than the unload's park
- assert.equal(at(80,-10),292);
- assert.equal(at(70,-30),287);                     // and a longer one 5 further
+ // Both back from the one sensor share the room there: the longer at its end, the shorter in proportion
+ assert.equal(at(90,-10),288);
+ assert.equal(at(80,-10),276);
+ assert.equal(at(70,-30),276);
+ assert.equal(at(80,-30),284);
+ assert.equal(at(110,10),308);                     // One on the other side keeps its own place
  assert.equal(sensorParkReach(-20),-8);assert.equal(sensorParkReach(10),8);
  assert.equal(preloadReach(-10,-20),-3);assert.equal(preloadReach(-30,-20),-13);assert.equal(preloadReach(10,-20),8);
 });
@@ -771,6 +774,32 @@ test('piston and filament share acceleration and exact movement endpoints',()=>{
  assert.equal(playbackFrame(e,ms,ms).state.devices['unit0:buffer'].travel,6);
 });
 
+test('a merged selector\'s devices take the path\'s reference places',()=>{
+ const exit=['unit0:mmu_exit_0',{position:0}], shared=['unit0:mmu_shared_exit',{position:10}];
+ const state=(reference,preload=null,encoder=false)=>({gate:0,unit:'unit0',devices:encoder ? {'unit0:encoder':{}} : {},encoder_reference:reference,preload_reference:preload});
+ // The exit sensor moves past the bend for a long park measured back from it, an unload's or a preload's
+ assert.equal(exitReference(state({endstop:'mmu_exit',parking:-23})),'A');
+ assert.equal(exitReference(state({endstop:'mmu_exit',parking:-25})),'B');
+ assert.equal(exitReference(state({endstop:'mmu_exit',parking:40})),'A');
+ assert.equal(exitReference(state({endstop:'mmu_shared_exit',parking:-100})),'A');
+ assert.equal(exitReference(state({endstop:'mmu_shared_exit',parking:-23},{endstop:'unit0:mmu_exit_0',parking:-30})),'B');
+ assert.deepEqual(mergedDevicePositions(state({endstop:'mmu_exit',parking:-100}),[exit]),{exit:'B'});
+ // One of the shared exit and encoder is where the gates merge
+ assert.deepEqual(mergedDevicePositions(state({endstop:'mmu_shared_exit',parking:-250}),[shared]),{sharedExit:'C'});
+ assert.deepEqual(mergedDevicePositions(state({endstop:'encoder',parking:-23},null,true),[]),{encoder:'C'});
+ // Both: in the filament's order where 10mm or more apart, else close together
+ const both=offset=>mergedDevicePositions(state({endstop:'mmu_shared_exit',parking:-23,offset},null,true),[shared]);
+ assert.deepEqual(both(20),{sharedExit:'C',encoder:'D'});
+ assert.deepEqual(both(-10),{sharedExit:'D',encoder:'C'});
+ assert.deepEqual(both(9),{sharedExit:'near0',encoder:'near1'});
+ assert.deepEqual(both(-4),{sharedExit:'near1',encoder:'near0'});
+ assert.deepEqual(mergedDevicePositions(state({endstop:'mmu_exit',parking:-23,offset:40},null,true),[exit,shared]),{exit:'A',sharedExit:'near0',encoder:'near1'});
+ // The places are in the path's order, the long-park place on every gate's diagonal
+ const {refs,shoulder,hub}=virtualSelectorLayout({selector_type:'VirtualSelector',tips:[0,0,0,0],gate:0},54,84);
+ assert.deepEqual([refs.A,refs.B,refs.near0,refs.C,refs.near1,refs.D,refs.T].map(Math.round),[450,390,227,220,208,191,162]);
+ assert.ok(refs.B < shoulder && refs.B > hub);
+});
+
 test('a lone shared exit uses the straight section for long parking distances',()=>{
  const sensors=[['unit0:mmu_shared_exit',{position:10}]];
  const state={gate:0,unit:'unit0',devices:{},encoder_reference:{endstop:'mmu_shared_exit',parking:-25}};
@@ -842,7 +871,7 @@ test('VirtualSelector branches cover only the active row and keep tips outside t
  assert.equal(layout.active.gate,12);
  assert.ok(layout.parkDistance < layout.distanceAtY(layout.shoulder));
  assert.equal(layout.joined,layout.hub-20);   // The selection fade has to cover the bend into the Bowden, which ends above the hub
- assert.ok(layout.distanceAtY(170)>layout.distanceAtY(layout.hub));
+ assert.ok(layout.distanceAtY(layout.hub-10)>layout.distanceAtY(layout.hub));
  assert.equal(virtualSelectorLayout({...state,selector_type:'LinearSelector'}),null);
 });
 test('VirtualSelector shared hub stays fixed when selecting another gate',()=>{
@@ -1356,4 +1385,15 @@ test('a parking label too near the one before it moves clear on the side its own
  assert.equal(clearLabelY(480,466),494);
  assert.equal(clearLabelY(520,466),520);
  assert.equal(clearLabelY(446,-Infinity),446);
+});
+
+test('an unload and a preload homing on one sensor share the room behind it in proportion to their distances',()=>{
+  assert.deepEqual(sharedParkReach(-25,null,100),{unload:100,preload:null});
+  assert.deepEqual(sharedParkReach(-25,-20,100),{unload:100,preload:80});
+  assert.deepEqual(sharedParkReach(-20,-40,100),{unload:50,preload:100});
+  // Nearly the same distance: still drawn apart
+  assert.deepEqual(sharedParkReach(-25,-24,100),{unload:100,preload:95});
+  // A preload parking forward of the sensor has no place behind it
+  assert.deepEqual(sharedParkReach(-25,10,100),{unload:100,preload:null});
+ assert.deepEqual(sharedParkReach(10,20,24),{unload:12,preload:24});
 });

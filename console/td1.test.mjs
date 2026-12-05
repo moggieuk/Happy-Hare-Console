@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {td1Scanner, td1Tooltip, td1Markup, td1BenchMarkup, td1BenchTooltip} from './td1.js';
-import {gateDevicePositions} from './playback.js';
+import {gateDevicePositions, mergedDevicePositions} from './playback.js';
 import {TelemetryReplay} from './telemetry.js';
 import {liveMachine} from './live-config.js';
 import {unitInfo, savedUnits, recordedUnitInfo} from './unit-info.js';
@@ -34,17 +34,14 @@ test('the scanner shows the color measured for its gate in its lens and a swatch
   assert.match(td1Markup({x:100,y:200,scanner:td1Scanner(state(),3)}),/opacity="0.45"/);
 });
 
-test('a gate\'s own scanner sits just past its exit sensor, a shared one just past the shared exit',()=>{
-  const sensors=[['unit0:mmu_exit_1',{position:0}],['unit0:mmu_shared_exit',{position:10}]];
-  const own=state({gate:1,unit:'unit0',devices:{}}), shared=state({gate:0,unit:'unit0',devices:{}});
-  assert.deepEqual(Object.keys(gateDevicePositions(own,sensors)),['exit','td1','sharedExit']);
-  assert.deepEqual(gateDevicePositions(shared,[['unit0:mmu_exit_0',{position:0}],sensors[1]]),{exit:260,sharedExit:228,td1:196});
-  // With an encoder too the four still fit the straight section
-  shared.devices['unit0:encoder']={};
-  const all=gateDevicePositions(shared,[['unit0:mmu_exit_0',{position:0}],sensors[1]]);
-  assert.equal(Object.keys(all).length,4);
-  assert.ok(Object.values(all).every(y=>y>=160 && y<=260));
-  assert.deepEqual(gateDevicePositions(state({gate:2,unit:'unit0',devices:{}}),sensors),{sharedExit:260});
+test('a scanner takes no place among a linear selector\'s sensors, and a merged selector\'s shared one is at the top',()=>{
+  const sensors=[['unit0:mmu_exit_0',{position:0}],['unit0:mmu_shared_exit',{position:10}]];
+  const shared=state({gate:0,unit:'unit0',devices:{}}), none=state({gate:2,unit:'unit0',devices:{}});
+  assert.deepEqual(gateDevicePositions(shared,sensors),{exit:260,sharedExit:228});
+  assert.equal(mergedDevicePositions(shared,sensors).td1,'T');
+  // A gate's own is on its branch, not the Bowden
+  assert.equal(mergedDevicePositions(state({gate:1,unit:'unit0',devices:{}}),sensors).td1,undefined);
+  assert.equal(mergedDevicePositions(none,sensors).td1,undefined);
 });
 
 test('the scene carries each gate\'s scanner and reading from a recording, and none for the bypass',()=>{
@@ -72,6 +69,10 @@ test('a unit says which off-path scanner it has, live and in a recording, and it
   assert.equal(savedUnits(machine).unit_0.td1_device,'TD1-BENCH');
   const recorded={state:{printer:{mmu_machine:{units:{unit0:{gates:[0,1],td1_device:'TD1-BENCH'}}}}}};
   assert.equal(recordedUnitInfo(recorded,0)[0].td1Device,'TD1-BENCH');
-  assert.match(td1BenchMarkup({serial:'TD1-BENCH',unit:0,td:1.8,x:284,y:515}),/data-waiting="true"[^]*>TD 1\.8</);
+  // Its reading is on its far side from the Bowden and its name across the tube
+  const named=td1BenchMarkup({serial:'TD1-BENCH',unit:0,td:1.8,x:224,y:162,labelX:274});
+  assert.match(named,/data-waiting="true"[^]*x="274"[^]*>TD-1<[^]*x="204" y="162" text-anchor="end"[^]*>TD 1\.8</);
+  // Beside a scanner on the Bowden, which is named there, it has no name of its own
+  assert.doesNotMatch(td1BenchMarkup({serial:'TD1-BENCH',unit:0,x:224,y:162}),/>TD-1</);
   assert.equal(td1BenchTooltip('TD1-BENCH',null),'Off-path TD-1 scanner TD1-BENCH\nNo reading waiting');
 });
