@@ -888,10 +888,13 @@ function sensors(c) {
     // The gates' own sensors share one label, left of the first gate
     const branchLabel=branchGate!==undefined;
     if (branchLabel) (branchSensors[sensorLabel] ||= {y:pt.y,gates:new Set()}).gates.add(branchGate);
-    const labelLeft=mmuSide && sensorLabel !== 'shared exit';
-    const labelX=sensorLabel === 'shared exit' ? pt.x + 16 : mmuSide ? pt.x - 29 : pt.x + 29;
+    const labelLeft=mmuSide;
+    const labelX=mmuSide ? pt.x - 29 : pt.x + 29;
+    // The shared exit's label leans away from an encoder close by, whose label and reading are on the same side
+    const encoderY=sensorLabel === 'shared exit' && s.devices?.[`${s.unit}:encoder`] ? c.encoderPoint().y : null;
+    const labelY=sensorLabel === 'entry' ? pt.y : pt.y + 4 + (encoderY !== null && Math.abs(encoderY-pt.y) < 24 ? Math.sign(pt.y-encoderY)*3 : 0);
     const showLabel=!branchLabel || branchGate===virtual.branches[0].gate;
-    svg += `<g class="sensor-marker${sensorClass}${d.state === null ? ' sensor-disabled' : ''}" data-sensor="${escape(name)}"${sensorClass ? ` style="--sensor-lit:${sensorLit}"` : ''}>${showLabel ? `<text x="${labelX}" y="${sensorLabel === 'entry' ? pt.y : pt.y + 4}" dominant-baseline="${sensorLabel === 'entry' ? 'central' : 'auto'}" text-anchor="${labelLeft ? "end" : "start"}" font-size="10" fill="var(--scene-text, #456078)">${escape(sensorLabel)}</text>` : ''}<circle cx="${sensorX}" cy="${pt.y}" r="5" fill="${d.state === true ? "#399b64" : d.state === false ? "#fff" : "#9ba5ae"}" stroke="#698394"/></g>`;
+    svg += `<g class="sensor-marker${sensorClass}${d.state === null ? ' sensor-disabled' : ''}" data-sensor="${escape(name)}"${sensorClass ? ` style="--sensor-lit:${sensorLit}"` : ''}>${showLabel ? `<text x="${labelX}" y="${labelY}" dominant-baseline="${sensorLabel === 'entry' ? 'central' : 'auto'}" text-anchor="${labelLeft ? "end" : "start"}" font-size="10" fill="var(--scene-text, #456078)">${escape(sensorLabel)}</text>` : ''}<circle cx="${sensorX}" cy="${pt.y}" r="5" fill="${d.state === true ? "#399b64" : d.state === false ? "#fff" : "#9ba5ae"}" stroke="#698394"/></g>`;
     svg += homingRing(name,sensorX,pt.y);
     if (sensorPulse?.sensor === name) {
       const elapsed = (animationNow() - sensorPulse.start) / 650;
