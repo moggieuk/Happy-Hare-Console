@@ -25,7 +25,7 @@ test('timeline retains ticks but omits labels at thirty operations',()=>{
    assert.ok(markers.every(marker=>marker.label===''));
  }
 });
-import { coneSeat, offcutSpan, parkedAnchor, parkingDimensions, parkingSpanEnd, encoderParkOffset, separatedPark, sensorParkReach, preloadReach, changeRows, gateTransition, stepHeading, virtualSelectorLayout, toolheadProgress, toolheadDrawingRange, playbackFrame, motionFraction, switchFilamentDistance, syncForDisplay, encoderFilamentDistance, visibleSteps, toolchangeIndex, annotatedStep, excessFilamentLabel, bufferSpringPath, bufferPiston, interpolate, constrainFilament, duration, gearAngle, CommandHistory, traceText, homingTarget, homingPulse, bladeStroke, bowdenLengthLabel, toolheadReferences, coolingTubeMeasurements, dimensionParameter, lastEncoderReading, encoderReference, gateDevicePositions, mergedDevicePositions, exitReference, branchFade, purgeColor, purgeOutletColor, purgeCoils, purgeStrandLength } from './playback.js';
+import { coneSeat, offcutSpan, parkedAnchor, parkingDimensions, parkingSpanEnd, encoderParkOffset, separatedPark, sensorParkReach, preloadReach, sharedParkReach, changeRows, gateTransition, stepHeading, virtualSelectorLayout, toolheadProgress, toolheadDrawingRange, playbackFrame, motionFraction, switchFilamentDistance, syncForDisplay, encoderFilamentDistance, visibleSteps, toolchangeIndex, annotatedStep, excessFilamentLabel, bufferSpringPath, bufferPiston, interpolate, constrainFilament, duration, gearAngle, CommandHistory, traceText, homingTarget, homingPulse, bladeStroke, bowdenLengthLabel, toolheadReferences, coolingTubeMeasurements, dimensionParameter, lastEncoderReading, encoderReference, gateDevicePositions, mergedDevicePositions, exitReference, branchFade, purgeColor, purgeOutletColor, purgeCoils, purgeStrandLength } from './playback.js';
 const state=(tip,on)=>({gate:0,tips:[tip],tails:[null],motors:{gear:tip},devices:{encoder:{distance:tip}},buffers:{},sensors:{toolhead:{state:on,position:5}}});
 test('sensor crosses at geometric position with exact endpoints',()=>{
  const e={before:state(0,false),state:state(10,true)};
@@ -1382,4 +1382,14 @@ test('a parking label too near the one before it moves clear on the side its own
  assert.equal(clearLabelY(480,466),494);
  assert.equal(clearLabelY(520,466),520);
  assert.equal(clearLabelY(446,-Infinity),446);
+});
+
+test('an unload and a preload homing on one sensor share the room behind it in proportion to their distances',()=>{
+  assert.deepEqual(sharedParkReach(-25,null,100),{unload:100,preload:null});
+  assert.deepEqual(sharedParkReach(-25,-20,100),{unload:100,preload:80});
+  assert.deepEqual(sharedParkReach(-20,-40,100),{unload:50,preload:100});
+  // Nearly the same distance: still drawn apart
+  assert.deepEqual(sharedParkReach(-25,-24,100),{unload:100,preload:95});
+  // A preload parking forward of the sensor has no place behind it
+  assert.deepEqual(sharedParkReach(-25,10,100),{unload:100,preload:null});
 });

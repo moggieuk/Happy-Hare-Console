@@ -51,17 +51,16 @@ export function td1Markup({x, y, side=-1, angle=0, scanner, lit=1, swatch=true, 
   return svg+'</g>';
 }
 
-// The off-path scanner beside the Bowden, its text on the `side` given: its name (`label`), left out where a scanner
-// on the Bowden beside it is named already, and the reading waiting (`td`), if any
+// The off-path scanner beside the Bowden. The reading waiting (`td`), if any, is on the `side` given, away from the
+// tube; its name is at `labelX`, across the tube, and left out (null) where a scanner on the Bowden is named there
 export function td1BenchTooltip(serial, td) {
   return `Off-path TD-1 scanner ${serial}\n${Number.isFinite(td) ? `TD ${td} waiting for the gate loaded next` : 'No reading waiting'}`;
 }
-export function td1BenchMarkup({serial, unit, td=null, x, y, side=1, label=true}) {
-  const waiting=Number.isFinite(td), text=`x="${x+20*side}" text-anchor="${side>0 ? 'start' : 'end'}" dominant-baseline="central"`;
-  const both=label && waiting;
+export function td1BenchMarkup({serial, unit, td=null, x, y, side=-1, labelX=null}) {
+  const waiting=Number.isFinite(td);
   let svg=`<g data-part="td1-bench" data-unit="${unit}" data-waiting="${waiting}" data-tooltip="${escape(td1BenchTooltip(serial,td))}" font-size="10">${housing(x,y)}`;
   svg += `<g stroke="var(--scene-background, white)" stroke-width="3" stroke-linejoin="round" paint-order="stroke">`;
-  if (label) svg += `<text ${text} y="${both ? y-6 : y}" fill="var(--scene-muted, #6e8190)">TD-1</text>`;
-  if (waiting) svg += `<text data-part="td1-bench-td" ${text} y="${both ? y+6 : y}" font-weight="600" fill="var(--scene-text, #304c65)">TD ${td}</text>`;
+  if (labelX!==null) svg += `<text x="${labelX}" y="${y}" dominant-baseline="central" fill="var(--scene-text, #456078)">TD-1</text>`;
+  if (waiting) svg += `<text data-part="td1-bench-td" x="${x+20*side}" y="${y}" text-anchor="${side>0 ? 'start' : 'end'}" dominant-baseline="central" font-weight="600" fill="var(--scene-text, #304c65)">TD ${td}</text>`;
   return svg+'</g></g>';
 }

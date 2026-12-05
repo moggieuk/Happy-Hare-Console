@@ -52,13 +52,14 @@ exception; `SpoolRenderer` keeps its nodes and updates only what changed.
 - A merged selector's take named places from the path's own geometry (`bowdenDescent`'s `refs`), chosen by
   `mergedDevicePositions`: exit sensors at `A` (top of the branch's vertical) or `B` (past the bend, when a park
   measured back from the exit is -25mm or longer: `exitReference`; an unload's
-  park that long is drawn ending at `A`); the shared exit and encoder at `C` (where the
+  park that long is drawn ending at `A`; a park back from the shared exit or encoder ends at `B`, a preload homing
+  there too in proportion: `sharedParkReach`); the shared exit and encoder at `C` (where the
   gates have merged) and `D` (halfway to `T`) in the filament's order when 10mm or more apart, the close pair
   `near0`/`near1` otherwise, one alone at `C`; a shared scanner at `T`. A new device gets a place there, not a
   constant in `scene.js`.
-- The off-path scanner is not in `state`: it comes from `unitInfo` (`td1Device`) and sits at a fixed place right of
-  the Bowden's straight run with its name, or unnamed on the free side of a scanner on the Bowden there (left on a
-  merged selector): the selected unit's, or the first unit's that has one when that unit has none. The
+- The off-path scanner is not in `state`: it comes from `unitInfo` (`td1Device`) and sits at a fixed place left of
+  the Bowden's straight run with its name across the tube, or unnamed beside a scanner on the Bowden there (on the
+  right for a linear selector's): the selected unit's, or the first unit's that has one when that unit has none. The
   shared NFC reader is in the unit's footer, right-justified and centered on the strip's height with its text to its left, so the target
   does not move when a tag arrives (`readerWidth` is the room the name and readings give up to it). `footerFit` (`unit-info.js`) decides what a narrow
   strip drops, in a fixed order; a new footer widget joins that order.

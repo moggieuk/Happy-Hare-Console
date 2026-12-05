@@ -69,11 +69,10 @@ test('a unit says which off-path scanner it has, live and in a recording, and it
   assert.equal(savedUnits(machine).unit_0.td1_device,'TD1-BENCH');
   const recorded={state:{printer:{mmu_machine:{units:{unit0:{gates:[0,1],td1_device:'TD1-BENCH'}}}}}};
   assert.equal(recordedUnitInfo(recorded,0)[0].td1Device,'TD1-BENCH');
-  // Its text is to its right, away from the Bowden
-  assert.match(td1BenchMarkup({serial:'TD1-BENCH',unit:0,td:1.8,x:284,y:162}),/data-waiting="true"[^]*x="304"[^]*>TD 1\.8</);
-  // Beside a scanner on the Bowden it has no name of its own, and its reading is on the side given
-  const beside=td1BenchMarkup({serial:'TD1-BENCH',unit:0,td:1.8,x:232,y:162,side:-1,label:false});
-  assert.doesNotMatch(beside,/>TD-1</);
-  assert.match(beside,/x="212" text-anchor="end"[^]*>TD 1\.8</);
+  // Its reading is on its far side from the Bowden and its name across the tube
+  const named=td1BenchMarkup({serial:'TD1-BENCH',unit:0,td:1.8,x:224,y:162,labelX:274});
+  assert.match(named,/data-waiting="true"[^]*x="274"[^]*>TD-1<[^]*x="204" y="162" text-anchor="end"[^]*>TD 1\.8</);
+  // Beside a scanner on the Bowden, which is named there, it has no name of its own
+  assert.doesNotMatch(td1BenchMarkup({serial:'TD1-BENCH',unit:0,x:224,y:162}),/>TD-1</);
   assert.equal(td1BenchTooltip('TD1-BENCH',null),'Off-path TD-1 scanner TD1-BENCH\nNo reading waiting');
 });
