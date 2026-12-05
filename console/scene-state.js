@@ -14,6 +14,16 @@ export function spoolPercentage(initial, remaining) {
 const endstopName=name=>short(name || '').replace(/_\d+$/,'');
 // UNLOADED is two places: where an unload parks the filament, and where a preload left one that was never loaded.
 // Happy Hare marks a gate 'buffered' (2) once it has been unloaded from the toolhead; 'available' (1) is a preload.
+// Notes a gate's filament position changing. One that comes back unloaded from beyond the gate was unloaded there;
+// one a preload homed at the gate and parked was not. A position carried onto another gate when the selection
+// changes is not that gate's. `memory` holds two sets of gates: `unloaded` and `past`, those whose filament has
+// been beyond the gate since it was last unloaded
+const BEYOND_GATE=2;
+export function noteFilamentPos(memory, gate, before, after) {
+  if (!(gate >= 0)) return;
+  if (after >= BEYOND_GATE && after !== before) memory.past.add(gate);
+  if (after === 0 && memory.past.delete(gate)) memory.unloaded.add(gate);
+}
 export function parkedAt(s, gate) {
   const a=s.encoder_reference, b=s.preload_reference;
   // Happy Hare marks the gate buffered only after it reports the filament unloaded, so an unload seen here counts first
@@ -44,6 +54,7 @@ export class SceneModel {
     this.excess={}; this.overshoot={}; this.cutter=false; this.mmuCutter=false; this.mmuOffcut=null; this.nozzles={};
     this.encoderTurns=null;
     this.unloaded=new Set();   // Gates seen being unloaded: at the unloaded park whatever their status says yet
+    this.past=new Set();
   }
   // The model's index for a gate: the bypass has the slot after the last gate
   slot(gate) { return gate === BYPASS ? this.facts.printer.mmu_machine.num_gates : gate; }

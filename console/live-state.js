@@ -1,5 +1,5 @@
 /* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
-import {SceneModel} from './scene-state.js';
+import {SceneModel, noteFilamentPos} from './scene-state.js';
 import {BYPASS} from './bypass.js';
 import {liveMachine,qualifySensors} from './live-config.js';
 import {short as sensorName, DEFAULT_COLOR, clamp} from './util.js';
@@ -14,7 +14,7 @@ const rgb=value=>Array.isArray(value) ? value.slice(0,3).map(v=>Math.round(v*255
 const bufferReading=(buffer,sensors)=>buffer.proportional && Number.isFinite(buffer.value) ? Math.max(-1,Math.min(1,buffer.value))
   : sensors[`${buffer.name}:filament_compression`]?.triggered ? 1 : sensors[`${buffer.name}:filament_tension`]?.triggered ? -1 : 0;
 export class LiveState {
-  constructor() { this.objects={}; this.eventtime=-Infinity; this.tip=null; this.unloaded=new Set(); this.formed=new Set(); this.purge=newPurge(); }
+  constructor() { this.objects={}; this.eventtime=-Infinity; this.tip=null; this.unloaded=new Set(); this.past=new Set(); this.formed=new Set(); this.purge=newPurge(); }
   accept(delta,eventtime=0) {
     if (eventtime<this.eventtime) return null;
     this.eventtime=eventtime;
@@ -22,8 +22,8 @@ export class LiveState {
     return this.snapshot();
   }
   // What a tip is resolved against: where it was last put, the gates seen unloading, and those cut square at the MMU
-  memory() { return {tip:this.tip && {...this.tip},unloaded:[...this.unloaded],formed:[...this.formed],purge:{...this.purge}}; }
-  restore(memory) { this.tip=memory?.tip || null; this.unloaded=new Set(memory?.unloaded || []); this.formed=new Set(memory?.formed || []); this.purge={...newPurge(),...memory?.purge}; }
+  memory() { return {tip:this.tip && {...this.tip},unloaded:[...this.unloaded],past:[...this.past],formed:[...this.formed],purge:{...this.purge}}; }
+  restore(memory) { this.tip=memory?.tip || null; this.unloaded=new Set(memory?.unloaded || []); this.past=new Set(memory?.past || []); this.formed=new Set(memory?.formed || []); this.purge={...newPurge(),...memory?.purge}; }
   // Startup facts carry no time of their own, so they must not be ordered against status updates
   seed(objects) { Object.assign(this.objects,clone(objects)); }
   snapshot() {
@@ -64,7 +64,7 @@ export class LiveState {
         output_power:['assist','rewind'].includes(status.espooler?.[g]) ? 1 : 0}]))};
     }
     const model=new SceneModel();
-    if (this.tip?.unit===unitName && this.tip.gate===m.gate && this.tip.pos>0 && m.filament_pos===0) this.unloaded.add(m.gate);
+    if (!this.tip || (this.tip.unit===unitName && this.tip.gate===m.gate)) noteFilamentPos(this,m.gate,this.tip?.pos,m.filament_pos);
     model.unloaded=this.unloaded;
     model.facts={printer:{mmu:m,mmu_machine:machine},macros};
     model.tips=Array(machine.num_gates).fill(-20);

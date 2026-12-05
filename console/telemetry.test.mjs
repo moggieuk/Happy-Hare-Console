@@ -1191,6 +1191,30 @@ test('an unload seen in the recording parks at the unloaded park before Happy Ha
  r.facts.printer.mmu.gate_status[gate]=0;
  assert.deepEqual(r.snapshot().unloaded_gates,[]);   // An emptied gate starts again
 });
+test('a preload\'s park is not an unload: the gate stays at the preload park',()=>{
+ const r=new TelemetryReplay(),start=header();
+ r.accept([start]);
+ r.facts.printer.mmu.gate_status=r.tips.map(()=>1);
+ const change=(sequence,changes)=>({event:'state_delta',sequence,timestamp:start.timestamp+sequence,
+  changes:Object.entries(changes).map(([key,value])=>({path:['printer','mmu',key],value}))});
+ r.accept([change(start.sequence+1,{filament_pos:1}),change(start.sequence+2,{filament_pos:0})]);   // homed at the gate, then parked
+ assert.deepEqual(r.snapshot().unloaded_gates,[]);
+ // Another gate's loaded position is carried onto the gate being preloaded
+ r.accept([change(start.sequence+3,{filament_pos:3}),change(start.sequence+4,{gate:1}),
+  change(start.sequence+5,{filament_pos:1}),change(start.sequence+6,{filament_pos:0})]);
+ assert.deepEqual(r.snapshot().unloaded_gates,[]);
+});
+test('filament that homes forward onto a sensor is drawn starting that far short of it',()=>{
+ const r=new TelemetryReplay();r.feed(header());
+ const m=r.facts.printer.mmu, known=r.snapshot().sensors;
+ const target=m.active_sensors.find(n=>!/filament_(compression|tension)|encoder/.test(n) && Number.isFinite(known[n]?.position));
+ const at=known[target].position;
+ m.sensors[target].triggered=false;
+ r.tips[0]=at+10;   // thought to be past the sensor, as a filament drawn parked is when a preload starts
+ const e=move(r,40,{motor_mode:'gear',homing:true,trigger_state:true,endstop:target,outcome:{homed:true}});
+ assert.equal(e.before.tips[0],e.state.tips[0]-40);
+ assert.equal(interpolate(e,.5).tips[0],e.state.tips[0]-20);
+});
 test('an eject from the preload park only ever draws the filament back, and leaves an empty spool',async()=>{
  const {spoolFill}=await import('./scene.js');
  const r=new TelemetryReplay();r.accept(fixture('boxturtle-eject'));
