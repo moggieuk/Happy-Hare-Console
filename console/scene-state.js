@@ -60,10 +60,10 @@ export class SceneModel {
   slot(gate) { return gate === BYPASS ? this.facts.printer.mmu_machine.num_gates : gate; }
   logicalTip(s, pos, manual=false) {
     const {extruder_entry:entry,extruder_gears:gears,nozzle} = s.layout;
-    // The bypass is fed by hand as far as the extruder gears, and its filament is left there by an unload
+    // The bypass is fed by hand as far as the extruder gears, and once unloaded its filament is taken out again
     if (s.gate === s.bypass_gate) {
       const head=s.sensors ? Object.entries(s.sensors).find(([n])=>short(n) === 'toolhead')?.[1]?.position ?? (gears+nozzle)/2 : (gears+nozzle)/2;
-      const exact={6:gears,8:head};
+      const exact={0:-20,6:gears,8:head};
       if (manual) Object.assign(exact,{5:entry,7:(gears+head)/2,9:(head+nozzle)/2,10:nozzle});
       return exact[pos] ?? this.tips[s.gate] ?? -20;
     }
@@ -224,7 +224,7 @@ export class SceneModel {
     const selected=m.gate === BYPASS, owner=Object.keys(machine.units).find(name=>machine.units[name].has_bypass) ?? null;
     // Happy Hare keeps the bypass filament only while the bypass is selected
     const filament=selected ? m.bypass_filament ?? m.active_filament ?? {} : {};
-    // Its filament stays in the extruder's entry once unloaded, until another gate is selected
+    // Offered up to the extruder gears it is there before anything is loaded
     const tip=selected ? this.tips[slot] ?? -20 : -20, loaded=selected && (m.filament_pos > 0 || tip >= 0);
     const add=(array,value)=>{ const all=[...array || []]; while (all.length < slot) all.push(undefined); all[slot]=value; return all; };
     const translucent=/^[0-9a-f]{8}$/i.test(filament.color || '');

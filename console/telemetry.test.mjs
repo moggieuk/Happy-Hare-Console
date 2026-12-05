@@ -114,7 +114,7 @@ test('a change to and from the bypass is named, and starts from the bypass slot'
  const step=r.events.at(-1);
  assert.deepEqual([step.label,step.before.gate,step.before.rack_unit],['Bypass → Gate 1',slot,'(bypass)']);
 });
-test('a bypass load starts at the extruder gears, and an unload leaves the filament there',()=>{
+test('a bypass load starts at the extruder gears, and once unloaded the filament is back at its spool',()=>{
  const r=stream(), slot=r.facts.printer.mmu_machine.num_gates;
  event(r,'state_delta',{changes:[{path:['printer','mmu','gate'],value:-2}]});
  event(r,'gate_changed',{previous_gate:0,gate:-2});
@@ -130,8 +130,8 @@ test('a bypass load starts at the extruder gears, and an unload leaves the filam
  assert.equal(move(r,5,{gate:-2}).state.tips[slot],gears+25);
  assert.equal(move(r,-60,{gate:-2}).state.tips[slot],gears);
  event(r,'filament_pos_changed',{previous:6,filament_pos:0,gate:-2});
- assert.deepEqual([r.snapshot().tips[slot],r.snapshot().gate_status[slot]],[gears,1]);
- // Another gate selected, the bypass is empty again
+ assert.deepEqual([r.snapshot().tips[slot],r.snapshot().gate_status[slot]],[-20,0]);
+ // Another gate selected, the bypass stays empty
  event(r,'state_delta',{changes:[{path:['printer','mmu','gate'],value:1}]});
  event(r,'gate_changed',{previous_gate:-2,gate:1});
  assert.deepEqual([r.snapshot().tips[slot],r.snapshot().gate_status[slot]],[-20,0]);
