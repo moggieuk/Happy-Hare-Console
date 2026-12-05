@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readerStatus, pendingSpool, readerMarkup, readerWidth, rowPlace, readerTooltip} from './nfc-reader.js';
+import {readerStatus, pendingSpool, readerMarkup, readerWidth, readerTooltip} from './nfc-reader.js';
 import {unitInfo, savedUnits, recordedUnitInfo} from './unit-info.js';
 import {visibleSteps} from './playback.js';
 
@@ -52,17 +52,6 @@ test('the reader is drawn idle, and with the time left and deep read once it hol
   assert.match(readerTooltip('unit0_nfc',status),/Discarded in 0:12/);
   const older=readerStatus({readers:[{unit:0,shared:{present:true,uid:'CAFE'}}]},0,'unit0',50);
   assert.match(readerMarkup({name:'r',unit:0,status:older,right:120,y:515}),/data-part="nfc-reader-uid"[^>]*>CAFE</);
-});
-
-test('a unit\'s markers go in a row from just right of its Bowden, kept in view and clear of the purge',()=>{
-  assert.deepEqual(rowPlace(373,[46,62]),[373,429]);
-  assert.deepEqual(rowPlace(373,[120]),[373]);
-  // A unit running off the panel's right edge: the row stops at the edge
-  assert.deepEqual(rowPlace(700,[46,62],{max:780}),[662,718]);
-  assert.deepEqual(rowPlace(-40,[46],{min:20}),[20]);
-  // A row that would cross where the purge falls under the nozzle starts past it
-  assert.deepEqual(rowPlace(300,[46,62],{purge:[420,570]}),[300,356]);
-  assert.deepEqual(rowPlace(340,[46,62],{purge:[420,570]}),[570,626]);
 });
 
 test('a unit says which shared reader it has, live and in a recording',()=>{

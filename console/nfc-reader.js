@@ -38,18 +38,7 @@ export function pendingSpool(nfc, now) {
     expiring:remaining!==null && remaining<=Math.min(WARNING,timeout/2),onReader:null,td:Number.isFinite(nfc.td) ? nfc.td : null};
 }
 
-// Where a unit's row of markers goes, each with its text to its right. The row starts at `start` (just right of the
-// selected unit's Bowden, else the unit's left end) and holds one marker per width given. It is kept within `min` to
-// `max`, what is in view, and clear of `purge`, where the purge falls under the nozzle, by starting past it. Returns
-// each marker's left edge.
-export const ROW_GAP=10;
 export const READER_PULSE_MS=1600;
-export function rowPlace(start, widths, {min=-Infinity, max=Infinity, purge=null}={}) {
-  const total=widths.reduce((sum,width)=>sum+width,0)+ROW_GAP*Math.max(0,widths.length-1);
-  let x=Math.max(min,Math.min(start,max-total));
-  if (purge && x<purge[1] && x+total>purge[0]) x=purge[1];
-  return widths.map(width=>{ const at=x; x+=width+ROW_GAP; return at; });
-}
 
 // Everything known of the held tag. `spool` is the Spoolman library's entry for the spool it resolved to
 export function readerTooltip(name, status, spool=null) {

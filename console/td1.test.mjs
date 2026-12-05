@@ -72,6 +72,7 @@ test('a unit says which off-path scanner it has, live and in a recording, and it
   assert.equal(savedUnits(machine).unit_0.td1_device,'TD1-BENCH');
   const recorded={state:{printer:{mmu_machine:{units:{unit0:{gates:[0,1],td1_device:'TD1-BENCH'}}}}}};
   assert.equal(recordedUnitInfo(recorded,0)[0].td1Device,'TD1-BENCH');
-  assert.match(td1BenchMarkup({serial:'TD1-BENCH',unit:0,td:1.8,x:284,y:515}),/data-waiting="true"[^]*>TD 1\.8</);
+  // Its text is to its left, clear of the Bowden on its right
+  assert.match(td1BenchMarkup({serial:'TD1-BENCH',unit:0,td:1.8,x:284,y:162}),/data-waiting="true"[^]*text-anchor="end"[^]*x="264"[^]*>TD 1\.8</);
   assert.equal(td1BenchTooltip('TD1-BENCH',null),'Off-path TD-1 scanner TD1-BENCH\nNo reading waiting');
 });

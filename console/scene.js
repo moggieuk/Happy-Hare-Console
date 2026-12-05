@@ -11,8 +11,8 @@ import {parkedAt, preloadPark} from './scene-state.js';
 import {gateToolLabel} from './ttg-map.js';
 import {unitLogo, ICONS} from './unit-icons.js';
 import {isBypass, BYPASS_UNIT} from './bypass.js';
-import {td1Scanner, td1Markup, td1BenchMarkup, BENCH_ROOM, BENCH_WAITING_ROOM} from './td1.js';
-import {readerStatus, pendingSpool, readerMarkup, readerWidth, rowPlace, READER_PULSE_MS} from './nfc-reader.js';
+import {td1Scanner, td1Markup, td1BenchMarkup} from './td1.js';
+import {readerStatus, pendingSpool, readerMarkup, readerWidth, READER_PULSE_MS} from './nfc-reader.js';
 
 // A gate with no filament and no known weight has had its spool taken away: Happy Hare clears both on an eject
 export function spoolFill(state, gate) {
@@ -697,19 +697,11 @@ function rack(c) {
           phase:!status || status.uid===null ? null : counting && !still ? (animationNow()%READER_PULSE_MS)/READER_PULSE_MS : .4});
         if (counting) draw();
       }
-      if (!info?.td1Device) continue;
-      // On top of the unit, level with the entry sensors: right of the Bowden where the unit is selected, else at
-      // its left end. It stays in view, clear of the scroll arrow's fade
-      const lanes=unit.name!==(s.rack_unit ?? s.unit) ? null : virtual ? virtual.branches.map(branch=>branch.x) : [lane.x];
+      // The selected unit's off-path scanner sits left of the Bowden, where a shared in-line one is drawn on it,
+      // with the reading that waits for the unit that staged it
+      if (!info?.td1Device || unit.name!==(s.rack_unit ?? s.unit)) continue;
       const waiting=s.nfc?.pending && s.nfc.pending.unit!==info.index ? null : s.nfc?.td;
-      const widths=[Number.isFinite(waiting) ? BENCH_WAITING_ROOM : BENCH_ROOM];
-      const min=grid.overflow.left ? 50-bleed : -Infinity, max=SCENE_WIDTH+bleed-(grid.overflow.right ? 50 : 4);
-      // A unit that is not selected keeps its row over itself, and shows none where too little of it is in view
-      const span=lanes ? {min,max} : {min:Math.max(min,enclosureLeft+8),max:Math.min(max,enclosureRight)};
-      if (span.max-span.min < widths[0]) continue;
-      const places=rowPlace(lanes ? Math.max(...lanes)+22 : enclosureLeft+8,widths,{...span,purge:[E-100,E+50]});
-      // The reading waits with the tag, for the unit that staged it
-      unitRows += td1BenchMarkup({serial:info.td1Device,unit:info.index,x:places[0]+14,y:ENTRY_Y+c.hardwareOffset,td:waiting});
+      unitRows += td1BenchMarkup({serial:info.td1Device,unit:info.index,x:EXIT-26,y:BOWDEN_STRAIGHT_TOP+12,td:waiting});
     }
     // Narrow vertical arrows at the panel edges scroll to units that are off screen; the rack fades out beneath them.
     if (grid.overflow.left || grid.overflow.right) rackFade={left:grid.overflow.left,right:grid.overflow.right,bleed,top:440+mmuOffset,bottom:enclosureBottom};
