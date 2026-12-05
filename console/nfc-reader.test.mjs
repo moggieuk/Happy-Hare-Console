@@ -35,9 +35,6 @@ test('the reader is drawn idle, and with the time left and deep read once it hol
   assert.match(idle,/data-captured="false"/);
   assert.match(idle,/>NFC</);
   assert.doesNotMatch(idle,/nfc-reader-(pulse|countdown|time)/);
-  // The text ends at the right, with the target before it
-  assert.match(idle,/text-anchor="end"><text x="120"/);
-  assert.ok(Number(idle.match(/<circle cx="([\d.]+)"/)[1]) < 120-readerWidth(null)+12);
   const status=readerStatus(held(),0,'unit0',108);
   const shown=readerMarkup({name:'unit0_nfc',unit:0,status,right:120,y:515,phase:.25});
   assert.doesNotMatch(shown,/nfc-reader-uid/);   // the uid is in the tooltip
@@ -45,6 +42,10 @@ test('the reader is drawn idle, and with the time left and deep read once it hol
   assert.match(shown,/data-part="nfc-reader-time"[^>]*>0:12</);
   assert.match(shown,/>deep read</);
   assert.match(shown,/nfc-reader-pulse/);
+  // The target stays where it is when a tag arrives, with the text to its left
+  const target=markup=>markup.match(/<circle cx="([\d.]+)" cy="515" r="5"/)[1];
+  assert.equal(target(shown),target(idle));
+  assert.ok(Number(idle.match(/<text x="([\d.]+)"/)[1]) < Number(target(idle)));
   assert.match(shown,/nfc-reader-countdown/);
   assert.match(readerMarkup({name:'r',unit:0,status:{...status,spoolId:7},right:120,y:515}),/>Spool 7</);
   assert.match(readerTooltip('unit0_nfc',status),/Discarded in 0:12/);

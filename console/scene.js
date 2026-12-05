@@ -519,7 +519,7 @@ function unitFooter(info,left,right,top,dark,showLogo,showName,reader=0) {
     if (showName || climate) svg += `<defs><linearGradient id="${id}-rule" gradientUnits="userSpaceOnUse" x1="0" y1="${top+3}" x2="0" y2="${top+43}"><stop stop-color="var(--scene-border, #96abba)" stop-opacity="0"/><stop offset=".3" stop-color="var(--scene-border, #96abba)" stop-opacity=".8"/><stop offset=".7" stop-color="var(--scene-border, #96abba)" stop-opacity=".8"/><stop offset="1" stop-color="var(--scene-border, #96abba)" stop-opacity="0"/></linearGradient></defs><rect data-part="unit-logo-rule" x="${x-.4}" y="${top+3}" width=".8" height="40" fill="url(#${id}-rule)"/>`;
   }
   if (showName) {
-    const clip=reader ? `<defs><clipPath id="${id}-name"><rect x="${left}" y="${top}" width="${right-10-reader-4-left}" height="46"/></clipPath></defs>` : '';
+    const clip=reader ? `<defs><clipPath id="${id}-name"><rect x="${left}" y="${top}" width="${right-10-reader-8-left}" height="46"/></clipPath></defs>` : '';
     svg += `${clip}<text data-part="unit-name"${reader ? ` clip-path="url(#${id}-name)"` : ''} x="${textLeft}" y="${nameRow}" dominant-baseline="middle">${escape(info.display_name)}</text>`;
   }
   const tooltip=info.tooltip ? ` data-tooltip="${escape(info.tooltip)}"` : '';

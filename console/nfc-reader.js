@@ -56,17 +56,20 @@ export function readerTooltip(name, status, spool=null) {
 }
 
 const detailOf=status=>status.spoolId ? `Spool ${status.spoolId}` : status.deepRead ? 'deep read' : status.deepRead===false ? 'uid only' : '';
-// One line: the time left and what was read, or the uid where Happy Hare reports neither
+// The target keeps its place at the right, held or not; its text is to its left, clear of the countdown ring
+const TARGET_INSET=6;
+const textGap=status=>status ? RING+6 : 10;
+// The time left over what was read, or the uid where Happy Hare reports neither
 const timed=status=>status.remaining!==null || Boolean(detailOf(status));
 const textWidth=status=>!status ? 19 : !timed(status) ? status.uid.length*6.4
-  : ((status.remaining!==null ? clock(status.remaining).length+1 : 0)+detailOf(status).length)*5.7;
-// The room the reader takes in the unit's footer: its target, then its text
-export const readerWidth=status=>textWidth(status)+20;
+  : Math.max(status.remaining!==null ? clock(status.remaining).length*6.2 : 0,detailOf(status).length*5.2);
+// The room the reader takes in the unit's footer: its text, then its target
+export const readerWidth=status=>textWidth(status)+textGap(status)+TARGET_INSET;
 
-// The target followed by its text, which ends at `right`, centered on `y`. `phase` is the pulse rings' place in their
-// period, null for none.
+// The reader's text followed by its target, which ends at `right`, centered on `y`. `phase` is the pulse rings' place
+// in their period, null for none.
 export function readerMarkup({name, unit, status, spool=null, right, y, phase=null}) {
-  const text='var(--scene-text, #304c65)', muted='var(--scene-muted, #6e8190)', x=right-textWidth(status)-11;
+  const text='var(--scene-text, #304c65)', muted='var(--scene-muted, #6e8190)', x=right-TARGET_INSET, end=x-textGap(status);
   let svg=`<g data-part="nfc-reader" data-unit="${unit}" data-captured="${Boolean(status)}" data-tooltip="${escape(readerTooltip(name,status,spool))}" font-size="10">`;
   if (status && phase!==null) svg += `<g data-part="nfc-reader-pulse" pointer-events="none">${PULSE_RINGS.map((color,index)=>{
     const {radius,opacity}=pulseRing(phase,index);
@@ -80,16 +83,12 @@ export function readerMarkup({name, unit, status, spool=null, right, y, phase=nu
   }
   svg += `<circle cx="${x}" cy="${y}" r="5" fill="#fff" stroke="#698394"/><circle cx="${x}" cy="${y}" r="2.2" fill="${status ? '#c62828' : '#9ba5ae'}"/>`;
   svg += `<g text-anchor="end">`;
-  if (!status) svg += `<text x="${right}" y="${y}" dominant-baseline="central" fill="${muted}">NFC</text>`;
+  if (!status) svg += `<text x="${end}" y="${y}" dominant-baseline="central" fill="${muted}">NFC</text>`;
+  else if (!timed(status)) svg += `<text data-part="nfc-reader-uid" x="${end}" y="${y}" dominant-baseline="central" font-weight="600" fill="${text}">${escape(status.uid)}</text>`;
   else {
-    const detail=detailOf(status);
-    if (!timed(status)) svg += `<text data-part="nfc-reader-uid" x="${right}" y="${y}" dominant-baseline="central" font-weight="600" fill="${text}">${escape(status.uid)}</text>`;
-    else {
-      svg += `<text x="${right}" y="${y}" dominant-baseline="central" fill="${muted}">`;
-      if (status.remaining!==null) svg += `<tspan data-part="nfc-reader-time" font-weight="600" fill="${status.expiring ? '#e8590c' : text}">${clock(status.remaining)}</tspan>`;
-      if (detail) svg += `<tspan data-part="nfc-reader-detail"${status.remaining!==null ? ' dx="6"' : ''}>${escape(detail)}</tspan>`;
-      svg += '</text>';
-    }
+    const detail=detailOf(status), counting=status.remaining!==null;
+    if (counting) svg += `<text data-part="nfc-reader-time" x="${end}" y="${detail ? y-6 : y}" dominant-baseline="central" font-weight="600" fill="${status.expiring ? '#e8590c' : text}">${clock(status.remaining)}</text>`;
+    if (detail) svg += `<text data-part="nfc-reader-detail" x="${end}" y="${counting ? y+6 : y}" dominant-baseline="central" font-size="9" fill="${muted}">${escape(detail)}</text>`;
   }
   return svg+'</g></g>';
 }
