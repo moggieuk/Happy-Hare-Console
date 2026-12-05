@@ -2,7 +2,7 @@
 // The main view: draws one scene state into the host <svg>. It reads nothing from the page outside the host and
 // changes nothing outside it; the caller passes what to draw (view) and how (settings).
 import { SpoolRenderer, renderSpool, spoolWindingRadius, espoolerActive, translucent } from './spool.js';
-import { SCENE_WIDTH, BUFFER_CENTER_X, BOWDEN_EXIT_X as EXIT, TD1_TOP, exitReference, mergedDevicePositions, sharedParkReach, EXTRUDER_X as E, gateSelectionLit, branchFade, parkedTipShown, rackIdleReturn, spoolTooltip, coneSeat, offcutSpan, pastHomeDistance, bladeDrawnPosition, parkedSpan, clearLabelY, dimensionFollowsTip, filamentAbsent, heldByGateSensors, sceneLinksActive, directFeedDistance, parkedAnchor, parkingDimensions, parkingSpanEnd, encoderParkOffset, separatedPark, sensorParkReach, preloadReach, tweenTo, virtualSelectorLayout, syncIndicatorSide, bowdenLane, rackGrid, bowdenAttachment, toolheadProgress, toolheadDrawingRange, switchFilamentDistance, syncForDisplay, encoderFilamentDistance, excessFilamentLabel, constrainFilament, gearAngle, homingTarget, bladeStroke, bowdenLengthLabel, bowdenProgressLabel, toolheadReferences, coolingTubeMeasurements, dimensionParameter, lastEncoderReading, encoderReference, gateDevicePositions, purgeOutletColor, purgeCoils, purgeStrandLength, fragmentTipShape, meltColor, retractionLabel, movingTip, visualTip, withdrawTip, drawnStart} from './playback.js';
+import { SCENE_WIDTH, BUFFER_CENTER_X, BOWDEN_EXIT_X as EXIT, TD1_TOP, exitReference, mergedDevicePositions, sharedParkReach, SHARED_PARK_ROOM, EXTRUDER_X as E, gateSelectionLit, branchFade, parkedTipShown, rackIdleReturn, spoolTooltip, coneSeat, offcutSpan, pastHomeDistance, bladeDrawnPosition, parkedSpan, clearLabelY, dimensionFollowsTip, filamentAbsent, heldByGateSensors, sceneLinksActive, directFeedDistance, parkedAnchor, parkingDimensions, parkingSpanEnd, encoderParkOffset, separatedPark, sensorParkReach, preloadReach, tweenTo, virtualSelectorLayout, syncIndicatorSide, bowdenLane, rackGrid, bowdenAttachment, toolheadProgress, toolheadDrawingRange, switchFilamentDistance, syncForDisplay, encoderFilamentDistance, excessFilamentLabel, constrainFilament, gearAngle, homingTarget, bladeStroke, bowdenLengthLabel, bowdenProgressLabel, toolheadReferences, coolingTubeMeasurements, dimensionParameter, lastEncoderReading, encoderReference, gateDevicePositions, purgeOutletColor, purgeCoils, purgeStrandLength, fragmentTipShape, meltColor, retractionLabel, movingTip, visualTip, withdrawTip, drawnStart} from './playback.js';
 import {footerFit, footerTooltip, CLIMATE} from './unit-info.js';
 import {$, escape, short as sensorName, DEFAULT_COLOR, round1, clamp01, dimensionArrow, spanArrow} from './util.js';
 import {renderBuffer} from './buffer-view.js';
@@ -221,11 +221,26 @@ function measure(c) {
     : Math.min(virtual.parkDistance+10,virtual.bottom-exitY+reach);
   // An unload's long park, for which the exit sensors moved past the bend, ends at the top of the vertical section
   const longPark=exitPast && onExit(s.encoder_reference) && s.encoder_reference.parking <= -25;
-  const unloadPark=gateIndex=>!virtual || !onExit(s.encoder_reference) || s.encoder_reference.parking >= 0 ? null
-    : longPark ? virtual.bottom-virtual.refs.A : exitPark(gateIndex,sensorParkReach(s.encoder_reference.parking));
+  // An unload and a preload on the same side of the exit sensor share the room there in proportion: back to the top
+  // of the vertical section from a sensor past the bend, or as far as the longer would be drawn alone.
+  // `distanceAtY` is the route's; null where they are not both there
+  const exitParks=distanceAtY=>{
+    const unload=s.encoder_reference?.parking, preload=s.preload_reference?.parking;
+    if (!virtual || !onExit(s.encoder_reference) || !onExit(s.preload_reference)) return null;
+    const home=distanceAtY(exitY), way=Math.sign(unload);
+    const room=way < 0 && exitPast ? home-distanceAtY(virtual.refs.A) : Math.max(SHARED_PARK_ROOM,Math.abs(sensorParkReach(Math.abs(preload) > Math.abs(unload) ? preload : unload)));
+    const reach=sharedParkReach(unload,preload,room);
+    if (reach.preload === null) return null;
+    const place=offset=>exitPast ? home+way*offset : Math.min(virtual.parkDistance+10,home+way*offset);
+    return {unload:place(reach.unload),preload:place(reach.preload)};
+  };
+  const onBranch=gateIndex=>y=>heightOn(branchRoute(branchX(gateIndex)),y);
+  const unloadPark=gateIndex=>!virtual || !onExit(s.encoder_reference) ? null
+    : exitParks(onBranch(gateIndex))?.unload ?? (s.encoder_reference.parking >= 0 ? null
+    : longPark ? virtual.bottom-virtual.refs.A : exitPark(gateIndex,sensorParkReach(s.encoder_reference.parking)));
   const preloadBefore=gateIndex=>!virtual || !onExit(s.preload_reference) ? null
     : onExit(s.encoder_reference) && s.preload_reference.parking !== s.encoder_reference.parking
-      ? exitPark(gateIndex,preloadReach(s.preload_reference.parking,s.encoder_reference.parking,
+      ? exitParks(onBranch(gateIndex))?.preload ?? exitPark(gateIndex,preloadReach(s.preload_reference.parking,s.encoder_reference.parking,
         longPark ? heightOn(branchRoute(branchX(gateIndex)),exitY)-unloadPark(gateIndex) : undefined))
       : s.preload_reference.parking < 0 ? exitPark(gateIndex,-8) : null;
   const parkAt=gateIndex => (parkedAt(s,gateIndex) === 'preload' ? preloadBefore(gateIndex) : unloadPark(gateIndex)) ?? virtual.parkDistance;
@@ -369,12 +384,14 @@ function measure(c) {
   let gateScale = null, encoderPark = null;
   // No bowden move: the gates home on the extruder sensor, and park back from it in their own branches
   const directFeed = Boolean(virtual && s.no_bowden_move && homeEndstop === 'extruder' && s.encoder_reference.parking < 0);
-  // Its park is up the branch, short of where the gates merge. Where a preload parks at another distance, the one
-  // drawn further back is just above the gears and the other short of the merge
+  // Its park is up the branch, short of where the gates merge. Where a preload parks at another distance, the longer
+  // is just above the gears and the shorter between the two places in proportion
   const directParkY = kind => {
     const near = virtual.hub+(virtual.shoulder-virtual.hub)*.3, back = virtual.bottom-virtual.parkDistance;
     if (samePreload === null) return near;
-    return (kind === 'preload') === (samePreload < s.encoder_reference.parking) ? back : near;
+    const reach=sharedParkReach(s.encoder_reference.parking,samePreload,back-near);
+    return reach.preload === null ? ((kind === 'preload') === (samePreload < s.encoder_reference.parking) ? back : near)
+      : near+(kind === 'preload' ? reach.preload : reach.unload);
   };
   // A preload that homes where an unload does, but parks at its own distance
   const samePreload = s.preload_reference && s.preload_reference.endstop?.split(':').at(-1).replace(/_\d+$/,'') === homeEndstop?.replace(/_\d+$/,'') &&
@@ -401,11 +418,12 @@ function measure(c) {
     const parked=c.viewMode === 'live' ? parkedAnchor(s,preloaded ? s.preload_reference.parking : s.encoder_reference.parking) : null;
     // Parks are drawn between the encoder and a little above the gears, however long the parking distance
     const room=mmuDistanceAtY(encoderPoint().y)-mmuDistanceAtY(GEAR_Y+hardwareOffset-24);
-    // and a preload and an unload that park at different distances have different places
+    // and a preload and an unload that park at different distances share it in proportion, the longer where it would be alone
     const parks=[s.encoder_reference.parking, ...(samePreload === null ? [] : [samePreload])];
     const parkOffset=distance=>{
       const other=parks.length > 1 ? parks.find((park,index)=>Math.abs(parks[1-index]-distance) < 1e-6) : undefined;
-      return separatedPark(encoderParkOffset(distance,room),distance,other,encoderParkOffset(other,room));
+      const reach=other === undefined ? null : sharedParkReach(distance,other,encoderParkOffset(Math.abs(other) > Math.abs(distance) ? other : distance,room));
+      return reach && reach.preload !== null ? reach.unload : separatedPark(encoderParkOffset(distance,room),distance,other,encoderParkOffset(other,room));
     };
     encoderPark=distance=>mmuDistanceAtY(encoderPoint().y)-parkOffset(distance);
     gateScale=position=>encoderFilamentDistance(events,e,s,position,pathDistance,mmuDistanceAtY(encoderPoint().y),parked,parkOffset);
@@ -419,12 +437,13 @@ function measure(c) {
       s.encoder_reference?.parking || 0,sensorEntry,mmuDistanceAtY(sensorPoint(...sensor).y),pathDistance,
       encoderAnchor?.name === sensor[0] && s.devices?.[`${s.unit}:encoder`]
         ? {position:sensor[1].position+encoderAnchor.offset,distance:mmuDistanceAtY(encoderPoint().y)} : null,
-      backPark(mmuDistanceAtY,'gate') ?? (longPark ? mmuDistanceAtY(virtual.refs.A) : null),
+      backPark(mmuDistanceAtY,'gate') ?? (endstop === 'mmu_exit' ? exitParks(mmuDistanceAtY)?.unload : null) ?? (longPark ? mmuDistanceAtY(virtual.refs.A) : null),
       exitSensor && exitSensor !== sensor && s.preload_reference?.endstop?.split(':').at(-1).replace(/_\d+$/,'') === 'mmu_exit'
         ? {position:preloadPark(s,sensor[1].position,exitSensor[1].position),distance:virtual ? preloadBefore(gate) ?? virtual.parkDistance
           : mmuDistanceAtY(sensorPoint(...exitSensor).y)+Math.sign(s.preload_reference.parking)*8,
           sensor:{position:preloadPark(s,sensor[1].position,exitSensor[1].position)-s.preload_reference.parking,distance:mmuDistanceAtY(sensorPoint(...exitSensor).y)}} : null,
-      entrySensor ? {position:entrySensor[1].position,distance:mmuDistanceAtY(sensorPoint(...entrySensor).y)} : null,samePreload,backPark(mmuDistanceAtY,'preload'));
+      entrySensor ? {position:entrySensor[1].position,distance:mmuDistanceAtY(sensorPoint(...entrySensor).y)} : null,samePreload,
+      backPark(mmuDistanceAtY,'preload') ?? (endstop === 'mmu_exit' ? exitParks(mmuDistanceAtY)?.preload ?? null : null));
   }
   const homeAt = homeEndstop === 'encoder' ? s.layout.mmu_encoder : homeSensor?.[1].position;
   const homeDrawn = homeEndstop === 'encoder' ? mmuDistanceAtY(encoderPoint().y) : homeSensor ? mmuDistanceAtY(sensorPoint(...homeSensor).y) : null;

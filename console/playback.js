@@ -879,11 +879,13 @@ export function preloadReach(preloadParking, parking, unload = Math.abs(sensorPa
   return way*reach;
 }
 
-// How far back from the sensor they both home on an unload and a preload park, where `room` is as far back as a
-// park is drawn: the longer is at that place and the shorter in proportion, the two kept `gap` apart. `preload` is
-// null without a preload parking back from there at its own distance
+// The least room two parks on one side of a sensor share, however short they are
+export const SHARED_PARK_ROOM=24;
+// How far from the sensor they both home on an unload and a preload park on the same side of it, where `room` is
+// as far as a park is drawn: the longer is at that place and the shorter in proportion, the two kept `gap` apart.
+// `preload` is null without a preload parking on that side at its own distance
 export function sharedParkReach(parking, preloadParking, room, gap = 5) {
-  const both=Number.isFinite(preloadParking) && preloadParking < 0 && preloadParking !== parking;
+  const both=Number.isFinite(preloadParking) && preloadParking !== parking && parking !== 0 && Math.sign(preloadParking) === Math.sign(parking);
   const longest=Math.max(Math.abs(parking),both ? Math.abs(preloadParking) : 0);
   let unload=room*Math.abs(parking)/longest, preload=both ? room*Math.abs(preloadParking)/longest : null;
   if (both && Math.abs(unload-preload) < gap) {
@@ -898,7 +900,11 @@ export function switchFilamentDistance(tip, home, parking, entry, sensorDistance
   if (encoder && encoder.position !== home && encoder.position < entry) knots.push([encoder.position,encoder.distance]);
   if (parking && home+parking < entry) {
     const parked=home+parking;
-    let distance=parkedDistance ?? sensorDistance+Math.sign(parking)*(8+24*gateSpacingScale(parking));
+    const both=Boolean(preloadParking) && preloadParking !== parking && home+preloadParking < entry;
+    // Left to place both on one side of the sensor, the longer is where it would be alone and the shorter in proportion
+    const longer=Math.abs(preloadParking) > Math.abs(parking) ? preloadParking : parking;
+    const shared=both && parkedDistance === null && preloadDistance === null ? sharedParkReach(parking,preloadParking,Math.max(SHARED_PARK_ROOM,Math.abs(sensorParkReach(longer)))) : null;
+    let distance=parkedDistance ?? sensorDistance+Math.sign(parking)*(shared?.unload ?? 8+24*gateSpacingScale(parking));
     for (const [position, landmark] of knots) {
       if (parked < position) distance=Math.min(distance,landmark-8);
       else if (parked > position) distance=Math.max(distance,landmark+8);
@@ -906,8 +912,9 @@ export function switchFilamentDistance(tip, home, parking, entry, sensorDistance
     }
     knots.push([parked,distance]);
     // A preload that homes here too but parks at its own distance has its own place, apart from the unload's
-    if (preloadParking && preloadParking !== parking && home+preloadParking < entry) {
-      knots.push([home+preloadParking,preloadDistance ?? sensorDistance+preloadReach(preloadParking,parking,Math.abs(distance-sensorDistance))]);
+    if (both) {
+      knots.push([home+preloadParking,preloadDistance ?? sensorDistance+(shared?.preload !== null && shared ? Math.sign(preloadParking)*shared.preload
+        : preloadReach(preloadParking,parking,Math.abs(distance-sensorDistance)))]);
     }
   }
   // A preload on another sensor: known only to lie before every other place

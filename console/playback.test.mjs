@@ -573,9 +573,12 @@ test('a preload and an unload that park at different distances from one endstop 
  assert.equal(separatedPark(18,-23,-200,160),18);
  const scale=p=>200+p, at=(tip,preload)=>switchFilamentDistance(tip,100,-20,700,300,scale,null,null,null,null,preload);
  assert.equal(at(80,null),292);
- assert.equal(at(90,-10),297);                     // 5 nearer the sensor than the unload's park
- assert.equal(at(80,-10),292);
- assert.equal(at(70,-30),287);                     // and a longer one 5 further
+ // Both back from the one sensor share the room there: the longer at its end, the shorter in proportion
+ assert.equal(at(90,-10),288);
+ assert.equal(at(80,-10),276);
+ assert.equal(at(70,-30),276);
+ assert.equal(at(80,-30),284);
+ assert.equal(at(110,10),308);                     // One on the other side keeps its own place
  assert.equal(sensorParkReach(-20),-8);assert.equal(sensorParkReach(10),8);
  assert.equal(preloadReach(-10,-20),-3);assert.equal(preloadReach(-30,-20),-13);assert.equal(preloadReach(10,-20),8);
 });
@@ -1392,4 +1395,5 @@ test('an unload and a preload homing on one sensor share the room behind it in p
   assert.deepEqual(sharedParkReach(-25,-24,100),{unload:100,preload:95});
   // A preload parking forward of the sensor has no place behind it
   assert.deepEqual(sharedParkReach(-25,10,100),{unload:100,preload:null});
+ assert.deepEqual(sharedParkReach(10,20,24),{unload:12,preload:24});
 });
