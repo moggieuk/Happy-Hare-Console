@@ -979,10 +979,9 @@ function parking(c) {
       const along = parkedSpan(position,parkedHere ? s.tips[gate] : NaN,nominal,selectedTip);
       const scaled = tube.getPointAtLength(along).y;
       const parkY = parkingSpanEnd(from.y,scaled,d.distance);
-      // A second dimension from the same endstop stands beside the first
-      // A sensor's name is beside it on this side; the encoder's is on the other
-      // and it stays put as the endstop climbs the slanted Bowden
-      const first = virtual ? Math.max(...virtual.branches.map(branch=>branch.x))+28 : descentX(360+hardwareOffset)+(sensor ? 80 : 30), x = first+(d.endstop === previousEndstop ? 12 : 0);
+      // A second dimension from the same endstop stands beside the first, and it stays put as the endstop climbs
+      // the slanted Bowden. The names of the sensors and the encoder are on the other side
+      const first = virtual ? Math.max(...virtual.branches.map(branch=>branch.x))+28 : descentX(360+hardwareOffset)+30, x = first+(d.endstop === previousEndstop ? 12 : 0);
       const labelX = first+10+(dimensions.filter(other=>other.endstop === d.endstop).length > 1 ? 12 : 0);
       previousEndstop = d.endstop;
       let labelY = (from.y+parkY)/2;
@@ -1000,7 +999,7 @@ function parking(c) {
   if (cutter && Number.isFinite(cutter.blade_pos) && (homeEndstop === 'encoder' || homeSensor)) {
     const from = homeSensor ? sensorPoint(...homeSensor) : encoderPoint();
     const bladeY = virtual ? from.y-(pastHome(cutter.position)-pastHome(home)) : tube.getPointAtLength(pastHome(cutter.position)).y;
-    const x = virtual ? Math.max(...virtual.branches.map(branch=>branch.x))+28 : descentX(360+hardwareOffset)+(homeSensor ? 80 : 30);
+    const x = virtual ? Math.max(...virtual.branches.map(branch=>branch.x))+28 : descentX(360+hardwareOffset)+30;
     const span = Math.abs(bladeY-from.y), top = Math.min(from.y,bladeY), bottom = Math.max(from.y,bladeY);
     const shape = `M${x-6} ${from.y} H${x+6} M${x-6} ${bladeY} H${x+6} ${span >= 14 ? spanArrow(x,from.y,bladeY) : dimensionArrow(x,top,bottom,-4)}`;
     const value = `${cutter.blade_pos > 0 ? '+' : ''}${round1(cutter.blade_pos)}mm`;
