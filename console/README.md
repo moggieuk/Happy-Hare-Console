@@ -220,6 +220,9 @@ Under each unit's gate numbers the scene shows what Mainsail Happy Hare Edition 
   beside it. "Show unit logos" and "Show unit names" in Settings hide either.
 - **Climate:** temperature and humidity from the unit's environment sensor, and at the right the heater's
   target with a heating-coil icon, or a rotating-orbit icon while any of the unit's gates is drying or queued to dry.
+- **Narrow units:** where the readings do not fit beside everything else, the strip gives up, in order and only as far
+  as needed: the temperature and humidity icons, an idle shared NFC reader (one holding a tag, or showing a waiting
+  spool, always stays), the logo, then the heater's icon and target. The tooltip still lists the readings.
 - **Per-gate heaters or sensors:** the row shows the selected gate's values followed by `...`, and a tooltip lists every gate.
 
 It is read from live printer objects (`mmu_machine`, the unit's heater and sensor objects, `mmu.drying_state`)

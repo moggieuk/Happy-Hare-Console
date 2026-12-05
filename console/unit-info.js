@@ -22,11 +22,22 @@ function sensorObject(objects, name) {
 // The footer's climate row: how wide a character of a reading is drawn, the gap after a reading, and the room an
 // icon beside a reading and the heater's icon take
 export const CLIMATE = {character: 5.7, gap: 6, icon: 11, heaterIcon: 18};
-// Whether the icons beside the readings fit in `room`, the width from the readings' left to where the heater ends
-export function climateIconsFit(info, room) {
+// What a footer `width` wide keeps beside its readings. Until they fit it gives up, in order: the readings' icons,
+// an idle NFC reader (`reader` is the room it takes; an `active` one stays), the logo, then the heater
+export function footerFit(info, width, {logo = true, reader = 0, active = false} = {}) {
+  const keep = {icons: true, reader: reader > 0, logo, heater: Boolean(info.heaterIcon)};
   const readings = [info.temperature, info.humidity].filter(Boolean);
-  const heater = info.heaterIcon ? (info.heater || '').length*CLIMATE.character+CLIMATE.heaterIcon : 0;
-  return readings.reduce((width, text) => width+text.length*CLIMATE.character+CLIMATE.gap+CLIMATE.icon, 0)+heater <= room;
+  // A strip with no readings has nothing to make room for
+  const fits = () => {
+    const need = readings.reduce((sum, text) => sum+text.length*CLIMATE.character+CLIMATE.gap+(keep.icons ? CLIMATE.icon : 0), 0)
+      +(keep.heater ? (info.heater || '').length*CLIMATE.character+CLIMATE.heaterIcon : 0);
+    return !need || need <= width-20-(keep.logo ? 48 : 2)-(keep.reader ? reader+8 : 0);
+  };
+  for (const part of ['icons', ...(active ? [] : ['reader']), 'logo', 'heater']) {
+    if (fits()) break;
+    keep[part] = false;
+  }
+  return keep;
 }
 
 // The printer objects the footers read, as a subscription: {object name: fields}

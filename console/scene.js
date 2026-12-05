@@ -3,7 +3,7 @@
 // changes nothing outside it; the caller passes what to draw (view) and how (settings).
 import { SpoolRenderer, renderSpool, spoolWindingRadius, espoolerActive, translucent } from './spool.js';
 import { SCENE_WIDTH, BUFFER_CENTER_X, BOWDEN_EXIT_X as EXIT, BOWDEN_STRAIGHT_TOP, EXTRUDER_X as E, gateSelectionLit, branchFade, parkedTipShown, rackIdleReturn, spoolTooltip, coneSeat, offcutSpan, pastHomeDistance, bladeDrawnPosition, parkedSpan, clearLabelY, dimensionFollowsTip, filamentAbsent, heldByGateSensors, sceneLinksActive, directFeedDistance, parkedAnchor, parkingDimensions, parkingSpanEnd, encoderParkOffset, separatedPark, sensorParkReach, preloadReach, tweenTo, virtualSelectorLayout, syncIndicatorSide, bowdenLane, rackGrid, bowdenAttachment, toolheadProgress, toolheadDrawingRange, switchFilamentDistance, syncForDisplay, encoderFilamentDistance, excessFilamentLabel, constrainFilament, gearAngle, homingTarget, bladeStroke, bowdenLengthLabel, bowdenProgressLabel, toolheadReferences, coolingTubeMeasurements, dimensionParameter, lastEncoderReading, encoderReference, gateDevicePositions, purgeOutletColor, purgeCoils, purgeStrandLength, fragmentTipShape, meltColor, retractionLabel, movingTip, visualTip, withdrawTip, drawnStart} from './playback.js';
-import {climateIconsFit, CLIMATE} from './unit-info.js';
+import {footerFit, CLIMATE} from './unit-info.js';
 import {$, escape, short as sensorName, DEFAULT_COLOR, round1, clamp01, dimensionArrow, spanArrow} from './util.js';
 import {renderBuffer} from './buffer-view.js';
 import {measurePath} from './path-measure.js';
@@ -504,14 +504,16 @@ function measure(c) {
 // One 24x24 glyph drawn `size` high with its top left at (x, y)
 const glyph=(path,x,y,size,attrs)=>`<path d="${path}" transform="translate(${x} ${y}) scale(${size/24})" ${attrs}/>`;
 // The strip under a unit's gate pills: logo, display name, then temperature, humidity and the heater or drying state.
-// `reader` is the room the shared NFC reader takes at the right, centered on the strip's height
+// `reader` is the room the shared NFC reader takes at the right, centered on the strip's height; `fit` is what a
+// narrow strip keeps (`footerFit`)
 // The name's line: level with the middle of the logo where there are no readings under it
-const footerNameRow=info=>info.humidity || info.temperature || info.heaterIcon ? 15 : 23;
-function unitFooter(info,left,right,top,dark,showLogo,showName,reader=0) {
+const footerNameRow=(info,fit)=>info.humidity || info.temperature || fit.heater ? 15 : 23;
+function unitFooter(info,left,right,top,dark,fit,showName,reader=0) {
+  const showLogo=fit.logo;
   const logo=unitLogo(info.vendor,dark), size=logo.square ? 30 : 38;
-  const logoLeft=left+10, textLeft=logoLeft+(showLogo ? 38+10 : 2), row=top+(showName || reader ? 33 : 23), nameRow=top+footerNameRow(info), id=`unit-footer-${escape(info.name)}`;
+  const logoLeft=left+10, textLeft=logoLeft+(showLogo ? 38+10 : 2), row=top+(showName || reader ? 33 : 23), nameRow=top+footerNameRow(info,fit), id=`unit-footer-${escape(info.name)}`;
   let svg=`<defs><clipPath id="${id}"><rect x="${left}" y="${top}" width="${right-left-8}" height="46"/></clipPath></defs><g data-part="unit-footer" data-unit="${escape(info.name)}" clip-path="url(#${id})" font-size="11" fill="var(--scene-text, #304c65)">`;
-  const climate=info.humidity || info.temperature || info.heaterIcon;
+  const climate=info.humidity || info.temperature || (fit.heater && info.heaterIcon);
   if (showLogo) {
     svg += glyph(logo.path,logoLeft+(38-size)/2,top+4+(38-size)/2,size,'data-part="unit-logo" fill="var(--scene-text, #304c65)" opacity=".7"');
     // A hairline between the logo and the text, fading out at both ends
@@ -525,14 +527,14 @@ function unitFooter(info,left,right,top,dark,showLogo,showName,reader=0) {
   const tooltip=info.tooltip ? ` data-tooltip="${escape(info.tooltip)}"` : '';
   svg += `<g data-part="unit-climate"${tooltip} font-size="10">`;
   let x=textLeft;
-  const end=right-10-(reader ? reader+8 : 0), icons=climateIconsFit(info,end-textLeft);
+  const end=right-10-(reader ? reader+8 : 0), icons=fit.icons;
   for (const [text,icon,color] of [[info.temperature,ICONS.thermometer,'#ff5722'],[info.humidity,ICONS.water,'#2196f3']]) {
     if (!text) continue;
     if (icons) { svg += glyph(icon,x-2,row-6.5,13,`fill="${color}"`); x += CLIMATE.icon; }
     svg += `<text x="${x}" y="${row}" dominant-baseline="middle">${escape(text)}</text>`;
     x += text.length*CLIMATE.character+CLIMATE.gap;
   }
-  if (info.heaterIcon) {
+  if (fit.heater) {
     const text=info.heater || '';
     if (text) svg += `<text x="${end}" y="${row}" text-anchor="end" dominant-baseline="middle">${escape(text)}</text>`;
     svg += glyph(ICONS[info.heaterIcon],end-text.length*CLIMATE.character-(text ? CLIMATE.heaterIcon : 16),row-8,16,'data-part="unit-heater" fill="#f44336"');
@@ -678,9 +680,10 @@ function rack(c) {
       const info=view.unitInfo?.find(entry=>entry.name===unit.name);
       const status=(info && unit.name===selectedUnit ? pendingSpool(s.nfc,view.clock?.now) : null)
         ?? (info?.nfcReader ? readerStatus(s.nfc,info.index,info.name,view.clock?.now) : null);
-      const reader=Boolean(info?.nfcReader || status);
       const footerTop=611+unitLastRow+mmuOffset;
-      if (info) svg += unitFooter(info,enclosureLeft,enclosureRight,footerTop,dark,settings.unitLogos!==false,settings.unitNames!==false,reader ? readerWidth(status) : 0);
+      const fit=info ? footerFit(info,enclosureRight-enclosureLeft,{logo:settings.unitLogos!==false,reader:info.nfcReader || status ? readerWidth(status) : 0,active:Boolean(status)}) : null;
+      const reader=Boolean(fit?.reader);
+      if (info) svg += unitFooter(info,enclosureLeft,enclosureRight,footerTop,dark,fit,settings.unitNames!==false,reader ? readerWidth(status) : 0);
       if (reader) {
         // The rings turn only while the countdown runs
         const counting=Boolean(status) && status.remaining!==null && view.clock?.running;

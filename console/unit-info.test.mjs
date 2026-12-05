@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {unitInfo, unitObjectFields, climateIconsFit} from './unit-info.js';
+import {unitInfo, unitObjectFields, footerFit} from './unit-info.js';
 import {unitLogo} from './unit-icons.js';
 
 const machine=(...units)=>({num_units:units.length,...Object.fromEntries(units.map((u,i)=>[`unit_${i}`,u]))});
@@ -61,10 +61,17 @@ test('a drying unit shows the drying icon and each gate\'s drying state in the t
   assert.equal(info.tooltip,'Gate 0: Drying: 60°C\nGate 1: Drying queued\nGate 2: Drying complete\nGate 3: Drying cancelled');
 });
 
-test('icons beside the readings are dropped only where the unit is too narrow for them',()=>{
-  assert.equal(climateIconsFit({humidity:'40%',temperature:'25°C'},90),true);
-  assert.equal(climateIconsFit({humidity:'40%',temperature:'25°C',heaterIcon:'heater',heater:'60°C'},90),false);
-  assert.equal(climateIconsFit({temperature:'25°C'},30),false);
+test('a narrow footer gives up the reading icons, an idle reader, the logo and then the heater, in that order',()=>{
+  const info={humidity:'40%',temperature:'25°C',heaterIcon:'heater',heater:'60°C'};
+  assert.deepEqual(footerFit(info,200),{icons:true,reader:false,logo:true,heater:true});
+  assert.deepEqual(footerFit(info,170),{icons:false,reader:false,logo:true,heater:true});
+  assert.deepEqual(footerFit(info,200,{reader:35}),{icons:false,reader:false,logo:true,heater:true});
+  assert.deepEqual(footerFit(info,260,{reader:35}),{icons:true,reader:true,logo:true,heater:true});
+  // A reader holding a tag, or a spool waiting, is never the one to go
+  assert.deepEqual(footerFit(info,200,{reader:70,active:true}),{icons:false,reader:true,logo:false,heater:true});
+  assert.deepEqual(footerFit(info,160,{reader:70,active:true}),{icons:false,reader:true,logo:false,heater:false});
+  assert.deepEqual(footerFit({},60,{reader:35}),{icons:true,reader:true,logo:true,heater:false});
+  assert.equal(footerFit(info,400,{logo:false}).logo,false);
 });
 
 test('humidity comes from the chip\'s own object where the sensor is named as a temperature_sensor',()=>{
