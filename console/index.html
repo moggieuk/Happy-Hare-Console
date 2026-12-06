@@ -142,7 +142,6 @@
         <div class="card collapsible" id="toolhead-movement" data-panel="toolhead-movement" data-collapsed hidden>
           <div class="heading">
           <h2 data-short="Toolhead">Toolhead movement</h2>
-          <span id="thm-readout" class="thm-readout"></span>
           <label class="thm-corner">Origin
             <select id="thm-corner" aria-label="The corner of the build plate that X 0, Y 0 is at">
               <option value="front-left">Front left</option><option value="front-right">Front right</option>
@@ -150,6 +149,7 @@
             </select>
           </label>
           </div>
+          <div id="thm-readout" class="thm-readout"></div>
           <p id="thm-note" hidden></p>
           <svg id="thm-map" role="img" aria-label="The build plate from above, with the toolhead's path and its height beside it"></svg>
         </div>
