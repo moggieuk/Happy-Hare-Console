@@ -142,6 +142,10 @@ test('a spool has a tag when Spoolman has an RFID for it, in its extra field or 
  const spools=[spool(1),spool(2,{rfid_tag:'"04A1B2C3D4E5F6"'}),spool(3,{rfid_tag:'""'}),spool(4,{},{tags:[{uid:'04AA'}]}),spool(5,{rfid_tag:'04BB'})];
  const entries=libraryEntries(spools,{gateSpoolIds:[],units});
  assert.deepEqual(entries.map(entry=>entry.tagged),[false,true,false,true,true]);
+ // The tooltip ends with the RFIDs
+ assert.match(libraryTooltip(entries[1]),/\nRFID: 04A1B2C3D4E5F6$/);
+ assert.match(libraryTooltip(libraryEntries([spool(6,{rfid_tag:'04BB'},{tags:[{uid:'04AA'}]})],{gateSpoolIds:[],units})[0]),/\nRFID: 04AA, 04BB$/);
+ assert.doesNotMatch(libraryTooltip(entries[0]),/RFID/);
  // Only a tagged spool is drawn with the target; the others have their window back
  const cells=spoolLibraryMarkup(entries,options).split('<figure ').slice(1);
  assert.deepEqual(cells.map(cell=>/spool-rotation-dot/.test(cell)),[false,true,false,true,true]);
