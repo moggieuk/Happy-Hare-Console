@@ -233,11 +233,12 @@ main > section { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr))
 main > section > * { grid-column: 1 / -1; min-width: 0; }
 main > section > .half { grid-column: span 1; }
 @media (max-width: 800px) { main > section > .half { grid-column: 1 / -1; } }
-.layout-map { display: grid; grid-template-columns: 1fr 2.4fr; gap: 6px; align-items: start; }
+.layout-map { display: grid; grid-template-columns: 1fr 2fr; gap: 6px; align-items: start; }
 .layout-side, .layout-main { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .layout-row { display: flex; gap: 3px; }
 .layout-row.lone { width: calc(50% - 1.5px); }
-.layout-tile { flex: 1 1 0; min-width: 0; margin: 0; padding: 3px 4px; border-radius: 4px; font-size: 9px; line-height: 1.2; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; cursor: grab; touch-action: none; }
+.layout-tile { flex: 1 1 0; min-width: 0; margin: 0; padding: 4px 4px; border-radius: 4px; font-size: 10px; line-height: 1.2; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; cursor: grab; touch-action: none; }
+.layout-side .layout-tile { flex: none; min-height: 30px; white-space: normal; overflow-wrap: anywhere; }
 .layout-tile.absent { opacity: .45; }
 .layout-tile.dragging { outline: 2px solid #f0a020; outline-offset: -1px; }
 body.dragging-layout, body.dragging-layout .layout-tile { cursor: grabbing; user-select: none; }

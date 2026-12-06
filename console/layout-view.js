@@ -67,9 +67,11 @@ export function createLayout(editor) {
       document.addEventListener('click', swallow, {capture: true, once: true});
       setTimeout(() => document.removeEventListener('click', swallow, {capture: true}));
     }
+    // Only a drag redraws: a tile replaced under a press would never get its click
+    const dragged = drag;
     drag = pending = null;
     document.body.classList.remove('dragging-layout');
-    draw();
+    if (dragged) draw();
   }
   editor.addEventListener('pointerdown', event => {
     const pressed = event.target.closest('.layout-tile');
