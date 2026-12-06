@@ -63,6 +63,7 @@ test('a gate with its own NFC reader offers a tag scan, where MMU_NFC_SCAN would
   assert.ok(enabled(perGate,0).includes('nfc'));
   assert.ok(enabled(perGate,2).includes('nfc'));
   assert.ok(!enabled(objects({gate_status:[1,1,0,1]},{nfc_readers:['r0','','r2','']}),2).includes('nfc'));
+  assert.ok(!enabled(objects({nfc:[{unit:'unit0',gates:{2:{enabled:false}}}]},{nfc_readers:['r0','','r2','']}),2).includes('nfc'));
   // Loaded: not the loaded gate, and another only where the unit can crossload or it is in another unit
   const loaded={filament_pos:10};
   assert.ok(!enabled(objects(loaded,{nfc_readers:['r0','','r2','']}),0).includes('nfc'));

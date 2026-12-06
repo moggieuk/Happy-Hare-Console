@@ -271,7 +271,7 @@ when each can be sent are Mainsail Happy Hare Edition's (its gate menu and its M
 | Unload | `MMU_UNLOAD` | the selected gate, not unloaded |
 | Eject | `MMU_EJECT GATE=n` | the selected gate, or another gate on a unit that can crossload |
 | Check Gate | `MMU_CHECK_GATE GATE=n` | always |
-| Scan NFC Tag | `MMU_NFC_SCAN GATE=n` | as Preload; shown only where the gate has its own NFC reader (a reader shared by the unit cannot be scanned this way) |
+| Scan NFC | `MMU_NFC_SCAN GATE=n` | the gate's reader is enabled, the gate holds filament and is not the loaded one, and nothing loaded is in the way (or the unit can crossload); shown only where the gate has its own NFC reader (a reader shared by the unit cannot be scanned this way) |
 
 The bypass slot's menu has three items:
 

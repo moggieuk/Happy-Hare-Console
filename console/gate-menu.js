@@ -54,10 +54,11 @@ export function gateMenu(objects, gate, connected) {
   // A gate that is not selected can only be worked on where filament can be driven with another gate loaded
   const reachable = selected ? !loaded : crossload;
   // A scan jogs the gate's filament past its own reader; a reader shared by the unit cannot be scanned this way.
-  // MMU_NFC_SCAN's rule: the gate holds filament and is not the loaded one, and with another gate's filament in
+  // MMU_NFC_SCAN's rule: the reader is enabled, the gate holds filament and is not the loaded one, and with another gate's filament in
   // the way it is in another unit or the unit can crossload
   const hasNfc = Boolean(unit?.nfc_readers?.[gate-unit.first_gate]);
-  const scannable = mmu.gate_status?.[gate] !== GATE_EMPTY && (selected ? !loaded
+  const readerOff = (mmu.nfc || []).some(status => status.gates?.[gate]?.enabled === false);
+  const scannable = !readerOff && mmu.gate_status?.[gate] !== GATE_EMPTY && (selected ? !loaded
     : position === FILAMENT_POS_UNLOADED || unit !== unitOf(objects?.mmu_machine, mmu.gate) || crossload);
   const item = (id, label, command, disabled) => ({id, label, icon: ICONS[id], command, disabled: !send || disabled});
   return [
