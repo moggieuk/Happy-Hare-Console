@@ -1,6 +1,7 @@
 /* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
 // Page chrome that needs no console state: the shared tooltip overlay and the light/dark theme toggle.
 import {$} from './util.js';
+import {settings} from './settings-store.js';
 // A shared overlay styles HTML and SVG tooltips consistently and avoids clipping.
 const tooltip = document.createElement('div');
 tooltip.id = 'console-tooltip';
@@ -72,13 +73,12 @@ function setTheme(theme) {
   document.documentElement.dataset.theme = theme;
   $('theme-dark').checked = theme === 'dark';
 }
-let savedTheme;
-try { savedTheme = localStorage.getItem('hh-console-theme'); } catch {}
-setTheme(savedTheme === 'light' ? 'light' : 'dark');
+setTheme(settings.get('theme'));
+settings.watch(() => setTheme(settings.get('theme')));
 $('theme-dark').onchange = () => {
   const theme = $('theme-dark').checked ? 'dark' : 'light';
   setTheme(theme);
-  try { localStorage.setItem('hh-console-theme', theme); } catch {}
+  settings.set('theme', theme);
 };
 // The Settings panel drops down from its button, and closes on Escape or a click anywhere else
 const settingsToggle = $('settings-toggle'), settingsMenu = $('console-settings');
@@ -92,7 +92,7 @@ document.addEventListener('pointerdown', e => {
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !settingsMenu.hidden) { showSettings(false); settingsToggle.focus(); } });
 
-// Collapsible panels remember their state in this browser; one marked data-collapsed starts closed until then
+// Collapsible panels remember their state; one marked data-collapsed starts closed until then
 // A filled button dims for a moment when pressed, as one that is busy does: some have no other sign they took the click
 document.addEventListener('click', e => {
   const button = e.target.closest?.('button');
@@ -104,7 +104,7 @@ document.addEventListener('click', e => {
 export function makeCollapsible(card) {
   const title = card.querySelector(':scope > h2, :scope > .heading > h2');
   if (!title || card.querySelector('.collapse-toggle')) return;
-  const name = title.textContent.trim(), key = 'hh-console-collapsed-' + name;
+  const name = title.textContent.trim();
   if (title.parentNode === card) {
     const heading = document.createElement('div');
     heading.className = 'heading panel-heading';
@@ -121,13 +121,13 @@ export function makeCollapsible(card) {
     toggle.setAttribute('aria-expanded', String(!collapsed));
     toggle.setAttribute('aria-label', (collapsed ? 'Expand ' : 'Collapse ') + name);
   };
-  let saved;
-  try { saved = localStorage.getItem(key); } catch {}
-  set(saved == null ? 'collapsed' in card.dataset : saved === '1');
+  const saved = () => settings.get('collapsed')[name];
+  set(saved() ?? 'collapsed' in card.dataset);
+  settings.watch(() => { if (saved() !== undefined && saved() !== card.classList.contains('collapsed')) set(saved()); });
   toggle.onclick = () => {
     const collapsed = !card.classList.contains('collapsed');
     set(collapsed);
-    try { localStorage.setItem(key, collapsed ? '1' : '0'); } catch {}
+    settings.set('collapsed', {...settings.get('collapsed'), [name]: collapsed});
   };
 }
 export function expandPanel(card) {

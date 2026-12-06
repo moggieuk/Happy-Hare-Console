@@ -13,7 +13,7 @@ async function connection(kind,chosen=false,mode='live',offline=false,components
  const c=vm.createContext({store:{connectionGeneration:1,modeChosen:chosen,viewMode:mode,setup:null,offline,socket:{readyState:1}},
    rpc:async method=>{ if (method==='server.info') return {components};
      if (kind!=='simulator') throw Error(`Method not found: ${method}`); return {units:[]}; },
-   detectConnection,telemetryAvailable,versionProblem:async()=>null,$:()=>({value:'0'}),sourceMode:()=>{},setConnection:()=>{},refreshLiveEditor:async()=>{},message:()=>{},
+   detectConnection,telemetryAvailable,versionProblem:async()=>null,settings:{connect:async()=>{}},$:()=>({value:'0'}),sourceMode:()=>{},setConnection:()=>{},refreshLiveEditor:async()=>{},message:()=>{},
    refresh:async probed=>{c.store.setup=probed;},
    startStream:async()=>calls.push('telemetry'),
    changeView:async mode=>calls.push(mode),subscribeStatus:async()=>calls.push('subscribe')});

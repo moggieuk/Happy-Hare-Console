@@ -3,13 +3,13 @@
 // tiles, where a tile is dragged to a new place in its column and a main tile is clicked between full and half width.
 import {PANELS, DEFAULT_LAYOUT, normalizeLayout, moveTile, toggleHalf, mainRows, canHalve} from './layout.js';
 
-const KEY = 'hh-console-layout', START_PX = 5;
+const START_PX = 5;
 const NAMES = Object.fromEntries([...PANELS.side, ...PANELS.main]);
 const LONG_NAMES = Object.fromEntries(PANELS.main.map(([id, name, long]) => [id, long || name]));
 
-export function createLayout(editor) {
-  let layout = DEFAULT_LAYOUT, drag = null, pending = null;
-  try { layout = normalizeLayout(JSON.parse(localStorage.getItem(KEY))); } catch { /* the usual layout */ }
+// `saved` is the layout to start from, and `keep` is given each one the editor makes
+export function createLayout(editor, saved, keep = () => {}) {
+  let layout = normalizeLayout(saved), drag = null, pending = null;
   const panels = id => [...document.querySelectorAll(`[data-panel="${id}"]`)];
   // A panel off the page for now, or the library while it is a drawer in the playback window, is placed all the same
   const onPage = id => panels(id).some(panel => !panel.hidden && !panel.classList.contains('library-drawer'));
@@ -59,7 +59,7 @@ export function createLayout(editor) {
   function change(next) {
     if (next === layout) return;
     layout = next;
-    try { localStorage.setItem(KEY, JSON.stringify(layout)); } catch { /* not kept */ }
+    keep(layout);
     apply();
   }
 
@@ -115,5 +115,7 @@ export function createLayout(editor) {
 
   apply();
   // `apply` again once a panel has been added to the page; `draw` when panels may have come or gone
-  return {apply, draw};
+  // A layout from elsewhere, which is not handed back
+  const set = next => { layout = normalizeLayout(next); apply(); };
+  return {apply, draw, set};
 }

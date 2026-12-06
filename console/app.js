@@ -34,20 +34,17 @@ import {createScene} from './scene.js';
 import {renderControls} from './controls.js';
 import {renderMacros, renderSensors, renderDevices} from './readout.js';
 import {expandPanel, confirmAction} from './chrome.js';
+import {settings} from './settings-store.js';
 const sim = simulatorApi(rpc);
 // Everything the app knows: one object, so the views can be handed it (or watch it) instead of sharing module variables
-// The event window: how many status updates, or telemetry records, are kept for replay. The choice in Settings, remembered by the browser
-const HISTORY_KEY='hh-console-status-history';
+// The event window: how many status updates, or telemetry records, are kept for replay. The choice in Settings
 function historyLimit() { return Number($('status-history').value); }
 function newReplay() { return new StatusReplay(historyLimit()); }
-try {
-  const saved=localStorage.getItem(HISTORY_KEY);
-  if ([...$('status-history').options].some(option=>option.value===saved)) $('status-history').value=saved;
-} catch {}
+$('status-history').value=settings.get('statusHistory');
 const store = {
   // Connection
   socket: null, reconnectTimer: null, connectionGeneration: 0, serial: 0, pending: new Map(), busy: false,
-  connectionUrl: location.protocol === 'file:' ? 'http://localhost:7125' : location.origin,
+  connectionUrl: settings.printerUrl || (location.protocol === 'file:' ? 'http://localhost:7125' : location.origin),
   setup: null,                                  // What the simulator offers, or the machine built from a printer's status
   // Which source is shown
   viewMode: 'live', modeChosen: false, viewGeneration: 0, offline: false,
@@ -273,6 +270,9 @@ async function initializeConnection() {
   const problem=await versionProblem(rpc);
   if (generation!==store.connectionGeneration || store.socket?.readyState!==1) return;
   if (problem) return refuseConnection(problem);
+  settings.printerUrl=store.connectionUrl;
+  await settings.connect(rpc,()=>!store.offline && store.socket?.readyState===1 && generation===store.connectionGeneration);
+  if (generation!==store.connectionGeneration || store.socket?.readyState!==1) return;
   store.telemetryAvailable=await telemetryAvailable(rpc,probe.connection_kind);
   if (generation!==store.connectionGeneration || store.socket?.readyState!==1) return;
   if (probe.connection_kind==='live_machine') {
@@ -808,7 +808,6 @@ $('library-color').append(...COLOR_NAMES.map(name=>new Option(name,name)));
 $('library-filter').oninput=draw;
 $('library-color').onchange=draw;
 // The library is a drawer at the foot of the view, two shelves deep, unless a panel of its own is chosen
-const LIBRARY_LAYOUT_KEY='hh-console-library-layout';
 function placeLibrary() {
   const card=$('spool-library'), view=$('scene').closest('.card'), drawer=$('library-layout').checked;
   card.classList.toggle('card',!drawer);
@@ -817,16 +816,13 @@ function placeLibrary() {
   sizeLibrary();
   draw();
 }
-try { if (localStorage.getItem(LIBRARY_LAYOUT_KEY)==='panel') $('library-layout').checked=false; } catch {}
+$('library-layout').checked=settings.get('libraryLayout')==='drawer';
 // As a drawer its title opens and shuts it, as its arrow does
 $('spool-library').querySelector('h2').onclick=()=>{
   const card=$('spool-library');
   if (card.classList.contains('library-drawer')) card.querySelector('.collapse-toggle')?.click();
 };
-$('library-layout').onchange=()=>{
-  try { localStorage.setItem(LIBRARY_LAYOUT_KEY,$('library-layout').checked ? 'drawer' : 'panel'); } catch {}
-  placeLibrary();
-};
+$('library-layout').onchange=placeLibrary;
 placeLibrary();
 // A spool is dragged from the rack to a gate, between gates, or from a gate back to the rack: see spool-drop.js
 const spoolStyle=()=>({style:document.querySelector('input[name=spool-style]:checked')?.value || 'cardboard-windowed',realism:sceneSettings().spoolRealism});
@@ -886,8 +882,7 @@ const TOOLHEAD_OBJECTS={toolhead:['position','axis_minimum','axis_maximum','home
 const TOOLHEAD_MACRO_FIELDS=['park_toolchange','park_runout','park_pause','park_cancel','park_complete','pre_unload_position','post_form_tip_position','pre_load_position',
   'min_toolchange_z','pin_loc_xy','pin_loc_compressed_xy','pin_park_dist','cutting_axis','safe_margin_xy','purge_x','y_offset','brush_start','brush_width','brush_y_offset',
   'brush_clearance_x','enable_shaker','shaker_pos_x','tray_top','purge_start','brush_top','shaker_arm_z','saved_xyz','saved_pos','next_xy','next_pos','toolchange_z'];
-const ORIGIN_CORNER_KEY='hh-console-origin-corner';
-let toolheadTrail=NO_TRAIL, toolheadShown='', cornerFor=null;
+let toolheadTrail=NO_TRAIL, toolheadShown='';
 function sampleToolhead() {
   const status=liveToolhead(store.liveState.objects);
   if (status) toolheadTrail=trailStep(toolheadTrail,status.head,status.active);
@@ -916,22 +911,11 @@ function toolheadSource(view) {
     macros:recordedMacros(view.state),path:shown.path,head,
     note:store.sourceReplay.moves.length ? '' : store.offline ? 'This recording has no toolhead moves' : ''};
 }
-function originCorner() {
-  const printer=$('printer-url').value;
-  if (cornerFor!==printer) {
-    cornerFor=printer;
-    try { $('thm-corner').value=localStorage.getItem(`${ORIGIN_CORNER_KEY}:${printer}`) || 'front-left'; } catch {}
-  }
-  return $('thm-corner').value;
-}
-$('thm-corner').onchange=()=>{
-  try { localStorage.setItem(`${ORIGIN_CORNER_KEY}:${$('printer-url').value}`,$('thm-corner').value); } catch {}
-  draw();
-};
+$('thm-corner').onchange=draw;
 // The names keep their size as the chart narrows, so it is drawn again at its new width
 new ResizeObserver(()=>draw()).observe($('thm-map'));
 function renderToolheadMovement(view) {
-  const source=toolheadSource(view), corner=originCorner();
+  const source=toolheadSource(view), corner=$('thm-corner').value;
   const zMarks=source ? heightMarks(source.macros) : [];
   const inputs=source && {limits:source.limits,origin:source.origin,markers:keyPositions(source.macros,source.limits),path:source.path,head:source.head,
     zMarks,flipX:corner.endsWith('right'),flipY:corner.startsWith('rear'),text:source ? Number(textScale($('thm-map').clientWidth,$('thm-map').clientHeight,source.limits,nameRoom(zMarks)).toFixed(2)) : 1};
@@ -1398,7 +1382,6 @@ function renderWindowTooltips() {
 }
 renderWindowTooltips();
 $('status-history').onchange=()=>{
-  try { localStorage.setItem(HISTORY_KEY,$('status-history').value); } catch {}
   renderWindowTooltips();
   store.replay.resize(historyLimit());
   if (store.replay.count) store.statusLog.trim(store.replay.entries[0].seq);
@@ -1609,8 +1592,41 @@ function animate() {
 }
 
 // The panels in the order and widths chosen in the settings menu, whose map is drawn afresh each time it opens
-const pageLayout=createLayout($('layout-editor'));
+const pageLayout=createLayout($('layout-editor'),settings.get('layout'),layout=>settings.set('layout',layout));
+settings.watch(()=>pageLayout.set(settings.get('layout')));
 $('settings-toggle').addEventListener('click',()=>pageLayout.draw());
+
+// Each remembered choice and the control that makes it: `event` is what the control fires when it changes
+const speed=(slow,fast,rates)=>({event:'change',controls:[slow,fast],read:()=>$(fast).checked ? rates[1] : $(slow).checked ? rates[0] : 1,
+  show:value=>{ $(slow).checked=value===rates[0]; $(fast).checked=value===rates[1]; }});
+const ticked=id=>({event:'change',controls:[id],read:()=>$(id).checked,show:value=>{ $(id).checked=value; }});
+const chosen=(id,number)=>({event:'change',controls:[id],read:()=>number ? Number($(id).value) : $(id).value,show:value=>{ $(id).value=value; }});
+const slid=id=>({event:'input',controls:[id],read:()=>Number($(id).value),show:value=>{ $(id).value=value; }});
+const spoolStyles=[...document.querySelectorAll('input[name=spool-style]')];
+const REMEMBERED={
+  spoolStyle:{event:'change',controls:spoolStyles,read:()=>spoolStyles.find(input=>input.checked).value,
+    show:value=>{ const input=spoolStyles.find(input=>input.value===value); input.checked=true; return input; }},
+  spoolRealism:ticked('spool-realism'), spoolAngle:slid('spool-angle'), spoolSpacing:slid('spool-spacing'),
+  unitLogos:ticked('unit-logos'), unitNames:ticked('unit-names'), toolNumbers:ticked('tool-numbers'), showDimensions:ticked('show-dimensions'),
+  libraryLayout:{event:'change',controls:['library-layout'],read:()=>$('library-layout').checked ? 'drawer' : 'panel',
+    show:value=>{ $('library-layout').checked=value==='drawer'; }},
+  statusHistory:chosen('status-history',true), originCorner:chosen('thm-corner'),
+  bowdenSpeed:speed('compress-bowden-2','compress-bowden',[2,4]), purgeSpeed:speed('compress-purge','compress-purge-8',[4,8]),
+};
+const control=item=>typeof item==='string' ? $(item) : item;
+// The controls set to the settings, each telling the page as if it had been changed by hand
+function showSettings() {
+  for (const [key,{event,controls,read,show}] of Object.entries(REMEMBERED)) {
+    if (read()===settings.get(key)) continue;
+    const changed=show(settings.get(key)) || control(controls[0]);
+    changed.dispatchEvent(new Event(event,{bubbles:true}));
+  }
+}
+for (const [key,{event,controls,read}] of Object.entries(REMEMBERED))
+  for (const item of controls) control(item).addEventListener(event,()=>settings.set(key,read()));
+settings.watch(showSettings);
+settings.errors(text=>message(text,true));
+showSettings();
 
 $('printer-url').value=store.connectionUrl;
 $('printer-url').oninput=renderConnectionControls;
