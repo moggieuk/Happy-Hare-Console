@@ -6,6 +6,8 @@ import {escape, finite} from './util.js';
 const LEFT = 10, TOP = 8, PLATE = 230, GAP = 16, STRIP = 34, RIGHT = 56, BOTTOM = 16;
 const REGULAR = '#808080', CURRENT = '#2ca9bc';
 const NO_MOVE = -999, LOWEST_STRIP = 5;
+// How far down its box the chart is drawn, into the room spare under it
+const DROP = 6.4;
 // A letter's width at the chart's text size, and how far a name may be moved up or down from its marker
 const LETTER = 2.7, ROW = 5.5, NAME_GAP = 2;
 
@@ -287,5 +289,5 @@ export function toolheadMapChart({limits, origin = [0, 0, 0], markers = [], path
     out.push(`<path data-part="thm-height" d="M ${stripX-3} ${y} L ${stripX+STRIP+2} ${y}" stroke="${CURRENT}"/>`,
       `<circle data-part="thm-level" cx="${moves.length ? stripX+STRIP : stripX+STRIP/2}" cy="${y}" r="2.4" fill="${CURRENT}" stroke="none"/>`);
   }
-  return {viewBox: `0 0 ${Number((LEFT+PLATE+GAP+STRIP+RIGHT*text).toFixed(1))} ${Number((TOP+height+BOTTOM*text).toFixed(1))}`, markup: out.join('')};
+  return {viewBox: `0 ${-DROP} ${Number((LEFT+PLATE+GAP+STRIP+RIGHT*text).toFixed(1))} ${Number((TOP+height+BOTTOM*text).toFixed(1))}`, markup: out.join('')};
 }

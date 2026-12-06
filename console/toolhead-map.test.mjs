@@ -114,8 +114,8 @@ test('the height strip dims earlier moves, colors the move in progress and marks
 });
 
 test('the plate keeps the travel\'s proportions, with Y running up',()=>{
-  assert.equal(toolheadMapChart({limits}).viewBox,'0 0 346 254');
-  assert.equal(toolheadMapChart({limits:{min:[0,0,0],max:[300,200,200]}}).viewBox,'0 0 346 177');
+  assert.equal(toolheadMapChart({limits}).viewBox,'0 -6.4 346 254');
+  assert.equal(toolheadMapChart({limits:{min:[0,0,0],max:[300,200,200]}}).viewBox,'0 -6.4 346 177');
   const {markup}=toolheadMapChart({limits,markers:[{id:'a',label:'A',kind:'park',x:0,y:0},{id:'b',label:'B',kind:'park',x:350,y:350}]});
   assert.match(marker(markup,'a'),/<circle cx="10" cy="238" r="3"\/>/);
   assert.match(marker(markup,'b'),/<circle cx="240" cy="8" r="3"\/>/);
