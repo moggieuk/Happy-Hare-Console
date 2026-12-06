@@ -3,12 +3,13 @@ import assert from 'node:assert/strict';
 import {readerStatus, pendingSpool, readerMarkup, readerWidth, readerTooltip} from './nfc-reader.js';
 import {unitInfo, savedUnits, recordedUnitInfo} from './unit-info.js';
 import {visibleSteps} from './playback.js';
+import {pendingDriver} from './scene-state.js';
 
 const held=(fields={})=>({pending:{uid:'04A1B2C3',unit:0,deep_read:true},spool_id:-1,deadline:120,timeout:20,readers:null,...fields});
 
 test('a held tag counts down to its deadline, and warns over the last five seconds',()=>{
   const status=readerStatus(held(),0,'unit0',108);
-  assert.deepEqual(status,{uid:'04A1B2C3',deepRead:true,spoolId:null,remaining:12,fraction:.6,expiring:false,onReader:null,td:null});
+  assert.deepEqual(status,{uid:'04A1B2C3',deepRead:true,spoolId:null,remaining:12,fraction:.6,expiring:false,onReader:null,td1:null,driver:'nfc'});
   assert.equal(readerStatus(held(),0,'unit0',115).expiring,true);
   assert.equal(readerStatus(held(),0,'unit0',130).remaining,0);
   // A short wait warns for half of it, as Happy Hare's LEDs do
@@ -25,7 +26,7 @@ test('only the unit that read the tag shows it, with the spool it resolved to',(
 
 test('a Happy Hare that publishes no pending tag shows what is on the reader, with no countdown',()=>{
   const nfc={pending:undefined,readers:[{unit:0,shared:{present:true,uid:'CAFE'}},{unit:1,shared:{present:false,uid:null}}]};
-  assert.deepEqual(readerStatus(nfc,0,'unit0',50),{uid:'CAFE',deepRead:null,spoolId:null,remaining:null,fraction:null,expiring:false,onReader:true,td:null});
+  assert.deepEqual(readerStatus(nfc,0,'unit0',50),{uid:'CAFE',deepRead:null,spoolId:null,remaining:null,fraction:null,expiring:false,onReader:true,td1:null,driver:'nfc'});
   assert.equal(readerStatus(nfc,1,'unit1',50),null);
   assert.equal(readerStatus(undefined,0,'unit0',50),null);
 });
@@ -74,11 +75,11 @@ test('an update folded into a step brings its time, for a countdown drawn from i
 
 test('the tooltip gives all that is known of the held tag: the read, the reader, the spool and a waiting TD',()=>{
   const readers=[{unit:'unit0',shared:{present:true,uid:'04A1B2C3'}}];
-  const status=readerStatus(held({spool_id:7,td:1.5,readers}),0,'unit0',108);
+  const status=readerStatus(held({spool_id:7,td1:{td:1.5,color:'DD0000'},readers}),0,'unit0',108);
   const spool={id:7,material:'PLA',name:'Galaxy Black',vendor:'Acme',color:'101010',alpha:'ff',temperature:215,initial:1000,remaining:400,percent:40};
   const lines=readerTooltip('unit0_nfc',status,spool).split('\n');
   for (const line of ['Tag: 04A1B2C3','Read: tag memory (deep read)','Tag is on the reader','Spool ID: 7','Material: PLA','Filament: Galaxy Black',
-    'Vendor: Acme','Temperature: 215 °C','Weight: 400 of 1000 g (40%)','TD: 1.5','Discarded in 0:12 unless a gate is loaded']) assert.ok(lines.includes(line),line);
+    'Vendor: Acme','Temperature: 215 °C','Weight: 400 of 1000 g (40%)','TD-1: TD 1.5, color #dd0000','Discarded in 0:12 unless a gate is loaded']) assert.ok(lines.includes(line),line);
   // A spool the library has not read is named by its id; a tag taken off the reader says so
   const lifted=readerStatus(held({spool_id:7,readers:[{unit:'unit0',shared:{present:false,uid:null}}]}),0,'unit0',108);
   assert.match(readerTooltip('unit0_nfc',lifted),/Tag has been taken away\nSpool ID: 7\n/);
@@ -103,4 +104,31 @@ test('a spool ID waiting with no tag is named beside its countdown ring alone, a
   assert.match(readerTooltip(null,status),/^Spool waiting for the next gate loaded\nSpool ID: 7/);
   assert.equal(pendingSpool({...nfc,spool_id:-1},108),null);
   assert.equal(pendingSpool({...nfc,pending:{unit:0,uid:'CAFE'}},108),null);
+});
+
+test('a TD-1 reading waiting shows its lens in the countdown ring, beside the tag where the tag set the timer going',()=>{
+  const reading={td:2.4,color:'3366FF',scan_time:'2026-09-19T14:02:11+00:00'};
+  const alone=pendingSpool({pending:null,spool_id:-1,deadline:120,timeout:20,readers:null,td1:reading,driver:'td1'},108);
+  assert.deepEqual([alone.td1,alone.driver,alone.remaining],[{td:2.4,color:'3366ff'},'td1',12]);
+  const shown=readerMarkup({name:null,scanner:'BENCH',unit:0,status:alone,right:120,y:515});
+  assert.match(shown,/data-part="td1-pending"[^]*nfc-reader-countdown"[^]*td1-lens" cx="114"[^>]*fill="#3366ff"[^]*nfc-reader-time"[^]*>TD 2\.4</);
+  assert.doesNotMatch(shown,/r="5" fill="#fff"/);
+  assert.match(readerTooltip(null,alone,null,'BENCH'),/^TD-1 reading waiting for the next gate loaded\nTD-1: TD 2\.4, color #3366ff\nDiscarded in 0:12/);
+  // With a tag: whichever was staged last is in the ring, the other to its left
+  const both=driver=>readerMarkup({name:'reader0',unit:0,status:readerStatus(held({td1:reading,driver}),0,'unit0',108),right:120,y:515});
+  assert.match(both('nfc'),/cx="114" cy="515" r="5" fill="#fff"[^]*td1-lens" cx="96"[^]*>deep read · TD 2\.4</);
+  assert.match(both('td1'),/cx="96" cy="515" r="5" fill="#fff"[^]*td1-lens" cx="114"/);
+  assert.ok(readerWidth(readerStatus(held({td1:reading}),0,'unit0',108),'reader0')>readerWidth(readerStatus(held(),0,'unit0',108),'reader0'));
+  // The timer is driven by the one that changed last
+  let timer=pendingDriver(null,{pending_td1:reading});
+  assert.equal(timer.driver,'td1');
+  timer=pendingDriver(timer,{pending_td1:reading,pending_nfc_tag:{uid:'CAFE',unit:0}});
+  assert.equal(timer.driver,'nfc');
+  timer=pendingDriver(timer,{pending_td1:{...reading,td:3},pending_nfc_tag:{uid:'CAFE',unit:0}});
+  assert.equal(timer.driver,'td1');
+  assert.equal(pendingDriver(timer,{pending_nfc_tag:{uid:'CAFE',unit:0}}).driver,'nfc');
+  // A unit with an off-path scanner and no reader shows its empty lens when idle
+  const idle=readerMarkup({name:null,scanner:'BENCH',unit:0,status:null,right:120,y:515});
+  assert.match(idle,/data-part="td1-reader"[^]*td1-lens" data-empty="true"[^]*>TD-1</);
+  assert.equal(readerTooltip(null,null,null,'BENCH'),'Off-path TD-1 scanner BENCH\nNo reading waiting');
 });

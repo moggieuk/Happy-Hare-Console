@@ -38,8 +38,7 @@ exception; `SpoolRenderer` keeps its nodes and updates only what changed.
 
 ## The TD-1 scanner
 
-- `state.td1` is `{devices, colors, modes}` by scene gate, plus `pending` (the off-path reading waiting: `{td, color,
-  scan_time}` or null); `td1Scanner(state, gate)` (`td1.js`) says whether a gate has
+- `state.td1` is `{devices, colors, modes}` by scene gate; `td1Scanner(state, gate)` (`td1.js`) says whether a gate has
   one and whether it is `shared` (another gate of the unit names the same serial).
 - A scanner in the Bowden is at `TD1_TOP`, the top of its straight run, on every selector: a linear selector's
   (its own or shared, it is the one lane) and a merged selector's shared one. A merged selector's gate's own is
@@ -58,9 +57,10 @@ exception; `SpoolRenderer` keeps its nodes and updates only what changed.
   gates have merged) and `D` (halfway to `T`) in the filament's order when 10mm or more apart, the close pair
   `near0`/`near1` otherwise, one alone at `C`; a shared scanner at `T`. A new device gets a place there, not a
   constant in `scene.js`.
-- The off-path scanner is not in `state`: it comes from `unitInfo` (`td1Device`) and sits at a fixed place left of
-  the Bowden's straight run with its name across the tube, or unnamed beside a scanner on the Bowden there (on the
-  right for a linear selector's): the selected unit's, or the first unit's that has one when that unit has none. The
+- The off-path scanner is not on the path. Its reading waiting (`state.nfc.td1`) shares the pending timer with a
+  tag or spool ID, so `nfc-reader.js` draws its lens (`td1Lens`) in the footer's countdown ring; `state.nfc.driver`
+  (`pendingDriver`, `scene-state.js`) says which of the two was staged last and is in the ring. Idle, a unit with a
+  scanner (`unitInfo`'s `td1Device`) and no reader shows the empty lens. The
   shared NFC reader is in the unit's footer, right-justified and centered on the strip's height with its text to its left, so the target
   does not move when a tag arrives (`readerWidth` is the room the name and readings give up to it). `footerFit` (`unit-info.js`) decides what a narrow
   strip drops, in a fixed order; a new footer widget joins that order.

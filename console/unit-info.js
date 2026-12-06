@@ -55,6 +55,7 @@ export function footerTooltip(info, fit, {logo = true, reader = 0} = {}) {
   if (info.humidity) lines.push(`Humidity: ${info.humidity}`);
   if (info.heaterIcon) lines.push(`${info.heaterIcon === 'drying' ? 'Drying' : 'Heater'}: ${info.heater || 'on'}`);
   if (info.nfcReader) lines.push(`Shared NFC reader: ${info.nfcReader}`);
+  if (info.td1Device) lines.push(`Off-path TD-1 scanner: ${info.td1Device}`);
   if (info.tooltip) lines.push(info.tooltip);
   return lines.join('\n');
 }
