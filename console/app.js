@@ -17,9 +17,9 @@ import {createGateMenu} from './gate-menu-view.js';
 import {td1Menu} from './td1-menu.js';
 import {nfcMenu} from './nfc-menu.js';
 import {ttgMapChart, mappedWith} from './ttg-map.js';
-import {keyPositions, heightMarks, toolheadMapChart, positionText, pathShown, liveToolhead, trailStep, NO_TRAIL} from './toolhead-map.js';
+import {keyPositions, heightMarks, toolheadMapChart, textScale, nameRoom, pathShown, liveToolhead, trailStep, NO_TRAIL} from './toolhead-map.js';
 import {createTtgEdit} from './ttg-edit.js';
-import {parameterCommand, macroCommand, editorParameters, macroCatalog, editorMacroParameters, toolheadObjects} from './editor.js';
+import {parameterCommand, macroCommand, editorParameters, macroCatalog, editorMacroParameters} from './editor.js';
 import {TelemetryReplay, parseRecords, checkTelemetry} from './telemetry.js';
 import {timelineMarkers, scanMove, sceneLinksActive} from './playback.js';
 import {selectorNotice, orderedSteps, homingHold, holdsAfterStep, arrowKeySteps, nozzleArrivalTime, playbackFrame, isInternalUpdate, changeRows, visibleSteps, toolchangeIndex, annotatedStep, stepHeading, interpolate, duration, CommandHistory, traceText, toolheadText, homingPulse, configurationLabel} from './playback.js';
@@ -28,7 +28,7 @@ import {consoleLine, consoleEndsWith, scrollConsoleToEnd} from './console-log.js
 import {captureStatus, captureRows, clearStatusCapture, highlightCapture, statusRow} from './status-capture.js';
 import {StatusReplay} from './status-replay.js';
 import {StatusLog, captureConfig, isStatusCapture, mergeStatus} from './status-log.js';
-import {createToolheadPanel} from './toolhead-panel.js';
+import {createLayout} from './layout-view.js';
 import {initSpoolPicker} from './spool-picker.js';
 import {createScene} from './scene.js';
 import {renderControls} from './controls.js';
@@ -92,7 +92,6 @@ function renderConnectionControls() {
 }
 function sourceMode() {
   renderRecordControl();
-  toolheadPanel.element.hidden=store.offline || store.socket?.readyState !== 1 || toolheadPanel.element.dataset.available !== 'true';
   $('view-mode').value=store.viewMode;
   renderConnectionControls();
   // The same controls replay telemetry, or the status updates a subscription has delivered
@@ -344,7 +343,6 @@ function advanceLive(delta,time) {
 function presentLive(next) {
   if (!next) { if (!store.liveTarget) $('mode').textContent='Live view · Waiting for MMU configuration'; return; }
   const previous=store.liveTarget;
-  if (store.setup?.connection_kind==='live_machine' || store.liveState.objects.configfile) toolheadPanel.show(toolheadObjects(store.liveState.objects));
   const homed=homedSensor(previous,next);
   if (homed) store.sensorPulse={...homed,start:animationNow()};
   // Updates that arrive while the rack is sliding to this gate must not restart the slide
@@ -383,7 +381,6 @@ function showLatest() {
   store.replay.follow(); renderStatusTimeline();
   const state=store.liveLatest;
   if (!state) { $('mode').textContent='Live view · Waiting for MMU configuration'; return; }
-  if (store.setup?.connection_kind==='live_machine' || store.liveState.objects.configfile) toolheadPanel.show(toolheadObjects(store.liveState.objects));
   store.liveTarget=store.liveFrom=store.displayed=state; store.liveStart=store.liveMoved=animationNow(); store.liveDuration=1; store.liveSettled=true;
   store.live=true; store.paused=false; store.session='subscription';
   draw();
@@ -518,7 +515,6 @@ async function editorState() {   // configfile once per connection, config_chang
   const {status:{mmu}}=await rpc('printer.objects.query',{objects:{mmu:['config_changes']}});
   return {configfile,catalog,mmu};
 }
-async function refreshToolheads() { toolheadPanel.show(toolheadObjects(await editorState())); }
 async function refreshLiveEditor() {
   const state=await editorState(), {configfile,catalog}=state, unit=Number($('unit').value || 0);
   const names=[].concat(configfile.settings.mmu_machine?.units || []);
@@ -528,7 +524,6 @@ async function refreshLiveEditor() {
   options($('unit'),names.map((name,i)=>[i,name]));
   $('unit').value=String(unit);
   filter();
-  toolheadPanel.show(toolheadObjects(state));
 }
 // Closed, the profile list shows only the chosen profile's name, laid over the browser's own text
 const profileName = () => { $("profile-name").textContent = $("profiles").value || "Choose…"; };
@@ -556,7 +551,6 @@ async function refresh(probed) {
   $("profile").textContent = "Simulator: Running " + store.setup.profile.split("/").at(-1);
   profileName();
   filter();
-  await refreshToolheads().catch(error=>message(error.message,true));
 }
 function filter() {
   const previous = $("parameter").value,
@@ -771,8 +765,11 @@ function sizeLibrary() {
   const wall=$('spool-wall'), page=document.querySelector('main'), style=getComputedStyle(page);
   const rack=$('spool-rack'), width=rack.clientWidth-parseFloat(getComputedStyle(rack).paddingLeft)-parseFloat(getComputedStyle(rack).paddingRight);
   if (!(width > 0)) return;
-  if (style.gridTemplateColumns.trim().split(/\s+/).length > 1) library.fullWidth=width+Math.max(0,parseFloat(style.maxWidth)-parseFloat(style.width));
-  wall.style.setProperty('--unit',`${(rackLayout(width,library.fullWidth || width).unit*.999).toFixed(3)}px`);
+  // A panel set to half the main area's width holds eight to a shelf
+  const card=$('spool-library'), half=card.classList.contains('half') && !card.classList.contains('library-drawer') && card.offsetWidth < card.parentElement.clientWidth*.75;
+  if (!half && style.gridTemplateColumns.trim().split(/\s+/).length > 1) library.fullWidth=width+Math.max(0,parseFloat(style.maxWidth)-parseFloat(style.width));
+  const layout=half ? rackLayout(width,width,8,8) : rackLayout(width,library.fullWidth || width);
+  wall.style.setProperty('--unit',`${(layout.unit*.999).toFixed(3)}px`);
 }
 new ResizeObserver(sizeLibrary).observe($('spool-library'));
 function renderLibrary(view) {
@@ -931,20 +928,23 @@ $('thm-corner').onchange=()=>{
   try { localStorage.setItem(`${ORIGIN_CORNER_KEY}:${$('printer-url').value}`,$('thm-corner').value); } catch {}
   draw();
 };
+// The names keep their size as the chart narrows, so it is drawn again at its new width
+new ResizeObserver(()=>draw()).observe($('thm-map'));
 function renderToolheadMovement(view) {
   const source=toolheadSource(view), corner=originCorner();
+  const zMarks=source ? heightMarks(source.macros) : [];
   const inputs=source && {limits:source.limits,origin:source.origin,markers:keyPositions(source.macros,source.limits),path:source.path,head:source.head,
-    zMarks:heightMarks(source.macros),flipX:corner.endsWith('right'),flipY:corner.startsWith('rear')};
+    zMarks,flipX:corner.endsWith('right'),flipY:corner.startsWith('rear'),text:source ? Number(textScale($('thm-map').clientWidth,$('thm-map').clientHeight,source.limits,nameRoom(zMarks)).toFixed(2)) : 1};
   const key=JSON.stringify([inputs,source?.note]);
   if (key===toolheadShown) return;
   toolheadShown=key;
   $('toolhead-movement').hidden=!source;
   if (!source) return;
-  $('thm-position').textContent=positionText(source.head);
   $('thm-note').textContent=source.note || '';
   $('thm-note').hidden=!source.note;
   const {viewBox,markup}=toolheadMapChart(inputs);
   $('thm-map').setAttribute('viewBox',viewBox);
+  $('thm-map').style.setProperty('--thm-text',inputs.text);
   $('thm-map').innerHTML=markup;
 }
 // A command sent from this page is watched; commands from elsewhere never move a paused view
@@ -1604,7 +1604,9 @@ function animate() {
   }
 }
 
-const toolheadPanel=createToolheadPanel({rpc, action, refresh, changed:()=>sourceMode()});
+// The panels in the order and widths chosen in the settings menu, whose map is drawn afresh each time it opens
+const pageLayout=createLayout($('layout-editor'));
+$('settings-toggle').addEventListener('click',()=>pageLayout.draw());
 
 $('printer-url').value=store.connectionUrl;
 $('printer-url').oninput=renderConnectionControls;

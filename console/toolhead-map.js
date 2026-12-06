@@ -6,6 +6,8 @@ import {escape, finite} from './util.js';
 const LEFT = 10, TOP = 8, PLATE = 230, GAP = 16, STRIP = 34, RIGHT = 56, BOTTOM = 16;
 const REGULAR = '#808080', CURRENT = '#2ca9bc';
 const NO_MOVE = -999, LOWEST_STRIP = 5;
+// How far down its box the chart is drawn, into the room spare under it
+const DROP = 6.4;
 // A letter's width at the chart's text size, and how far a name may be moved up or down from its marker
 const LETTER = 2.7, ROW = 5.5, NAME_GAP = 2;
 
@@ -124,16 +126,36 @@ export function trailStep(trail, head, active) {
 }
 export const NO_TRAIL = {active: false, last: null, path: []};
 
+// How many times the usual size the names are drawn on a chart `width` pixels wide, so that they stay the size they
+// are at the chart's full width; narrower than a half-width panel's chart they shrink with it
+// A chart in a box too short for its width is drawn as wide as that height allows
+export const FULL_WIDTH = 692, HALF_WIDTH = 460;
+const plateHeight = limits => Math.round(PLATE*Math.min(1.5, Math.max(.5, ((limits.max[1]-limits.min[1]) || 1)/((limits.max[0]-limits.min[0]) || 1))));
+// The room kept right of the height strip, at the usual text size: for the strip's scale and the longest name beside it
+export function nameRoom(zMarks = []) {
+  const longest = Math.max(0, ...zMarks.map(mark => `${mark.label} · ${text1(mark.z)}mm`.length));
+  return Math.min(RIGHT, Math.max(3+5*LETTER, longest ? 6+longest*LETTER : 0)+2);
+}
+// `room` is that kept right of the strip
+export function textScale(width, height, limits, room = RIGHT) {
+  if (!(width > 0)) return 1;
+  if (height > 0 && limits) width = Math.min(width, height*(LEFT+PLATE+GAP+STRIP+room)/(TOP+plateHeight(limits)+BOTTOM));
+  const fixed = LEFT+PLATE+GAP+STRIP, wide = Math.max(HALF_WIDTH, Math.min(FULL_WIDTH, width)), full = FULL_WIDTH/(fixed+RIGHT);
+  return full*fixed/(wide-full*room);
+}
+
 const text1 = value => (Math.round(value*10)/10 || 0).toFixed(1);
 export const positionText = at => at ? `X ${text1(at[0])}  Y ${text1(at[1])}  Z ${text1(at[2])}` : '';
 
 // {viewBox, markup}: the chart's contents for an <svg>. `limits` is {min: [x,y,z], max: [x,y,z]} in the toolhead's
 // own coordinates, which the plate is drawn in; `origin` is added to gcode coordinates to reach them. `path` is the
 // moves made, [{from, to, origin}], the last being the one in progress; `head` is where the toolhead is, in the
-// toolhead's coordinates. `flipX` and `flipY` put 0,0 at another corner than the front left
-export function toolheadMapChart({limits, origin = [0, 0, 0], markers = [], path = [], head = null, zMarks = [], flipX = false, flipY = false}) {
+// toolhead's coordinates. `flipX` and `flipY` put 0,0 at another corner than the front left. `text` is how many times
+// the usual size the names are drawn, which they are given room for
+export function toolheadMapChart({limits, origin = [0, 0, 0], markers = [], path = [], head = null, zMarks = [], flipX = false, flipY = false, text = 1}) {
+  const letter = LETTER*text, pitch = ROW*text, above = 4.3*text, below = 2*text, baseline = 1.7*text;
   const [minX, minY] = limits.min, [maxX, maxY] = limits.max, spanX = maxX-minX || 1, spanY = maxY-minY || 1;
-  const height = Math.round(PLATE*Math.min(1.5, Math.max(.5, spanY/spanX)));
+  const height = plateHeight(limits);
   const px = x => { const f = (x-minX)/spanX; return Number((LEFT+PLATE*(flipX ? 1-f : f)).toFixed(1)); };
   const py = y => { const f = (y-minY)/spanY; return Number((TOP+height*(flipY ? f : 1-f)).toFixed(1)); };
   const shifted = (point, by) => point.map((value, i) => value+(by?.[i] || 0));
@@ -143,13 +165,13 @@ export function toolheadMapChart({limits, origin = [0, 0, 0], markers = [], path
   if (minX <= 0 && maxX >= 0 && minY <= 0 && maxY >= 0) {
     const x = px(0), y = py(0), dx = flipX ? -14 : 14, dy = flipY ? 14 : -14;
     out.push(`<g data-part="thm-origin"><path d="M ${x+dx} ${y} L ${x} ${y} L ${x} ${y+dy}"/>`,
-      `<text x="${x+dx+(flipX ? -2 : 2)}" y="${y+2.5}" text-anchor="${flipX ? 'end' : 'start'}">X</text>`,
-      `<text x="${x}" y="${y+dy+(flipY ? 7 : -2)}" text-anchor="middle">Y</text></g>`);
+      `<text x="${x+dx+(flipX ? -2 : 2)}" y="${Number((y+2.5*text).toFixed(1))}" text-anchor="${flipX ? 'end' : 'start'}">X</text>`,
+      `<text x="${x}" y="${Number((y+dy+(flipY ? 7*text : -2)).toFixed(1))}" text-anchor="middle">Y</text></g>`);
   }
   const middle = LEFT+PLATE/2;
   // Names are kept clear of each other and of the other markers. Those of markers too close for a name beside each
   // are stacked in one column next to the group, each joined to its marker by a line
-  const width = label => label.length*LETTER, hits = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+  const width = label => label.length*letter, hits = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
   const glyph = marker => {
     const x = px(marker.x+origin[0]), y = py(marker.y+origin[1]), x2 = marker.kind === 'span' ? px(marker.x2+origin[0]) : x;
     return [Math.min(x, x2)-4, y-4, Math.max(x, x2)+4, y+4];
@@ -157,8 +179,11 @@ export function toolheadMapChart({limits, origin = [0, 0, 0], markers = [], path
   const glyphs = new Map(markers.filter(marker => marker.kind !== 'line').map(marker => [marker, glyph(marker)]));
   const taken = markers.filter(marker => marker.kind === 'line').map(marker => {
     const at = marker.axis === 'x' ? px(marker.value+origin[0]) : py(marker.value+origin[1]);
-    return marker.axis === 'x' ? [at+2, TOP+2, at+2+width(marker.label), TOP+10] : [LEFT+3, at-8, LEFT+3+width(marker.label), at];
+    return marker.axis === 'x' ? [at+2, TOP+2, at+2+width(marker.label), TOP+2+8*text] : [LEFT+3, at-2-6*text, LEFT+3+width(marker.label), at];
   });
+  // Where the toolhead is, in words under the plate, level with the strip's caption
+  const readout = head ? positionText(head) : '', readoutY = Number((TOP+height+10*text).toFixed(1));
+  if (readout) taken.push([middle-width(readout)/2, readoutY-above, middle+width(readout)/2, readoutY+below]);
   const level = marker => (glyphs.get(marker)[1]+glyphs.get(marker)[3])/2;
   // A marker with its name beside it, on the side with more room
   const beside = marker => {
@@ -181,11 +206,11 @@ export function toolheadMapChart({limits, origin = [0, 0, 0], markers = [], path
       // The column runs away from the marker nearest it, so no line crosses another
       const order = [...group].sort((a, b) => way*(Math.round(level(a))-Math.round(level(b)))
         || (side ? glyphs.get(a)[0]-glyphs.get(b)[0] : glyphs.get(b)[2]-glyphs.get(a)[2]));
-      const rows = order.map((marker, i) => level(order[0])+way*(shift+i)*ROW);
+      const rows = order.map((marker, i) => level(order[0])+way*(shift+i)*pitch);
       const x = side ? reach[0]-NAME_GAP : reach[2]+NAME_GAP;
-      const box = [side ? x-wide : x, Math.min(...rows)-4.3, side ? x : x+wide, Math.max(...rows)+2];
+      const box = [side ? x-wide : x, Math.min(...rows)-above, side ? x : x+wide, Math.max(...rows)+below];
       chosen ||= {order, rows, side, x};
-      if (box[0] < 1 || box[2] > LEFT+PLATE+GAP-2 || box[1] < 0 || box[3] > TOP+height+BOTTOM) continue;
+      if (box[0] < 1 || box[2] > LEFT+PLATE+GAP-2 || box[1] < 0 || box[3] > TOP+height+BOTTOM*text) continue;
       // Not across the plate's outline: a column beside markers on an edge starts a row in from it
       if ([TOP, TOP+height].some(edge => box[1] < edge && edge < box[3]) || [LEFT, LEFT+PLATE].some(edge => box[0] < edge && edge < box[2])) continue;
       if (taken.some(other => hits(box, other)) || [...glyphs].some(([other, at]) => !group.includes(other) && hits(box, at))) continue;
@@ -195,7 +220,7 @@ export function toolheadMapChart({limits, origin = [0, 0, 0], markers = [], path
     chosen.order.forEach((marker, i) => {
       const row = Number(chosen.rows[i].toFixed(1)), own = glyphs.get(marker);
       names.set(marker, {row, side: chosen.side, x: chosen.x, beside: row === level(marker) && (chosen.side ? own[0] === reach[0] : own[2] === reach[2])});
-      taken.push(chosen.side ? [chosen.x-width(marker.label), row-4.3, chosen.x, row+2] : [chosen.x, row-4.3, chosen.x+width(marker.label), row+2]);
+      taken.push(chosen.side ? [chosen.x-width(marker.label), row-above, chosen.x, row+below] : [chosen.x, row-above, chosen.x+width(marker.label), row+below]);
     });
   }
   for (const marker of markers) {
@@ -207,7 +232,7 @@ export function toolheadMapChart({limits, origin = [0, 0, 0], markers = [], path
     if (marker.kind === 'line') {
       const at = marker.axis === 'x' ? px(marker.value+origin[0]) : py(marker.value+origin[1]);
       out.push(open, marker.axis === 'x' ? `<path d="M ${at} ${TOP} L ${at} ${TOP+height}"/>` : `<path d="M ${LEFT} ${at} L ${LEFT+PLATE} ${at}"/>`,
-        marker.axis === 'x' ? `<text x="${at+2}" y="${TOP+8}">${escape(marker.label)}</text>` : `<text x="${LEFT+3}" y="${at-2}">${escape(marker.label)}</text>`, '</g>');
+        marker.axis === 'x' ? `<text x="${at+2}" y="${Number((TOP+8*text).toFixed(1))}">${escape(marker.label)}</text>` : `<text x="${LEFT+3}" y="${at-2}">${escape(marker.label)}</text>`, '</g>');
       continue;
     }
     const x = px(marker.x+origin[0]), y = py(marker.y+origin[1]);
@@ -220,7 +245,7 @@ export function toolheadMapChart({limits, origin = [0, 0, 0], markers = [], path
     const out1 = side ? -1 : 1, up = Math.sign(row-y), startX = from+out1*2.5, startY = y+up*2.5;
     const bend = Number((startX+out1*Math.min(Math.abs(row-startY), Math.max(0, out1*(to-startX)))).toFixed(1));
     const pointer = adjacent ? '' : `<path data-part="thm-pointer" d="${row === y ? `M ${side ? own[0] : own[2]} ${y}` : `M ${startX} ${startY} L ${bend} ${row}`} L ${to} ${row}"/>`;
-    out.push(open, shape, pointer, `<text x="${textX}" y="${Number((row+1.7).toFixed(1))}" text-anchor="${side ? 'end' : 'start'}">${escape(marker.label)}</text>`, '</g>');
+    out.push(open, shape, pointer, `<text x="${textX}" y="${Number((row+baseline).toFixed(1))}" text-anchor="${side ? 'end' : 'start'}">${escape(marker.label)}</text>`, '</g>');
   }
   const last = moves.length-1;
   const earlier = moves.slice(0, last).map(({from, to}) => `M ${px(from[0])} ${py(from[1])} L ${px(to[0])} ${py(to[1])}`).join(' ');
@@ -241,21 +266,22 @@ export function toolheadMapChart({limits, origin = [0, 0, 0], markers = [], path
   const top = Math.max(LOWEST_STRIP, ...heights.filter(finite))*1.15;
   const pz = z => Number((TOP+height*(1-Math.max(0, Math.min(top, z))/top)).toFixed(1));
   out.push(`<rect data-part="thm-strip" x="${stripX}" y="${TOP}" width="${STRIP}" height="${height}" rx="2"/>`,
-    `<text data-part="thm-scale" x="${stripX+STRIP+3}" y="${TOP+1.7}">${text1(top)}</text>`,
-    `<text data-part="thm-scale" x="${stripX+STRIP+3}" y="${TOP+height+1.7}">0</text>`,
-    `<text data-part="thm-caption" x="${stripX+STRIP/2}" y="${TOP+height+10}" text-anchor="middle">Z</text>`);
+    `<text data-part="thm-scale" x="${stripX+STRIP+3}" y="${Number((TOP+baseline).toFixed(1))}">${text1(top)}</text>`,
+    `<text data-part="thm-scale" x="${stripX+STRIP+3}" y="${Number((TOP+height+baseline).toFixed(1))}">0</text>`,
+    `<text data-part="thm-caption" x="${stripX+STRIP/2}" y="${readoutY}" text-anchor="middle">Z</text>`);
+  if (readout) out.push(`<text data-part="thm-position" x="${middle}" y="${readoutY}" text-anchor="middle">${readout}</text>`);
   // Names of heights that are close are spread down the strip's side, each joined to its line
   const named = zMarks.map(mark => ({mark, y: pz(mark.z+origin[2])})).sort((a, b) => a.y-b.y);
-  const lowest = TOP+height-ROW;
-  named.forEach((entry, i) => { entry.row = Math.max(entry.y, i ? named[i-1].row+ROW : TOP+ROW*2); });
-  for (let i = named.length-1; i >= 0; i--) named[i].row = Math.min(named[i].row, i === named.length-1 ? lowest : named[i+1].row-ROW);
+  const lowest = TOP+height-pitch;
+  named.forEach((entry, i) => { entry.row = Math.max(entry.y, i ? named[i-1].row+pitch : TOP+pitch*2); });
+  for (let i = named.length-1; i >= 0; i--) named[i].row = Math.min(named[i].row, i === named.length-1 ? lowest : named[i+1].row-pitch);
   for (const {mark, y, row} of named) {
     const link = mark.param ? ` class="scene-link" role="button" tabindex="0" data-parameter="${escape(mark.param)}" aria-label="Edit ${escape(mark.label)}"` : '';
     const edge = stripX+STRIP, at = Number(row.toFixed(1));
     out.push(`<g data-part="thm-zmark"${link}><title>${escape(mark.label)} · Z ${text1(mark.z)}</title><path d="M ${stripX} ${y} L ${edge} ${y}"/>`,
       // Every name starts at the same place, joined to its line: on a diagonal where it was moved, then level
       `<path data-part="thm-pointer" d="M ${edge} ${y}${at === y ? '' : ` L ${Number((edge+Math.min(Math.abs(at-y), 3)).toFixed(1))} ${at}`} L ${edge+5} ${at}"/>`,
-      `<text x="${edge+6}" y="${Number((at+1.7).toFixed(1))}">${escape(mark.label)} · ${text1(mark.z)}mm</text></g>`);
+      `<text x="${edge+6}" y="${Number((at+baseline).toFixed(1))}">${escape(mark.label)} · ${text1(mark.z)}mm</text></g>`);
   }
   if (moves.length) {
     const step = STRIP/moves.length, sx = i => Number((stripX+step*i).toFixed(1));
@@ -269,5 +295,5 @@ export function toolheadMapChart({limits, origin = [0, 0, 0], markers = [], path
     out.push(`<path data-part="thm-height" d="M ${stripX-3} ${y} L ${stripX+STRIP+2} ${y}" stroke="${CURRENT}"/>`,
       `<circle data-part="thm-level" cx="${moves.length ? stripX+STRIP : stripX+STRIP/2}" cy="${y}" r="2.4" fill="${CURRENT}" stroke="none"/>`);
   }
-  return {viewBox: `0 0 ${LEFT+PLATE+GAP+STRIP+RIGHT} ${TOP+height+BOTTOM}`, markup: out.join('')};
+  return {viewBox: `0 ${-DROP} ${Number((LEFT+PLATE+GAP+STRIP+nameRoom(zMarks)*text).toFixed(1))} ${Number((TOP+height+BOTTOM*text).toFixed(1))}`, markup: out.join('')};
 }

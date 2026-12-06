@@ -36,7 +36,7 @@ h1 .beta {
 }
 h2 {
   margin: 0 0 10px;
-  font-size: 18px;
+  font-size: 15px;
 }
 main {
   max-width: 1400px;
@@ -228,7 +228,41 @@ select, input { max-width: 100%; }
 [data-theme="dark"] .sensor-chip.disabled { background: #2b343e; border-color: #45515e; color: #91a0ae; }
 [data-theme="dark"] .error { color: #ff92ac; }
 
-main > section { display: flex; flex-direction: column; gap: 16px; align-self: start; }
+/* The main panels, each full width or, where chosen, half: two half panels next to each other share a row */
+main > section { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-self: start; align-items: start; }
+main > section > * { grid-column: 1 / -1; min-width: 0; }
+main > section > .half { grid-column: span 1; }
+/* Two panels in a row are as tall as the taller would be alone, the other's contents growing to fill it */
+main > section > .half { align-self: stretch; }
+main > section > .half:not(.collapsed, [hidden]) { display: flex; flex-direction: column; }
+main > section > .half:not(.collapsed) > :is(#trace, #status-capture, #mini-console, #spool-wall, #thm-map) { flex: 1 1 auto; min-height: 0; }
+main > section > .half:not(.collapsed) > #thm-map { flex-basis: 330px; max-height: none; }
+/* The library as a panel, and the trace, are as tall as the toolhead's: what they list takes what is left and scrolls */
+main > section > :is(#spool-library, [data-panel="trace"]):not(.collapsed, [hidden]) { min-height: 384px; display: flex; flex-direction: column; }
+main > section > #spool-library:not(.collapsed) > #spool-wall { flex: 1 1 0; min-height: 0; max-height: none; }
+main > section > [data-panel="trace"]:not(.collapsed) > :is(#trace, #status-capture) { flex: 1 1 0; min-height: 0; height: auto; }
+/* A half panel's title is its short one */
+main > section > .half h2[data-short] { font-size: 0; }
+main > section > .half h2[data-short]::after { content: attr(data-short); font-size: 15px; }
+@media (max-width: 800px) {
+  main > section > .half { grid-column: 1 / -1; }
+  main > section > .half h2[data-short] { font-size: 15px; }
+  main > section > .half h2[data-short]::after { content: none; }
+}
+.layout-map { display: grid; grid-template-columns: 1fr 2fr; gap: 6px; align-items: start; }
+.layout-side, .layout-main { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.layout-row { display: flex; gap: 3px; }
+.layout-row.lone { width: calc(50% - 1.5px); }
+.layout-tile { flex: 1 1 0; min-width: 0; margin: 0; padding: 0 4px; height: 22px; border: 2px solid #b9c7d3; border-radius: 4px; background: #f1f5f8; color: inherit; font-size: 10px; font-weight: 500; line-height: 18px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; cursor: grab; touch-action: none; }
+.layout-side .layout-tile { flex: none; }
+.layout-tile[data-tile="scene"] { height: 33px; line-height: 29px; font-weight: 700; }
+[data-theme="dark"] .layout-tile { background: #223240; border-color: #526779; }
+.layout-tile.absent { opacity: .45; }
+.layout-tile:disabled { cursor: default; }
+.layout-tile.dragging { outline: 2px solid #f0a020; outline-offset: -1px; }
+body.dragging-layout, body.dragging-layout .layout-tile { cursor: grabbing; user-select: none; }
+.layout-help { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; }
+.layout-reset { margin: 0; padding: 2px 10px; font-size: 11px; }
 #status-capture { height: 450px; overflow: auto; font: 12px Arial, sans-serif; color: #263a50; overflow-wrap: anywhere; }
 [data-theme="dark"] #status-capture { color: #dce5ef; }
 .capture-group { background: #f1f5f8; border-radius: 6px; margin: 2px 0; padding: 9px 13px; display: flex; align-items: center; gap: 13px; }
@@ -243,7 +277,7 @@ main > section { display: flex; flex-direction: column; gap: 16px; align-self: s
 [data-theme="dark"] .capture-note { color: #a5b5c5; }
 .capture-key { color: #67788b; }
 [data-theme="dark"] .capture-key { color: #a5b5c5; }
-#mini-console { height: 315px; overflow: auto; font: 12px/1.6 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+#mini-console { height: 315px; padding: 6px 10px; border-radius: 6px; background: #f1f5f8; overflow: auto; font: 12px/1.6 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
 .console-error { color: #b0294b; font-weight: 600; }
 [data-theme="dark"] .console-error { color: #ff92ac; }
 
@@ -480,7 +514,7 @@ select option:disabled, [data-theme="dark"] select option:disabled { color: #8a9
 #status-capture .capture-group.selected { background: #d5e8ec; }
 [data-theme="dark"] #status-capture .capture-group.selected { background: #365b6a; }
 .trace-footer #status-timeline { margin: 0; display: block; width: 100%; }
-[data-theme="dark"] #trace .trace-event { background: #223240; }
+[data-theme="dark"] #trace .trace-event, [data-theme="dark"] #mini-console { background: #223240; }
 [data-theme="dark"] #trace .trace-event.selected { background: #365b6a; }
 #trace .trace-event > .trace-telemetry { margin-bottom: 0; }
 
@@ -586,8 +620,8 @@ body.dragging-ttg, body.dragging-ttg * { cursor: grabbing !important; }
 .ttg-handle { cursor: grab; touch-action: none; }
 .ttg-handle rect:last-child { fill: #e0a030; transform-box: fill-box; transform-origin: center; }
 .ttg-handle:hover rect:last-child, .ttg-handle.drop rect:last-child { transform: scale(1.5); }
-#thm-map { display: block; width: 100%; max-width: 692px; height: auto; margin: 0 auto; fill: none; stroke: #808080; }
-#thm-map text { font-size: 5px; fill: var(--scene-muted, #6e8190); stroke: none; user-select: none; }
+#thm-map { display: block; overflow: visible; width: 100%; max-width: 692px; height: auto; max-height: 330px; margin: 0 auto; fill: none; stroke: #808080; }
+#thm-map text { font-size: calc(5px*var(--thm-text, 1)); fill: var(--scene-muted, #6e8190); stroke: none; user-select: none; }
 #thm-map [data-part="thm-plate"], #thm-map [data-part="thm-strip"] { fill: rgb(127 140 152 / .1); stroke: rgb(127 140 152 / .55); }
 #thm-map [data-part="thm-origin"] path { stroke-width: 1; }
 #thm-map [data-part="thm-marker"] { stroke-width: 1.2; }
@@ -605,9 +639,9 @@ body.dragging-ttg, body.dragging-ttg * { cursor: grabbing !important; }
 /* Equal room either side of the readout keeps it in the middle of the heading: the right side makes up for the collapse toggle and its gap */
 #toolhead-movement > .heading > h2 { flex: 1 1 0; }
 .thm-corner { flex: 1 1 24px; }
-#thm-position { font-variant-numeric: tabular-nums; white-space: pre; color: var(--scene-muted, #6e8190); font-size: 12px; line-height: 1; }
-.thm-corner { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; margin: 0; font-size: 12px; line-height: 1; color: var(--scene-muted, #6e8190); }
-.thm-corner select { display: inline-flex; align-items: center; width: auto; height: 22px; margin: 0; padding: 0 4px; font-size: 12px; line-height: 1; }
+#thm-map [data-part="thm-position"] { font-variant-numeric: tabular-nums; white-space: pre; }
+.thm-corner { display: inline-flex; align-items: center; justify-content: flex-end; gap: 5px; margin: 0; font-size: 10px; line-height: 1; color: var(--scene-muted, #6e8190); }
+.thm-corner select { display: inline-flex; align-items: center; width: auto; height: 20px; margin: 0; padding: 0 3px; font-size: 10px; line-height: 1; }
 #thm-note { margin: 0 0 8px; font-size: 12px; color: var(--scene-muted, #6e8190); }
 .trace-toolhead { display: block; }
 .ttg-band { fill: none; stroke: #e0a030; stroke-width: 2; stroke-dasharray: 4 3; stroke-linecap: round; pointer-events: none; }
@@ -637,6 +671,7 @@ button.collapse-toggle, #sidebar-playback button.collapse-toggle { background: n
 #library-count { font-size: 12px; opacity: .7; white-space: nowrap; }
 /* On a narrow page the search drops to a line of its own rather than crowding the title */
 @media (max-width: 800px) { .library-heading { flex-wrap: wrap; } .library-heading h2 { flex: 1 1 auto; white-space: nowrap; } .library-tools { flex: 0 0 auto; } .library-search { order: 3; flex: 1 1 100%; } }
+.half .library-heading h2 { flex: 0 0 auto; white-space: nowrap; } .half .library-tools { flex: 0 0 auto; margin-left: auto; }
 #library-refresh { flex: none; padding: 4px 10px; font-size: 12px; }
 #library-status { margin: 8px 0 0; font-size: 12px; opacity: .8; }
 #library-mode { margin: 8px 0 0; font-size: 12px; opacity: .75; }
