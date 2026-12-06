@@ -29,6 +29,7 @@ import {captureStatus, captureRows, clearStatusCapture, highlightCapture, status
 import {StatusReplay} from './status-replay.js';
 import {StatusLog, captureConfig, isStatusCapture, mergeStatus} from './status-log.js';
 import {createToolheadPanel} from './toolhead-panel.js';
+import {createLayout} from './layout-view.js';
 import {initSpoolPicker} from './spool-picker.js';
 import {createScene} from './scene.js';
 import {renderControls} from './controls.js';
@@ -1605,6 +1606,9 @@ function animate() {
 }
 
 const toolheadPanel=createToolheadPanel({rpc, action, refresh, changed:()=>sourceMode()});
+// The panels in the order and widths chosen in the settings menu, whose map is drawn afresh each time it opens
+const pageLayout=createLayout($('layout-editor'));
+$('settings-toggle').addEventListener('click',()=>pageLayout.draw());
 
 $('printer-url').value=store.connectionUrl;
 $('printer-url').oninput=renderConnectionControls;

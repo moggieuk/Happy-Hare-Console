@@ -25,6 +25,8 @@ the simulator.
 | `bypass.js` | The bypass's place in the scene state (the slot after the last gate) and its names |
 | `gate-menu-view.js` | That menu as a pop-up over the scene |
 | `ttg-map.js` | The tool-to-gate mapping chart, as SVG markup |
+| `layout.js` | Where the page's panels go: their order, and which main panels are half width |
+| `layout-view.js` | That layout applied to the page, and its editor in the settings menu |
 | `toolhead-map.js` | The toolhead movement chart: the build plate, the macros' positions, the path and its height, as SVG markup |
 | `spool.js`, `buffer-view.js`, `spool-picker.js`, `toolhead-panel.js`, `console-log.js`, `chrome.js`, `simulator.js`, `util.js` | Spool and buffer drawing, side panels, the console, theme and tooltips, simulator calls, shared helpers |
 
@@ -376,6 +378,20 @@ during an MMU command, and beside it a strip showing the height along that path.
   color, with a dot at the current height. Its dashed lines are the plane parking moves in, the lowest
   that plane may be, and Blobifier's tray, purge start, brush and shaker heights; one set by a macro variable
   opens that variable when clicked.
+
+## Panel layout
+
+**Panel layout** in the settings menu is a small map of the page: the side column's panels on the left and the main
+area's on the right. Drag a tile to move its panel within its own column, the playback window included. Click a main
+tile to switch its panel between full and half width; the playback window is always full width. Two half panels
+next to each other sit side by side, and a half panel with no half panel after it leaves the rest of its row empty.
+
+Movement trace and Status capture take the same place and width, since only one of them shows at a time. A panel
+that is not on the page for now (no gates, not in Live view, the Spoolman library while it is a drawer) is dimmed in
+the map and can still be placed. Under 800px wide, where the page is one column, every panel is full width.
+
+The layout is remembered by the browser; **Reset** returns to the usual one. Panels are placed for the eye only:
+the Tab key still goes through them in their usual order.
 
 ## Modes and panels
 
