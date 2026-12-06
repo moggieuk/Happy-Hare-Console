@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {keyPositions, heightMarks, toolheadMapChart, positionText, liveToolhead, trailStep, travelFraction, NO_TRAIL, textScale} from './toolhead-map.js';
+import {keyPositions, heightMarks, toolheadMapChart, positionText, liveToolhead, trailStep, travelFraction, NO_TRAIL, textScale, nameRoom} from './toolhead-map.js';
 
 const limits={min:[0,0,0],max:[350,350,340]};
 const marker=(markup,id)=>markup.match(new RegExp(`<g data-part="thm-marker" data-kind="[a-z]+" data-id="${id}"[^>]*>.*?</g>`))[0];
@@ -114,8 +114,8 @@ test('the height strip dims earlier moves, colors the move in progress and marks
 });
 
 test('the plate keeps the travel\'s proportions, with Y running up',()=>{
-  assert.equal(toolheadMapChart({limits}).viewBox,'0 -6.4 346 254');
-  assert.equal(toolheadMapChart({limits:{min:[0,0,0],max:[300,200,200]}}).viewBox,'0 -6.4 346 177');
+  assert.equal(toolheadMapChart({limits}).viewBox,'0 -6.4 308.5 254');
+  assert.equal(toolheadMapChart({limits:{min:[0,0,0],max:[300,200,200]}}).viewBox,'0 -6.4 308.5 177');
   const {markup}=toolheadMapChart({limits,markers:[{id:'a',label:'A',kind:'park',x:0,y:0},{id:'b',label:'B',kind:'park',x:350,y:350}]});
   assert.match(marker(markup,'a'),/<circle cx="10" cy="238" r="3"\/>/);
   assert.match(marker(markup,'b'),/<circle cx="240" cy="8" r="3"\/>/);
@@ -184,7 +184,10 @@ test('the trail is laid while an operation is under way, kept after it and begun
 });
 
 test('names keep their size on a narrower chart, down to a half-width panel, and are given the room',()=>{
-  const size=width=>5*textScale(width)*width/Number(toolheadMapChart({limits:{min:[0,0,0],max:[200,200,200]},text:textScale(width)}).viewBox.split(' ')[2]);
+  // The room right of the strip is what the longest name there needs
+  const zMarks=[{label:'Cut',z:12.5}], room=nameRoom(zMarks);
+  assert.ok(nameRoom() < room && room < 56 && nameRoom([{label:'A name far too long to be given room for',z:1}]) === 56);
+  const size=width=>5*textScale(width,0,null,room)*width/Number(toolheadMapChart({limits:{min:[0,0,0],max:[200,200,200]},zMarks,text:textScale(width,0,null,room)}).viewBox.split(' ')[2]);
   assert.equal(textScale(692),1);
   assert.ok(Math.abs(size(692)-10) < .01 && Math.abs(size(560)-10) < .01 && Math.abs(size(460)-10) < .01);
   assert.ok(size(300) < 7);

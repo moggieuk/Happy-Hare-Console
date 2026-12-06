@@ -131,11 +131,17 @@ export const NO_TRAIL = {active: false, last: null, path: []};
 // A chart in a box too short for its width is drawn as wide as that height allows
 export const FULL_WIDTH = 692, HALF_WIDTH = 460;
 const plateHeight = limits => Math.round(PLATE*Math.min(1.5, Math.max(.5, ((limits.max[1]-limits.min[1]) || 1)/((limits.max[0]-limits.min[0]) || 1))));
-export function textScale(width, height, limits) {
+// The room kept right of the height strip, at the usual text size: for the strip's scale and the longest name beside it
+export function nameRoom(zMarks = []) {
+  const longest = Math.max(0, ...zMarks.map(mark => `${mark.label} · ${text1(mark.z)}mm`.length));
+  return Math.min(RIGHT, Math.max(3+5*LETTER, longest ? 6+longest*LETTER : 0)+2);
+}
+// `room` is that kept right of the strip
+export function textScale(width, height, limits, room = RIGHT) {
   if (!(width > 0)) return 1;
-  if (height > 0 && limits) width = Math.min(width, height*(LEFT+PLATE+GAP+STRIP+RIGHT)/(TOP+plateHeight(limits)+BOTTOM));
-  const fixed = LEFT+PLATE+GAP+STRIP, wide = Math.max(HALF_WIDTH, Math.min(FULL_WIDTH, width));
-  return FULL_WIDTH*fixed/(wide*(fixed+RIGHT)-FULL_WIDTH*RIGHT);
+  if (height > 0 && limits) width = Math.min(width, height*(LEFT+PLATE+GAP+STRIP+room)/(TOP+plateHeight(limits)+BOTTOM));
+  const fixed = LEFT+PLATE+GAP+STRIP, wide = Math.max(HALF_WIDTH, Math.min(FULL_WIDTH, width)), full = FULL_WIDTH/(fixed+RIGHT);
+  return full*fixed/(wide-full*room);
 }
 
 const text1 = value => (Math.round(value*10)/10 || 0).toFixed(1);
@@ -289,5 +295,5 @@ export function toolheadMapChart({limits, origin = [0, 0, 0], markers = [], path
     out.push(`<path data-part="thm-height" d="M ${stripX-3} ${y} L ${stripX+STRIP+2} ${y}" stroke="${CURRENT}"/>`,
       `<circle data-part="thm-level" cx="${moves.length ? stripX+STRIP : stripX+STRIP/2}" cy="${y}" r="2.4" fill="${CURRENT}" stroke="none"/>`);
   }
-  return {viewBox: `0 ${-DROP} ${Number((LEFT+PLATE+GAP+STRIP+RIGHT*text).toFixed(1))} ${Number((TOP+height+BOTTOM*text).toFixed(1))}`, markup: out.join('')};
+  return {viewBox: `0 ${-DROP} ${Number((LEFT+PLATE+GAP+STRIP+nameRoom(zMarks)*text).toFixed(1))} ${Number((TOP+height+BOTTOM*text).toFixed(1))}`, markup: out.join('')};
 }

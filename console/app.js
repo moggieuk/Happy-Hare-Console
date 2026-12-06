@@ -17,7 +17,7 @@ import {createGateMenu} from './gate-menu-view.js';
 import {td1Menu} from './td1-menu.js';
 import {nfcMenu} from './nfc-menu.js';
 import {ttgMapChart, mappedWith} from './ttg-map.js';
-import {keyPositions, heightMarks, toolheadMapChart, textScale, pathShown, liveToolhead, trailStep, NO_TRAIL} from './toolhead-map.js';
+import {keyPositions, heightMarks, toolheadMapChart, textScale, nameRoom, pathShown, liveToolhead, trailStep, NO_TRAIL} from './toolhead-map.js';
 import {createTtgEdit} from './ttg-edit.js';
 import {parameterCommand, macroCommand, editorParameters, macroCatalog, editorMacroParameters} from './editor.js';
 import {TelemetryReplay, parseRecords, checkTelemetry} from './telemetry.js';
@@ -932,8 +932,9 @@ $('thm-corner').onchange=()=>{
 new ResizeObserver(()=>draw()).observe($('thm-map'));
 function renderToolheadMovement(view) {
   const source=toolheadSource(view), corner=originCorner();
+  const zMarks=source ? heightMarks(source.macros) : [];
   const inputs=source && {limits:source.limits,origin:source.origin,markers:keyPositions(source.macros,source.limits),path:source.path,head:source.head,
-    zMarks:heightMarks(source.macros),flipX:corner.endsWith('right'),flipY:corner.startsWith('rear'),text:source ? Number(textScale($('thm-map').clientWidth,$('thm-map').clientHeight,source.limits).toFixed(2)) : 1};
+    zMarks,flipX:corner.endsWith('right'),flipY:corner.startsWith('rear'),text:source ? Number(textScale($('thm-map').clientWidth,$('thm-map').clientHeight,source.limits,nameRoom(zMarks)).toFixed(2)) : 1};
   const key=JSON.stringify([inputs,source?.note]);
   if (key===toolheadShown) return;
   toolheadShown=key;
