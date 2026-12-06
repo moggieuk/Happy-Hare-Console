@@ -683,7 +683,9 @@ function rack(c) {
       svg += `<g data-part="espooler" data-gate="${index}"${isBypass(s,index) ? ' data-bypass' : s.gate_map?.spool_id?.[index] > 0 ? ` data-spool-id="${s.gate_map.spool_id[index]}"` : ''} data-active="${active}" data-fill-percent="${percent}" data-tooltip="${escape(title)}" transform="translate(${x} ${y}) scale(${spoolScale})" filter="url(#spool-separation-shadow)">`;
       spoolRequests.set(index,{idPrefix:`gate-${index}`, style:spoolStyle, color:translucent(color,s.gate_color_alpha?.[index]),
         fillPercent:percent, showFillPercent:knownWeight, windingOpacity:s.gate_eject?.gate === index ? 1-s.gate_eject.fade : 1, shadowStyle:settings.spoolRealism ? 'blur' : 'crisp',windingLines:settings.spoolRealism, viewAngle:spoolViewAngle, ...spoolMotion(index,operation),
-        glow:index===s.gate ? Math.max(0,1-Math.abs(index-focus)) : 0});
+        glow:index===s.gate ? Math.max(0,1-Math.abs(index-focus)) : 0,
+        // The tag's mark only where the gate has a reader of its own to read it
+        tag:Boolean(view.unitInfo?.some(info=>info.nfcGates?.includes(index)))});
       svg += '</g></g>';
     }
     svg += '</g>';

@@ -124,6 +124,8 @@ export function unitInfo(objects, selectedGate) {
       temperature: perGateSensors && !sensor ? '...' : several(reading(sensor?.temperature, '°C'), perGateSensors && !finite(sensor?.humidity)),
       heater: heaterTarget, heating, heatingGates, heaterIcon: drying ? 'drying' : heating ? 'heater' : null,
       tooltip, index, nfcReader: stripQuotes(unit.nfc_reader) || null,
+      // The gates with a reader of their own
+      nfcGates: gates.filter((_, i) => stripQuotes(unit.nfc_readers?.[i])),
       td1Device: stripQuotes(unit.td1_device) || null,
     };
   });
@@ -138,6 +140,7 @@ export function savedUnits(machine) {
     const unit = machine[`unit_${i}`];
     if (unit) saved[`unit_${i}`] = {name: unit.name, display_name: unit.display_name, vendor: unit.vendor,
       first_gate: unit.first_gate, num_gates: unit.num_gates, ...(unit.nfc_reader ? {nfc_reader: unit.nfc_reader} : {}),
+      ...(unit.nfc_readers?.some(Boolean) ? {nfc_readers: unit.nfc_readers} : {}),
       ...(unit.td1_device ? {td1_device: unit.td1_device} : {}),
       ...(typeof unit.require_bowden_move === 'boolean' ? {require_bowden_move: unit.require_bowden_move} : {})};
   }

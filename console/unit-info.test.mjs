@@ -24,6 +24,12 @@ test('a unit is named by its display name, or its name when it has none',()=>{
   assert.equal(unitInfo({},0),null);
 });
 
+test('the gates with a reader of their own are listed, a unit with only a shared reader having none',()=>{
+  const [own,shared]=unitInfo({mmu_machine:machine(unit({nfc_readers:['nfc0','','"nfc2"','']}),unit({name:'unit1',first_gate:4,nfc_reader:'shared'}))},0);
+  assert.deepEqual(own.nfcGates,[0,2]);
+  assert.deepEqual(shared.nfcGates,[]);
+});
+
 test('a single heater and sensor give whole-number readings, and the heater shows only with a target',()=>{
   const objects={mmu_machine:machine(unit({filament_heater:'"heater_generic dry"',environment_sensor:'bme280 box'})),
     'heater_generic dry':{temperature:31.2,target:0},'bme280 box':{temperature:44.6,humidity:12.4}};
