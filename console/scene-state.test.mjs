@@ -104,6 +104,9 @@ test('a translucent filament\'s alpha is in the scene beside its six-digit colou
  // A filament whose colour is not known is the default grey, see-through
  r.facts.printer.mmu.gate_color[1]='808182';
  assert.deepEqual([r.snapshot().gate_colors[1],r.snapshot().gate_color_alpha[1]],['808182','e3']);
+ // The selected gate's filament, drawn through the path, has its alpha too
+ r.facts.printer.mmu.gate=0;
+ assert.deepEqual([r.snapshot().filament.incoming_color,r.snapshot().filament.incoming_alpha],['aa0000','80']);
 });
 
 test('the bypass is the slot after the last gate, in the unit that shows it or else in one of its own',()=>{

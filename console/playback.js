@@ -444,7 +444,7 @@ export function withGate(state, from, gate) {
   if (state.gate_map && from.gate_map) s.gate_map=Object.fromEntries(Object.entries(state.gate_map)
     .map(([key,value])=>[key,key === 'ttg_map' ? value : entry(value,from.gate_map[key])]));
   if (state.gate === gate && state.filament && from.filament) {
-    s.filament={...state.filament,incoming_color:from.filament.incoming_color};
+    s.filament={...state.filament,incoming_color:from.filament.incoming_color,incoming_alpha:from.filament.incoming_alpha};
     s.purge_transition=from.purge_transition;
   }
   return s;
