@@ -27,6 +27,8 @@ the simulator.
 | `ttg-map.js` | The tool-to-gate mapping chart, as SVG markup |
 | `layout.js` | Where the page's panels go: their order, and which main panels are half width |
 | `layout-view.js` | That layout applied to the page, and its editor in the settings menu |
+| `settings.js` | What the Console remembers: each setting's usual value and what it may hold |
+| `settings-store.js` | Those settings kept in the browser and in the printer's Moonraker database |
 | `toolhead-map.js` | The toolhead movement chart: the build plate, the macros' positions, the path and its height, as SVG markup |
 | `spool.js`, `buffer-view.js`, `spool-picker.js`, `console-log.js`, `chrome.js`, `simulator.js`, `util.js` | Spool and buffer drawing, side panels, the console, theme and tooltips, simulator calls, shared helpers |
 
@@ -372,7 +374,7 @@ during an MMU command, and beside it a strip showing the height along that path.
   in **Runtime parameters**.
 - **The plate** is Klipper's travel, `axis_minimum` to `axis_maximum`, so an origin inside it is marked where
   it is. Klipper does not say which corner of the printer X 0, Y 0 is at: choose it with **Origin** in the
-  panel's heading. It is remembered for each printer address.
+  panel's heading. It is remembered with the printer's other [settings](#settings).
 - **The height strip** is scaled to the heights the path reaches, not to the whole axis, so a hop of a
   millimeter shows. As on the plate, earlier moves are dimmed and the move in progress is in the toolhead's
   color, with a dot at the current height. Its dashed lines are the plane parking moves in, the lowest
@@ -391,8 +393,32 @@ Movement trace and Status capture take the same place and width, since only one 
 that is not on the page for now (no gates, not in Live view) is dimmed in the map and can still be placed. The
 Spoolman library's tile is dimmed and fixed while the library is a drawer, and comes to life when it is a panel. Under 800px wide, where the page is one column, every panel is full width.
 
-The layout is remembered by the browser; **Reset** returns to the usual one. Panels are placed for the eye only:
+The layout is [remembered](#settings); **Reset** returns to the usual one. Panels are placed for the eye only:
 the Tab key still goes through them in their usual order.
+
+## Settings
+
+Everything chosen in the Settings menu is remembered, apart from its Debug group: the theme, the spool type, shadows,
+viewing angle and spacing, what the scene shows, the event window size, the playback speeds and the Spoolman
+library's place. So are the panel layout, which panels are shut and the toolhead chart's **Origin**.
+
+They are kept in two places:
+
+- **On the printer**, in Moonraker's database (namespace `happy_hare_console`, key `settings`), so another browser
+  that connects to the printer gets them. Nothing is added to Klipper.
+- **In the browser**, so the page is drawn right before it connects and when a telemetry file is played with no
+  printer.
+
+When the Console connects, the printer's copy replaces the browser's; a printer that has none is given the
+browser's. A change is saved in the browser at once and on the printer a moment later. Two things follow:
+
+- A change made while not connected (a telemetry file is loaded, or the printer is away) stays in the browser and
+  is replaced by the printer's copy at the next connection.
+- Moonraker does not tell a page that the database changed, so a second browser open on the same printer sees a
+  change when it next connects or reloads.
+
+The printer's address is remembered by the browser only, once it has connected: it is needed before the printer can
+be asked anything, and the address that reaches a printer differs from one browser to the next.
 
 ## Modes and panels
 
@@ -426,8 +452,8 @@ playback and use **Load telemetry**:
   far apart as they arrived and returns to the printer when it reaches the latest;
   Live returns at once. This is only what the page has seen since it subscribed: the
   latest 5,000 updates, which is more than the panel's 500 rows still list. **Event
-  window size** in Settings changes that to between 500 and 10,000; the browser remembers
-  the choice, and lowering it lets the oldest updates go at once. The same setting is
+  window size** in Settings changes that to between 500 and 10,000; the choice is
+  [remembered](#settings), and lowering it lets the oldest updates go at once. The same setting is
   how many telemetry records the Telemetry stream keeps before it starts its capture
   again from the current state. Each panel's title tooltip states the size in force.
   A filament ejected from a gate, or preloaded into one, is animated in both views from
