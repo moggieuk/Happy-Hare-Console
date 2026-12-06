@@ -238,7 +238,7 @@ main > section > .half:not(.collapsed, [hidden]) { display: flex; flex-direction
 main > section > .half:not(.collapsed) > :is(#trace, #status-capture, #mini-console, #spool-wall, #thm-map) { flex: 1 1 auto; min-height: 0; }
 main > section > .half:not(.collapsed) > #thm-map { flex-basis: 330px; max-height: none; }
 /* The library as a panel, and the trace, are as tall as the toolhead's: what they list takes what is left and scrolls */
-main > section > :is(#spool-library, [data-panel="trace"]):not(.collapsed, [hidden]) { min-height: 384px; display: flex; flex-direction: column; }
+main > section > :is(#spool-library, [data-panel="trace"]):not(.collapsed, [hidden]) { min-height: 404px; display: flex; flex-direction: column; }
 main > section > #spool-library:not(.collapsed) > #spool-wall { flex: 1 1 0; min-height: 0; max-height: none; }
 main > section > [data-panel="trace"]:not(.collapsed) > :is(#trace, #status-capture) { flex: 1 1 0; min-height: 0; height: auto; }
 /* A half panel's title is its short one */
@@ -636,6 +636,8 @@ body.dragging-ttg, body.dragging-ttg * { cursor: grabbing !important; }
 #thm-map [data-part="thm-height"] { stroke-width: .8; opacity: .7; }
 /* Equal room either side of the readout keeps it in the middle of the heading: the right side makes up for the collapse toggle and its gap */
 #toolhead-movement > .heading > h2 { flex: 1 1 0; }
+/* The chart starts as far under the title as the trace's first row does */
+#toolhead-movement:not(.collapsed) > .heading { min-height: 34px; margin-bottom: 10px; }
 .thm-corner { flex: 1 1 24px; }
 #thm-map [data-part="thm-position"] { font-variant-numeric: tabular-nums; white-space: pre; }
 .thm-corner { display: inline-flex; align-items: center; justify-content: flex-end; gap: 5px; margin: 0; font-size: 10px; line-height: 1; color: var(--scene-muted, #6e8190); }
