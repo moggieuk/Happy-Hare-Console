@@ -23,14 +23,34 @@ export function createLayout(editor) {
     editor.querySelector('.layout-main').innerHTML = mainRows(layout)
       .map(row => `<div class="layout-row${row.length === 1 && layout.main.find(item => item.id === row[0]).half ? ' lone' : ''}">${row.map(tile).join('')}</div>`).join('');
   }
+  const showing = id => panels(id).filter(panel => !panel.hidden && !panel.classList.contains('library-drawer'));
+  const collapsed = panel => panel.classList.contains('collapsed');
+  const setCollapsed = (panel, to) => { if (collapsed(panel) !== to) panel.querySelector('.collapse-toggle')?.click(); };
+  // The panel sharing a row with this one, where two half panels on the page do
+  const partner = id => mainRows(layout, onPage).find(row => row.length === 2 && row.includes(id))?.find(other => other !== id);
   function apply() {
     layout.side.forEach((id, index) => panels(id).forEach(panel => { panel.style.order = index; }));
+    // A half panel with no other beside it has the whole row
     layout.main.forEach((item, index) => panels(item.id).forEach(panel => {
       panel.style.order = index;
-      panel.classList.toggle('half', Boolean(item.half));
+      panel.classList.toggle('half', Boolean(item.half && partner(item.id)));
     }));
+    // Two in a row are open or shut together: as the first of them is
+    for (const [first, second] of mainRows(layout, onPage).filter(row => row.length === 2))
+      showing(second).forEach(panel => setCollapsed(panel, collapsed(showing(first)[0])));
     draw();
   }
+  // A panel coming or going changes who shares a row, and one opened or shut takes the panel beside it along
+  const watcher = new MutationObserver(records => {
+    for (const {target, attributeName, oldValue} of records) {
+      if (attributeName !== 'class' || target.hidden || /\bcollapsed\b/.test(oldValue || '') === collapsed(target)) continue;
+      const beside = partner(target.dataset.panel);
+      if (beside) showing(beside).forEach(panel => setCollapsed(panel, collapsed(target)));
+    }
+    apply();
+  });
+  for (const panel of PANELS.main.flatMap(([id]) => panels(id)))
+    watcher.observe(panel, {attributes: true, attributeFilter: ['hidden', 'class'], attributeOldValue: true});
   function change(next) {
     if (next === layout) return;
     layout = next;

@@ -232,9 +232,11 @@ select, input { max-width: 100%; }
 main > section { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-self: start; align-items: start; }
 main > section > * { grid-column: 1 / -1; min-width: 0; }
 main > section > .half { grid-column: span 1; }
-/* The panels under the playback window are one height, each scrolling or fitting what it holds */
-main > section > :is([data-panel="toolhead-movement"], [data-panel="library"], [data-panel="trace"], [data-panel="console"]):not(.collapsed, [hidden]) { height: 560px; display: flex; flex-direction: column; }
-main > section > .card:not(.collapsed) > :is(#trace, #status-capture, #mini-console, #spool-wall, #thm-map) { flex: 1 1 0; min-height: 0; height: auto; max-height: none; }
+/* Two panels in a row are as tall as the taller would be alone, the other's contents growing to fill it */
+main > section > .half { align-self: stretch; }
+main > section > .half:not(.collapsed, [hidden]) { display: flex; flex-direction: column; }
+main > section > .half:not(.collapsed) > :is(#trace, #status-capture, #mini-console, #spool-wall, #thm-map) { flex: 1 1 auto; min-height: 0; }
+main > section > .half:not(.collapsed) > #spool-wall { height: calc(var(--rows, 4)*(var(--rail) + var(--below)) + .3*var(--rail)); max-height: none; }
 /* A half panel's title is its short one */
 main > section > .half h2[data-short] { font-size: 0; }
 main > section > .half h2[data-short]::after { content: attr(data-short); font-size: 15px; }

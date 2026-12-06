@@ -384,7 +384,8 @@ during an MMU command, and beside it a strip showing the height along that path.
 **Panel layout** in the settings menu is a small map of the page: the side column's panels on the left and the main
 area's on the right. Drag a tile to move its panel within its own column, the playback window included. Click a main
 tile to switch its panel between full and half width; the playback window is always full width. Two half panels
-next to each other sit side by side, and a half panel with no half panel after it leaves the rest of its row empty.
+next to each other sit side by side, as tall as the taller of them would be alone, and are opened and shut together.
+A half panel with no half panel beside it on the page has the whole row.
 
 Movement trace and Status capture take the same place and width, since only one of them shows at a time. A panel
 that is not on the page for now (no gates, not in Live view, the Spoolman library while it is a drawer) is dimmed in
