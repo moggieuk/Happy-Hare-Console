@@ -21,6 +21,7 @@ the simulator.
 | `nfc-reader.js` | A unit's shared NFC reader: the tag it holds, its countdown and how it is drawn |
 | `td1.js` | The TD-1 scanner: which gates pass through one, the color it last measured, and how it is drawn |
 | `gate-menu.js` | The action menu on a gate or the bypass: its commands and when each can be sent |
+| `td1-menu.js` | The action menu on a TD-1 scanner: its commands and when each can be sent |
 | `bypass.js` | The bypass's place in the scene state (the slot after the last gate) and its names |
 | `gate-menu-view.js` | That menu as a pop-up over the scene |
 | `ttg-map.js` | The tool-to-gate mapping chart, as SVG markup |
@@ -281,6 +282,30 @@ The bypass slot's menu has three items:
 Nothing can be sent while printing, with the MMU disabled, or when not connected. The menu closes on a
 choice, Escape, a click elsewhere, the pointer leaving it, or after eight seconds. It reads `mmu`,
 `mmu_machine`, `print_stats` and `idle_timeout` from live printer objects.
+
+### TD-1 scanner menu
+
+Clicking a TD-1 scanner, while connected, opens a menu for it. The scanner measures by itself; these ask Happy Hare
+to use what it reads, whatever mode the scanner is in. A scanner in the filament path acts on its gate (a shared
+Bowden scanner's is the selected gate):
+
+| Item | Sends | Can be sent when |
+|---|---|---|
+| Measure | `MMU_TD1 GATE=n REGISTER=1` | shown for the loaded gate, whose filament is in the scanner |
+| Measure · moves filament | `MMU_CHECK_GATE GATE=n TD1_UPDATE=1` | shown otherwise: the gate holds filament and nothing is loaded, or another gate's is and the unit can crossload |
+| Use measured color | `MMU_TD1 GATE=n SET_COLOR=1` | the gate has a measured color |
+| Scan on every load: on / off | `MMU_TD1 GATE=n AUTO=1` / `AUTO=0` | always; offers the opposite of the scanner's mode |
+| Disable scanner | `MMU_TD1 GATE=n ENABLE=0` | always; a disabled scanner offers only Enable scanner (`ENABLE=1`) |
+
+The off-path scanner's lens in a unit's footer has its own:
+
+| Item | Sends | Can be sent when |
+|---|---|---|
+| Apply to gate n | `MMU_TD1 GATE=n REGISTER=1` | a gate is selected and has no scanner of its own |
+| Discard waiting reading | `MMU_TD1 CLEAR_PENDING=1` | a reading is waiting |
+| Read now | `MMU_TD1 OFFPATH=1 UNIT=u READ=1` | always; reports the reading to the console |
+
+Happy Hare does not publish whether the off-path scanner is enabled, so its menu cannot turn it on or off.
 
 ## Tool mapping
 

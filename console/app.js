@@ -14,6 +14,7 @@ import {dropAction, dragRefusal, spoolmanModeLine, spoolmanModeParts, canAssign}
 import {createSpoolDrag} from './spool-drag.js';
 import {gateMenu, GATE_MENU_OBJECTS} from './gate-menu.js';
 import {createGateMenu} from './gate-menu-view.js';
+import {td1Menu} from './td1-menu.js';
 import {ttgMapChart, mappedWith} from './ttg-map.js';
 import {keyPositions, heightMarks, toolheadMapChart, positionText, pathShown, liveToolhead, trailStep, NO_TRAIL} from './toolhead-map.js';
 import {createTtgEdit} from './ttg-edit.js';
@@ -658,12 +659,24 @@ async function selectDimension(event, pressed = null) {
 // A scene that is animating is redrawn before the button comes up, so no click follows: the link or gate is taken
 // at the press and followed at the release, where a picker it opens stays open
 let pressedLink=null, pressedGate=null;
+// A TD-1 scanner has a menu of its own: one in the path is known by its gate, the off-path one in a unit's footer
+// by its unit
+const SCANNERS='[data-part="td1"],[data-part="td1-reader"],[data-part="td1-pending"],[data-part="td1-waiting"]';
+const scannerOf=element=>{
+  const scanner=element.closest(SCANNERS);
+  if (!scanner) return null;
+  if (scanner.dataset.part === 'td1') return {gate:Number(scanner.dataset.gate)};
+  // A reading waiting shows on the selected unit, which need not be the scanner's
+  const units=(unitInfo(store.unitObjects,-1) || []).filter(unit=>unit.td1Device), shown=Number(scanner.closest('[data-unit]')?.dataset.unit);
+  const owner=units.find(unit=>unit.index===shown) ?? units[0];
+  return owner ? {offpath:owner.index} : null;
+};
 $('scene').addEventListener('mousedown', event=>{
   const target=event.button === 0 ? event.target.closest('[data-parameter]') : null;
   pressedLink=target ? {...target.dataset} : null;
   if (target) event.preventDefault();
   const gate=event.button === 0 && !target ? event.target.closest('[data-part="espooler"],[data-part="gate-status-pill"]') : null;
-  pressedGate=gate ? ('bypass' in gate.dataset ? BYPASS : Number(gate.dataset.gate)) : null;
+  pressedGate=gate ? ('bypass' in gate.dataset ? BYPASS : Number(gate.dataset.gate)) : event.button === 0 && !target ? scannerOf(event.target) : null;
 });
 $('scene').addEventListener('mouseup', event=>{
   const link=pressedLink, gate=pressedGate;
@@ -674,7 +687,8 @@ $('scene').addEventListener('mouseup', event=>{
 });
 // The action menu on a gate's spool or number, while connected to a printer or the simulator
 const gateMenuView=createGateMenu($('scene').parentNode,{
-  items:gate=>gateMenu(store.unitObjects,gate,!store.offline && store.socket?.readyState===1),
+  items:gate=>(typeof gate === 'object' ? td1Menu : gateMenu)(store.unitObjects,gate,!store.offline && store.socket?.readyState===1),
+  title:gate=>typeof gate !== 'object' ? (gate === BYPASS ? 'Bypass' : `Gate ${gate}`) : gate.offpath === undefined ? `TD-1 · Gate ${gate.gate}` : 'TD-1 · off-path',
   run:script=>sendScript(script)});
 store.unitObjectsChanged=()=>gateMenuView.refresh();  // What can be sent follows the printer's state
 $('scene').addEventListener('keydown', selectDimension);

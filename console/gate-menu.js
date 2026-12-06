@@ -21,7 +21,7 @@ const ICONS = {
 export const GATE_MENU_OBJECTS = {print_stats: ['state'], idle_timeout: ['state']};
 export const GATE_MENU_MMU_FIELDS = ['enabled', 'gate', 'filament_pos', 'gate_status'];
 
-function unitOf(machine, gate) {
+export function unitOf(machine, gate) {
   for (let i = 0; i < (machine?.num_units ?? 1); i++) {
     const unit = machine?.[`unit_${i}`];
     if (unit && gate >= unit.first_gate && gate < unit.first_gate+unit.num_gates) return unit;
@@ -30,7 +30,7 @@ function unitOf(machine, gate) {
 }
 
 // Commands can be sent when connected to an enabled MMU that is not printing
-function canSend(objects, connected) {
+export function canSend(objects, connected) {
   const printing = (objects.print_stats?.state ?? objects.idle_timeout?.state ?? '') === 'printing'
     || objects.idle_timeout?.state === 'Printing';
   return connected && objects.mmu?.enabled !== false && !printing;
