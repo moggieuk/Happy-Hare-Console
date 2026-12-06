@@ -614,7 +614,7 @@ export function traceText(event) {
   }
   if (event.kind === 'toolhead') type = event.command;
   const prefix = `${event.seq} · ${event.time.toFixed(2)}s · ${type} · `;
-  if (event.kind === 'config') return prefix + (event.changes || []).map(c => `${configurationLabel(c.name)}: ${JSON.stringify(c.after)}`).join(' · ');
+  if (event.kind === 'config') return prefix + configurationObjects(event.changes).join(' · ');
   if (event.kind === 'selector_move') return prefix + selectorSummary(event);
   if (event.kind === 'toolhead') return prefix + toolheadText(event.toolhead);
   if (event.kind !== 'movement') return prefix + event.label;
@@ -696,6 +696,16 @@ export function configurationLabel(name) {
   if (name.startsWith('parameters.')) return name.replace(/^parameters\.(\d+)\./, 'Unit $1 · ');
   if (name.startsWith('sensors.')) return name.slice(8) + ' enabled';
   return name;
+}
+
+// The Klipper objects a config step changed, each once: the variables are in the telemetry details
+export function configurationObjects(changes) {
+  return [...new Set((changes || []).map(({name}) => {
+    const [root, next] = name.split('.');
+    if (root === 'printer' && next) return next;
+    if (root === 'macros' && next) return `gcode_macro ${next.replace(/^macro:/, '').split(':')[0]}`;
+    return root;
+  }))];
 }
 
 export function bowdenLengthLabel(state) {

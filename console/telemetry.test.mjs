@@ -1293,3 +1293,9 @@ test('whether a unit makes a bowden move comes from the units the Console saved 
  h.console_units={num_units:1,unit_0:{name,require_bowden_move:false}};
  assert.equal(state(h).no_bowden_move,true);
 });
+test('a config row names the Klipper objects that changed, not their variables',()=>{
+ const r=stream();
+ event(r,'state_delta',{changes:[{path:['printer','mmu_machine','purge_macro'],value:'MY_PURGE'},
+  {path:['printer','mmu_machine','form_tip_macro'],value:'MY_TIP'},{path:['macros','_MMU_CUT_TIP_VARS','blade_pos'],value:12}]});
+ assert.deepEqual(traceText(r.events.at(-1)).split(' · ').slice(2),['config','mmu_machine','gcode_macro _MMU_CUT_TIP_VARS']);
+});

@@ -202,7 +202,9 @@ within the temporary simulator session.
 
 Each captured state includes its runtime settings, editable macro variables,
 sensor enablement, and drawing geometry. Changes appear as a **config** entry
-before the next activity, so playback applies the recorded blade position and
+before the next activity, naming only the Klipper objects that changed (`mmu_machine`,
+`gcode_macro _MMU_CUT_TIP_VARS`); tick **Show internal updates** for the variables and their
+new values. Playback applies the recorded blade position and
 sensor states before continuing. Returning to the beginning restores the initial
 illustration without changing the running simulator. Parameter edits (`MMU_TEST_CONFIG`)
 are reported at once, each as its own entry. Edits that raise no event (macro variables,
