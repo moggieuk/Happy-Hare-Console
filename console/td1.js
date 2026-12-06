@@ -27,13 +27,13 @@ export function td1Tooltip(scanner) {
   return lines.join('\n');
 }
 
-// A housing across the tube. Its lens, ringed by the spectrum, shows the color read: dark and struck through when
-// there is none
-const LENS=5.6, SEGMENT=2*Math.PI*LENS/SPECTRUM.length;
+// A housing across the tube. Its lens shows the color read, dark and struck through when there is none. The
+// spectrum rings it, clear of it by a band of the housing so the color stands apart
+const LENS=6.4, SEGMENT=2*Math.PI*LENS/SPECTRUM.length;
 function housing(x, y, angle=0, color) {
   const ring=SPECTRUM.map((shade,index)=>`<circle cx="${x}" cy="${y}" r="${LENS}" fill="none" stroke="${shade}" stroke-width="2" stroke-dasharray="${SEGMENT.toFixed(2)} 99" transform="rotate(${index*60} ${x} ${y})"/>`).join('');
-  const lens=color ? `<circle data-part="td1-lens" cx="${x}" cy="${y}" r="4.4" fill="#${color}"/>`
-    : `<circle data-part="td1-lens" data-empty="true" cx="${x}" cy="${y}" r="4.4" fill="#1f2a33"/><path d="M${x-3} ${y+3} L${x+3} ${y-3}" stroke="#8fa3b1" stroke-width="1.2"/>`;
+  const lens=color ? `<circle data-part="td1-lens" cx="${x}" cy="${y}" r="4.2" fill="#${color}"/>`
+    : `<circle data-part="td1-lens" data-empty="true" cx="${x}" cy="${y}" r="4.2" fill="#1f2a33"/><path d="M${x-3} ${y+3} L${x+3} ${y-3}" stroke="#8fa3b1" stroke-width="1.2"/>`;
   return `<g${angle ? ` transform="rotate(${angle.toFixed(1)} ${x} ${y})"` : ''}><rect x="${x-14}" y="${y-9}" width="28" height="18" rx="4" fill="#34424e" stroke="#698394"/>${lens}${ring}</g>`;
 }
 
