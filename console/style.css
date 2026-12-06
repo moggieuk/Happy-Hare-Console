@@ -232,6 +232,9 @@ select, input { max-width: 100%; }
 main > section { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-self: start; align-items: start; }
 main > section > * { grid-column: 1 / -1; min-width: 0; }
 main > section > .half { grid-column: span 1; }
+/* The panels under the playback window are one height, each scrolling or fitting what it holds */
+main > section > :is([data-panel="toolhead-movement"], [data-panel="library"], [data-panel="trace"], [data-panel="console"]):not(.collapsed, [hidden]) { height: 560px; display: flex; flex-direction: column; }
+main > section > .card:not(.collapsed) > :is(#trace, #status-capture, #mini-console, #spool-wall, #thm-map) { flex: 1 1 0; min-height: 0; height: auto; max-height: none; }
 /* A half panel's title is its short one */
 main > section > .half h2[data-short] { font-size: 0; }
 main > section > .half h2[data-short]::after { content: attr(data-short); font-size: 15px; }
@@ -628,7 +631,7 @@ body.dragging-ttg, body.dragging-ttg * { cursor: grabbing !important; }
 /* Equal room either side of the readout keeps it in the middle of the heading: the right side makes up for the collapse toggle and its gap */
 #toolhead-movement > .heading > h2 { flex: 1 1 0; }
 .thm-corner { flex: 1 1 24px; }
-#thm-position { font-variant-numeric: tabular-nums; white-space: pre; color: var(--scene-muted, #6e8190); font-size: 10px; line-height: 1; }
+#thm-map [data-part="thm-position"] { font-variant-numeric: tabular-nums; white-space: pre; }
 .thm-corner { display: inline-flex; align-items: center; justify-content: flex-end; gap: 5px; margin: 0; font-size: 10px; line-height: 1; color: var(--scene-muted, #6e8190); }
 .thm-corner select { display: inline-flex; align-items: center; width: auto; height: 20px; margin: 0; padding: 0 3px; font-size: 10px; line-height: 1; }
 #thm-note { margin: 0 0 8px; font-size: 12px; color: var(--scene-muted, #6e8190); }

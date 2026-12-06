@@ -170,6 +170,9 @@ export function toolheadMapChart({limits, origin = [0, 0, 0], markers = [], path
     const at = marker.axis === 'x' ? px(marker.value+origin[0]) : py(marker.value+origin[1]);
     return marker.axis === 'x' ? [at+2, TOP+2, at+2+width(marker.label), TOP+2+8*text] : [LEFT+3, at-2-6*text, LEFT+3+width(marker.label), at];
   });
+  // Where the toolhead is, in words under the plate, level with the strip's caption
+  const readout = head ? positionText(head) : '', readoutY = Number((TOP+height+10*text).toFixed(1));
+  if (readout) taken.push([middle-width(readout)/2, readoutY-above, middle+width(readout)/2, readoutY+below]);
   const level = marker => (glyphs.get(marker)[1]+glyphs.get(marker)[3])/2;
   // A marker with its name beside it, on the side with more room
   const beside = marker => {
@@ -254,7 +257,8 @@ export function toolheadMapChart({limits, origin = [0, 0, 0], markers = [], path
   out.push(`<rect data-part="thm-strip" x="${stripX}" y="${TOP}" width="${STRIP}" height="${height}" rx="2"/>`,
     `<text data-part="thm-scale" x="${stripX+STRIP+3}" y="${Number((TOP+baseline).toFixed(1))}">${text1(top)}</text>`,
     `<text data-part="thm-scale" x="${stripX+STRIP+3}" y="${Number((TOP+height+baseline).toFixed(1))}">0</text>`,
-    `<text data-part="thm-caption" x="${stripX+STRIP/2}" y="${Number((TOP+height+10*text).toFixed(1))}" text-anchor="middle">Z</text>`);
+    `<text data-part="thm-caption" x="${stripX+STRIP/2}" y="${readoutY}" text-anchor="middle">Z</text>`);
+  if (readout) out.push(`<text data-part="thm-position" x="${middle}" y="${readoutY}" text-anchor="middle">${readout}</text>`);
   // Names of heights that are close are spread down the strip's side, each joined to its line
   const named = zMarks.map(mark => ({mark, y: pz(mark.z+origin[2])})).sort((a, b) => a.y-b.y);
   const lowest = TOP+height-pitch;

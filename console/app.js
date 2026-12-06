@@ -17,7 +17,7 @@ import {createGateMenu} from './gate-menu-view.js';
 import {td1Menu} from './td1-menu.js';
 import {nfcMenu} from './nfc-menu.js';
 import {ttgMapChart, mappedWith} from './ttg-map.js';
-import {keyPositions, heightMarks, toolheadMapChart, textScale, positionText, pathShown, liveToolhead, trailStep, NO_TRAIL} from './toolhead-map.js';
+import {keyPositions, heightMarks, toolheadMapChart, textScale, pathShown, liveToolhead, trailStep, NO_TRAIL} from './toolhead-map.js';
 import {createTtgEdit} from './ttg-edit.js';
 import {parameterCommand, macroCommand, editorParameters, macroCatalog, editorMacroParameters} from './editor.js';
 import {TelemetryReplay, parseRecords, checkTelemetry} from './telemetry.js';
@@ -939,7 +939,6 @@ function renderToolheadMovement(view) {
   toolheadShown=key;
   $('toolhead-movement').hidden=!source;
   if (!source) return;
-  $('thm-position').textContent=positionText(source.head);
   $('thm-note').textContent=source.note || '';
   $('thm-note').hidden=!source.note;
   const {viewBox,markup}=toolheadMapChart(inputs);

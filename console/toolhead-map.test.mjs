@@ -189,3 +189,10 @@ test('names keep their size on a narrower chart, down to a half-width panel, and
   assert.ok(Math.abs(size(692)-10) < .01 && Math.abs(size(560)-10) < .01 && Math.abs(size(460)-10) < .01);
   assert.ok(size(300) < 7);
 });
+
+test('where the toolhead is reads under the plate, level with the strip caption',()=>{
+  const {markup}=toolheadMapChart({limits:{min:[0,0,0],max:[200,200,200]},head:[1,2,3]});
+  const y=/data-part="thm-caption"[^>]* y="([\d.]+)"/.exec(markup)[1];
+  assert.match(markup,new RegExp(`data-part="thm-position" x="125" y="${y}" text-anchor="middle">X 1.0  Y 2.0  Z 3.0<`));
+  assert.doesNotMatch(toolheadMapChart({limits:{min:[0,0,0],max:[200,200,200]}}).markup,/thm-position/);
+});
