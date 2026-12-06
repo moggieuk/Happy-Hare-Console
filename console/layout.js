@@ -7,7 +7,7 @@ export const PANELS = {
   side: [['connection', 'Connection'], ['playback', 'Playback'], ['tool-mapping', 'Tool mapping'], ['sensors', 'Sensors'],
     ['parameters', 'Parameters']],
   main: [['scene', 'Playback window'], ['toolhead-movement', 'Toolhead'], ['library', 'Spoolman'],
-    ['trace', 'Movement trace'], ['console', 'Console']],
+    ['trace', 'Trace'], ['console', 'Console']],
 };
 // The scene is drawn for the full width
 const FULL_ONLY = ['scene'];
