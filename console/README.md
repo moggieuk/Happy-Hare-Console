@@ -100,7 +100,7 @@ open out for long parks and encoder offsets, as before. The lens shows the color
 gate (`gate_td1_color`): for a shared scanner the selected gate's. That is the reading Happy Hare has stored, not what
 is in front of the scanner now, which is not published; the lens is dark and struck through when there is
 none. The tooltip gives the serial, the color, the TD and how Happy Hare uses the scanner, and a disabled scanner is
-dimmed. A scanner in the Bowden has the gate's TD in small type under its name, where the gate has one. A gate's own scanner on its tube shows the lens alone, with no name. The off-path scanner (`td1_device`) is not on the path: the unit's footer shows it, above. Both connected modes show all of this; a recording does when made by a Happy Hare that
+dimmed. A scanner in the Bowden has the gate's TD, to two decimal places, in small type centered under its name, where the gate has one. Gates' own scanners on their tubes show the lens alone and share one name right of the last tube, with the selected gate's TD under it; the name is there only when the selected gate has a scanner. The off-path scanner (`td1_device`) is not on the path: the unit's footer shows it, above. Both connected modes show all of this; a recording does when made by a Happy Hare that
 records the scanners.
 
 ## Simulator-only features
