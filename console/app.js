@@ -765,8 +765,11 @@ function sizeLibrary() {
   const wall=$('spool-wall'), page=document.querySelector('main'), style=getComputedStyle(page);
   const rack=$('spool-rack'), width=rack.clientWidth-parseFloat(getComputedStyle(rack).paddingLeft)-parseFloat(getComputedStyle(rack).paddingRight);
   if (!(width > 0)) return;
-  if (style.gridTemplateColumns.trim().split(/\s+/).length > 1) library.fullWidth=width+Math.max(0,parseFloat(style.maxWidth)-parseFloat(style.width));
-  wall.style.setProperty('--unit',`${(rackLayout(width,library.fullWidth || width).unit*.999).toFixed(3)}px`);
+  // A panel set to half the main area's width holds eight to a shelf
+  const card=$('spool-library'), half=card.classList.contains('half') && !card.classList.contains('library-drawer') && card.offsetWidth < card.parentElement.clientWidth*.75;
+  if (!half && style.gridTemplateColumns.trim().split(/\s+/).length > 1) library.fullWidth=width+Math.max(0,parseFloat(style.maxWidth)-parseFloat(style.width));
+  const layout=half ? rackLayout(width,width,8,8) : rackLayout(width,library.fullWidth || width);
+  wall.style.setProperty('--unit',`${(layout.unit*.999).toFixed(3)}px`);
 }
 new ResizeObserver(sizeLibrary).observe($('spool-library'));
 function renderLibrary(view) {

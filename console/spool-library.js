@@ -103,7 +103,7 @@ export const LIBRARY_PITCH=22.5;
 
 // How large the spools are drawn, in pixels to a unit, and how many stand on a shelf. A wall as wide as the page allows
 // holds sixteen to a shelf. Narrower, they stay that size and fewer fit, down to ten; narrower still, ten are kept and
-// the spools are drawn smaller
+// the spools are drawn smaller. A panel at half width asks for eight exactly
 export function rackLayout(width, fullWidth, most=16, fewest=10) {
   const full=fullWidth/(most*LIBRARY_PITCH), unit=Math.min(full,width/(fewest*LIBRARY_PITCH));
   return {unit,perRow:Math.max(fewest,Math.min(most,Math.floor(width/(LIBRARY_PITCH*unit)+1e-6)))};

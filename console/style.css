@@ -651,8 +651,9 @@ button.collapse-toggle, #sidebar-playback button.collapse-toggle { background: n
 .library-search { flex: 0 1 auto; min-width: 0; }
 .library-tools { justify-content: flex-end; }
 #library-count { font-size: 12px; opacity: .7; white-space: nowrap; }
-/* On a narrow page the search drops to a line of its own rather than crowding the title */
+/* On a narrow page, or in a half-width panel, the search drops to a line of its own rather than crowding the title */
 @media (max-width: 800px) { .library-heading { flex-wrap: wrap; } .library-heading h2 { flex: 1 1 auto; white-space: nowrap; } .library-tools { flex: 0 0 auto; } .library-search { order: 3; flex: 1 1 100%; } }
+.half .library-heading { flex-wrap: wrap; } .half .library-heading h2 { flex: 1 1 auto; white-space: nowrap; } .half .library-tools { flex: 0 0 auto; } .half .library-search { order: 3; flex: 1 1 100%; }
 #library-refresh { flex: none; padding: 4px 10px; font-size: 12px; }
 #library-status { margin: 8px 0 0; font-size: 12px; opacity: .8; }
 #library-mode { margin: 8px 0 0; font-size: 12px; opacity: .75; }
