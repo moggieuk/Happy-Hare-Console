@@ -15,6 +15,7 @@ import {createSpoolDrag} from './spool-drag.js';
 import {gateMenu, GATE_MENU_OBJECTS} from './gate-menu.js';
 import {createGateMenu} from './gate-menu-view.js';
 import {td1Menu} from './td1-menu.js';
+import {nfcMenu} from './nfc-menu.js';
 import {ttgMapChart, mappedWith} from './ttg-map.js';
 import {keyPositions, heightMarks, toolheadMapChart, positionText, pathShown, liveToolhead, trailStep, NO_TRAIL} from './toolhead-map.js';
 import {createTtgEdit} from './ttg-edit.js';
@@ -659,12 +660,13 @@ async function selectDimension(event, pressed = null) {
 // A scene that is animating is redrawn before the button comes up, so no click follows: the link or gate is taken
 // at the press and followed at the release, where a picker it opens stays open
 let pressedLink=null, pressedGate=null;
-// A TD-1 scanner has a menu of its own: one in the path is known by its gate, the off-path one in a unit's footer
-// by its unit
-const SCANNERS='[data-part="td1"],[data-part="td1-reader"],[data-part="td1-pending"],[data-part="td1-waiting"]';
+// A TD-1 scanner and a unit's shared NFC reader have menus of their own: a scanner in the path is known by its gate,
+// the off-path one and the reader, both in a unit's footer, by their unit
+const SCANNERS='[data-part="td1"],[data-part="td1-reader"],[data-part="td1-pending"],[data-part="td1-waiting"],[data-part="nfc-reader"]';
 const scannerOf=element=>{
   const scanner=element.closest(SCANNERS);
   if (!scanner) return null;
+  if (scanner.dataset.part === 'nfc-reader') return {nfc:Number(scanner.dataset.unit)};
   if (scanner.dataset.part === 'td1') return {gate:Number(scanner.dataset.gate)};
   // A reading waiting shows on the selected unit, which need not be the scanner's
   const units=(unitInfo(store.unitObjects,-1) || []).filter(unit=>unit.td1Device), shown=Number(scanner.closest('[data-unit]')?.dataset.unit);
@@ -687,8 +689,13 @@ $('scene').addEventListener('mouseup', event=>{
 });
 // The action menu on a gate's spool or number, while connected to a printer or the simulator
 const gateMenuView=createGateMenu($('scene').parentNode,{
-  items:gate=>(typeof gate === 'object' ? td1Menu : gateMenu)(store.unitObjects,gate,!store.offline && store.socket?.readyState===1),
-  title:gate=>typeof gate !== 'object' ? (gate === BYPASS ? 'Bypass' : `Gate ${gate}`) : gate.offpath === undefined ? `TD-1 · Gate ${gate.gate}` : 'TD-1 · off-path',
+  items:gate=>{
+    const connected=!store.offline && store.socket?.readyState===1;
+    if (typeof gate !== 'object') return gateMenu(store.unitObjects,gate,connected);
+    return gate.nfc === undefined ? td1Menu(store.unitObjects,gate,connected) : nfcMenu(store.unitObjects,gate.nfc,connected);
+  },
+  title:gate=>typeof gate !== 'object' ? (gate === BYPASS ? 'Bypass' : `Gate ${gate}`) : gate.nfc !== undefined ? 'NFC · shared reader'
+    : gate.offpath === undefined ? `TD-1 · Gate ${gate.gate}` : 'TD-1 · off-path',
   run:script=>sendScript(script)});
 store.unitObjectsChanged=()=>gateMenuView.refresh();  // What can be sent follows the printer's state
 $('scene').addEventListener('keydown', selectDimension);

@@ -77,7 +77,7 @@ let rackGate = null, rackManualShift = 0, rackTween = null, bowdenDetached = fal
 // The tip as last drawn, and the hold a playing move started with
 let lastTip = null, moveHold = null;
 // Where the gears and a gate's entry sensor are, before `hardwareOffset`
-const GEAR_Y=459, ENTRY_Y=489;
+const GEAR_Y=459, ENTRY_Y=489, GEAR_RADIUS=14.25;
 const SPOOL_TIP=570-504;   // How far along its tube a filament is drawn from: just inside the upper spool rim
 const rackScrollTime = 350, rackBleedPx = 12, MASK_HEIGHT = 700;
 // The MMU gears ease between gripped and released instead of snapping.
@@ -359,7 +359,8 @@ function measure(c) {
   if (virtual) for (const branch of virtual.branches) {
     const scanner=td1Scanner(s,branch.gate);
     if (!scanner || scanner.shared) continue;
-    const route=measurePath(virtual.branchPath(branch.x,470+mmuOffset)), distance=routeDistanceAtY(route,exitY-24);
+    // halfway from the top of the gears to the lower exit sensor's place
+    const route=measurePath(virtual.branchPath(branch.x,470+mmuOffset)), distance=routeDistanceAtY(route,(GEAR_Y+hardwareOffset-GEAR_RADIUS+virtual.refs.A)/2);
     const point=route.getPointAtLength(distance);
     scanners.push({scanner,x:point.x,y:point.y,angle:across(route,distance),side:-1,branch:true,label:false});
   }
