@@ -197,6 +197,9 @@ select, input { max-width: 100%; }
 
 .playback-option { display: flex; align-items: center; gap: 6px; font-size: 12px; }
 .playback-option input { width: auto; margin: 0; }
+/* The Bowden's speeds on the left, the purge's on the right */
+.playback-speeds { display: grid; grid-template: auto auto / 1fr 1fr; grid-auto-flow: column; gap: 10px 12px; margin: 10px 0 5px; }
+.playback-speeds .playback-option { margin: 0; }
 
 .header-actions { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
 :root { color-scheme: light; }
