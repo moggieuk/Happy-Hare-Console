@@ -208,19 +208,22 @@ export function toolheadMapChart({limits, origin = [0, 0, 0], markers = [], path
       const order = [...group].sort((a, b) => way*(Math.round(level(a))-Math.round(level(b)))
         || (side ? glyphs.get(a)[0]-glyphs.get(b)[0] : glyphs.get(b)[2]-glyphs.get(a)[2]));
       const rows = order.map((marker, i) => level(order[0])+way*(shift+i)*pitch);
-      const x = side ? reach[0]-NAME_GAP : reach[2]+NAME_GAP;
+      // Far enough out that the line to a name on another row leaves its marker at 45 degrees and ends level
+      const edge = marker => side ? glyphs.get(marker)[0] === reach[0] : glyphs.get(marker)[2] === reach[2];
+      const gap = Math.max(NAME_GAP, ...order.map((marker, i) => edge(marker) ? Math.abs(rows[i]-level(marker)) : 0));
+      const x = side ? reach[0]-gap : reach[2]+gap;
       const box = [side ? x-wide : x, Math.min(...rows)-above, side ? x : x+wide, Math.max(...rows)+below];
-      chosen ||= {order, rows, side, x};
+      chosen ||= {order, rows, side, x, gap};
       if (box[0] < 1 || box[2] > LEFT+PLATE+GAP-2 || box[1] < 0 || box[3] > TOP+height+BOTTOM*text) continue;
       // Not across the plate's outline: a column beside markers on an edge starts a row in from it
       if ([TOP, TOP+height].some(edge => box[1] < edge && edge < box[3]) || [LEFT, LEFT+PLATE].some(edge => box[0] < edge && edge < box[2])) continue;
       if (taken.some(other => hits(box, other)) || [...glyphs].some(([other, at]) => !group.includes(other) && hits(box, at))) continue;
-      chosen = {order, rows, side, x};
+      chosen = {order, rows, side, x, gap};
       break search;
     }
     chosen.order.forEach((marker, i) => {
       const row = Number(chosen.rows[i].toFixed(1)), own = glyphs.get(marker);
-      names.set(marker, {row, side: chosen.side, x: chosen.x, beside: row === level(marker) && (chosen.side ? own[0] === reach[0] : own[2] === reach[2])});
+      names.set(marker, {row, side: chosen.side, x: chosen.x, beside: chosen.gap === NAME_GAP && row === level(marker) && (chosen.side ? own[0] === reach[0] : own[2] === reach[2])});
       taken.push(chosen.side ? [chosen.x-width(marker.label), row-above, chosen.x, row+below] : [chosen.x, row-above, chosen.x+width(marker.label), row+below]);
     });
   }

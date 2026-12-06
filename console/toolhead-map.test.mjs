@@ -19,7 +19,13 @@ test('parks at the same place are each marked, with a name of their own joined t
   const {markup}=toolheadMapChart({limits,markers});
   assert.match(markup,/data-id="park_pause"[^>]*data-parameter="macro:_MMU_SEQUENCE_VARS:park_pause"/);
   assert.match(markup,/data-id="park_complete"[^>]*data-parameter="macro:_MMU_SEQUENCE_VARS:park_complete"/);
-  assert.equal(markup.match(/data-part="thm-pointer"/g).length,1);
+  // Both names start at one place, each on a line of its own: level, or at 45 degrees and then level
+  const pointers=[...markup.matchAll(/data-part="thm-pointer" d="([^"]+)"/g)].map(m=>m[1].match(/-?[\d.]+/g).map(Number));
+  assert.equal(pointers.length,2);
+  assert.equal(pointers[0].at(-2),pointers[1].at(-2));
+  const [x1,y1,x2,y2,x3]=pointers.find(p=>p.length===6);
+  assert.equal(Math.abs(x2-x1),Math.abs(y2-y1));
+  assert.ok(Math.abs(x3-x2) >= 2);
 });
 
 test('the cut starts beside the pin along the cutting axis',()=>{
