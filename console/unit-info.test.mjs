@@ -46,7 +46,7 @@ test('per-gate heaters and sensors show the selected gate, marked as one of seve
     'heater_generic h0':{target:0},'heater_generic h1':{target:55},
     'bme280 s0':{temperature:25,humidity:30},'bme280 s1':{temperature:48,humidity:9}};
   let [info]=unitInfo(objects,1);
-  assert.deepEqual([info.humidity,info.temperature,info.heater,info.heaterIcon],['9%','48°C ...','55°C ...','heater']);
+  assert.deepEqual([info.humidity,info.temperature,info.heater,info.heaterIcon],['9% ...','48°C','55°C ...','heater']);
   [info]=unitInfo(objects,-1);
   assert.deepEqual([info.humidity,info.temperature,info.heater,info.heaterIcon],['...','...','...','heater']);
   assert.equal(info.tooltip,'Gate 0: 25°C/30%, Heater:\nGate 1: 48°C/9%, Heater: 55°C');
