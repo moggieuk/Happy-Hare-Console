@@ -388,8 +388,8 @@ next to each other sit side by side, as tall as the taller of them would be alon
 A half panel with no half panel beside it on the page has the whole row.
 
 Movement trace and Status capture take the same place and width, since only one of them shows at a time. A panel
-that is not on the page for now (no gates, not in Live view, the Spoolman library while it is a drawer) is dimmed in
-the map and can still be placed. Under 800px wide, where the page is one column, every panel is full width.
+that is not on the page for now (no gates, not in Live view) is dimmed in the map and can still be placed. The
+Spoolman library's tile is dimmed and fixed while the library is a drawer, and comes to life when it is a panel. Under 800px wide, where the page is one column, every panel is full width.
 
 The layout is remembered by the browser; **Reset** returns to the usual one. Panels are placed for the eye only:
 the Tab key still goes through them in their usual order.

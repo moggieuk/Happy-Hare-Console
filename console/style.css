@@ -257,6 +257,7 @@ main > section > .half h2[data-short]::after { content: attr(data-short); font-s
 .layout-side .layout-tile { flex: none; }
 .layout-tile[data-tile="scene"] { height: 33px; line-height: 31px; }
 .layout-tile.absent { opacity: .45; }
+.layout-tile:disabled { cursor: default; }
 .layout-tile.dragging { outline: 2px solid #f0a020; outline-offset: -1px; }
 body.dragging-layout, body.dragging-layout .layout-tile { cursor: grabbing; user-select: none; }
 .layout-help { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; }

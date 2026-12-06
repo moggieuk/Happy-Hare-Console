@@ -13,8 +13,8 @@ export const PANELS = {
 const FULL_ONLY = ['scene'];
 export const canHalve = id => PANELS.main.some(([name]) => name === id) && !FULL_ONLY.includes(id);
 
-// The library and the toolhead's movement share the row under the scene
-const DEFAULT_HALF = ['library', 'toolhead-movement'];
+// The toolhead's movement and the trace share a row
+const DEFAULT_HALF = ['toolhead-movement', 'trace'];
 export const DEFAULT_LAYOUT = {side: PANELS.side.map(([id]) => id),
   main: PANELS.main.map(([id]) => DEFAULT_HALF.includes(id) ? {id, half: true} : {id})};
 

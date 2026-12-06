@@ -13,10 +13,12 @@ export function createLayout(editor) {
   // A panel off the page for now, or the library while it is a drawer in the playback window, is placed all the same
   const onPage = id => panels(id).some(panel => !panel.hidden && !panel.classList.contains('library-drawer'));
 
+  // The library as a drawer has no place of its own to change
+  const drawer = id => panels(id).some(panel => panel.classList.contains('library-drawer'));
   const tile = id => {
     const half = layout.main.find(item => item.id === id)?.half;
-    const hint = canHalve(id) ? ` · ${half ? 'half' : 'full'} width, click to change` : '';
-    return `<button type="button" class="layout-tile${onPage(id) ? '' : ' absent'}${drag === id ? ' dragging' : ''}" data-tile="${id}" data-tooltip="${NAMES[id]}${hint}">${NAMES[id]}</button>`;
+    const hint = drawer(id) ? ' · shown as a drawer' : canHalve(id) ? ` · ${half ? 'half' : 'full'} width, click to change` : '';
+    return `<button type="button" class="layout-tile${onPage(id) ? '' : ' absent'}${drag === id ? ' dragging' : ''}" data-tile="${id}" data-tooltip="${NAMES[id]}${hint}"${drawer(id) ? ' disabled' : ''}>${NAMES[id]}</button>`;
   };
   function draw() {
     editor.querySelector('.layout-side').innerHTML = layout.side.map(tile).join('');
@@ -97,7 +99,7 @@ export function createLayout(editor) {
   }
   editor.addEventListener('pointerdown', event => {
     const pressed = event.target.closest('.layout-tile');
-    if (!pressed || event.button !== 0 || drag || pending) return;
+    if (!pressed || pressed.disabled || event.button !== 0 || drag || pending) return;
     pending = {id: pressed.dataset.tile, x: event.clientX, y: event.clientY};
     document.addEventListener('pointermove', move, {passive: false});
     document.addEventListener('pointerup', end);
@@ -105,6 +107,7 @@ export function createLayout(editor) {
   });
   editor.addEventListener('click', event => {
     const pressed = event.target.closest('.layout-tile');
+    if (pressed?.disabled) return;
     if (pressed) change(toggleHalf(layout, pressed.dataset.tile));
     else if (event.target.closest('.layout-reset')) change(DEFAULT_LAYOUT);
   });
