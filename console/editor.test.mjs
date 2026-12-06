@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {parameterCommand,macroCommand,pyRepr,editorParameters,macroCatalog,editorMacroParameters,toolheadObjects} from './editor.js';
+import {parameterCommand,macroCommand,pyRepr,editorParameters,macroCatalog,editorMacroParameters} from './editor.js';
 import {liveObjects} from './live-fixture.mjs';
 import {liveMachine} from './live-config.js';
 
@@ -43,17 +43,6 @@ test('macro tuning variables exclude outputs, saved state and variables macros a
  const list=editorMacroParameters(catalog,{'gcode_macro _CUT':{blade_pos:52}});
  assert.deepEqual(list.map(p=>[p.id,p.value,p.literal]),[['macro:_CUT:blade_pos',52,'52']]);
  assert.deepEqual(editorMacroParameters(catalog,{}),[]);
-});
-test('a shared toolhead is listed once with every unit that uses it and only its numeric toolhead values',()=>{
- const objects=liveObjects();
- objects.configfile.settings.mmu_machine.units=['unit0','unit1'];
- objects.configfile.settings['mmu_unit unit1']={...objects.configfile.settings['mmu_unit unit0']};
- const [toolhead,...others]=toolheadObjects(objects);
- assert.equal(others.length,0);
- assert.deepEqual(toolhead.units,[0,1]);assert.deepEqual(toolhead.unitNames,['unit0','unit1']);
- assert.ok(toolhead.parameters.length>0 && toolhead.parameters.every(p=>p.name.startsWith('toolhead_') && typeof p.value==='number'));
- objects.mmu.config_changes={[`mmu_toolhead ${toolhead.name}`]:{toolhead_residual_filament:7}};
- assert.equal(toolheadObjects(objects)[0].parameters.find(p=>p.name==='toolhead_residual_filament').value,7);
 });
 test('encoder resolution comes from the saved calibration, else the configured value',()=>{
  const objects=liveObjects();

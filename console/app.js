@@ -19,7 +19,7 @@ import {nfcMenu} from './nfc-menu.js';
 import {ttgMapChart, mappedWith} from './ttg-map.js';
 import {keyPositions, heightMarks, toolheadMapChart, positionText, pathShown, liveToolhead, trailStep, NO_TRAIL} from './toolhead-map.js';
 import {createTtgEdit} from './ttg-edit.js';
-import {parameterCommand, macroCommand, editorParameters, macroCatalog, editorMacroParameters, toolheadObjects} from './editor.js';
+import {parameterCommand, macroCommand, editorParameters, macroCatalog, editorMacroParameters} from './editor.js';
 import {TelemetryReplay, parseRecords, checkTelemetry} from './telemetry.js';
 import {timelineMarkers, scanMove, sceneLinksActive} from './playback.js';
 import {selectorNotice, orderedSteps, homingHold, holdsAfterStep, arrowKeySteps, nozzleArrivalTime, playbackFrame, isInternalUpdate, changeRows, visibleSteps, toolchangeIndex, annotatedStep, stepHeading, interpolate, duration, CommandHistory, traceText, toolheadText, homingPulse, configurationLabel} from './playback.js';
@@ -28,7 +28,6 @@ import {consoleLine, consoleEndsWith, scrollConsoleToEnd} from './console-log.js
 import {captureStatus, captureRows, clearStatusCapture, highlightCapture, statusRow} from './status-capture.js';
 import {StatusReplay} from './status-replay.js';
 import {StatusLog, captureConfig, isStatusCapture, mergeStatus} from './status-log.js';
-import {createToolheadPanel} from './toolhead-panel.js';
 import {createLayout} from './layout-view.js';
 import {initSpoolPicker} from './spool-picker.js';
 import {createScene} from './scene.js';
@@ -93,7 +92,6 @@ function renderConnectionControls() {
 }
 function sourceMode() {
   renderRecordControl();
-  toolheadPanel.element.hidden=store.offline || store.socket?.readyState !== 1 || toolheadPanel.element.dataset.available !== 'true';
   $('view-mode').value=store.viewMode;
   renderConnectionControls();
   // The same controls replay telemetry, or the status updates a subscription has delivered
@@ -345,7 +343,6 @@ function advanceLive(delta,time) {
 function presentLive(next) {
   if (!next) { if (!store.liveTarget) $('mode').textContent='Live view · Waiting for MMU configuration'; return; }
   const previous=store.liveTarget;
-  if (store.setup?.connection_kind==='live_machine' || store.liveState.objects.configfile) toolheadPanel.show(toolheadObjects(store.liveState.objects));
   const homed=homedSensor(previous,next);
   if (homed) store.sensorPulse={...homed,start:animationNow()};
   // Updates that arrive while the rack is sliding to this gate must not restart the slide
@@ -384,7 +381,6 @@ function showLatest() {
   store.replay.follow(); renderStatusTimeline();
   const state=store.liveLatest;
   if (!state) { $('mode').textContent='Live view · Waiting for MMU configuration'; return; }
-  if (store.setup?.connection_kind==='live_machine' || store.liveState.objects.configfile) toolheadPanel.show(toolheadObjects(store.liveState.objects));
   store.liveTarget=store.liveFrom=store.displayed=state; store.liveStart=store.liveMoved=animationNow(); store.liveDuration=1; store.liveSettled=true;
   store.live=true; store.paused=false; store.session='subscription';
   draw();
@@ -519,7 +515,6 @@ async function editorState() {   // configfile once per connection, config_chang
   const {status:{mmu}}=await rpc('printer.objects.query',{objects:{mmu:['config_changes']}});
   return {configfile,catalog,mmu};
 }
-async function refreshToolheads() { toolheadPanel.show(toolheadObjects(await editorState())); }
 async function refreshLiveEditor() {
   const state=await editorState(), {configfile,catalog}=state, unit=Number($('unit').value || 0);
   const names=[].concat(configfile.settings.mmu_machine?.units || []);
@@ -529,7 +524,6 @@ async function refreshLiveEditor() {
   options($('unit'),names.map((name,i)=>[i,name]));
   $('unit').value=String(unit);
   filter();
-  toolheadPanel.show(toolheadObjects(state));
 }
 // Closed, the profile list shows only the chosen profile's name, laid over the browser's own text
 const profileName = () => { $("profile-name").textContent = $("profiles").value || "Choose…"; };
@@ -557,7 +551,6 @@ async function refresh(probed) {
   $("profile").textContent = "Simulator: Running " + store.setup.profile.split("/").at(-1);
   profileName();
   filter();
-  await refreshToolheads().catch(error=>message(error.message,true));
 }
 function filter() {
   const previous = $("parameter").value,
@@ -1605,7 +1598,6 @@ function animate() {
   }
 }
 
-const toolheadPanel=createToolheadPanel({rpc, action, refresh, changed:()=>sourceMode()});
 // The panels in the order and widths chosen in the settings menu, whose map is drawn afresh each time it opens
 const pageLayout=createLayout($('layout-editor'));
 $('settings-toggle').addEventListener('click',()=>pageLayout.draw());

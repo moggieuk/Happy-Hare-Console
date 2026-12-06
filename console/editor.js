@@ -99,16 +99,3 @@ export function editorMacroParameters(catalog,values) {
     });
 }
 
-// Toolheads are shared between units, so each is listed once with every unit that uses it.
-// Only toolhead_* values are offered: the section also holds pins.
-export function toolheadObjects(objects) {
-  const names=[].concat(objects.configfile?.settings?.mmu_machine?.units || []), found=new Map();
-  names.forEach((unit,index)=>{
-    const name=effective(objects,`mmu_unit ${unit}`).toolhead || 'default';
-    if (!found.has(name)) found.set(name,{name,units:[],unitNames:[],
-      parameters:parameters(effective(objects,`mmu_toolhead ${name}`),n=>n.startsWith('toolhead_')).filter(p=>p.kind==='number')});
-    found.get(name).units.push(index);
-    found.get(name).unitNames.push(unit);
-  });
-  return [...found.values()];
-}

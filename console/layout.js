@@ -5,8 +5,8 @@
 // Each panel by its `data-panel` name, with the name shown for it in the editor
 export const PANELS = {
   side: [['connection', 'Connection'], ['playback', 'Playback'], ['tool-mapping', 'Tool mapping'], ['sensors', 'Sensors'],
-    ['parameters', 'Parameters'], ['toolhead-config', 'Toolhead config']],
-  main: [['scene', 'Playback window'], ['toolhead-movement', 'Toolhead movement'], ['library', 'Spoolman library'],
+    ['parameters', 'Parameters']],
+  main: [['scene', 'Playback window'], ['toolhead-movement', 'Toolhead'], ['library', 'Spoolman'],
     ['trace', 'Movement trace'], ['console', 'Console']],
 };
 // The scene is drawn for the full width

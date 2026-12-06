@@ -28,7 +28,7 @@ the simulator.
 | `layout.js` | Where the page's panels go: their order, and which main panels are half width |
 | `layout-view.js` | That layout applied to the page, and its editor in the settings menu |
 | `toolhead-map.js` | The toolhead movement chart: the build plate, the macros' positions, the path and its height, as SVG markup |
-| `spool.js`, `buffer-view.js`, `spool-picker.js`, `toolhead-panel.js`, `console-log.js`, `chrome.js`, `simulator.js`, `util.js` | Spool and buffer drawing, side panels, the console, theme and tooltips, simulator calls, shared helpers |
+| `spool.js`, `buffer-view.js`, `spool-picker.js`, `console-log.js`, `chrome.js`, `simulator.js`, `util.js` | Spool and buffer drawing, side panels, the console, theme and tooltips, simulator calls, shared helpers |
 
 Everything outside `app.js`, `scene.js` and the small DOM modules has no DOM access and is covered by the JS tests.
 
@@ -50,8 +50,8 @@ telemetry stream when the source has one (the simulator always, a printer when M
 telemetry and is enabled once there are records. The simulator adds its profile controls. A loaded recording shows
 only its file name.
 
-The parameter and Toolhead config editors send `MMU_TEST_CONFIG` / `SET_GCODE_VARIABLE` through
-`printer.gcode.script`, so they work against a real printer and the simulator alike.
+The parameter editor sends `MMU_TEST_CONFIG` / `SET_GCODE_VARIABLE` through
+`printer.gcode.script`, so it works against a real printer and the simulator alike.
 
 ## The unit rack
 Every MMU unit is drawn side by side on one rack under the Bowden exit, and a unit with many gates wraps into rows.

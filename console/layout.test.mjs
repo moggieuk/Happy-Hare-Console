@@ -5,7 +5,7 @@ import {DEFAULT_LAYOUT, normalizeLayout, moveTile, toggleHalf, mainRows} from '.
 test('a saved layout keeps its order and halves, losing panels not known and gaining those it lacks',()=>{
   assert.deepEqual(normalizeLayout(null),DEFAULT_LAYOUT);
   const saved=normalizeLayout({side:['tool-mapping','gone','connection'],main:[{id:'console',half:true},{id:'scene',half:true},{id:'gone'}]});
-  assert.deepEqual(saved.side,['tool-mapping','connection','playback','sensors','parameters','toolhead-config']);
+  assert.deepEqual(saved.side,['tool-mapping','connection','playback','sensors','parameters']);
   assert.deepEqual(saved.main,[{id:'console',half:true},{id:'scene'},{id:'toolhead-movement'},{id:'library'},{id:'trace'}]);
 });
 
