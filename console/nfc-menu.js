@@ -7,7 +7,6 @@ const ICONS = {
   read: 'M18,6H13A2,2 0 0,0 11,8V10.28C10.41,10.62 10,11.26 10,12A2,2 0 0,0 12,14C13.11,14 14,13.1 14,12C14,11.26 13.6,10.62 13,10.28V8H16V16H8V8H10V6H8L6,6V18H18M20,20H4V4H20M20,2H4A2,2 0 0,0 2,4V20A2,2 0 0,0 4,22H20A2,2 0 0,0 22,20V4C22,2.89 21.1,2 20,2Z',
   lookup: 'M9.5,3A6.5,6.5 0 0,1 16,9.5C16,11.11 15.41,12.59 14.44,13.73L14.71,14H15.5L20.5,19L19,20.5L14,15.5V14.71L13.73,14.44C12.59,15.41 11.11,16 9.5,16A6.5,6.5 0 0,1 3,9.5A6.5,6.5 0 0,1 9.5,3M9.5,5C7,5 5,7 5,9.5C5,12 7,14 9.5,14C12,14 14,12 14,9.5C14,7 12,5 9.5,5Z',
   discard: 'M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z',
-  restart: 'M12,4V1L8,5L12,9V6A6,6 0 0,1 18,12C18,13 17.75,13.97 17.3,14.8L18.76,16.26C19.54,15.03 20,13.57 20,12A8,8 0 0,0 12,4M12,18A6,6 0 0,1 6,12C6,11 6.25,10.03 6.7,9.2L5.24,7.74C4.46,8.97 4,10.43 4,12A8,8 0 0,0 12,20V23L16,19L12,15V18Z',
   power: 'M16.56,5.44L15.11,6.89C16.84,7.94 18,9.83 18,12A6,6 0 0,1 12,18A6,6 0 0,1 6,12C6,9.83 7.16,7.94 8.88,6.88L7.44,5.44C5.36,6.88 4,9.28 4,12A8,8 0 0,0 12,20A8,8 0 0,0 20,12C20,9.28 18.64,6.88 16.56,5.44M13,3H11V13H13',
 };
 
@@ -20,9 +19,8 @@ export function nfcMenu(objects, unit, connected) {
   if (shared?.enabled === false) return [item('power', 'Enable reader', `${reader} ENABLE=1`)];
   return [
     item('read', 'Read tag', `${reader} READ=1 DEEP=1`),
-    item('lookup', 'Look up tag in Spoolman', `${reader} REGISTER=1`),
+    item('lookup', 'Look up tag in Spoolman', `${reader} REGISTER=1`, !(shared?.present && shared.uid)),
     item('discard', 'Discard waiting tag', 'MMU_NFC CLEAR_PENDING=1', !mmu.pending_nfc_tag),
-    item('restart', 'Restart reader', `${reader} INIT=1`),
     item('power', 'Disable reader', `${reader} ENABLE=0`),
   ];
 }

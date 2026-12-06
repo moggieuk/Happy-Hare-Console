@@ -316,9 +316,8 @@ Clicking a unit's shared NFC reader in its footer, while connected, opens a menu
 | Item | Sends | Can be sent when |
 |---|---|---|
 | Read tag | `MMU_NFC SHARED=1 UNIT=u READ=1 DEEP=1` | always; reports the tag and its data to the console |
-| Look up tag in Spoolman | `MMU_NFC SHARED=1 UNIT=u REGISTER=1` | always; reports the spool, assigning nothing |
+| Look up tag in Spoolman | `MMU_NFC SHARED=1 UNIT=u REGISTER=1` | a tag is on the reader; reports its spool, assigning nothing |
 | Discard waiting tag | `MMU_NFC CLEAR_PENDING=1` | a tag is waiting |
-| Restart reader | `MMU_NFC SHARED=1 UNIT=u INIT=1` | always |
 | Disable reader | `MMU_NFC SHARED=1 UNIT=u ENABLE=0` | always; a disabled reader offers only Enable reader (`ENABLE=1`) |
 
 ## Tool mapping
