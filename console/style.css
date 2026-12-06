@@ -232,7 +232,14 @@ select, input { max-width: 100%; }
 main > section { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-self: start; align-items: start; }
 main > section > * { grid-column: 1 / -1; min-width: 0; }
 main > section > .half { grid-column: span 1; }
-@media (max-width: 800px) { main > section > .half { grid-column: 1 / -1; } }
+/* A half panel's title is its short one */
+main > section > .half h2[data-short] { font-size: 0; }
+main > section > .half h2[data-short]::after { content: attr(data-short); font-size: 15px; }
+@media (max-width: 800px) {
+  main > section > .half { grid-column: 1 / -1; }
+  main > section > .half h2[data-short] { font-size: 15px; }
+  main > section > .half h2[data-short]::after { content: none; }
+}
 .layout-map { display: grid; grid-template-columns: 1fr 2fr; gap: 6px; align-items: start; }
 .layout-side, .layout-main { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .layout-row { display: flex; gap: 3px; }
