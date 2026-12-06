@@ -4,8 +4,9 @@ import {BYPASS} from './bypass.js';
 
 const CLOSE_AFTER_MS = 8000;
 
-// `items(gate)` returns the menu for a gate; `run(command)` sends one
-export function createGateMenu(container, {items, run}) {
+// `items(gate)` returns the menu for a gate, or for whatever else it is opened for, which `title` then names;
+// `run(command)` sends one
+export function createGateMenu(container, {items, run, title: titleOf = gate => gate === BYPASS ? 'Bypass' : `Gate ${gate}`}) {
   const menu = document.createElement('div');
   menu.id = 'gate-menu';
   menu.hidden = true;
@@ -21,7 +22,7 @@ export function createGateMenu(container, {items, run}) {
   function fill() {
     const title = document.createElement('div');
     title.className = 'gate-menu-title';
-    title.textContent = gate === BYPASS ? 'Bypass' : `Gate ${gate}`;
+    title.textContent = titleOf(gate);
     const buttons = items(gate).map(item => {
       const button = document.createElement('button');
       button.type = 'button';
