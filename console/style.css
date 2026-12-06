@@ -280,7 +280,7 @@ body.dragging-layout, body.dragging-layout .layout-tile { cursor: grabbing; user
 [data-theme="dark"] .capture-note { color: #a5b5c5; }
 .capture-key { color: #67788b; }
 [data-theme="dark"] .capture-key { color: #a5b5c5; }
-#mini-console { height: 315px; padding: 6px 10px; border-radius: 6px; background: #f1f5f8; overflow: auto; font: 12px/1.6 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+#mini-console { height: 315px; padding: 6px 10px; border-radius: 6px; background: #f8fafb; overflow: auto; font: 12px/1.6 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
 .console-error { color: #b0294b; font-weight: 600; }
 [data-theme="dark"] .console-error { color: #ff92ac; }
 
@@ -517,7 +517,8 @@ select option:disabled, [data-theme="dark"] select option:disabled { color: #8a9
 #status-capture .capture-group.selected { background: #d5e8ec; }
 [data-theme="dark"] #status-capture .capture-group.selected { background: #365b6a; }
 .trace-footer #status-timeline { margin: 0; display: block; width: 100%; }
-[data-theme="dark"] #trace .trace-event, [data-theme="dark"] #mini-console { background: #223240; }
+[data-theme="dark"] #trace .trace-event { background: #223240; }
+[data-theme="dark"] #mini-console { background: #1d2935; }
 [data-theme="dark"] #trace .trace-event.selected { background: #365b6a; }
 #trace .trace-event > .trace-telemetry { margin-bottom: 0; }
 
