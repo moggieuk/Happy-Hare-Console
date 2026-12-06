@@ -35,9 +35,11 @@ export function createLayout(editor) {
       panel.style.order = index;
       panel.classList.toggle('half', Boolean(item.half && partner(item.id)));
     }));
-    // Two in a row are open or shut together: as the first of them is
-    for (const [first, second] of mainRows(layout, onPage).filter(row => row.length === 2))
-      showing(second).forEach(panel => setCollapsed(panel, collapsed(showing(first)[0])));
+    // Two in a row are open or shut together: open, if either is
+    for (const row of mainRows(layout, onPage).filter(row => row.length === 2)) {
+      const both = row.flatMap(showing);
+      both.forEach(panel => setCollapsed(panel, both.every(collapsed)));
+    }
     draw();
   }
   // A panel coming or going changes who shares a row, and one opened or shut takes the panel beside it along
