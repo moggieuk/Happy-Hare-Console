@@ -103,7 +103,7 @@ function sourceMode() {
   $('debug-settings').hidden=store.viewMode==='live';
   // Live status is always real time
   $('telemetry-settings-divider').hidden=store.viewMode==='live';
-  for (const id of ['compress-bowden','compress-purge']) $(id).closest('label').hidden=store.viewMode==='live';
+  $('compress-bowden').closest('.playback-speeds').hidden=store.viewMode==='live';
   $('recording-name').hidden = !store.offline;
   $('connect-printer').textContent = store.offline ? 'Reconnect' : 'Connect';
   $('runtime-parameters').hidden = store.offline;
@@ -1338,6 +1338,9 @@ $('status-capture').onclick=event=>{
 };
 $("timeline").oninput = () => seek(Number($("timeline").value));
 $("compress-bowden").onchange = () => renderTrace();
+// One purge speed at a time
+$("compress-purge").onchange = () => { if ($("compress-purge").checked) $("compress-purge-8").checked=false; };
+$("compress-purge-8").onchange = () => { if ($("compress-purge-8").checked) $("compress-purge").checked=false; };
 initSpoolPicker(draw);
 $('preview-gate-count').oninput=draw;
 $('heating-preview').onchange=draw;
@@ -1550,7 +1553,7 @@ function drawFrame() {
       if (event) { store.playing={event,start:now,selectionGrip:store.displayed?.mmu_gripped ?? event.before?.mmu_gripped}; followTrace(); }
     }
     if (store.playing) {
-      const ms=duration(store.playing.event, $("compress-bowden").checked, $("compress-purge").checked);
+      const ms=duration(store.playing.event, $("compress-bowden").checked, $("compress-purge-8").checked ? 8 : $("compress-purge").checked ? 4 : 1);
       const arrival=nozzleArrivalTime(store.playing.event,ms);
       const total=Math.max(ms,arrival === null ? 0 : arrival+500), elapsed=Math.min(total,now-store.playing.start);
       const f=total ? elapsed/total : 1;

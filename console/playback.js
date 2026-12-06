@@ -457,7 +457,8 @@ const ejectedAfter=(moved,before,record)=>Boolean(moved) && record.time-moved.ti
 const emptiedStep=(record,gate,before,state)=>({seq:record.seq,time:record.time,kind:'gate_emptied',label:`Gate ${gate} emptied`,
   gate_transition:{gate,kind:'ejected'},before,state,telemetry:record.telemetry});
 const TOOLHEAD_MS=[150,3000];
-export function duration(event, compressBowden = false, compressPurge = false) {
+// `purgeSpeed` is how many times faster than its usual pace a purge is played: 1, 4 or 8
+export function duration(event, compressBowden = false, purgeSpeed = 1) {
   if (event.gate_transition) return gateTransitionMs(event.gate_transition);
   if (event.kind === 'gate_changed') return gateDuration(event);
   if (event.kind === 'cut' || event.kind === 'release') return 650;
@@ -476,9 +477,9 @@ export function duration(event, compressBowden = false, compressPurge = false) {
     const overlap=Math.max(0,Math.min(entry,Math.max(start,end))-Math.max(0,Math.min(start,end)));
     seconds *= (travel-Math.min(travel,overlap)*.75)/travel;
   }
-  // Half-speed visual playback for moves that deposit filament at the nozzle, or four times that when compressed.
+  // Half-speed visual playback for moves that deposit filament at the nozzle, or that many times faster.
   // Recorded feed rates and the running simulator remain unchanged.
-  if ((event.state?.extruded_mm || 0) > (event.before?.extruded_mm || 0)) seconds *= compressPurge ? .5 : 2;
+  if ((event.state?.extruded_mm || 0) > (event.before?.extruded_mm || 0)) seconds *= 2/Math.max(1,purgeSpeed);
   // Let the detached purge fall visibly even when the releasing retract is brief.
   const releasingPurge = (event.state?.purge_base_mm || 0) > (event.before?.purge_base_mm || 0);
   return Math.max(releasingPurge ? 0.65 : 0.12,seconds)*1000;

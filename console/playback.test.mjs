@@ -1172,11 +1172,12 @@ test('the recorded park retraction is labelled only when there is one',async()=>
  assert.equal(retractionLabel({filament:{}}),'');
 });
 
-test('compressing purge playback runs a purging move four times faster',()=>{
+test('compressing purge playback runs a purging move four or eight times faster',()=>{
  const purge={kind:'movement',duration:2,before:{extruded_mm:0},state:{extruded_mm:10}};
  assert.equal(duration(purge),4000);
- assert.equal(duration(purge,false,true),1000);
- assert.equal(duration({kind:'movement',duration:2},false,true),2000);
+ assert.equal(duration(purge,false,4),1000);
+ assert.equal(duration(purge,false,8),500);
+ assert.equal(duration({kind:'movement',duration:2},false,8),2000);
 });
 test('the selected path fades out and in over the same part of a gate change however far the gates are apart',()=>{
  const at=(from,to,slide)=>branchFade({gate:slide<.5 ? from : to,gate_from:from,gate_to:to,gate_slide:slide,gate_focus:from+(to-from)*slide});
