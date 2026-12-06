@@ -11,7 +11,7 @@ import {parkedAt, preloadPark} from './scene-state.js';
 import {gateToolLabel} from './ttg-map.js';
 import {unitLogo, ICONS} from './unit-icons.js';
 import {isBypass, BYPASS_UNIT} from './bypass.js';
-import {td1Scanner, td1Markup} from './td1.js';
+import {td1Scanner, td1Markup, td1Label} from './td1.js';
 import {readerStatus, pendingSpool, readerMarkup, readerWidth, READER_PULSE_MS} from './nfc-reader.js';
 
 // A gate with no filament and no known weight has had its spool taken away: Happy Hare clears both on an eject
@@ -77,7 +77,7 @@ let rackGate = null, rackManualShift = 0, rackTween = null, bowdenDetached = fal
 // The tip as last drawn, and the hold a playing move started with
 let lastTip = null, moveHold = null;
 // Where the gears and a gate's entry sensor are, before `hardwareOffset`
-const GEAR_Y=459, ENTRY_Y=489;
+const GEAR_Y=459, ENTRY_Y=489, GEAR_RADIUS=14.25;
 const SPOOL_TIP=570-504;   // How far along its tube a filament is drawn from: just inside the upper spool rim
 const rackScrollTime = 350, rackBleedPx = 12, MASK_HEIGHT = 700;
 // The MMU gears ease between gripped and released instead of snapping.
@@ -359,10 +359,14 @@ function measure(c) {
   if (virtual) for (const branch of virtual.branches) {
     const scanner=td1Scanner(s,branch.gate);
     if (!scanner || scanner.shared) continue;
-    const route=measurePath(virtual.branchPath(branch.x,470+mmuOffset)), distance=routeDistanceAtY(route,exitY-24);
+    // halfway from the top of the gears to the lower exit sensor's place
+    const route=measurePath(virtual.branchPath(branch.x,470+mmuOffset)), distance=routeDistanceAtY(route,(GEAR_Y+hardwareOffset-GEAR_RADIUS+virtual.refs.A)/2);
     const point=route.getPointAtLength(distance);
     scanners.push({scanner,x:point.x,y:point.y,angle:across(route,distance),side:-1,branch:true,label:false});
   }
+  // The gates' own scanners share one name, right of the last tube, with the selected gate's TD where it has a scanner
+  const own=scanners.find(place=>place.branch && place.scanner.gate===gate);
+  const scannerLabel=own ? `<g data-part="td1-label" font-size="10">${td1Label(virtual.branches.at(-1).x+20,own.y,1,own.scanner.td)}</g>` : '';
   const tipAtPathDistance = distance => {
     const target = Math.max(0,distance)/length;
     let low = Math.min(-100,(s.layout.mmu_entry ?? -150)-40), high = end;
@@ -539,7 +543,7 @@ function measure(c) {
   const macroUnit=s.units?.indexOf(s.unit) ?? 0;
   const macroParams=s.configuration?.parameters?.[macroUnit] || {};
   const filamentDash = `0 ${start} ${Math.max(0, stop - start)} ${length + 1}`;
-  Object.assign(c, {directFeed, coneLead, bodyLead, pastHome, gateScale, encoderPark, homeSensor, homeEndstop, filamentDash, spoolRequests, gate, tip, entry, end, toolheadHeight, sensorEntry, sensorGap, unitGates, previewCount, displayGates, mmuOffset, hardwareOffset, virtual, lane, guide, mmuColumn, mmuDistanceAtY, path, dimensionLink, macroLink, nozzleDiameter, nozzleWidth, funnelShoulder, nozzleExit, shadowEndX, shadowEndY, nozzleFunnel, nozzleBody, nozzleEntrance, bodyTop, bowdenPath, branchOpacity, branchShade, selectionLit, branchMask, svg, parkedTips, feedFront, tube, length, mmuExitFraction, toolheadFraction, progress, pathDistance, unitSensors, parkReach, isTouchSensor, encoderAnchor, gateSlots, descentX, sensorPoint, isBufferSensor, sensorFill, encoderPoint, scanners, tipAtPathDistance, schematicDistance, schematicTip, tipScale, coneOffset, displayedSensors, presenceSensors, fragments, constrained, focus, fullTipOpacity, slidingRack, spoolTip, selectedTip, shapedTipOpacity, start, macroUnit, macroParams});
+  Object.assign(c, {directFeed, coneLead, bodyLead, pastHome, gateScale, encoderPark, homeSensor, homeEndstop, filamentDash, spoolRequests, gate, tip, entry, end, toolheadHeight, sensorEntry, sensorGap, unitGates, previewCount, displayGates, mmuOffset, hardwareOffset, virtual, lane, guide, mmuColumn, mmuDistanceAtY, path, dimensionLink, macroLink, nozzleDiameter, nozzleWidth, funnelShoulder, nozzleExit, shadowEndX, shadowEndY, nozzleFunnel, nozzleBody, nozzleEntrance, bodyTop, bowdenPath, branchOpacity, branchShade, selectionLit, branchMask, svg, parkedTips, feedFront, tube, length, mmuExitFraction, toolheadFraction, progress, pathDistance, unitSensors, parkReach, isTouchSensor, encoderAnchor, gateSlots, descentX, sensorPoint, isBufferSensor, sensorFill, encoderPoint, scanners, scannerLabel, tipAtPathDistance, schematicDistance, schematicTip, tipScale, coneOffset, displayedSensors, presenceSensors, fragments, constrained, focus, fullTipOpacity, slidingRack, spoolTip, selectedTip, shapedTipOpacity, start, macroUnit, macroParams});
 }
 
 // The rack of units: enclosures, spools, gate pills and the scroll arrows
@@ -1001,8 +1005,9 @@ function parking(c) {
 
 // Encoder and buffer
 function devices(c) {
-  let {viewMode, live, playing, played, events, sensorPulse, e, s, end, path, dimensionLink, svg, unitSensors, encoderAnchor, sensorPoint, isBufferSensor, sensorFill, encoderPoint, scanners, selectionLit, start}=c;
+  let {viewMode, live, playing, played, events, sensorPulse, e, s, end, path, dimensionLink, svg, unitSensors, encoderAnchor, sensorPoint, isBufferSensor, sensorFill, encoderPoint, scanners, scannerLabel, selectionLit, start}=c;
   for (const {scanner,branch,...place} of scanners) svg += td1Markup({...place,scanner,lit:branch ? selectionLit(scanner.gate) : 1});
+  svg += scannerLabel;
   for (const [name, d] of Object.entries(s.devices)) {
     if (name.includes(':') && name.split(':')[0] !== s.unit) continue;
     if (name.endsWith(":encoder")) {

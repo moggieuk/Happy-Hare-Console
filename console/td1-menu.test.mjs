@@ -9,7 +9,7 @@ const shown=(o,target,connected=true)=>td1Menu(o,target,connected).map(item=>[it
 
 test('a scanner in the path measures its gate, moving the filament unless it is loaded, and sets how it is used',()=>{
   assert.deepEqual(shown(objects(),{gate:0}),[['Measure · moves filament','MMU_CHECK_GATE GATE=0 TD1_UPDATE=1',false],
-    ['Use measured color','MMU_TD1 GATE=0 SET_COLOR=1',false],['Scan on every load: on','MMU_TD1 GATE=0 AUTO=1',false],
+    ['Apply measured color','MMU_TD1 GATE=0 SET_COLOR=1',false],['Scan on every load: on','MMU_TD1 GATE=0 AUTO=1',false],
     ['Disable scanner','MMU_TD1 GATE=0 ENABLE=0',false]]);
   assert.deepEqual(shown(objects({filament_pos:10}),{gate:0})[0],['Measure','MMU_TD1 GATE=0 REGISTER=1',false]);
   // Another gate's filament is in the way, an empty gate has none to move, and a gate with no reading has no color
@@ -21,9 +21,9 @@ test('a scanner in the path measures its gate, moving the filament unless it is 
   assert.ok(td1Menu(objects(),{gate:0},false).every(item=>item.disabled));
 });
 
-test('the off-path scanner gives its reading to the selected gate, where that has no scanner of its own',()=>{
+test('the off-path scanner gives a waiting reading to the selected gate, where that has no scanner of its own',()=>{
   const none=objects({td1:['none','none','none','none'],pending_td1:{td:2.4,color:'3366ff'}});
-  assert.deepEqual(shown(none,{offpath:0}),[['Apply to gate 0','MMU_TD1 GATE=0 REGISTER=1',false],
+  assert.deepEqual(shown(none,{offpath:0}),[['Apply waiting reading to gate 0','MMU_TD1 GATE=0 REGISTER=1',false],
     ['Discard waiting reading','MMU_TD1 CLEAR_PENDING=1',false],['Read now','MMU_TD1 OFFPATH=1 UNIT=0 READ=1',false]]);
   assert.deepEqual(shown(objects(),{offpath:0}).map(item=>item[2]),[true,true,false]);
   assert.equal(shown(objects({gate:-1,td1:[]}),{offpath:0})[0][2],true);

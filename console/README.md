@@ -85,7 +85,7 @@ the wait ends. The menu on a gate's spool or number is the same while something 
 A TD-1 scanner in the filament path (`td1_devices` on its `[mmu_unit]`) is drawn on the tube as a small housing whose
 lens is ringed by the spectrum. One in the Bowden is at the top of its straight run, just before it bends away: one that several
 gates pass through, and a linear selector's gate's own. On a selector whose gates merge into the Bowden every gate's own
-scanner shows on its branch, just past its exit sensor.
+scanner shows on its tube, halfway from the top of the gears to its exit sensor.
 
 On such a selector the sensors have set places. A gate's exit sensor is at the top of its tube's vertical section, and
 past the bend above it where an unload or a preload parks 25mm or more back from it, which leaves room to show that
@@ -100,7 +100,7 @@ open out for long parks and encoder offsets, as before. The lens shows the color
 gate (`gate_td1_color`): for a shared scanner the selected gate's. That is the reading Happy Hare has stored, not what
 is in front of the scanner now, which is not published; the lens is dark and struck through when there is
 none. The tooltip gives the serial, the color, the TD and how Happy Hare uses the scanner, and a disabled scanner is
-dimmed. A scanner in the Bowden has the gate's TD in small type under its name, where the gate has one. A gate's own scanner on its tube shows the lens alone, with no name. The off-path scanner (`td1_device`) is not on the path: the unit's footer shows it, above. Both connected modes show all of this; a recording does when made by a Happy Hare that
+dimmed. A scanner in the Bowden has the gate's TD, to two decimal places, in small type centered under its name, where the gate has one. Gates' own scanners on their tubes show the lens alone and share one name right of the last tube, with the selected gate's TD under it; the name is there only when the selected gate has a scanner. The off-path scanner (`td1_device`) is not on the path: the unit's footer shows it, above. Both connected modes show all of this; a recording does when made by a Happy Hare that
 records the scanners.
 
 ## Simulator-only features
@@ -295,7 +295,7 @@ Bowden scanner's is the selected gate):
 |---|---|---|
 | Measure | `MMU_TD1 GATE=n REGISTER=1` | shown for the loaded gate, whose filament is in the scanner |
 | Measure · moves filament | `MMU_CHECK_GATE GATE=n TD1_UPDATE=1` | shown otherwise: the gate holds filament and nothing is loaded, or another gate's is and the unit can crossload |
-| Use measured color | `MMU_TD1 GATE=n SET_COLOR=1` | the gate has a measured color |
+| Apply measured color | `MMU_TD1 GATE=n SET_COLOR=1` | the gate has a measured color |
 | Scan on every load: on / off | `MMU_TD1 GATE=n AUTO=1` / `AUTO=0` | always; offers the opposite of the scanner's mode |
 | Disable scanner | `MMU_TD1 GATE=n ENABLE=0` | always; a disabled scanner offers only Enable scanner (`ENABLE=1`) |
 
@@ -303,11 +303,22 @@ The off-path scanner's lens in a unit's footer has its own:
 
 | Item | Sends | Can be sent when |
 |---|---|---|
-| Apply to gate n | `MMU_TD1 GATE=n REGISTER=1` | a gate is selected and has no scanner of its own |
+| Apply waiting reading to gate n | `MMU_TD1 GATE=n REGISTER=1` | a reading is waiting, and a gate is selected that has no scanner of its own |
 | Discard waiting reading | `MMU_TD1 CLEAR_PENDING=1` | a reading is waiting |
 | Read now | `MMU_TD1 OFFPATH=1 UNIT=u READ=1` | always; reports the reading to the console |
 
 Happy Hare does not publish whether the off-path scanner is enabled, so its menu cannot turn it on or off.
+
+### Shared NFC reader menu
+
+Clicking a unit's shared NFC reader in its footer, while connected, opens a menu for it:
+
+| Item | Sends | Can be sent when |
+|---|---|---|
+| Read tag | `MMU_NFC SHARED=1 UNIT=u READ=1 DEEP=1` | always; reports the tag and its data to the console |
+| Look up tag in Spoolman | `MMU_NFC SHARED=1 UNIT=u REGISTER=1` | a tag is on the reader; reports its spool, assigning nothing |
+| Discard waiting tag | `MMU_NFC CLEAR_PENDING=1` | a tag is waiting |
+| Disable reader | `MMU_NFC SHARED=1 UNIT=u ENABLE=0` | always; a disabled reader offers only Enable reader (`ENABLE=1`) |
 
 ## Tool mapping
 

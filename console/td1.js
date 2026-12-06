@@ -43,6 +43,13 @@ function housing(x, y, angle=0, color) {
 // A reading waiting for the gate loaded next (Happy Hare's `pending_td1`): {td, color}, null where there is none
 export const td1Reading=reading=>Number.isFinite(reading?.td) ? {td:reading.td,color:hex(reading.color)} : null;
 
+// A scanner's name beside it at `x`, reading away from it (`side`), with the gate's TD centered under the name
+const NAME_WIDTH=23;
+export function td1Label(x, y, side, td) {
+  let svg=`<text x="${x}" y="${y}" dominant-baseline="central" text-anchor="${side>0 ? 'start' : 'end'}" font-size="10" fill="var(--scene-text, #456078)">TD-1</text>`;
+  if (td!==null) svg += `<text data-part="td1-td" x="${x+side*NAME_WIDTH/2}" y="${y+10}" dominant-baseline="central" text-anchor="middle" font-size="8" fill="var(--scene-muted, #6e8190)">${td.toFixed(2)}</text>`;
+  return svg;
+}
 // The scanner at (x, y) on the tube. `angle` turns the housing to follow a tube that is not upright. Where there is
 // room beside the tube its name goes on the `side` given, with the gate's TD in small type under it where it has
 // one; a gate's branch has none (`label` false), so it shows the lens alone. `lit` is 0 to 1 as its gate is selected: a
@@ -50,7 +57,6 @@ export const td1Reading=reading=>Number.isFinite(reading?.td) ? {td:reading.td,c
 export function td1Markup({x, y, side=-1, angle=0, scanner, lit=1, label=true, labelX=label ? x+20*side : null}) {
   let svg=`<g data-part="td1" data-gate="${scanner.gate}" data-shared="${scanner.shared}" data-tooltip="${escape(td1Tooltip(scanner))}" opacity="${((scanner.mode==='disabled' ? .45 : 1)*(.55+.45*lit)).toFixed(2)}" font-size="10">`;
   svg += housing(x,y,angle,scanner.color);
-  if (labelX!==null) svg += `<text x="${labelX}" y="${y}" dominant-baseline="central" text-anchor="${side>0 ? 'start' : 'end'}" fill="var(--scene-text, #456078)">TD-1</text>`;
-  if (labelX!==null && scanner.td!==null) svg += `<text data-part="td1-td" x="${labelX}" y="${y+10}" dominant-baseline="central" text-anchor="${side>0 ? 'start' : 'end'}" font-size="8" fill="var(--scene-muted, #6e8190)">TD ${scanner.td}</text>`;
+  if (labelX!==null) svg += td1Label(labelX,y,side,scanner.td);
   return svg+'</g>';
 }

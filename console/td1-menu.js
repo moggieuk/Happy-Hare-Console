@@ -22,10 +22,11 @@ export function td1Menu(objects, target, connected) {
   const item = (id, label, command, disabled=false) => ({id, label, icon: ICONS[id], command, disabled: !send || disabled});
   const selected = mmu.gate ?? -1, position = mmu.filament_pos ?? -1;
   if (target.offpath !== undefined) {
-    // The reading goes to the selected gate, unless that gate has a scanner of its own to measure it
+    // A waiting reading goes to the selected gate, unless that gate has a scanner of its own to measure it
     const own = selected >= 0 && !['none', undefined, ''].includes(mmu.td1?.[selected]);
     return [
-      item('apply', selected >= 0 ? `Apply to gate ${selected}` : 'Apply to gate', `MMU_TD1 GATE=${selected} REGISTER=1`, selected < 0 || own),
+      item('apply', selected >= 0 ? `Apply waiting reading to gate ${selected}` : 'Apply waiting reading', `MMU_TD1 GATE=${selected} REGISTER=1`,
+        !mmu.pending_td1 || selected < 0 || own),
       item('discard', 'Discard waiting reading', 'MMU_TD1 CLEAR_PENDING=1', !mmu.pending_td1),
       item('measure', 'Read now', `MMU_TD1 OFFPATH=1 UNIT=${target.offpath} READ=1`),
     ];
@@ -40,7 +41,7 @@ export function td1Menu(objects, target, connected) {
   return [
     loaded ? item('measure', 'Measure', `MMU_TD1 GATE=${gate} REGISTER=1`)
       : item('measure', 'Measure · moves filament', `MMU_CHECK_GATE GATE=${gate} TD1_UPDATE=1`, blocked),
-    item('color', 'Use measured color', `MMU_TD1 GATE=${gate} SET_COLOR=1`, !mmu.gate_td1_color?.[gate]),
+    item('color', 'Apply measured color', `MMU_TD1 GATE=${gate} SET_COLOR=1`, !mmu.gate_td1_color?.[gate]),
     mode === 'auto' ? item('auto', 'Scan on every load: off', `MMU_TD1 GATE=${gate} AUTO=0`)
       : item('auto', 'Scan on every load: on', `MMU_TD1 GATE=${gate} AUTO=1`),
     item('power', 'Disable scanner', `MMU_TD1 GATE=${gate} ENABLE=0`),
