@@ -12,9 +12,14 @@ test('a park that moves neither axis has no marker, and one that moves a single 
     {id:'park_cancel',label:'Cancel',kind:'line',axis:'y',value:300,param:'macro:_MMU_SEQUENCE_VARS:park_cancel'}]);
 });
 
-test('parks at the same place share one marker',()=>{
+test('parks at the same place are each marked, with a name of their own joined to the place',()=>{
   const markers=keyPositions({_MMU_SEQUENCE_VARS:{park_pause:[50,50,5,0,2],park_complete:[50,50,10,0,5]}},limits);
-  assert.deepEqual(markers,[{id:'park_pause',label:'Pause / Complete',kind:'park',x:50,y:50,param:'macro:_MMU_SEQUENCE_VARS:park_pause'}]);
+  assert.deepEqual(markers,[{id:'park_pause',label:'Pause',kind:'park',x:50,y:50,param:'macro:_MMU_SEQUENCE_VARS:park_pause'},
+    {id:'park_complete',label:'Complete',kind:'park',x:50,y:50,param:'macro:_MMU_SEQUENCE_VARS:park_complete'}]);
+  const {markup}=toolheadMapChart({limits,markers});
+  assert.match(markup,/data-id="park_pause"[^>]*data-parameter="macro:_MMU_SEQUENCE_VARS:park_pause"/);
+  assert.match(markup,/data-id="park_complete"[^>]*data-parameter="macro:_MMU_SEQUENCE_VARS:park_complete"/);
+  assert.equal(markup.match(/data-part="thm-pointer"/g).length,1);
 });
 
 test('the cut starts beside the pin along the cutting axis',()=>{

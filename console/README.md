@@ -367,7 +367,7 @@ during an MMU command, and beside it a strip showing the height along that path.
 - **Positions marked** are read from the macros' own variables: the parks of `_MMU_SEQUENCE_VARS` (a park that
   moves one axis only is a dashed line), the cutter pin of `_MMU_CUT_TIP_VARS` with where the cut starts and
   where the toolhead comes in to it, Blobifier's tray, brush, the point beside the brush it waits at and its
-  shaker when that is enabled, and the position parking has saved. Names of markers too close together to each have one beside it are stacked
+  shaker when that is enabled, and the position parking has saved. Parks set to the same place are each named, so each opens its own variable. Names of markers too close together to each have one beside it are stacked
   in a column next to them, each joined to its marker by a line. Point at one for its coordinates; click one set by a macro variable to open that variable
   in **Runtime parameters**.
 - **The plate** is Klipper's travel, `axis_minimum` to `axis_maximum`, so an origin inside it is marked where
@@ -478,9 +478,6 @@ components. New movement recordings omit heater target changes; old recordings
 containing these fields remain readable. Run the live browser regression with
 `node --test console/live.browser.mjs` using the same Playwright/Chrome
 settings as the spool browser test below.
-
-The **Toolhead Config** panel appears when the machine has a toolhead section. A toolhead shared
-by several units is listed once with those units, and edits are sent as `MMU_TEST_CONFIG`.
 
 ## How telemetry is drawn
 

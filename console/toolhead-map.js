@@ -19,8 +19,9 @@ const pair = value => Array.isArray(value) && finite(value[0]) && finite(value[1
 // 'purge' or 'saved'; {kind: 'line', axis, value} for a park that moves one axis only; and {kind: 'span', x, x2, y}
 // for the brush. `param` is the runtime parameter that sets it, where one does. `macros` is {macro name: its variables}; `limits` is {min, max} of the toolhead's travel
 export function keyPositions(macros = {}, limits) {
+  // Parks along one line share its name; those at one point are each named, since each is set by its own variable
   const markers = [], add = marker => {
-    const same = markers.find(m => m.kind === marker.kind && m.x === marker.x && m.y === marker.y && m.axis === marker.axis && m.value === marker.value);
+    const same = marker.kind === 'line' && markers.find(m => m.kind === 'line' && m.axis === marker.axis && m.value === marker.value);
     if (same) same.label += ' / '+marker.label; else markers.push(marker);
   };
   const sequence = macros._MMU_SEQUENCE_VARS || {};
