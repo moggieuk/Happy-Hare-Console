@@ -610,7 +610,7 @@ body.dragging-ttg, body.dragging-ttg * { cursor: grabbing !important; }
 .ttg-handle rect:last-child { fill: #e0a030; transform-box: fill-box; transform-origin: center; }
 .ttg-handle:hover rect:last-child, .ttg-handle.drop rect:last-child { transform: scale(1.5); }
 #thm-map { display: block; width: 100%; max-width: 692px; height: auto; margin: 0 auto; fill: none; stroke: #808080; }
-#thm-map text { font-size: 5px; fill: var(--scene-muted, #6e8190); stroke: none; user-select: none; }
+#thm-map text { font-size: calc(5px*var(--thm-text, 1)); fill: var(--scene-muted, #6e8190); stroke: none; user-select: none; }
 #thm-map [data-part="thm-plate"], #thm-map [data-part="thm-strip"] { fill: rgb(127 140 152 / .1); stroke: rgb(127 140 152 / .55); }
 #thm-map [data-part="thm-origin"] path { stroke-width: 1; }
 #thm-map [data-part="thm-marker"] { stroke-width: 1.2; }
@@ -628,9 +628,9 @@ body.dragging-ttg, body.dragging-ttg * { cursor: grabbing !important; }
 /* Equal room either side of the readout keeps it in the middle of the heading: the right side makes up for the collapse toggle and its gap */
 #toolhead-movement > .heading > h2 { flex: 1 1 0; }
 .thm-corner { flex: 1 1 24px; }
-#thm-position { font-variant-numeric: tabular-nums; white-space: pre; color: var(--scene-muted, #6e8190); font-size: 12px; line-height: 1; }
-.thm-corner { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; margin: 0; font-size: 12px; line-height: 1; color: var(--scene-muted, #6e8190); }
-.thm-corner select { display: inline-flex; align-items: center; width: auto; height: 22px; margin: 0; padding: 0 4px; font-size: 12px; line-height: 1; }
+#thm-position { font-variant-numeric: tabular-nums; white-space: pre; color: var(--scene-muted, #6e8190); font-size: 10px; line-height: 1; }
+.thm-corner { display: inline-flex; align-items: center; justify-content: flex-end; gap: 5px; margin: 0; font-size: 10px; line-height: 1; color: var(--scene-muted, #6e8190); }
+.thm-corner select { display: inline-flex; align-items: center; width: auto; height: 20px; margin: 0; padding: 0 3px; font-size: 10px; line-height: 1; }
 #thm-note { margin: 0 0 8px; font-size: 12px; color: var(--scene-muted, #6e8190); }
 .trace-toolhead { display: block; }
 .ttg-band { fill: none; stroke: #e0a030; stroke-width: 2; stroke-dasharray: 4 3; stroke-linecap: round; pointer-events: none; }
@@ -658,9 +658,9 @@ button.collapse-toggle, #sidebar-playback button.collapse-toggle { background: n
 .library-search { flex: 0 1 auto; min-width: 0; }
 .library-tools { justify-content: flex-end; }
 #library-count { font-size: 12px; opacity: .7; white-space: nowrap; }
-/* On a narrow page, or in a half-width panel, the search drops to a line of its own rather than crowding the title */
+/* On a narrow page the search drops to a line of its own rather than crowding the title */
 @media (max-width: 800px) { .library-heading { flex-wrap: wrap; } .library-heading h2 { flex: 1 1 auto; white-space: nowrap; } .library-tools { flex: 0 0 auto; } .library-search { order: 3; flex: 1 1 100%; } }
-.half .library-heading { flex-wrap: wrap; } .half .library-heading h2 { flex: 1 1 auto; white-space: nowrap; } .half .library-tools { flex: 0 0 auto; } .half .library-search { order: 3; flex: 1 1 100%; }
+.half .library-heading h2 { flex: 0 0 auto; white-space: nowrap; } .half .library-search { flex: 1 1 0; } .half .library-tools { flex: 0 0 auto; } .half #library-filter { min-width: 0; flex: 1 1 0; }
 #library-refresh { flex: none; padding: 4px 10px; font-size: 12px; }
 #library-status { margin: 8px 0 0; font-size: 12px; opacity: .8; }
 #library-mode { margin: 8px 0 0; font-size: 12px; opacity: .75; }

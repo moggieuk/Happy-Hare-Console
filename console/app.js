@@ -17,7 +17,7 @@ import {createGateMenu} from './gate-menu-view.js';
 import {td1Menu} from './td1-menu.js';
 import {nfcMenu} from './nfc-menu.js';
 import {ttgMapChart, mappedWith} from './ttg-map.js';
-import {keyPositions, heightMarks, toolheadMapChart, positionText, pathShown, liveToolhead, trailStep, NO_TRAIL} from './toolhead-map.js';
+import {keyPositions, heightMarks, toolheadMapChart, textScale, positionText, pathShown, liveToolhead, trailStep, NO_TRAIL} from './toolhead-map.js';
 import {createTtgEdit} from './ttg-edit.js';
 import {parameterCommand, macroCommand, editorParameters, macroCatalog, editorMacroParameters} from './editor.js';
 import {TelemetryReplay, parseRecords, checkTelemetry} from './telemetry.js';
@@ -928,10 +928,12 @@ $('thm-corner').onchange=()=>{
   try { localStorage.setItem(`${ORIGIN_CORNER_KEY}:${$('printer-url').value}`,$('thm-corner').value); } catch {}
   draw();
 };
+// The names keep their size as the chart narrows, so it is drawn again at its new width
+new ResizeObserver(()=>draw()).observe($('thm-map'));
 function renderToolheadMovement(view) {
   const source=toolheadSource(view), corner=originCorner();
   const inputs=source && {limits:source.limits,origin:source.origin,markers:keyPositions(source.macros,source.limits),path:source.path,head:source.head,
-    zMarks:heightMarks(source.macros),flipX:corner.endsWith('right'),flipY:corner.startsWith('rear')};
+    zMarks:heightMarks(source.macros),flipX:corner.endsWith('right'),flipY:corner.startsWith('rear'),text:Number(textScale($('thm-map').clientWidth).toFixed(2))};
   const key=JSON.stringify([inputs,source?.note]);
   if (key===toolheadShown) return;
   toolheadShown=key;
@@ -942,6 +944,7 @@ function renderToolheadMovement(view) {
   $('thm-note').hidden=!source.note;
   const {viewBox,markup}=toolheadMapChart(inputs);
   $('thm-map').setAttribute('viewBox',viewBox);
+  $('thm-map').style.setProperty('--thm-text',inputs.text);
   $('thm-map').innerHTML=markup;
 }
 // A command sent from this page is watched; commands from elsewhere never move a paused view

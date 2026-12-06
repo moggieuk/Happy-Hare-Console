@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {keyPositions, heightMarks, toolheadMapChart, positionText, liveToolhead, trailStep, travelFraction, NO_TRAIL} from './toolhead-map.js';
+import {keyPositions, heightMarks, toolheadMapChart, positionText, liveToolhead, trailStep, travelFraction, NO_TRAIL, textScale} from './toolhead-map.js';
 
 const limits={min:[0,0,0],max:[350,350,340]};
 const marker=(markup,id)=>markup.match(new RegExp(`<g data-part="thm-marker" data-kind="[a-z]+" data-id="${id}"[^>]*>.*?</g>`))[0];
@@ -181,4 +181,11 @@ test('the trail is laid while an operation is under way, kept after it and begun
   trail=trailStep(trail,[9,9,0],false);
   assert.equal(trail.path.length,2);
   assert.deepEqual(trailStep(trail,[9,9,1],true).path,[{from:[9,9,0],to:[9,9,1]}]);
+});
+
+test('names keep their size on a narrower chart, down to a half-width panel, and are given the room',()=>{
+  const size=width=>5*textScale(width)*width/Number(toolheadMapChart({limits:{min:[0,0,0],max:[200,200,200]},text:textScale(width)}).viewBox.split(' ')[2]);
+  assert.equal(textScale(692),1);
+  assert.ok(Math.abs(size(692)-10) < .01 && Math.abs(size(560)-10) < .01 && Math.abs(size(460)-10) < .01);
+  assert.ok(size(300) < 7);
 });
