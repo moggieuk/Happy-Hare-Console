@@ -47,6 +47,16 @@ export function preloadEndstop(s, target, position) {
   return preloadPark(s,home,position)-b.parking;
 }
 
+// Which of a TD-1 reading and a tag or spool ID set the pending timer going: each staging restarts it, so it is the
+// one that changed last. Happy Hare does not say; where both are found waiting, the tag or spool
+export function pendingDriver(previous, m) {
+  const td1=JSON.stringify(m.pending_td1 ?? null), nfc=JSON.stringify([m.pending_nfc_tag ?? null,m.pending_spool_id>0 ? m.pending_spool_id : null]);
+  const has={td1:td1!=='null',nfc:nfc!=='[null,null]'};
+  let driver=has.nfc && nfc!==previous?.nfc ? 'nfc' : has.td1 && td1!==previous?.td1 ? 'td1' : previous?.driver ?? null;
+  if (!has[driver]) driver=has.nfc ? 'nfc' : has.td1 ? 'td1' : null;
+  return {driver,td1,nfc};
+}
+
 export class SceneModel {
   constructor() {
     this.tips=[]; this.shapes=[]; this.hairLengths=[]; this.motors={};
@@ -211,8 +221,9 @@ export class SceneModel {
       preload_reference:{endstop:up.gate_preload_endstop || up.gate_homing_endstop,parking:number(up.gate_preload_parking_distance,number(up.gate_parking_distance))},
       retained_segment:this.fragments[extruder.name] || null,extruded_mm:hotend.extruded,purge_base_mm:hotend.base,purge_transition:hotend.plan,
       td1:{devices:units.flatMap(name=>machine.units[name].gates.map((_,index)=>machine.units[name].td1_devices?.[index] || '')),
-        colors:m.gate_td1_color || [],modes:m.td1 || [],pending:m.pending_td1 ?? null},
-      nfc:{pending:m.pending_nfc_tag,spool_id:m.pending_spool_id ?? null,deadline:m.pending_spool_id_timeout ?? null,td:m.pending_td1?.td ?? null,
+        colors:m.gate_td1_color || [],modes:m.td1 || []},
+      nfc:{pending:m.pending_nfc_tag,spool_id:m.pending_spool_id ?? null,deadline:m.pending_spool_id_timeout ?? null,td1:m.pending_td1 ?? null,
+        driver:(this.pendingTimer=pendingDriver(this.pendingTimer,m)).driver,
         timeout:number(machine.parameters?.spoolman_pending_id_timeout,null),readers:m.nfc ?? null},
       nozzle_color:hotend.nozzle,nozzle_outlet_color:hotend.outlet ?? purgeOutletColor({purge_transition:hotend.plan},hotend.extruded),bowden_unabsorbed_mm:devices[`${m.unit}:buffer`]?.excess ?? (this.excess[selected] || 0),sensor_conflicts:[]};
     return copy(this.withBypass(state));

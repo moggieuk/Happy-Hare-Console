@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {td1Scanner, td1Tooltip, td1Markup, td1BenchMarkup, td1BenchTooltip} from './td1.js';
+import {td1Scanner, td1Tooltip, td1Markup} from './td1.js';
 import {gateDevicePositions, mergedDevicePositions} from './playback.js';
 import {TelemetryReplay} from './telemetry.js';
 import {liveMachine} from './live-config.js';
@@ -62,21 +62,10 @@ test('a connected printer\'s td1_devices is read as Klipper reports it or as it 
   assert.deepEqual(liveMachine(objects('A, , A')).units.unit0.td1_devices,['A','','A']);
 });
 
-test('a unit says which off-path scanner it has, live and in a recording, and it shows the reading waiting',()=>{
+test('a unit says which off-path scanner it has, live and in a recording',()=>{
   const machine={num_units:1,unit_0:{name:'unit0',first_gate:0,num_gates:2,td1_device:'TD1-BENCH'}};
   assert.equal(unitInfo({mmu_machine:machine},0)[0].td1Device,'TD1-BENCH');
   assert.equal(savedUnits(machine).unit_0.td1_device,'TD1-BENCH');
   const recorded={state:{printer:{mmu_machine:{units:{unit0:{gates:[0,1],td1_device:'TD1-BENCH'}}}}}};
   assert.equal(recordedUnitInfo(recorded,0)[0].td1Device,'TD1-BENCH');
-  // The color waiting is in its lens with the TD underneath, and its name across the tube
-  const reading={td:1.8,color:'DD0000',scan_time:'2026-09-19T14:02:11+00:00'};
-  const named=td1BenchMarkup({serial:'TD1-BENCH',unit:0,reading,x:224,y:162,labelX:274});
-  assert.match(named,/data-waiting="true"[^]*data-part="td1-lens"[^>]*fill="#dd0000"[^]*x="274"[^]*>TD-1<[^]*x="224" y="178" text-anchor="middle"[^]*font-size="8"[^]*>TD 1\.8</);
-  assert.match(td1BenchTooltip('TD1-BENCH',reading),/^Off-path TD-1 scanner TD1-BENCH\nColor: #dd0000\nTD: 1\.8\nScanned at \d\d:\d\d:11\nWaiting for the gate loaded next$/);
-  // With nothing waiting the lens is dark and struck through. Beside a scanner on the Bowden, which is named
-  // there, it has no name of its own
-  const empty=td1BenchMarkup({serial:'TD1-BENCH',unit:0,x:224,y:162});
-  assert.match(empty,/data-waiting="false"[^]*data-part="td1-lens" data-empty="true"/);
-  assert.doesNotMatch(empty,/>TD-1<|td1-bench-td/);
-  assert.equal(td1BenchTooltip('TD1-BENCH',null),'Off-path TD-1 scanner TD1-BENCH\nNo reading waiting');
 });

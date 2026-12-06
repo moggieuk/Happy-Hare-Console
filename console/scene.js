@@ -11,7 +11,7 @@ import {parkedAt, preloadPark} from './scene-state.js';
 import {gateToolLabel} from './ttg-map.js';
 import {unitLogo, ICONS} from './unit-icons.js';
 import {isBypass, BYPASS_UNIT} from './bypass.js';
-import {td1Scanner, td1Markup, td1BenchMarkup} from './td1.js';
+import {td1Scanner, td1Markup} from './td1.js';
 import {readerStatus, pendingSpool, readerMarkup, readerWidth, READER_PULSE_MS} from './nfc-reader.js';
 
 // A gate with no filament and no known weight has had its spool taken away: Happy Hare clears both on an eject
@@ -589,7 +589,7 @@ function unitFooter(info,left,right,top,dark,fit,showName,reader=0,details=null)
 
 function rack(c) {
   let {viewMode, live, events, s, spoolRequests, gate, unitGates, displayGates, mmuOffset, virtual, lane, path, selectionLit, svg, feedFront, focus}=c;
-  let rackArrows='', rackFade=null, bowdenReach=1, enclosurePaths='', unitRows='';
+  let rackArrows='', rackFade=null, bowdenReach=1, enclosurePaths='';
   // The filament ends inside the unit fade first, before the Bowden itself.
   const endReach=()=>clamp01((bowdenReach-.7)/.3);
   if (s.tips.length) {
@@ -722,34 +722,27 @@ function rack(c) {
     // none is, in place of its reader
     const known=shells.filter(({unit})=>view.unitInfo?.some(entry=>entry.name===unit.name));
     const selectedUnit=([...known,...shells.filter(({unit})=>unit.name===BYPASS_UNIT)].find(({unit})=>unit.name===(s.rack_unit ?? s.unit)) ?? known[0])?.unit.name;
-    const benches=known.filter(({unit})=>view.unitInfo.find(entry=>entry.name===unit.name).td1Device);
-    const benchUnit=(benches.find(({unit})=>unit.name===(s.rack_unit ?? s.unit)) ?? benches[0])?.unit.name;
     for (const {unit,enclosureLeft,enclosureRight,unitLastRow} of shells) {
       const info=view.unitInfo?.find(entry=>entry.name===unit.name);
       const status=(unit.name===selectedUnit ? pendingSpool(s.nfc,view.clock?.now) : null)
         ?? (info?.nfcReader ? readerStatus(s.nfc,info.index,info.name,view.clock?.now) : null);
       const footerTop=611+unitLastRow+mmuOffset;
-      const asked={logo:settings.unitLogos!==false,reader:info?.nfcReader || status ? readerWidth(status) : 0,active:Boolean(status),name:settings.unitNames!==false};
+      // An off-path TD-1 scanner stands in, idle, where the unit has no reader
+      const scanner=info?.nfcReader ? null : info?.td1Device;
+      const room=info?.nfcReader || scanner || status ? readerWidth(status,info?.nfcReader) : 0;
+      const asked={logo:settings.unitLogos!==false,reader:room,active:Boolean(status),name:settings.unitNames!==false};
       const fit=info ? footerFit(info,enclosureRight-enclosureLeft,asked) : null;
       const reader=info ? fit.reader : Boolean(status);
-      if (info) svg += unitFooter(info,enclosureLeft,enclosureRight,footerTop,dark,fit,settings.unitNames!==false,reader ? readerWidth(status) : 0,footerTooltip(info,fit,asked));
+      if (info) svg += unitFooter(info,enclosureLeft,enclosureRight,footerTop,dark,fit,settings.unitNames!==false,reader ? room : 0,footerTooltip(info,fit,asked));
       if (reader) {
         // The rings turn only while the countdown runs
         const counting=Boolean(status) && status.remaining!==null && view.clock?.running;
         const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
-        svg += readerMarkup({name:info?.nfcReader,unit:info?.index ?? unit.name,status,right:enclosureRight-10,
+        svg += readerMarkup({name:info?.nfcReader,scanner,unit:info?.index ?? unit.name,status,right:enclosureRight-10,
           spool:status?.spoolId ? view.spools?.find(entry=>entry.id===status.spoolId) : null,y:footerTop+23,
           phase:!status || status.uid===null ? null : counting && !still ? (animationNow()%READER_PULSE_MS)/READER_PULSE_MS : .4});
         if (counting) draw();
       }
-      // One off-path scanner, the selected unit's or else the first unit's that has one, sits left of the Bowden,
-      // clear of a scanner on it, with its name across the tube unless that scanner is named there. A linear
-      // selector's scanner on the Bowden has its name on the left, so the off-path one is on the right.
-      // The reading shown is the one waiting for the unit that staged it
-      if (!info?.td1Device || unit.name!==benchUnit) continue;
-      const waiting=s.nfc?.pending && s.nfc.pending.unit!==info.index ? null : s.td1?.pending;
-      const inline=virtual ? td1Scanner(s,gate)?.shared : Boolean(td1Scanner(s,gate)), side=inline && !virtual ? 1 : -1;
-      unitRows += td1BenchMarkup({serial:info.td1Device,unit:info.index,x:EXIT+34*side,y:TD1_TOP,reading:waiting,side,labelX:inline ? null : EXIT+16});
     }
     // Narrow vertical arrows at the panel edges scroll to units that are off screen; the rack fades out beneath them.
     if (grid.overflow.left || grid.overflow.right) rackFade={left:grid.overflow.left,right:grid.overflow.right,bleed,top:440+mmuOffset,bottom:enclosureBottom};
@@ -761,7 +754,7 @@ function rack(c) {
       rackArrows += `<g data-part="rack-scroll" data-direction="${side}" role="button" tabindex="0" aria-label="${label}" data-tooltip="${label}"><rect x="${left}" y="${top}" width="${width}" height="${height}" rx="4" fill="var(--scene-body, #edf2f6)" fill-opacity=".85" stroke="var(--scene-border, #96abba)" stroke-width=".8"/><path d="M${left+width/2-side*4} ${middle-30} L${left+width/2+side*4} ${middle} L${left+width/2-side*4} ${middle+30}" fill="none" stroke="var(--scene-text, #304c65)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g>`;
     }
   }
-  Object.assign(c, {rackArrows, endReach, rackFade, bowdenReach, enclosurePaths, unitRows, svg});
+  Object.assign(c, {rackArrows, endReach, rackFade, bowdenReach, enclosurePaths, svg});
 }
 
 // Shaped filament tips, including the ones parked in other branches
@@ -1177,7 +1170,7 @@ function cutters(c) {
 
 // Fades over the whole scene, then the markup goes into the page and retained nodes are mounted
 function finish(c) {
-  let {s, spoolRequests, gate, path, svg, length, unitSensors, constrained, filamentDash, focus, fullTipOpacity, slidingRack, rackArrows, rackFade, bowdenReach, enclosurePaths, unitRows, excess, mmuOffset}=c;
+  let {s, spoolRequests, gate, path, svg, length, unitSensors, constrained, filamentDash, focus, fullTipOpacity, slidingRack, rackArrows, rackFade, bowdenReach, enclosurePaths, excess, mmuOffset}=c;
   // Away from the exit, everything attached to the MMU side fades: Bowden, branches, gears, sensors, tips.
   // The mask covers only the scene above the unit enclosures, down to the top of their covers, and the MMU side
   // (left of the buffer's centre, clear of the toolhead labels), so the rack, the toolhead and the top of the
@@ -1189,7 +1182,7 @@ function finish(c) {
   svg=svg.replace('@@buffer-opacity@@',bufferShown).replace('@@buffer-gap@@',`rgb(${gapShade},${gapShade},${gapShade})`);
   // Hidden, the MMU side is cut off from the cover's top upwards
   const reachCut=195+bowdenReach*(320+mmuOffset);
-  svg = `<defs><linearGradient id="bowden-reach-gradient" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${reachCut-40}" y2="${reachCut}"><stop stop-color="white"/><stop offset="1" stop-color="black"/></linearGradient><mask id="bowden-reach-fade" maskUnits="userSpaceOnUse" x="-1000" y="-100" width="3000" height="4000"><rect x="-1000" y="-100" width="3000" height="4000" fill="white"/><rect x="-1000" y="0" width="${1000+BUFFER_CENTER_X}" height="${474+mmuOffset}" fill="url(#bowden-reach-gradient)"/><path d="${enclosurePaths}" fill="white"/></mask></defs><g mask="url(#bowden-reach-fade)">${svg}</g>${unitRows}`;
+  svg = `<defs><linearGradient id="bowden-reach-gradient" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${reachCut-40}" y2="${reachCut}"><stop stop-color="white"/><stop offset="1" stop-color="black"/></linearGradient><mask id="bowden-reach-fade" maskUnits="userSpaceOnUse" x="-1000" y="-100" width="3000" height="4000"><rect x="-1000" y="-100" width="3000" height="4000" fill="white"/><rect x="-1000" y="0" width="${1000+BUFFER_CENTER_X}" height="${474+mmuOffset}" fill="url(#bowden-reach-gradient)"/><path d="${enclosurePaths}" fill="white"/></mask></defs><g mask="url(#bowden-reach-fade)">${svg}</g>`;
   // The scene is rebuilt every frame: put keyboard focus back on the same control afterwards.
   const focused=document.activeElement?.closest?.('#scene [data-part], #scene [data-parameter]');
   const focusKeys=focused ? ['part','gate','direction','parameter'].filter(key=>focused.dataset[key]!==undefined) : [];
