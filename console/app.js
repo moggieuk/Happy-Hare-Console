@@ -1148,6 +1148,7 @@ function renderScene() {
   renderDevices(view.state);
 }
 // What a trace row shows, as one string: a row is rebuilt only when this changes
+const bowdenSpeed=()=>$('compress-bowden').checked ? 4 : $('compress-bowden-2').checked ? 2 : 1;
 function traceRowKey(e, showDetails, compressed) {
   return [showDetails, compressed && e.fast_bowden, traceText(e), e.label || e.telemetry?.start?.label, e.origin,
     Boolean(e.telemetry?.outcome), (e.changes || []).map(c=>`${c.name}=${JSON.stringify(c.after)}`).join()].join('|');
@@ -1195,7 +1196,7 @@ function traceRow(e, {showDetails, records, expanded}) {
   } else b.append(` · ${detail.join(' · ')}`);
   // Detailed provenance stays in the tooltip.
   b.dataset.tooltip = [e.origin,
-    e.fast_bowden && $('compress-bowden').checked ? 'Compressed Bowden playback' : '',
+    e.fast_bowden && bowdenSpeed() > 1 ? 'Compressed Bowden playback' : '',
     ...(e.changes || []).map(c => `${configurationLabel(c.name)}: ${JSON.stringify(c.before)} → ${JSON.stringify(c.after)}`)]
     .filter(Boolean).join(' · ');
   if (!internal) {
@@ -1231,7 +1232,7 @@ function renderTrace() {
   const view = $("trace"),
     scroll = view.scrollTop;
   const expanded = new Set([...view.querySelectorAll('details[open]')].map(row=>row.dataset.seq));
-  const showDetails=$('show-internal').checked, compressed=$('compress-bowden').checked;
+  const showDetails=$('show-internal').checked, compressed=bowdenSpeed() > 1;
   const records=new Map(showDetails ? store.sourceRecords.map(record=>[record.sequence,record]) : []);
   // Most steps are unchanged from one batch to the next: keep their rows and build only new or changed ones
   const rows=new Map();
@@ -1337,10 +1338,9 @@ $('status-capture').onclick=event=>{
   if (index>=0 && !event.target.closest('summary')) seekStatus(index);
 };
 $("timeline").oninput = () => seek(Number($("timeline").value));
-$("compress-bowden").onchange = () => renderTrace();
-// One purge speed at a time
-$("compress-purge").onchange = () => { if ($("compress-purge").checked) $("compress-purge-8").checked=false; };
-$("compress-purge-8").onchange = () => { if ($("compress-purge-8").checked) $("compress-purge").checked=false; };
+// One Bowden speed and one purge speed at a time
+for (const [one, other] of [['compress-bowden-2','compress-bowden'],['compress-bowden','compress-bowden-2'],['compress-purge','compress-purge-8'],['compress-purge-8','compress-purge']])
+  $(one).onchange = () => { if ($(one).checked) $(other).checked=false; if (one.includes('bowden')) renderTrace(); };
 initSpoolPicker(draw);
 $('preview-gate-count').oninput=draw;
 $('heating-preview').onchange=draw;
@@ -1553,7 +1553,7 @@ function drawFrame() {
       if (event) { store.playing={event,start:now,selectionGrip:store.displayed?.mmu_gripped ?? event.before?.mmu_gripped}; followTrace(); }
     }
     if (store.playing) {
-      const ms=duration(store.playing.event, $("compress-bowden").checked, $("compress-purge-8").checked ? 8 : $("compress-purge").checked ? 4 : 1);
+      const ms=duration(store.playing.event, $("compress-bowden").checked ? 4 : $("compress-bowden-2").checked ? 2 : 1, $("compress-purge-8").checked ? 8 : $("compress-purge").checked ? 4 : 1);
       const arrival=nozzleArrivalTime(store.playing.event,ms);
       const total=Math.max(ms,arrival === null ? 0 : arrival+500), elapsed=Math.min(total,now-store.playing.start);
       const f=total ? elapsed/total : 1;

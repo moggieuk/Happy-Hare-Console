@@ -457,8 +457,9 @@ const ejectedAfter=(moved,before,record)=>Boolean(moved) && record.time-moved.ti
 const emptiedStep=(record,gate,before,state)=>({seq:record.seq,time:record.time,kind:'gate_emptied',label:`Gate ${gate} emptied`,
   gate_transition:{gate,kind:'ejected'},before,state,telemetry:record.telemetry});
 const TOOLHEAD_MS=[150,3000];
-// `purgeSpeed` is how many times faster than its usual pace a purge is played: 1, 4 or 8
-export function duration(event, compressBowden = false, purgeSpeed = 1) {
+// How many times faster than its usual pace a fast Bowden move (`bowdenSpeed`: 1, 2 or 4) and a purge (`purgeSpeed`:
+// 1, 4 or 8) are played
+export function duration(event, bowdenSpeed = 1, purgeSpeed = 1) {
   if (event.gate_transition) return gateTransitionMs(event.gate_transition);
   if (event.kind === 'gate_changed') return gateDuration(event);
   if (event.kind === 'cut' || event.kind === 'release') return 650;
@@ -470,12 +471,12 @@ export function duration(event, compressBowden = false, purgeSpeed = 1) {
   // Use resolved feed speed, not console pacing or time spent waiting for sensors.
   let seconds = motionProfile(event)?.seconds
     ?? (event.speed > 0 && travel > 0 ? travel/event.speed : event.duration || travel/100);
-  if (compressBowden && event.fast_bowden && !event.homing && event.before && travel > 0) {
-    // Only travel inside the Bowden runs four times faster; any end sections keep their pace.
+  if (bowdenSpeed > 1 && event.fast_bowden && !event.homing && event.before && travel > 0) {
+    // Only travel inside the Bowden runs faster; any end sections keep their pace.
     const a=event.before, b=event.state, entry=a.layout.extruder_entry ?? 700;
     const start=a.tips[a.gate], end=b.tips[a.gate];
     const overlap=Math.max(0,Math.min(entry,Math.max(start,end))-Math.max(0,Math.min(start,end)));
-    seconds *= (travel-Math.min(travel,overlap)*.75)/travel;
+    seconds *= (travel-Math.min(travel,overlap)*(1-1/bowdenSpeed))/travel;
   }
   // Half-speed visual playback for moves that deposit filament at the nozzle, or that many times faster.
   // Recorded feed rates and the running simulator remain unchanged.
