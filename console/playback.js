@@ -16,8 +16,8 @@ const bowdenToExtruder=endY=>`L${BOWDEN_EXIT_X} ${BOWDEN_STRAIGHT_TOP} Q${BOWDEN
 // How the Bowden descends into the MMU: from the hub at the exit, over a diagonal, to the lane of a gate,
 // then on to the extruder. `pathFrom` starts at height `start` and ends at `endY` in the extruder.
 // The straight run below the shoulder holds a gate's exit sensor, its park, the gears and the entry sensor
-function bowdenDescent(verticalOffset) {
-  const bottom=570+verticalOffset, shoulder=346+verticalOffset, hub=156+verticalOffset;
+function bowdenDescent(verticalOffset, shoulderRise=0) {
+  const bottom=570+verticalOffset, shoulder=346-shoulderRise+verticalOffset, hub=156+verticalOffset;
   const distanceAtY=laneX=>{
     const diagonal=Math.hypot(laneX-BOWDEN_EXIT_X,shoulder-hub);
     return y=>y>=shoulder ? bottom-y : y<=hub ? bottom-shoulder+diagonal+hub-y
@@ -57,6 +57,8 @@ export const syncIndicatorSide=({branches,active})=>branches.indexOf(active) < (
 // Only a linear selector carries one gear along its gates, drawn as a rack sliding under the Bowden. Every other
 // kind (virtual, rotary, servo, indexed, macro) has its gates merge into the Bowden. One not reported is taken as linear.
 export const mergedSelector=type=>Boolean(type) && !type.startsWith('Linear');
+// A merged selector's gates bend toward the Bowden this much higher than a linear selector's lane does
+const MERGED_SHOULDER_RISE=8;
 export function virtualSelectorLayout(state, spacing=54, verticalOffset=0) {
   if (!mergedSelector(state.selector_type)) return null;
   const gates=state.unit_gates || state.tips.map((_,index)=>index);
@@ -65,7 +67,7 @@ export function virtualSelectorLayout(state, spacing=54, verticalOffset=0) {
   const branches=rowGates.map((gate,column)=>({gate,x:BOWDEN_EXIT_X+(column-(columns-1)/2)*spacing}));
   const active=branches.find(branch=>branch.gate===state.gate) || branches[0];
   if (!active) return null;
-  const {bottom,shoulder,hub,joined,refs,branchPath,lane}=bowdenDescent(verticalOffset);
+  const {bottom,shoulder,hub,joined,refs,branchPath,lane}=bowdenDescent(verticalOffset,MERGED_SHOULDER_RISE);
   return {branches,active,bottom,shoulder,hub,joined,refs,branchPath,parkDistance:bottom-shoulder-12,...lane(active.x)};
 }
 
