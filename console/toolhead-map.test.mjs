@@ -188,6 +188,8 @@ test('names keep their size on a narrower chart, down to a half-width panel, and
   assert.equal(textScale(692),1);
   assert.ok(Math.abs(size(692)-10) < .01 && Math.abs(size(560)-10) < .01 && Math.abs(size(460)-10) < .01);
   assert.ok(size(300) < 7);
+  // Held to a short box, the chart is narrower than its room, and the names are sized for that
+  assert.equal(textScale(692,350,{min:[0,0,0],max:[200,200,200]}),textScale(350*346/254));
 });
 
 test('where the toolhead is reads under the plate, level with the strip caption',()=>{

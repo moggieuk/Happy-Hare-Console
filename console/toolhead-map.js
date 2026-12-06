@@ -126,9 +126,12 @@ export const NO_TRAIL = {active: false, last: null, path: []};
 
 // How many times the usual size the names are drawn on a chart `width` pixels wide, so that they stay the size they
 // are at the chart's full width; narrower than a half-width panel's chart they shrink with it
+// A chart in a box too short for its width is drawn as wide as that height allows
 export const FULL_WIDTH = 692, HALF_WIDTH = 460;
-export function textScale(width) {
+const plateHeight = limits => Math.round(PLATE*Math.min(1.5, Math.max(.5, ((limits.max[1]-limits.min[1]) || 1)/((limits.max[0]-limits.min[0]) || 1))));
+export function textScale(width, height, limits) {
   if (!(width > 0)) return 1;
+  if (height > 0 && limits) width = Math.min(width, height*(LEFT+PLATE+GAP+STRIP+RIGHT)/(TOP+plateHeight(limits)+BOTTOM));
   const fixed = LEFT+PLATE+GAP+STRIP, wide = Math.max(HALF_WIDTH, Math.min(FULL_WIDTH, width));
   return FULL_WIDTH*fixed/(wide*(fixed+RIGHT)-FULL_WIDTH*RIGHT);
 }
@@ -144,7 +147,7 @@ export const positionText = at => at ? `X ${text1(at[0])}  Y ${text1(at[1])}  Z 
 export function toolheadMapChart({limits, origin = [0, 0, 0], markers = [], path = [], head = null, zMarks = [], flipX = false, flipY = false, text = 1}) {
   const letter = LETTER*text, pitch = ROW*text, above = 4.3*text, below = 2*text, baseline = 1.7*text;
   const [minX, minY] = limits.min, [maxX, maxY] = limits.max, spanX = maxX-minX || 1, spanY = maxY-minY || 1;
-  const height = Math.round(PLATE*Math.min(1.5, Math.max(.5, spanY/spanX)));
+  const height = plateHeight(limits);
   const px = x => { const f = (x-minX)/spanX; return Number((LEFT+PLATE*(flipX ? 1-f : f)).toFixed(1)); };
   const py = y => { const f = (y-minY)/spanY; return Number((TOP+height*(flipY ? f : 1-f)).toFixed(1)); };
   const shifted = (point, by) => point.map((value, i) => value+(by?.[i] || 0));

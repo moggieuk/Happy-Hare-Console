@@ -933,7 +933,7 @@ new ResizeObserver(()=>draw()).observe($('thm-map'));
 function renderToolheadMovement(view) {
   const source=toolheadSource(view), corner=originCorner();
   const inputs=source && {limits:source.limits,origin:source.origin,markers:keyPositions(source.macros,source.limits),path:source.path,head:source.head,
-    zMarks:heightMarks(source.macros),flipX:corner.endsWith('right'),flipY:corner.startsWith('rear'),text:Number(textScale($('thm-map').clientWidth).toFixed(2))};
+    zMarks:heightMarks(source.macros),flipX:corner.endsWith('right'),flipY:corner.startsWith('rear'),text:source ? Number(textScale($('thm-map').clientWidth,$('thm-map').clientHeight,source.limits).toFixed(2)) : 1};
   const key=JSON.stringify([inputs,source?.note]);
   if (key===toolheadShown) return;
   toolheadShown=key;
