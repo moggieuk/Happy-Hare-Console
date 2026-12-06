@@ -6,17 +6,21 @@
 export const PANELS = {
   side: [['connection', 'Connection'], ['playback', 'Playback'], ['tool-mapping', 'Tool mapping'], ['sensors', 'Sensors'],
     ['parameters', 'Parameters']],
-  main: [['scene', 'Playback window'], ['toolhead-movement', 'Toolhead'], ['library', 'Spoolman'],
+  main: [['scene', 'Playback window'], ['library', 'Spoolman'], ['toolhead-movement', 'Toolhead'],
     ['trace', 'Trace'], ['console', 'Console']],
 };
 // The scene is drawn for the full width
 const FULL_ONLY = ['scene'];
 export const canHalve = id => PANELS.main.some(([name]) => name === id) && !FULL_ONLY.includes(id);
 
-export const DEFAULT_LAYOUT = {side: PANELS.side.map(([id]) => id), main: PANELS.main.map(([id]) => ({id}))};
+// The library and the toolhead's movement share the row under the scene
+const DEFAULT_HALF = ['library', 'toolhead-movement'];
+export const DEFAULT_LAYOUT = {side: PANELS.side.map(([id]) => id),
+  main: PANELS.main.map(([id]) => DEFAULT_HALF.includes(id) ? {id, half: true} : {id})};
 
 // A saved layout made whole: panels no longer known are dropped and those it lacks follow in their usual order
 export function normalizeLayout(saved) {
+  if (!saved) return DEFAULT_LAYOUT;
   const ordered = (column, ids) => {
     const known = PANELS[column].map(([id]) => id), kept = [...new Set(ids)].filter(id => known.includes(id));
     return [...kept, ...known.filter(id => !kept.includes(id))];
