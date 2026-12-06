@@ -27,9 +27,10 @@ function placeOf(spool, {gateSpoolIds=[], units=[], hostname=''}) {
     ? {here:false,stored:true,printer,gate:recorded} : null;
 }
 
-// Spoolman has an RFID for a spool in the extra field Happy Hare keeps, or as one of its own tags. Only the rack
-// shows which do: in a gate the tag's place is where a reader scans, so every spool there is drawn with it
-const tagged=spool=>Boolean(spool.tags?.length || String(extraValue(spool.extra,'rfid_tag') ?? spool.extra?.rfid_tag ?? '').trim());
+// The RFIDs Spoolman has for a spool: in the extra field Happy Hare keeps, and as its own tags. The rack marks the
+// spools that have one; in a gate the mark is drawn where the gate has a reader of its own
+const rfids=spool=>[...new Set([...(spool.tags || []).map(tag=>typeof tag === 'string' ? tag : tag?.uid),
+  ...String(extraValue(spool.extra,'rfid_tag') ?? spool.extra?.rfid_tag ?? '').split(',')].map(id=>String(id ?? '').trim()).filter(Boolean))];
 
 export function libraryEntries(spools, where={}) {
   return [...spools || []].sort((a,b)=>a.id-b.id).map(spool=>{
@@ -41,7 +42,7 @@ export function libraryEntries(spools, where={}) {
         : hex(filament.color_hex) || hex(filament.multi_color_hexes) ? 'ff' : DEFAULT_ALPHA,
       percent:spoolPercentage(initial,remaining),material,name:filament.name || '',vendor:filament.vendor?.name || '',
       temperature:filament.settings_extruder_temp ?? null,initial,remaining,
-      tagged:tagged(spool),place:placeOf(spool,where)};
+      tagged:rfids(spool).length > 0,rfids:rfids(spool),place:placeOf(spool,where)};
   });
 }
 
@@ -91,6 +92,7 @@ export function libraryTooltip(entry) {
   add('Color',`#${translucent(entry.color,entry.alpha)}`); add('Temperature',entry.temperature,' °C');
   lines.push(Number.isFinite(entry.percent) ? `Weight: ${entry.remaining} of ${entry.initial} g (${Math.round(entry.percent)}%)` : 'Weight: unavailable');
   if (entry.place) lines.push(`In ${locatorLines(entry.place).slice(0,-1).join(', ')}, gate ${entry.place.gate}${entry.place.stored ? '' : ' (stored locally only)'}`);
+  if (entry.rfids?.length) lines.push(`RFID: ${entry.rfids.join(', ')}`);
   return lines.join('\n');
 }
 
