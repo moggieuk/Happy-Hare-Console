@@ -890,11 +890,8 @@ function sensors(c) {
     if (branchLabel) (branchSensors[sensorLabel] ||= {y:pt.y,gates:new Set()}).gates.add(branchGate);
     const labelLeft=mmuSide;
     const labelX=mmuSide ? pt.x - 29 : pt.x + 29;
-    // The shared exit's label leans away from an encoder close by, whose label and reading are on the same side
-    const encoderY=sensorLabel === 'shared exit' && s.devices?.[`${s.unit}:encoder`] ? c.encoderPoint().y : null;
-    const labelY=sensorLabel === 'entry' ? pt.y : pt.y + 4 + (encoderY !== null && Math.abs(encoderY-pt.y) < 24 ? Math.sign(pt.y-encoderY)*3 : 0);
     const showLabel=!branchLabel || branchGate===virtual.branches[0].gate;
-    svg += `<g class="sensor-marker${sensorClass}${d.state === null ? ' sensor-disabled' : ''}" data-sensor="${escape(name)}"${sensorClass ? ` style="--sensor-lit:${sensorLit}"` : ''}>${showLabel ? `<text x="${labelX}" y="${labelY}" dominant-baseline="${sensorLabel === 'entry' ? 'central' : 'auto'}" text-anchor="${labelLeft ? "end" : "start"}" font-size="10" fill="var(--scene-text, #456078)">${escape(sensorLabel)}</text>` : ''}<circle cx="${sensorX}" cy="${pt.y}" r="5" fill="${d.state === true ? "#399b64" : d.state === false ? "#fff" : "#9ba5ae"}" stroke="#698394"/></g>`;
+    svg += `<g class="sensor-marker${sensorClass}${d.state === null ? ' sensor-disabled' : ''}" data-sensor="${escape(name)}"${sensorClass ? ` style="--sensor-lit:${sensorLit}"` : ''}>${showLabel ? `<text x="${labelX}" y="${pt.y}" dominant-baseline="central" text-anchor="${labelLeft ? "end" : "start"}" font-size="10" fill="var(--scene-text, #456078)">${escape(sensorLabel)}</text>` : ''}<circle cx="${sensorX}" cy="${pt.y}" r="5" fill="${d.state === true ? "#399b64" : d.state === false ? "#fff" : "#9ba5ae"}" stroke="#698394"/></g>`;
     svg += homingRing(name,sensorX,pt.y);
     if (sensorPulse?.sensor === name) {
       const elapsed = (animationNow() - sensorPulse.start) / 650;
@@ -909,7 +906,7 @@ function sensors(c) {
     for (const branch of virtual.branches) {
       if (gates.has(branch.gate)) continue;
       const x=sensorPoint(`mmu_${label}_${branch.gate}`,{position:0},true).x;
-      svg += `<g class="sensor-marker virtual-gate-sensor" data-part="sensor-unreported" data-gate="${branch.gate}" style="--sensor-lit:${selectionLit(branch.gate)}" data-tooltip="Not reported for a gate that is not selected">${branch === virtual.branches[0] ? `<text x="${x - 29}" y="${label === 'entry' ? y : y + 4}" dominant-baseline="${label === 'entry' ? 'central' : 'auto'}" text-anchor="end" font-size="10" fill="var(--scene-text, #456078)">${label}</text>` : ''}<circle cx="${x - 16}" cy="${y}" r="5" fill="none" stroke="#698394" stroke-dasharray="2 2"/></g>`;
+      svg += `<g class="sensor-marker virtual-gate-sensor" data-part="sensor-unreported" data-gate="${branch.gate}" style="--sensor-lit:${selectionLit(branch.gate)}" data-tooltip="Not reported for a gate that is not selected">${branch === virtual.branches[0] ? `<text x="${x - 29}" y="${y}" dominant-baseline="central" text-anchor="end" font-size="10" fill="var(--scene-text, #456078)">${label}</text>` : ''}<circle cx="${x - 16}" cy="${y}" r="5" fill="none" stroke="#698394" stroke-dasharray="2 2"/></g>`;
     }
   }
   Object.assign(c, {svg});
@@ -1029,7 +1026,7 @@ function devices(c) {
       // Device positions are interpolated alongside each captured move.
       const angle = gearAngle(d.rotation ?? d.encoder_pos ?? 0, 1, 11);
       const encoderReading = lastEncoderReading(events, live && playing ? events.find(event => event.seq === played) : e, s.unit, viewMode==='live' ? s : null);
-      svg += `<g id="encoder-marker"><g transform="rotate(${angle} ${pt.x} ${pt.y})"><circle cx="${pt.x}" cy="${pt.y}" r="11" fill="#faf4d9" stroke="#9d8e52"/><path d="M${pt.x - 7} ${pt.y} H${pt.x + 7} M${pt.x} ${pt.y - 7} V${pt.y + 7}" stroke="#9d8e52"/><circle cx="${pt.x - 7}" cy="${pt.y}" r="2" fill="#9d8e52"/></g><text id="encoder-label" x="${pt.x - 25}" y="${pt.y + (Number.isFinite(encoderReading) ? -2 : 4)}" text-anchor="end" font-size="10" fill="var(--scene-text, #456078)">Encoder</text>${Number.isFinite(encoderReading) ? `<text id="encoder-measurement" x="${pt.x-25}" y="${pt.y+10}" text-anchor="middle" font-size="10" fill="var(--scene-text, #456078)">${encoderReading.toFixed(1)}mm</text>` : ''}</g>`;
+      svg += `<g id="encoder-marker"><g transform="rotate(${angle} ${pt.x} ${pt.y})"><circle cx="${pt.x}" cy="${pt.y}" r="11" fill="#faf4d9" stroke="#9d8e52"/><path d="M${pt.x - 7} ${pt.y} H${pt.x + 7} M${pt.x} ${pt.y - 7} V${pt.y + 7}" stroke="#9d8e52"/><circle cx="${pt.x - 7}" cy="${pt.y}" r="2" fill="#9d8e52"/></g><text id="encoder-label" x="${pt.x - 25}" y="${pt.y}" dominant-baseline="central" text-anchor="end" font-size="10" fill="var(--scene-text, #456078)">Encoder${Number.isFinite(encoderReading) ? ` · ${encoderReading.toFixed(1)}mm` : ''}</text></g>`;
     }
     if (name.endsWith(":buffer")) {
       // A different buffer on the new unit fades out and in with the Bowden (see `bufferFade` below).
@@ -1229,9 +1226,6 @@ function finish(c) {
   const encoderTitle = host.querySelector('.encoder-offset-title');
   if (encoderTitle) host.querySelector('.encoder-offset-value')
     .setAttribute('x',Number(encoderTitle.parentNode.getAttribute('x'))-encoderTitle.getComputedTextLength()/2);
-  const encoderLabel = $("encoder-label"), encoderMeasurement = $("encoder-measurement");
-  if (encoderLabel && encoderMeasurement)
-    encoderMeasurement.setAttribute('x',Number(encoderLabel.getAttribute('x'))-encoderLabel.getComputedTextLength()/2);
   for (const title of host.querySelectorAll('.parking-title'))
     title.nextSibling.setAttribute('x',Number(title.parentNode.getAttribute('x'))+title.getComputedTextLength()/2);
   return {warnings: constrained.warnings, unitSensors};
