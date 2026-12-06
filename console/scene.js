@@ -934,7 +934,7 @@ function gears(c) {
 
 // Where an unload and a preload park the filament, each measured from its own endstop
 // From the centre of a merged selector's right-most tube to a parking dimension beside it
-const PARK_DIMENSION_GAP=18;
+const PARK_DIMENSION_GAP=22;
 function parking(c) {
   let {s, gate, svg, gateScale, homeSensor, homeEndstop, unitSensors, presenceSensors, sensorPoint, encoderPoint, tube, dimensionLink, virtual, mmuDistanceAtY, encoderPark, descentX, hardwareOffset, pastHome, selectedTip, constrained, directFeed}=c;
   if (!(s.gate >= 0) || !gateScale) return;
