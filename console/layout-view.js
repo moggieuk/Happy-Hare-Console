@@ -5,6 +5,7 @@ import {PANELS, DEFAULT_LAYOUT, normalizeLayout, moveTile, toggleHalf, mainRows,
 
 const KEY = 'hh-console-layout', START_PX = 5;
 const NAMES = Object.fromEntries([...PANELS.side, ...PANELS.main]);
+const LONG_NAMES = Object.fromEntries(PANELS.main.map(([id, name, long]) => [id, long || name]));
 
 export function createLayout(editor) {
   let layout = DEFAULT_LAYOUT, drag = null, pending = null;
@@ -16,9 +17,9 @@ export function createLayout(editor) {
   // The library as a drawer has no place of its own to change
   const drawer = id => panels(id).some(panel => panel.classList.contains('library-drawer'));
   const tile = id => {
-    const half = layout.main.find(item => item.id === id)?.half;
+    const half = layout.main.some(item => item.id === id) ? Boolean(layout.main.find(item => item.id === id).half) : undefined;
     const hint = drawer(id) ? ' · shown as a drawer' : canHalve(id) ? ` · ${half ? 'half' : 'full'} width, click to change` : '';
-    return `<button type="button" class="layout-tile${onPage(id) ? '' : ' absent'}${drag === id ? ' dragging' : ''}" data-tile="${id}" data-tooltip="${NAMES[id]}${hint}"${drawer(id) ? ' disabled' : ''}>${NAMES[id]}</button>`;
+    return `<button type="button" class="layout-tile${onPage(id) ? '' : ' absent'}${drag === id ? ' dragging' : ''}" data-tile="${id}" data-tooltip="${LONG_NAMES[id] || NAMES[id]}${hint}"${drawer(id) ? ' disabled' : ''}>${half === false ? LONG_NAMES[id] : NAMES[id]}</button>`;
   };
   function draw() {
     editor.querySelector('.layout-side').innerHTML = layout.side.map(tile).join('');

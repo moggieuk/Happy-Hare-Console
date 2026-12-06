@@ -2,12 +2,13 @@
 // Where the page's panels go: the order of the side column's, and the order and width (full or half) of the main
 // area's. The view that applies it is layout-view.js.
 
-// Each panel by its `data-panel` name, with the name shown for it in the editor
+// Each panel by its `data-panel` name, with the name shown for it in the editor and, where a full-width tile has
+// room for a longer one, that
 export const PANELS = {
   side: [['connection', 'Connection'], ['playback', 'Playback'], ['tool-mapping', 'Tool mapping'], ['sensors', 'Sensors'],
     ['parameters', 'Parameters']],
-  main: [['scene', 'Playback window'], ['library', 'Spoolman'], ['toolhead-movement', 'Toolhead'],
-    ['trace', 'Trace'], ['console', 'Console']],
+  main: [['scene', 'Playback window'], ['library', 'Spoolman', 'Spoolman library'],
+    ['toolhead-movement', 'Toolhead', 'Toolhead movement'], ['trace', 'Trace', 'Movement trace'], ['console', 'Console']],
 };
 // The scene is drawn for the full width
 const FULL_ONLY = ['scene'];
