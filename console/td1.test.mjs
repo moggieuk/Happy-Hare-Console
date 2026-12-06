@@ -22,9 +22,12 @@ test('the scanner shows the color measured for its gate in its lens, and says wh
   assert.match(read,/data-part="td1" data-gate="0" data-shared="true"/);
   assert.match(read,/data-part="td1-lens"[^>]*fill="#ff8800"/);
   assert.doesNotMatch(read,/td1-swatch/);
+  // The gate's TD is in small type under the name, where there is one
+  assert.match(read,/>TD-1<[^]*data-part="td1-td" x="80" y="210"[^>]*font-size="8"[^>]*>TD 1\.5</);
   assert.deepEqual(td1Tooltip(td1Scanner(state(),0)).split('\n'),['TD-1 scanner A','Shared Bowden · Gate 0','Color: #ff8800','TD: 1.5','Scans on every load']);
   const none=td1Markup({x:100,y:200,scanner:td1Scanner(state(),1)});
   assert.match(none,/data-part="td1-lens" data-empty="true"/);
+  assert.doesNotMatch(none,/td1-td/);
   assert.match(td1Tooltip(td1Scanner(state(),1)),/^TD-1 scanner B\nGate 1\nNo reading/);
   // A gate's branch has no room beside it: the lens alone, dimmed with the branch while another gate is selected
   const branch=td1Markup({x:100,y:200,scanner:td1Scanner(state(),1),label:false,lit:0});

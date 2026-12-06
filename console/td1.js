@@ -44,12 +44,13 @@ function housing(x, y, angle=0, color) {
 export const td1Reading=reading=>Number.isFinite(reading?.td) ? {td:reading.td,color:hex(reading.color)} : null;
 
 // The scanner at (x, y) on the tube. `angle` turns the housing to follow a tube that is not upright. Where there is
-// room beside the tube its name goes on the `side` given; a gate's branch has none (`label` false), so it shows the
-// lens alone. `lit` is 0 to 1 as its gate is selected: a
+// room beside the tube its name goes on the `side` given, with the gate's TD in small type under it where it has
+// one; a gate's branch has none (`label` false), so it shows the lens alone. `lit` is 0 to 1 as its gate is selected: a
 // scanner on an unselected gate's branch is dimmed as that branch's sensors are.
 export function td1Markup({x, y, side=-1, angle=0, scanner, lit=1, label=true, labelX=label ? x+20*side : null}) {
   let svg=`<g data-part="td1" data-gate="${scanner.gate}" data-shared="${scanner.shared}" data-tooltip="${escape(td1Tooltip(scanner))}" opacity="${((scanner.mode==='disabled' ? .45 : 1)*(.55+.45*lit)).toFixed(2)}" font-size="10">`;
   svg += housing(x,y,angle,scanner.color);
   if (labelX!==null) svg += `<text x="${labelX}" y="${y}" dominant-baseline="central" text-anchor="${side>0 ? 'start' : 'end'}" fill="var(--scene-text, #456078)">TD-1</text>`;
+  if (labelX!==null && scanner.td!==null) svg += `<text data-part="td1-td" x="${labelX}" y="${y+10}" dominant-baseline="central" text-anchor="${side>0 ? 'start' : 'end'}" font-size="8" fill="var(--scene-muted, #6e8190)">TD ${scanner.td}</text>`;
   return svg+'</g>';
 }
