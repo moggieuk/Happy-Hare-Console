@@ -796,7 +796,7 @@ test('a merged selector\'s devices take the path\'s reference places',()=>{
  assert.deepEqual(mergedDevicePositions(state({endstop:'mmu_exit',parking:-23,offset:40},null,true),[exit,shared]),{exit:'A',sharedExit:'near0',encoder:'near1'});
  // The places are in the path's order, the long-park place on every gate's diagonal
  const {refs,shoulder,hub}=virtualSelectorLayout({selector_type:'VirtualSelector',tips:[0,0,0,0],gate:0},54,84);
- assert.deepEqual([refs.A,refs.B,refs.near0,refs.C,refs.near1,refs.D,refs.T].map(Math.round),[442,382,227,220,208,191,162]);
+ assert.deepEqual([refs.A,refs.B,refs.near0,refs.C,refs.near1,refs.D,refs.T].map(Math.round),[434,374,227,220,208,191,162]);
  assert.ok(refs.B < shoulder && refs.B > hub);
 });
 
@@ -1054,9 +1054,9 @@ test('a selector without a virtual hub follows the right-most lane of a four gat
  const virtual=virtualSelectorLayout({selector_type:'VirtualSelector',gate:3,unit_gates:[0,1,2,3],tips:[0,0,0,0]},54,60);
  const lane=bowdenLane(54,60);
  assert.equal(lane.x,virtual.branches[3].x);
- // The gates of a merged selector bend toward the Bowden 8 higher than the lane does
+ // The gates of a merged selector bend toward the Bowden 16 higher than the lane does
  assert.match(lane.pathFrom(),/^M351 630 V426 Q351 406 /);
- assert.match(virtual.pathFrom(),/^M351 630 V418 Q351 398 /);
+ assert.match(virtual.pathFrom(),/^M351 630 V410 Q351 390 /);
  assert.equal(lane.pathFrom().split(' L')[1].split(' Q')[1],virtual.pathFrom().split(' L')[1].split(' Q')[1]);
 });
 test('after a scroll the MMU side stays faded until the selected spool is back under the Bowden',()=>{

@@ -58,7 +58,7 @@ export const syncIndicatorSide=({branches,active})=>branches.indexOf(active) < (
 // kind (virtual, rotary, servo, indexed, macro) has its gates merge into the Bowden. One not reported is taken as linear.
 export const mergedSelector=type=>Boolean(type) && !type.startsWith('Linear');
 // A merged selector's gates bend toward the Bowden this much higher than a linear selector's lane does
-const MERGED_SHOULDER_RISE=8;
+const MERGED_SHOULDER_RISE=16;
 export function virtualSelectorLayout(state, spacing=54, verticalOffset=0) {
   if (!mergedSelector(state.selector_type)) return null;
   const gates=state.unit_gates || state.tips.map((_,index)=>index);
