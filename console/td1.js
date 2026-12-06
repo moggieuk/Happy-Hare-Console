@@ -1,7 +1,7 @@
 /* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
 // The TD-1 scanner: one in a gate's filament path, drawn on the Bowden with the color last measured for that gate,
 // and the lens of a unit's off-path scanner, which the unit's footer shows with the reading waiting for the gate
-// loaded next (nfc-reader.js). A lens shows the color read, and is dark and struck through where there is no reading.
+// loaded next (nfc-reader.js). A lens shows the color read, and is dark with a small x where there is no reading.
 import {escape} from './util.js';
 
 const SPECTRUM=['#e5484d','#f5a524','#46a758','#3bb8d8','#3e63dd','#b658c4'];
@@ -27,13 +27,13 @@ export function td1Tooltip(scanner) {
   return lines.join('\n');
 }
 
-// The scanner's inner part: its lens shows the color read, dark and struck through when there is none. The spectrum
+// The scanner's inner part: its lens shows the color read, dark with a small x when there is none. The spectrum
 // rings it, clear of it by a band of the housing (`band`) so the color stands apart
 const LENS=6.4, SEGMENT=2*Math.PI*LENS/SPECTRUM.length;
 export function td1Lens(x, y, color, {scale=1, band='#34424e'}={}) {
   const ring=SPECTRUM.map((shade,index)=>`<circle cx="${x}" cy="${y}" r="${LENS}" fill="none" stroke="${shade}" stroke-width="2" stroke-dasharray="${SEGMENT.toFixed(2)} 99" transform="rotate(${index*60} ${x} ${y})"/>`).join('');
   const lens=color ? `<circle data-part="td1-lens" cx="${x}" cy="${y}" r="4.2" fill="#${color}"/>`
-    : `<circle data-part="td1-lens" data-empty="true" cx="${x}" cy="${y}" r="4.2" fill="#1f2a33"/><path d="M${x-3} ${y+3} L${x+3} ${y-3}" stroke="#8fa3b1" stroke-width="1.2"/>`;
+    : `<circle data-part="td1-lens" data-empty="true" cx="${x}" cy="${y}" r="4.2" fill="#1f2a33"/><path data-part="td1-none" d="M${x-2} ${y-2} L${x+2} ${y+2} M${x-2} ${y+2} L${x+2} ${y-2}" stroke="#8fa3b1" stroke-width="1.1" stroke-linecap="round"/>`;
   return `<g${scale===1 ? '' : ` transform="translate(${x} ${y}) scale(${scale}) translate(${-x} ${-y})"`}><circle cx="${x}" cy="${y}" r="${LENS+1}" fill="${band}"/>${lens}${ring}</g>`;
 }
 // A housing across the tube, around the lens

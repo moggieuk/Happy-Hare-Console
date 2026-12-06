@@ -933,6 +933,8 @@ function gears(c) {
 }
 
 // Where an unload and a preload park the filament, each measured from its own endstop
+// From the centre of a merged selector's right-most tube to a parking dimension beside it
+const PARK_DIMENSION_GAP=22;
 function parking(c) {
   let {s, gate, svg, gateScale, homeSensor, homeEndstop, unitSensors, presenceSensors, sensorPoint, encoderPoint, tube, dimensionLink, virtual, mmuDistanceAtY, encoderPark, descentX, hardwareOffset, pastHome, selectedTip, constrained, directFeed}=c;
   if (!(s.gate >= 0) || !gateScale) return;
@@ -942,6 +944,12 @@ function parking(c) {
   const label = (d, value, x, y) => `<text ${dimensionLink(d.label)} x="${x}" y="${y-6.5}" text-anchor="start" dominant-baseline="middle"><tspan class="parking-title">${d.label}</tspan><tspan class="parking-value" x="${x}" dy="13" text-anchor="middle">${value}</tspan></text>`;
   let previousLabelY = -Infinity, previousEndstop = null;
   const dimensions = parkingDimensions(s);
+  // Just right of a merged selector's tubes at a height: they draw together towards the merge, so a dimension is
+  // placed by its lower end, where they are widest
+  const besideTubes = y => {
+    const lean = Math.max(0,Math.min(1,(virtual.shoulder-y)/(virtual.shoulder-virtual.hub)));
+    return Math.max(...virtual.branches.map(branch=>branch.x+(EXIT-branch.x)*lean))+PARK_DIMENSION_GAP;
+  };
   for (const d of dimensions) {
     const sensor = d.endstop === 'encoder' ? null : unitSensors.find(([name,device]) => Number.isFinite(device.position) &&
       [d.endstop,`${d.endstop}_${gate}`].includes(sensorName(name)));
@@ -953,9 +961,7 @@ function parking(c) {
     if (open && directFeed) {
       // Marked at the park, in the gate's branch: the extruder it is measured from is too far to draw to scale
       const parkY = tube.getPointAtLength(gateScale(home+d.distance)).y, tip = parkY-26;
-      // Beside the tubes at its own height: they draw together towards the merge
-      const lean = Math.max(0,Math.min(1,(virtual.shoulder-parkY)/(virtual.shoulder-virtual.hub)));
-      const x = Math.max(...virtual.branches.map(branch=>branch.x+(EXIT-branch.x)*lean))+28;
+      const x = besideTubes(parkY);
       let labelY = parkY-13;
       labelY = clearLabelY(labelY,previousLabelY);
       previousLabelY = labelY;
@@ -975,7 +981,7 @@ function parking(c) {
       const parkY = parkingSpanEnd(from.y,scaled,d.distance);
       // A second dimension from the same endstop stands beside the first, and it stays put as the endstop climbs
       // the slanted Bowden. The names of the sensors and the encoder are on the other side
-      const first = virtual ? Math.max(...virtual.branches.map(branch=>branch.x))+28 : descentX(360+hardwareOffset)+30, x = first+(d.endstop === previousEndstop ? 12 : 0);
+      const first = virtual ? besideTubes(Math.max(from.y,parkY)) : descentX(360+hardwareOffset)+30, x = first+(d.endstop === previousEndstop ? 12 : 0);
       const labelX = first+10+(dimensions.filter(other=>other.endstop === d.endstop).length > 1 ? 12 : 0);
       previousEndstop = d.endstop;
       let labelY = (from.y+parkY)/2;
@@ -993,7 +999,7 @@ function parking(c) {
   if (cutter && Number.isFinite(cutter.blade_pos) && (homeEndstop === 'encoder' || homeSensor)) {
     const from = homeSensor ? sensorPoint(...homeSensor) : encoderPoint();
     const bladeY = virtual ? from.y-(pastHome(cutter.position)-pastHome(home)) : tube.getPointAtLength(pastHome(cutter.position)).y;
-    const x = virtual ? Math.max(...virtual.branches.map(branch=>branch.x))+28 : descentX(360+hardwareOffset)+30;
+    const x = virtual ? besideTubes(Math.max(from.y,bladeY)) : descentX(360+hardwareOffset)+30;
     const span = Math.abs(bladeY-from.y), top = Math.min(from.y,bladeY), bottom = Math.max(from.y,bladeY);
     const shape = `M${x-6} ${from.y} H${x+6} M${x-6} ${bladeY} H${x+6} ${span >= 14 ? spanArrow(x,from.y,bladeY) : dimensionArrow(x,top,bottom,-4)}`;
     const value = `${cutter.blade_pos > 0 ? '+' : ''}${round1(cutter.blade_pos)}mm`;

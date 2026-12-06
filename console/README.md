@@ -65,7 +65,7 @@ status mode has no record of a scan, so shows neither.
 
 A unit with a shared NFC reader (`nfc_reader` on its `[mmu_unit]`) shows it in the strip under the unit, at the right
 and centered on the strip's height: `NFC` and then a small target with the red center of a spool's tag mark, which keeps its place when a tag arrives. A unit with an off-path TD-1 scanner (`td1_device`) and no reader shows that
-there instead: `TD-1` and the scanner's lens, dark and struck through. A reading from the off-path scanner waits for
+there instead: `TD-1` and the scanner's lens, dark with a small x. A reading from the off-path scanner waits for
 the gate loaded next on the same timer as a tag (`pending_td1`): its lens, in the color read, is in the countdown ring
 with the time to its left and `TD n` under them, on the selected unit as a spool ID waiting is. Where a tag or spool
 ID waits too, whichever was staged last, and so set the timer going, is in the ring and the other is just left of it.
@@ -98,7 +98,7 @@ meets first is there and the other halfway up to the scanner's place when they a
 drawn close together when nearer or when their distance is not known. A linear selector's sensors are stacked and
 open out for long parks and encoder offsets, as before. The lens shows the color last measured for the
 gate (`gate_td1_color`): for a shared scanner the selected gate's. That is the reading Happy Hare has stored, not what
-is in front of the scanner now, which is not published; the lens is dark and struck through when there is
+is in front of the scanner now, which is not published; the lens is dark with a small x when there is
 none. The tooltip gives the serial, the color, the TD and how Happy Hare uses the scanner, and a disabled scanner is
 dimmed. A scanner in the Bowden has the gate's TD, to two decimal places, in small type centered under its name, where the gate has one. Gates' own scanners on their tubes show the lens alone and share one name right of the last tube, with the selected gate's TD under it; the name is there only when the selected gate has a scanner. The off-path scanner (`td1_device`) is not on the path: the unit's footer shows it, above. Both connected modes show all of this; a recording does when made by a Happy Hare that
 records the scanners.
@@ -271,7 +271,7 @@ when each can be sent are Mainsail Happy Hare Edition's (its gate menu and its M
 | Unload | `MMU_UNLOAD` | the selected gate, not unloaded |
 | Eject | `MMU_EJECT GATE=n` | the selected gate, or another gate on a unit that can crossload |
 | Check Gate | `MMU_CHECK_GATE GATE=n` | always |
-| Scan NFC Tag | `MMU_NFC_SCAN GATE=n` | as Preload; shown only where the gate has its own NFC reader (a reader shared by the unit cannot be scanned this way) |
+| Scan NFC | `MMU_NFC_SCAN GATE=n` | the gate's reader is enabled, the gate holds filament and is not the loaded one, and nothing loaded is in the way (or the unit can crossload); shown only where the gate has its own NFC reader (a reader shared by the unit cannot be scanned this way) |
 
 The bypass slot's menu has three items:
 

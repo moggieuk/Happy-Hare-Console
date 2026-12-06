@@ -26,7 +26,7 @@ test('the scanner shows the color measured for its gate in its lens, and says wh
   assert.match(read,/>TD-1<[^]*data-part="td1-td" x="68.5" y="210"[^>]*text-anchor="middle"[^>]*>1\.50</);
   assert.deepEqual(td1Tooltip(td1Scanner(state(),0)).split('\n'),['TD-1 scanner A','Shared Bowden · Gate 0','Color: #ff8800','TD: 1.5','Scans on every load']);
   const none=td1Markup({x:100,y:200,scanner:td1Scanner(state(),1)});
-  assert.match(none,/data-part="td1-lens" data-empty="true"/);
+  assert.match(none,/data-part="td1-lens" data-empty="true"[^>]*><path data-part="td1-none" d="M98 198 L102 202 M98 202 L102 198"/);
   assert.doesNotMatch(none,/td1-td/);
   assert.match(td1Tooltip(td1Scanner(state(),1)),/^TD-1 scanner B\nGate 1\nNo reading/);
   // A gate's branch has no room beside it: the lens alone, dimmed with the branch while another gate is selected

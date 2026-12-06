@@ -119,8 +119,9 @@ export function unitInfo(objects, selectedGate) {
     }
     return {
       name: unit.name, display_name: unit.display_name || unit.name, vendor: unit.vendor || 'Unknown', gates,
-      humidity: perGateSensors && !sensor ? '...' : reading(sensor?.humidity, '%'),
-      temperature: perGateSensors && !sensor ? '...' : several(reading(sensor?.temperature, '°C'), perGateSensors),
+      // The temperature is shown first: the mark that there are more gates follows the last reading shown
+      humidity: perGateSensors && !sensor ? '...' : several(reading(sensor?.humidity, '%'), perGateSensors),
+      temperature: perGateSensors && !sensor ? '...' : several(reading(sensor?.temperature, '°C'), perGateSensors && !finite(sensor?.humidity)),
       heater: heaterTarget, heating, heatingGates, heaterIcon: drying ? 'drying' : heating ? 'heater' : null,
       tooltip, index, nfcReader: stripQuotes(unit.nfc_reader) || null,
       td1Device: stripQuotes(unit.td1_device) || null,
