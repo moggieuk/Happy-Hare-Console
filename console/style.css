@@ -237,9 +237,10 @@ main > section > .half { align-self: stretch; }
 main > section > .half:not(.collapsed, [hidden]) { display: flex; flex-direction: column; }
 main > section > .half:not(.collapsed) > :is(#trace, #status-capture, #mini-console, #spool-wall, #thm-map) { flex: 1 1 auto; min-height: 0; }
 main > section > .half:not(.collapsed) > #thm-map { flex-basis: 330px; max-height: none; }
-/* The library as a panel is as tall as the toolhead's, its wall taking what is left and scrolling */
-main > section > #spool-library:not(.collapsed, [hidden]) { min-height: 384px; display: flex; flex-direction: column; }
+/* The library as a panel, and the trace, are as tall as the toolhead's: what they list takes what is left and scrolls */
+main > section > :is(#spool-library, [data-panel="trace"]):not(.collapsed, [hidden]) { min-height: 384px; display: flex; flex-direction: column; }
 main > section > #spool-library:not(.collapsed) > #spool-wall { flex: 1 1 0; min-height: 0; max-height: none; }
+main > section > [data-panel="trace"]:not(.collapsed) > :is(#trace, #status-capture) { flex: 1 1 0; min-height: 0; height: auto; }
 /* A half panel's title is its short one */
 main > section > .half h2[data-short] { font-size: 0; }
 main > section > .half h2[data-short]::after { content: attr(data-short); font-size: 15px; }
