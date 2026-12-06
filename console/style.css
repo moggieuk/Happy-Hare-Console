@@ -660,7 +660,7 @@ button.collapse-toggle, #sidebar-playback button.collapse-toggle { background: n
 #library-count { font-size: 12px; opacity: .7; white-space: nowrap; }
 /* On a narrow page the search drops to a line of its own rather than crowding the title */
 @media (max-width: 800px) { .library-heading { flex-wrap: wrap; } .library-heading h2 { flex: 1 1 auto; white-space: nowrap; } .library-tools { flex: 0 0 auto; } .library-search { order: 3; flex: 1 1 100%; } }
-.half .library-heading h2 { flex: 0 0 auto; white-space: nowrap; } .half .library-search { flex: 1 1 0; } .half .library-tools { flex: 0 0 auto; } .half #library-filter { min-width: 0; flex: 1 1 0; }
+.half .library-heading h2 { flex: 0 0 auto; white-space: nowrap; } .half .library-tools { flex: 0 0 auto; margin-left: auto; }
 #library-refresh { flex: none; padding: 4px 10px; font-size: 12px; }
 #library-status { margin: 8px 0 0; font-size: 12px; opacity: .8; }
 #library-mode { margin: 8px 0 0; font-size: 12px; opacity: .75; }
