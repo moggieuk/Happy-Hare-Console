@@ -202,7 +202,7 @@ function measure(c) {
   const selectionLit=branchGate=>gateSelectionLit(s,branchGate);
   const branchMask=virtual ? `<defs><mask id="virtual-selection-fade" maskUnits="userSpaceOnUse" x="0" y="0" width="${SCENE_WIDTH}" height="${MASK_HEIGHT}"><rect width="${SCENE_WIDTH}" height="${MASK_HEIGHT}" fill="white"/><rect x="0" y="${virtual.joined}" width="${BUFFER_CENTER_X}" height="${MASK_HEIGHT-virtual.joined}" fill="rgb(${branchShade},${branchShade},${branchShade})"/></mask></defs>` : '';
 
-  let svg = `${branchMask}<path id="extruder-body" d="M${E-10} ${bodyTop} H${E-18} Q${E-20} ${bodyTop} ${E-20} ${bodyTop+2} V435 H${E+20} V${bodyTop+2} Q${E+20} ${bodyTop} ${E+18} ${bodyTop} H${E+10}" fill="var(--scene-body, #edf2f6)" stroke="var(--scene-border, #96abba)"/><rect x="${E-47}" y="375" width="94" height="58" rx="5" fill="var(--scene-heater, #c4d3df)"/><rect id="nozzle-collar" x="${E-20}" y="433" width="40" height="2" fill="var(--scene-nozzle, #9cafbe)"/><path id="nozzle-body" d="${nozzleBody}" fill="var(--scene-nozzle, #9cafbe)"/><path id="nozzle-bore" d="${nozzleFunnel}" fill="var(--scene-tube, #edf4f8)"/><g><g${virtual ? ' mask="url(#virtual-selection-fade)"' : ''}><path id="tube" d="${path}" fill="none" stroke="none"/>${openEnd}<g${open ? ' mask="url(#bowden-open-end)"' : ''}><g${s.devices[`${s.unit}:buffer`] ? ' mask="url(#buffer-tube-gap)"' : ''}><path d="${bowdenPath}" fill="none" stroke="var(--scene-tube-border, #b1c4d2)" stroke-width="19.25"/><path d="${bowdenPath}" fill="none" stroke="var(--scene-tube, #edf4f8)" stroke-width="14.75"/></g></g><path id="nozzle-entrance" d="${nozzleEntrance}" fill="var(--scene-tube, #edf4f8)"/><path id="filament" mask="url(#bowden-end-fade)" d="${path}" fill="none" stroke="#${s.filament?.incoming_color || DEFAULT_COLOR}" stroke-width="7"/></g></g><text ${dimensionLink('Bowden')} id="bowden-length" x="${E+16}" y="60" text-anchor="start" fill="var(--scene-muted, #6e8190)" font-size="13">${/Uncalibrated|No fast/.test(bowdenLengthLabel(s)) ? `<tspan x="${E+16}" y="44">Bowden</tspan><tspan x="${E+16}" y="60">${bowdenLengthLabel(s).split(' · ')[1]}</tspan>` : bowdenLengthLabel(s)}${bowdenProgressLabel(s) ? `<tspan id="bowden-progress" x="${E+16}" y="73" font-size="10">${bowdenProgressLabel(s)}</tspan>` : ''}</text>`;
+  let svg = `${branchMask}<path id="extruder-body" d="M${E-10} ${bodyTop} H${E-18} Q${E-20} ${bodyTop} ${E-20} ${bodyTop+2} V435 H${E+20} V${bodyTop+2} Q${E+20} ${bodyTop} ${E+18} ${bodyTop} H${E+10}" fill="var(--scene-body, #edf2f6)" stroke="var(--scene-border, #96abba)"/><rect x="${E-47}" y="375" width="94" height="58" rx="5" fill="var(--scene-heater, #c4d3df)"/><rect id="nozzle-collar" x="${E-20}" y="433" width="40" height="2" fill="var(--scene-nozzle, #9cafbe)"/><path id="nozzle-body" d="${nozzleBody}" fill="var(--scene-nozzle, #9cafbe)"/><path id="nozzle-bore" d="${nozzleFunnel}" fill="var(--scene-tube, #edf4f8)"/><g><g${virtual ? ' mask="url(#virtual-selection-fade)"' : ''}><path id="tube" d="${path}" fill="none" stroke="none"/>${openEnd}<g${open ? ' mask="url(#bowden-open-end)"' : ''}><g${s.devices[`${s.unit}:buffer`] ? ' mask="url(#buffer-tube-gap)"' : ''}><path d="${bowdenPath}" fill="none" stroke="var(--scene-tube-border, #b1c4d2)" stroke-width="19.25"/><path d="${bowdenPath}" fill="none" stroke="var(--scene-tube, #edf4f8)" stroke-width="14.75"/></g></g><path id="nozzle-entrance" d="${nozzleEntrance}" fill="var(--scene-tube, #edf4f8)"/><path id="filament" mask="url(#bowden-end-fade)" d="${path}" fill="none" stroke="#${incomingShade(s)}" stroke-width="7"/></g></g><text ${dimensionLink('Bowden')} id="bowden-length" x="${E+16}" y="60" text-anchor="start" fill="var(--scene-muted, #6e8190)" font-size="13">${/Uncalibrated|No fast/.test(bowdenLengthLabel(s)) ? `<tspan x="${E+16}" y="44">Bowden</tspan><tspan x="${E+16}" y="60">${bowdenLengthLabel(s).split(' · ')[1]}</tspan>` : bowdenLengthLabel(s)}${bowdenProgressLabel(s) ? `<tspan id="bowden-progress" x="${E+16}" y="73" font-size="10">${bowdenProgressLabel(s)}</tspan>` : ''}</text>`;
   const parkedTips=[];
   // Where a gate's filament parks along its branch. One measured from the gate's exit sensor is past or before that
   // sensor as its distance says, an unload's and a preload's apart; any other is at the nominal place just past it
@@ -269,7 +269,7 @@ function measure(c) {
       if (s.gate_status?.[branch.gate]!==0 && spoolFill(s,branch.gate)>0) {
         const cone=s.tip_shapes?.[branch.gate] === 'cone';
         const front=feedFront(branch.gate);
-        if (front<484+mmuOffset) branches+=`<path data-part="virtual-parked-filament" data-gate="${branch.gate}" mask="url(#bowden-end-fade)" d="M${branch.x} ${484+mmuOffset} V${Math.max(front,virtual.bottom-Math.min(parkAt(branch.gate),virtual.parkDistance)+(cone && parkAt(branch.gate)<=virtual.parkDistance ? toolheadHeight/(end-entry) : 0))}" fill="none" stroke="#${s.gate_colors[branch.gate] || DEFAULT_COLOR}" stroke-width="7"/><!--parked-reach-${branch.gate}-->`;
+        if (front<484+mmuOffset) branches+=`<path data-part="virtual-parked-filament" data-gate="${branch.gate}" mask="url(#bowden-end-fade)" d="M${branch.x} ${484+mmuOffset} V${Math.max(front,virtual.bottom-Math.min(parkAt(branch.gate),virtual.parkDistance)+(cone && parkAt(branch.gate)<=virtual.parkDistance ? toolheadHeight/(end-entry) : 0))}" fill="none" stroke="#${gateShade(s,branch.gate)}" stroke-width="7"/><!--parked-reach-${branch.gate}-->`;
         if (cone && parkedTipShown(branch.gate,gate,branchOpacity) && front<484+mmuOffset) {
           parkedTips.push(branch);
           branches+=`<!--parked-tip-${branch.gate}-->`;
@@ -670,7 +670,7 @@ function rack(c) {
       if (branch && percent>0 && s.gate_status?.[index]!==0) {
         const top=470+mmuOffset, bottom=y-spoolWindingRadius(percent)*spoolScale, feedTop=Math.min(bottom,Math.max(top,feedFront(index)));
         const opacity=(.2+.3*selectionLit(index))*endReach()*(s.gate_eject?.gate === index ? 1-s.gate_eject.fade : 1);
-        svg += `<defs><linearGradient id="spool-feed-fade-${index}" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${top}" y2="${bottom}"><stop stop-color="#${color}" stop-opacity="${opacity}"/><stop offset="1" stop-color="#${color}" stop-opacity="0"/></linearGradient></defs><path data-part="virtual-spool-feed" data-gate="${index}" d="M${branch.x} ${feedTop} V${bottom}" stroke="url(#spool-feed-fade-${index})" stroke-width="7" fill="none"/>`;
+        svg += `<defs><linearGradient id="spool-feed-fade-${index}" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${top}" y2="${bottom}"><stop stop-color="#${gateShade(s,index)}" stop-opacity="${opacity}"/><stop offset="1" stop-color="#${gateShade(s,index)}" stop-opacity="0"/></linearGradient></defs><path data-part="virtual-spool-feed" data-gate="${index}" d="M${branch.x} ${feedTop} V${bottom}" stroke="url(#spool-feed-fade-${index})" stroke-width="7" fill="none"/>`;
       }
       const knownWeight=Number.isFinite(s.spool_percentages?.[index]);
       const title=spoolTooltip(s,index);
@@ -789,12 +789,12 @@ function tips(c) {
     const route=measurePath(virtual.branchPath(branch.x)), reach=c.parkReach(branch.gate,route), from=virtual.parkDistance-8;
     const cone=s.tip_shapes?.[branch.gate] === 'cone' ? tipScale : 0;
     svg=svg.replace(`<!--parked-reach-${branch.gate}-->`,reach > virtual.parkDistance
-      ? `<path data-part="virtual-parked-filament" data-gate="${branch.gate}" d="${virtual.branchPath(branch.x)}" fill="none" stroke="#${s.gate_colors[branch.gate] || DEFAULT_COLOR}" stroke-width="7" stroke-dasharray="0 ${from} ${Math.max(0,reach-cone-from)} ${route.getTotalLength()}"/>` : '');
+      ? `<path data-part="virtual-parked-filament" data-gate="${branch.gate}" d="${virtual.branchPath(branch.x)}" fill="none" stroke="#${gateShade(s,branch.gate)}" stroke-width="7" stroke-dasharray="0 ${from} ${Math.max(0,reach-cone-from)} ${route.getTotalLength()}"/>` : '');
   }
   for (const branch of parkedTips) {
     const route=measurePath(virtual.branchPath(branch.x)), reach=c.parkReach(branch.gate,route);
     svg=svg.replace(`<!--parked-tip-${branch.gate}-->`,shapedTip(s.gate_feed===undefined ? reach : Math.min(reach,virtual.parkDistance,virtual.bottom-feedFront(branch.gate)),
-      s.gate_colors[branch.gate] || DEFAULT_COLOR,'parked-tip',s.hair_lengths?.[branch.gate] ?? 15,route));
+      gateShade(s,branch.gate),'parked-tip',s.hair_lengths?.[branch.gate] ?? 15,route));
   }
   Object.assign(c, {shapedTip, svg});
 }
@@ -1069,7 +1069,7 @@ function nozzle(c) {
   // Show the incoming front inside the residual instead of hiding it under a uniform color.
   if (residual > 0 && tip > end-residual) {
     const frontY=tube.getPointAtLength(Math.max(progress(end-residual)*length,progress(tip)*length-coneOffset+c.bodyLead)).y;
-    svg += `<path id="residual-incoming" d="M${E} ${residualTop} L${E} ${frontY}" fill="none" stroke="#${s.filament?.incoming_color || DEFAULT_COLOR}" stroke-width="7"/>`;
+    svg += `<path id="residual-incoming" d="M${E} ${residualTop} L${E} ${frontY}" fill="none" stroke="#${incomingShade(s)}" stroke-width="7"/>`;
   }
   // A cosmetic seam keeps touching cut pieces distinct until the joint reaches the nozzle.
   const cutJoint = s.retained_segment;
@@ -1098,7 +1098,7 @@ function nozzle(c) {
     svg += `<defs><linearGradient id="nozzle-fill-gradient" gradientUnits="userSpaceOnUse" x1="${E}" x2="${E}" y1="${nozzleZero}" y2="${nozzleZero+Math.max(.001,fillHeight)}"><stop stop-color="#${s.filament?.incoming_color || DEFAULT_COLOR}"/><stop offset="1" stop-color="#${outletColor}"/></linearGradient><clipPath id="nozzle-fill-clip"><rect x="${E-10}" y="${nozzleZero}" width="20" height="${fillHeight}"/></clipPath></defs><path id="nozzle-fill-front" d="${nozzleFunnel}" fill="url(#nozzle-fill-gradient)" clip-path="url(#nozzle-fill-clip)"/>`;
   }
   if (spoolFill(s,gate)>0 && (s.tip_shapes?.[gate] === 'cone' || meltingTip || s.cone_edge_opacity > 0)) {
-    svg += `<defs>${tipClip('tip-nozzle-clip')}</defs><g opacity="${shapedTipOpacity}" mask="url(#bowden-end-fade)" clip-path="url(#tip-nozzle-clip)">${shapedTip(tip,s.filament?.incoming_color || DEFAULT_COLOR,'attached-tip')}</g>`;
+    svg += `<defs>${tipClip('tip-nozzle-clip')}</defs><g opacity="${shapedTipOpacity}" mask="url(#bowden-end-fade)" clip-path="url(#tip-nozzle-clip)">${shapedTip(tip,incomingShade(s),'attached-tip')}</g>`;
   }
   // Keep the dissolving tip edge above the flood, clipped to the complete nozzle bore.
   if (c.attachedTipEdge) svg += `<defs>${tipClip('tip-edge-clip')}</defs><g opacity="${shapedTipOpacity}" mask="url(#bowden-end-fade)" clip-path="url(#tip-edge-clip)">${c.attachedTipEdge}</g>`;
@@ -1156,7 +1156,7 @@ function cutters(c) {
       const fall = dropping ? s.cutter_release**2 : releasing ? (playing?.fraction || 0)**2 : 0;
       const held = measurePath(bent(releasing ? 1 : pressed)), start = held.getPointAtLength(0);
       const span = offcutSpan(offcut?.length,pastHome(cutter.position+(offcut?.length || 0))-from), stub = held.getPointAtLength(span);
-      const piece = offcut ? `<g data-part="mmu-offcut" transform="translate(0 ${fall*70})" opacity="${1-fall}"><path d="M${start.x} ${start.y} L${stub.x} ${stub.y}" fill="none" stroke="#${offcut.color || DEFAULT_COLOR}" stroke-width="7"/>${offcut.tip_shape === 'square' ? '' : shapedTip(span,offcut.color || DEFAULT_COLOR,'mmu-offcut-tip',offcut.hair_length ?? 15,held)}</g>` : '';
+      const piece = offcut ? `<g data-part="mmu-offcut" transform="translate(0 ${fall*70})" opacity="${1-fall}"><path d="M${start.x} ${start.y} L${stub.x} ${stub.y}" fill="none" stroke="#${translucent(offcut.color || DEFAULT_COLOR,offcut.alpha)}" stroke-width="7"/>${offcut.tip_shape === 'square' ? '' : shapedTip(span,offcut.color || DEFAULT_COLOR,'mmu-offcut-tip',offcut.hair_length ?? 15,held)}</g>` : '';
       svg += `<g data-part="mmu-cut-section" data-slide="${pressed}"><path d="${line(points)}" fill="none" stroke="var(--scene-background, white)" stroke-width="22"/><path d="${bent(pressed)}" fill="none" stroke="var(--scene-tube-border, #b1c4d2)" stroke-width="19.25"/><path d="${bent(pressed)}" fill="none" stroke="var(--scene-tube, #edf4f8)" stroke-width="14.75"/>${piece}</g>`;
     }
     const formTip = s.configuration?.parameters?.[s.units?.indexOf(s.unit) ?? 0]?.form_tip_macro;
@@ -1223,6 +1223,9 @@ function finish(c) {
     title.nextSibling.setAttribute('x',Number(title.parentNode.getAttribute('x'))+title.getComputedTextLength()/2);
   return {warnings: constrained.warnings, unitSensors};
 }
+// A filament's color as drawn, with its alpha where it is translucent, as its spool is wound
+const gateShade=(s,gate)=>translucent(s.gate_colors[gate] || DEFAULT_COLOR,s.gate_color_alpha?.[gate]);
+const incomingShade=s=>translucent(s.filament?.incoming_color || DEFAULT_COLOR,s.filament?.incoming_alpha);
 function render(nextView, nextSettings) {
   view=nextView; settings=nextSettings;
   const {viewMode, offline, live, paused, playing, played, events, sensorPulse, event: e, state: s}=view;

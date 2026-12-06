@@ -5,6 +5,10 @@ import {BYPASS, BYPASS_UNIT} from './bypass.js';
 const copy = value => structuredClone(value);
 const MMU_BLADE = 35;
 const color = value => /^[0-9a-f]{6}$/i.test(String(value)) ? String(value) : DEFAULT_COLOR;
+// A filament's alpha as two hex digits, '' where it is opaque: an unknown color is drawn a little translucent
+const shadeAlpha = value => /^[0-9a-f]{8}$/i.test(value) ? value.slice(6).toLowerCase() : color(value.slice(0,6)) === DEFAULT_COLOR ? DEFAULT_ALPHA : '';
+const gateAlpha = (m, gate) => /^[0-9a-f]{2}$/i.test(m.gate_color_alpha?.[gate] || '') ? m.gate_color_alpha[gate].toLowerCase()
+  : color(m.gate_color[gate]) === DEFAULT_COLOR ? DEFAULT_ALPHA : '';
 
 export function spoolPercentage(initial, remaining) {
   return finite(initial) && initial > 0 && finite(remaining) && remaining >= 0
@@ -140,7 +144,8 @@ export class SceneModel {
     });
     const extruder=unit.extruder, residual=number(p.toolhead_residual_filament);
     const filament={extruder:extruder.name,retracted_length:extruder.retracted_length,residual_mm:residual,
-      fragment_mm:number(extruder.filament_cut_fragment ?? extruder.filament_remaining),retained_color:color(extruder.filament_remaining_color),incoming_color:color(m.gate === BYPASS ? String(m.bypass_filament?.color ?? m.active_filament?.color ?? '').slice(0,6) : m.gate_color[m.gate])};
+      fragment_mm:number(extruder.filament_cut_fragment ?? extruder.filament_remaining),retained_color:color(extruder.filament_remaining_color),incoming_color:color(m.gate === BYPASS ? String(m.bypass_filament?.color ?? m.active_filament?.color ?? '').slice(0,6) : m.gate_color[m.gate]),
+      incoming_alpha:m.gate === BYPASS ? shadeAlpha(String(m.bypass_filament?.color ?? m.active_filament?.color ?? '')) : gateAlpha(m,m.gate)};
     // Positions run from the selected gate, whose Bowden length places the nozzle; what sits in the extruder moves with it.
     const shift=this.nozzles[extruder.name] === undefined ? 0 : nozzle-this.nozzles[extruder.name];
     this.nozzles[extruder.name]=nozzle;
@@ -205,8 +210,7 @@ export class SceneModel {
     if (machine.mmu_cutter) cutters.push({kind:'mmu',position:gateHome+MMU_BLADE,blade:gateHome+number(machine.mmu_cutter.blade_pos,MMU_BLADE),
       blade_pos:finite(machine.mmu_cutter.blade_pos) ? machine.mmu_cutter.blade_pos : null});
     const state={unit:m.unit,units,unit_layouts:units.map(name=>({name,gates:machine.units[name].gates,selector_type:machine.units[name].selector_type || null,buffer:machine.units[name].buffer?.name ?? null})),unit_gates:unit.gates,selector_type:unit.selector_type || null,has_per_gate_heaters:unit.has_per_gate_heaters === true,tool:m.tool,gate:m.gate,filament_pos:m.filament_pos,filament_position:finite(m.filament_position) ? m.filament_position : null,filament_pos_name:positions[m.filament_pos] || 'UNKNOWN',
-      tips:this.tips,tails:this.tips.map(()=>null),tip_shapes:this.shapes,hair_lengths:this.hairLengths,gate_colors:m.gate_color.map(color),gate_color_alpha:m.gate_color.map((value,gate)=>/^[0-9a-f]{2}$/i.test(m.gate_color_alpha?.[gate] || '') ? m.gate_color_alpha[gate].toLowerCase()
-        : color(value) === DEFAULT_COLOR ? DEFAULT_ALPHA : ''),gate_status:m.gate_status || [],layout,sensors,active_sensors:m.active_sensors,
+      tips:this.tips,tails:this.tips.map(()=>null),tip_shapes:this.shapes,hair_lengths:this.hairLengths,gate_colors:m.gate_color.map(color),gate_color_alpha:m.gate_color.map((_,gate)=>gateAlpha(m,gate)),gate_status:m.gate_status || [],layout,sensors,active_sensors:m.active_sensors,
       spool_percentages:m.gate_color.map((_,gate)=>spoolPercentage(m.gate_initial_weight?.[gate],m.gate_remaining_weight?.[gate])),
       gate_map:{filament_name:m.gate_filament_name,material:m.gate_material,vendor:m.gate_vendor,td:m.gate_td,temperature:m.gate_temperature,
         spool_id:m.gate_spool_id,speed_override:m.gate_speed_override,rfid:m.gate_spool_rfid,ttg_map:m.ttg_map,

@@ -265,7 +265,7 @@ export class TelemetryReplay extends SceneModel {
       this.cutter = record.phase === 'CUT';
       if (gate >= 0 && finite(blade) && this.tips[gate] > blade+.001) {
         this.fragments[before.filament.extruder] = {start:blade,end:this.tips[gate],
-          tip_shape:this.shapes[gate],hair_length:this.hairLengths[gate],color:before.filament.incoming_color};
+          tip_shape:this.shapes[gate],hair_length:this.hairLengths[gate],color:before.filament.incoming_color,alpha:before.filament.incoming_alpha};
         this.tips[gate] = blade;
         this.shapes[gate] = 'square';
       }
