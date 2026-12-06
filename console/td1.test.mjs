@@ -17,19 +17,18 @@ test('a serial that another gate of the unit names is one scanner in the shared 
   assert.equal(td1Scanner({},0),null);
 });
 
-test('the scanner shows the color measured for its gate in its lens and a swatch, and says when there is none',()=>{
+test('the scanner shows the color measured for its gate in its lens, and says when there is none',()=>{
   const read=td1Markup({x:100,y:200,scanner:td1Scanner(state(),0)});
   assert.match(read,/data-part="td1" data-gate="0" data-shared="true"/);
   assert.match(read,/data-part="td1-lens"[^>]*fill="#ff8800"/);
-  assert.match(read,/data-part="td1-swatch"[^>]*fill="#ff8800"/);
+  assert.doesNotMatch(read,/td1-swatch/);
   assert.deepEqual(td1Tooltip(td1Scanner(state(),0)).split('\n'),['TD-1 scanner A','Shared Bowden · Gate 0','Color: #ff8800','TD: 1.5','Scans on every load']);
   const none=td1Markup({x:100,y:200,scanner:td1Scanner(state(),1)});
   assert.match(none,/data-part="td1-lens" data-empty="true"/);
-  assert.match(none,/data-part="td1-swatch" data-empty="true"/);
   assert.match(td1Tooltip(td1Scanner(state(),1)),/^TD-1 scanner B\nGate 1\nNo reading/);
   // A gate's branch has no room beside it: the lens alone, dimmed with the branch while another gate is selected
-  const branch=td1Markup({x:100,y:200,scanner:td1Scanner(state(),1),swatch:false,lit:0});
-  assert.doesNotMatch(branch,/td1-swatch|<text/);
+  const branch=td1Markup({x:100,y:200,scanner:td1Scanner(state(),1),label:false,lit:0});
+  assert.doesNotMatch(branch,/<text/);
   assert.match(branch,/opacity="0.55"/);
   assert.match(td1Markup({x:100,y:200,scanner:td1Scanner(state(),3)}),/opacity="0.45"/);
 });
@@ -63,16 +62,21 @@ test('a connected printer\'s td1_devices is read as Klipper reports it or as it 
   assert.deepEqual(liveMachine(objects('A, , A')).units.unit0.td1_devices,['A','','A']);
 });
 
-test('a unit says which off-path scanner it has, live and in a recording, and it shows a waiting TD',()=>{
+test('a unit says which off-path scanner it has, live and in a recording, and it shows the reading waiting',()=>{
   const machine={num_units:1,unit_0:{name:'unit0',first_gate:0,num_gates:2,td1_device:'TD1-BENCH'}};
   assert.equal(unitInfo({mmu_machine:machine},0)[0].td1Device,'TD1-BENCH');
   assert.equal(savedUnits(machine).unit_0.td1_device,'TD1-BENCH');
   const recorded={state:{printer:{mmu_machine:{units:{unit0:{gates:[0,1],td1_device:'TD1-BENCH'}}}}}};
   assert.equal(recordedUnitInfo(recorded,0)[0].td1Device,'TD1-BENCH');
-  // Its reading is on its far side from the Bowden and its name across the tube
-  const named=td1BenchMarkup({serial:'TD1-BENCH',unit:0,td:1.8,x:224,y:162,labelX:274});
-  assert.match(named,/data-waiting="true"[^]*x="274"[^]*>TD-1<[^]*x="204" y="162" text-anchor="end"[^]*>TD 1\.8</);
-  // Beside a scanner on the Bowden, which is named there, it has no name of its own
-  assert.doesNotMatch(td1BenchMarkup({serial:'TD1-BENCH',unit:0,x:224,y:162}),/>TD-1</);
+  // The color waiting is in its lens with the TD underneath, and its name across the tube
+  const reading={td:1.8,color:'DD0000',scan_time:'2026-09-19T14:02:11+00:00'};
+  const named=td1BenchMarkup({serial:'TD1-BENCH',unit:0,reading,x:224,y:162,labelX:274});
+  assert.match(named,/data-waiting="true"[^]*data-part="td1-lens"[^>]*fill="#dd0000"[^]*x="274"[^]*>TD-1<[^]*x="224" y="178" text-anchor="middle"[^]*font-size="8"[^]*>TD 1\.8</);
+  assert.match(td1BenchTooltip('TD1-BENCH',reading),/^Off-path TD-1 scanner TD1-BENCH\nColor: #dd0000\nTD: 1\.8\nScanned at \d\d:\d\d:11\nWaiting for the gate loaded next$/);
+  // With nothing waiting the lens is dark and struck through. Beside a scanner on the Bowden, which is named
+  // there, it has no name of its own
+  const empty=td1BenchMarkup({serial:'TD1-BENCH',unit:0,x:224,y:162});
+  assert.match(empty,/data-waiting="false"[^]*data-part="td1-lens" data-empty="true"/);
+  assert.doesNotMatch(empty,/>TD-1<|td1-bench-td/);
   assert.equal(td1BenchTooltip('TD1-BENCH',null),'Off-path TD-1 scanner TD1-BENCH\nNo reading waiting');
 });

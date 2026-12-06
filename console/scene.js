@@ -361,7 +361,7 @@ function measure(c) {
     if (!scanner || scanner.shared) continue;
     const route=measurePath(virtual.branchPath(branch.x,470+mmuOffset)), distance=routeDistanceAtY(route,exitY-24);
     const point=route.getPointAtLength(distance);
-    scanners.push({scanner,x:point.x,y:point.y,angle:across(route,distance),side:-1,branch:true,swatch:false});
+    scanners.push({scanner,x:point.x,y:point.y,angle:across(route,distance),side:-1,branch:true,label:false});
   }
   const tipAtPathDistance = distance => {
     const target = Math.max(0,distance)/length;
@@ -744,12 +744,12 @@ function rack(c) {
       }
       // One off-path scanner, the selected unit's or else the first unit's that has one, sits left of the Bowden,
       // clear of a scanner on it, with its name across the tube unless that scanner is named there. A linear
-      // selector's scanner on the Bowden has its swatch and name on the left, so the off-path one is on the right.
+      // selector's scanner on the Bowden has its name on the left, so the off-path one is on the right.
       // The reading shown is the one waiting for the unit that staged it
       if (!info?.td1Device || unit.name!==benchUnit) continue;
-      const waiting=s.nfc?.pending && s.nfc.pending.unit!==info.index ? null : s.nfc?.td;
+      const waiting=s.nfc?.pending && s.nfc.pending.unit!==info.index ? null : s.td1?.pending;
       const inline=virtual ? td1Scanner(s,gate)?.shared : Boolean(td1Scanner(s,gate)), side=inline && !virtual ? 1 : -1;
-      unitRows += td1BenchMarkup({serial:info.td1Device,unit:info.index,x:EXIT+34*side,y:TD1_TOP,td:waiting,side,labelX:inline ? null : EXIT+16});
+      unitRows += td1BenchMarkup({serial:info.td1Device,unit:info.index,x:EXIT+34*side,y:TD1_TOP,reading:waiting,side,labelX:inline ? null : EXIT+16});
     }
     // Narrow vertical arrows at the panel edges scroll to units that are off screen; the rack fades out beneath them.
     if (grid.overflow.left || grid.overflow.right) rackFade={left:grid.overflow.left,right:grid.overflow.right,bleed,top:440+mmuOffset,bottom:enclosureBottom};

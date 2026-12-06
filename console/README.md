@@ -66,7 +66,7 @@ A unit with a shared NFC reader (`nfc_reader` on its `[mmu_unit]`) shows it in t
 and centered on the strip's height: `NFC` and then a small target with the red center of a spool's tag mark, which keeps its place when a tag arrives. The off-path TD-1 scanner of the selected unit, or of the first unit with one where that unit has none, is drawn
 left of the Bowden at the top of its straight run, clear of a scanner on the Bowden there, with its name across the
 tube on the right. Where the Bowden has a scanner of its own there, which is named, the off-path one has no name (and
-on a linear selector, whose scanner has its swatch and name on the left, it is on the right);
+on a linear selector, whose scanner has its name on the left, it is on the right);
 only the one is shown. A tag shown to the NFC reader is
 held for the gate loaded next. While it is held the target pulses, a ring around it empties as the wait
 (`spoolman_pending_id_timeout`) runs out, and in place of `NFC` is the time left and, under the time and target and right-justified with them, "deep read" or
@@ -94,12 +94,12 @@ end and the shorter in proportion to it, never closer than a few pixels. A prelo
 unload parks back from the shared exit or the encoder, is drawn on that unload's scale in the room short of its park. The shared exit sensor or the encoder is where the gates' tubes have merged; with both, the one the filament
 meets first is there and the other halfway up to the scanner's place when they are 10mm or more apart, and they are
 drawn close together when nearer or when their distance is not known. A linear selector's sensors are stacked and
-open out for long parks and encoder offsets, as before. The lens, and a swatch beside it where there is room, show the color last measured for the
+open out for long parks and encoder offsets, as before. The lens shows the color last measured for the
 gate (`gate_td1_color`): for a shared scanner the selected gate's. That is the reading Happy Hare has stored, not what
-is in front of the scanner now, which is not published; the lens is struck through and the swatch empty when there is
+is in front of the scanner now, which is not published; the lens is dark and struck through when there is
 none. The tooltip gives the serial, the color, the TD and how Happy Hare uses the scanner, and a disabled scanner is
-dimmed. A gate's own scanner on its tube shows the lens alone, with no name. That one off-path scanner (`td1_device`) is drawn beside the Bowden, with the TD it
-holds for the gate loaded next. Both connected modes show all of this; a recording does when made by a Happy Hare that
+dimmed. A gate's own scanner on its tube shows the lens alone, with no name. That one off-path scanner (`td1_device`) is drawn beside the Bowden: its lens shows the color of the reading it
+holds for the gate loaded next (`pending_td1`), with the TD in small type underneath and the scan time in the tooltip. Both connected modes show all of this; a recording does when made by a Happy Hare that
 records the scanners.
 
 ## Simulator-only features

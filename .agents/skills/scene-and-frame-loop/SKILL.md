@@ -38,7 +38,8 @@ exception; `SpoolRenderer` keeps its nodes and updates only what changed.
 
 ## The TD-1 scanner
 
-- `state.td1` is `{devices, colors, modes}` by scene gate; `td1Scanner(state, gate)` (`td1.js`) says whether a gate has
+- `state.td1` is `{devices, colors, modes}` by scene gate, plus `pending` (the off-path reading waiting: `{td, color,
+  scan_time}` or null); `td1Scanner(state, gate)` (`td1.js`) says whether a gate has
   one and whether it is `shared` (another gate of the unit names the same serial).
 - A scanner in the Bowden is at `TD1_TOP`, the top of its straight run, on every selector: a linear selector's
   (its own or shared, it is the one lane) and a merged selector's shared one. A merged selector's gate's own is
