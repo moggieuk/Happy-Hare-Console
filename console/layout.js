@@ -51,13 +51,13 @@ export function toggleHalf(layout, id) {
 }
 
 // The main panels as the rows they fall into: a half panel shares its row with a half panel next after it. `shown`
-// says which panels are on the page, the rest taking no room
+// says which panels are on the page: one that is not leaves the panel it would sit beside alone in the row
 export function mainRows(layout, shown = () => true) {
   const rows = [];
   let open = null;
-  for (const tile of layout.main.filter(tile => shown(tile.id))) {
+  for (const tile of layout.main) {
     if (tile.half && open) { open.push(tile.id); open = null; }
     else { rows.push([tile.id]); open = tile.half ? rows.at(-1) : null; }
   }
-  return rows;
+  return rows.map(row => row.filter(shown)).filter(row => row.length);
 }

@@ -21,4 +21,7 @@ test('a panel moves within its own column, and two half panels in a row share on
   assert.deepEqual(mainRows(toggleHalf(full,'toolhead-movement')),[['scene'],['library'],['toolhead-movement'],['trace'],['console']]);
   assert.deepEqual(mainRows(toggleHalf(halves,'toolhead-movement'),id=>id!=='library'),[['scene'],['toolhead-movement','trace'],['console']]);
   assert.deepEqual(toggleHalf(halves,'trace').main.find(tile=>tile.id==='trace'),{id:'trace'});
+  // A panel off the page does not hand its place in a row to the next
+  const four=toggleHalf(toggleHalf(DEFAULT_LAYOUT,'trace'),'console');
+  assert.deepEqual(mainRows(four,id=>id!=='library'),[['scene'],['toolhead-movement'],['trace','console']]);
 });
