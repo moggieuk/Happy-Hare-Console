@@ -30,7 +30,7 @@ the simulator.
 | `status-replay.js`, `status-log.js`, `status-capture.js` | The status updates a subscription has delivered: their replay steps, the file they are saved to and loaded from, and the Status capture panel's rows |
 | `pause-status.js` | What an MMU pause means for the printer: the reason, the heater and the idle timeout countdowns |
 | `alerts.js` | The alert boxes beside the scene: their order, and how long one that no longer applies stays |
-| `scene-geometry.js`, `parking.js` | The scene's fixed geometry (the Bowden's path, the selector's lanes, the rack, the toolhead's range), and where filament parks and the dimensions are placed |
+| `scene-geometry.js`, `parking.js` | The scene's fixed geometry (the Bowden's path, the selector's lanes, the rack, the toolhead's range) and `sceneLayout()`, where a state's path is drawn and the scale along it, and where filament parks and the dimensions are placed |
 | `filament-motion.js`, `purge.js` | Where the filament is drawn between two states, and the purge's color and pile |
 | `steps.js`, `playback-timing.js` | Telemetry records made into the steps that are played, and how long each plays and what is drawn at each moment of it |
 | `trace-text.js`, `command-history.js` | The words for a step and the scene's labels, and the console's recalled commands |
