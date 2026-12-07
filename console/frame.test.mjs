@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {createStore} from './store.js';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
@@ -13,10 +14,10 @@ function harness() {
   const state={espoolers:{0:{direction:'assist',output_power:1}}};
   const event={seq:1,kind:'movement',source:'mmu_gcode',state,before:state};
   const context=vm.createContext({
-    store:{viewMode:"playback", setup:{connection_kind:"simulator"}, session:'test',
+    store:createStore({viewMode:"playback", setup:{connection_kind:"simulator"}, session:'test',
       playing:{event,start:0},displayed:state,live:true,paused:false,
       events:[event],played:0,pauseAfterStep:false,offline:false,
-      sensorPulse:{start:0},nextStepAt:0,sceneDirty:false},
+      sensorPulse:{start:0},nextStepAt:0,sceneDirty:false}),
     now:100,animationNow:()=>context.now,advances:[],
     renders:0,scheduled:0,spoolUpdates:0,
     // The scene owns spool rotation; here it only reports whether a spool is turning
