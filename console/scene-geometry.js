@@ -1,6 +1,7 @@
 /* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
 // The scene's fixed geometry: the Bowden's path, the selector's lanes, the rack of spools and the toolhead's drawing range.
 import {clamp01, short as sensorName} from './util.js';
+import {measurePath} from './path-measure.js';
 
 export const SCENE_WIDTH=850, BOWDEN_EXIT_X=270, EXTRUDER_X=680;
 // The buffer sits on the Bowden's horizontal run; everything left of its centre belongs to the MMU side.
@@ -229,4 +230,73 @@ export function toolheadProgress(state, position, range=toolheadDrawingRange(sta
   const drawn=Math.max(pivot,34/range.height);
   return fraction <= pivot ? fraction*drawn/pivot
     : drawn+(fraction-pivot)*(1-drawn)/(1-pivot);
+}
+
+// Where everything on the filament's path is drawn, as the state and the settings alone decide it: the gates shown,
+// the selector's lanes, the tube and the scale that maps a filament position to a distance along it, and the nozzle
+export function sceneLayout(state, {spoolSpacing, previewGateCount=0, nozzleDiameter}) {
+  const gate = state.gate >= 0 ? state.gate : 0;
+  const {entry,end,height:toolheadHeight,sensorEntry,sensorGap} = toolheadDrawingRange(state);
+  // Fixed path with a compressed Bowden section. Position maps monotonically to it.
+  const unitGates=state.unit_gates || state.tips.map((_,index)=>index);
+  const previewCount=Math.max(0,Math.min(42,Math.trunc(previewGateCount || 0)));
+  const displayGates=previewCount ? Array.from({length:previewCount},(_,i)=>unitGates[i] ?? state.tips.length+i-unitGates.length) : unitGates;
+  // Keep the real selected gate visible when previewing a smaller unit.
+  if (previewCount && state.gate>=0 && !displayGates.includes(state.gate)) displayGates[displayGates.length-1]=state.gate;
+  const mmuOffset=84; // Keep the enclosure below the purge animation.
+  const hardwareOffset=mmuOffset-34; // Leave room above the enclosure for the gears and the sensors either side.
+  const virtual=virtualSelectorLayout({...state,unit_gates:displayGates},spoolSpacing,mmuOffset);
+  // Without a virtual selector the Bowden follows the lane of a single gate position.
+  const lane=virtual ? null : bowdenLane(spoolSpacing,mmuOffset);
+  const guide=virtual ?? lane;
+  // The horizontal extent of the Bowden inside the MMU: all the gate branches, or the one lane.
+  const mmuColumn=virtual ? {left:virtual.branches[0].x-20,right:virtual.branches.at(-1).x+20} : {left:lane.x-20,right:lane.x+20};
+  const mmuDistanceAtY=y=>{
+    // Resolve positions on the rounded branch rather than its sharp-corner approximation.
+    let low=0, high=guide.distanceAtY(150)+20;
+    for (let i=0;i<24;i++) {
+      const middle=(low+high)/2;
+      if (tube.getPointAtLength(middle).y>y) low=middle; else high=middle;
+    }
+    return (low+high)/2;
+  };
+  const path = guide.pathFrom();
+  const nozzleWidth = 7 * nozzleDiameter / 1.75;
+  // Match the 2mm tip cone, truncated at the selected outlet diameter.
+  const funnelShoulder=449+2*toolheadHeight/(end-entry)*(1-nozzleWidth/7);
+  const nozzleExit=Math.max(455,449+2*toolheadHeight/(end-entry)+2);
+  // Round shadow caps extend 0.4 units inward; stop early to preserve the outlet width.
+  const shadowEndX=nozzleWidth/2+.4;
+  const shadowEndY=449+(funnelShoulder-449)*(3.5-shadowEndX)/(3.5-nozzleWidth/2);
+  const nozzleFunnel = `M${EXTRUDER_X-3.5} 449 L${EXTRUDER_X-nozzleWidth/2} ${funnelShoulder} V${nozzleExit} H${EXTRUDER_X+nozzleWidth/2} V${funnelShoulder} L${EXTRUDER_X+3.5} 449 Z`;
+  const nozzleBody=`M${EXTRUDER_X-18} 435 L${EXTRUDER_X-2.8} ${nozzleExit} H${EXTRUDER_X+2.8} L${EXTRUDER_X+18} 435 Z`;
+  const nozzleEntrance=`M${EXTRUDER_X-5.5} 435 Q${EXTRUDER_X-3.5} 435 ${EXTRUDER_X-3.5} 437 V449 H${EXTRUDER_X+3.5} V437 Q${EXTRUDER_X+3.5} 435 ${EXTRUDER_X+5.5} 435 Z`;
+  const bodyTop = 181; // Fixed 254-unit housing, ending at y=435.
+  const bowdenPath = guide.pathFrom(470+mmuOffset,435);
+  // The tube is measured from its path alone, so nothing has to be in the page yet
+  const tube = measurePath(path),
+    length = tube.getTotalLength();
+  const mmuExitFraction = (virtual ? mmuDistanceAtY(400+hardwareOffset) : 224) / length;
+  const toolheadFraction=(length-toolheadHeight)/length;
+  const progress = (p) =>
+    p < 0
+      ? Math.max(0, ((p - Math.min(-100, (state.layout.mmu_entry ?? -150)-40)) / -Math.min(-100, (state.layout.mmu_entry ?? -150)-40)) * mmuExitFraction)
+      : p < sensorEntry
+        ? mmuExitFraction + ((toolheadFraction-sensorGap/length-mmuExitFraction) * p) / sensorEntry
+        : p < entry
+          ? toolheadFraction-sensorGap/length+(sensorGap/length)*(p-sensorEntry)/(entry-sensorEntry)
+        : Math.min(1, toolheadFraction + (1-toolheadFraction) * toolheadProgress(state,p));
+  const pathDistance = position => progress(position)*length;
+  // Where the Bowden is at a given height within the MMU.
+  const descentX = y => tube.getPointAtLength(mmuDistanceAtY(y)).x;
+  const tipAtPathDistance = distance => {
+    const target = Math.max(0,distance)/length;
+    let low = Math.min(-100,(state.layout.mmu_entry ?? -150)-40), high = end;
+    for (let i=0;i<32;i++) { const mid=(low+high)/2; if(progress(mid)<target) low=mid; else high=mid; }
+    return (low+high)/2;
+  };
+  const tipScale = toolheadHeight/(end-entry);
+  return {gate, entry, end, toolheadHeight, sensorEntry, unitGates, displayGates, mmuOffset, hardwareOffset, virtual, lane, mmuColumn,
+    path, tube, length, mmuDistanceAtY, descentX,
+    nozzleWidth, nozzleExit, shadowEndX, shadowEndY, nozzleFunnel, nozzleBody, nozzleEntrance, bodyTop, bowdenPath, progress, pathDistance, tipAtPathDistance, tipScale};
 }
