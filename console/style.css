@@ -255,7 +255,9 @@ main > section > .half h2[data-short]::after { content: attr(data-short); font-s
 .layout-map { display: grid; grid-template-columns: 1fr 2fr; gap: 6px; align-items: start; }
 .layout-side, .layout-main { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .layout-row { display: flex; gap: 3px; }
-.layout-row.lone { width: calc(50% - 1.5px); }
+.layout-row.lone .layout-tile { flex: 0 0 calc(50% - 1.5px); }
+/* On the page a half panel alone in its row has the whole row */
+.layout-row.lone::after { content: '\2192'; flex: 1; align-self: center; padding-left: 2px; font-size: 13px; line-height: 1; opacity: .35; }
 .layout-tile { flex: 1 1 0; min-width: 0; margin: 0; padding: 0 4px; height: 22px; border: 2px solid #b9c7d3; border-radius: 4px; background: #f1f5f8; color: inherit; font-size: 10px; font-weight: 500; line-height: 18px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; cursor: grab; touch-action: none; }
 .layout-side .layout-tile { flex: none; }
 .layout-tile[data-tile="scene"] { height: 33px; line-height: 29px; font-weight: 700; }

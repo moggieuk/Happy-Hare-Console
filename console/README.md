@@ -78,7 +78,7 @@ reason shown in the Connection panel and is not retried until **Connect** is pre
 
 The Connection panel follows the source. A printer or the simulator shows **Data source**; it starts on the
 telemetry stream when the source has one (the simulator always, a printer when Moonraker's `server.info` lists the
-`mmu_telemetry` component) and otherwise the stream option is disabled with a note. **Save telemetry** shows only for
+`mmu_telemetry` component) and otherwise the stream option is disabled with a note. **Save**, beside the trace's slider, shows only for
 telemetry and is enabled once there are records. The simulator adds its profile controls. A loaded recording shows
 only its file name.
 
@@ -206,7 +206,7 @@ readings. Proportional readings and successful buffer homing establish its posit
 equal synced travel preserves that position. Encoder labels update at move endpoints.
 
 **Record to log** (printers only, in Telemetry stream mode) runs `MMU_TELEMETRY MODE=...` and shows the
-`mmu.telemetry_mode` printer variable (off, on or next toolchange only); see the telemetry README. **Save telemetry** exports the bounded source recording as JSONL. **Load telemetry**
+`mmu.telemetry_mode` printer variable (off, on or next toolchange only); see the telemetry README. **Save** exports the bounded source recording as JSONL. **Load telemetry**
 opens that JSONL (or a JSON array/envelope of records) with the same replay reducer
 used live, or a saved status capture (see Live view below): the file says which it is.
 Loading starts paused at the beginning. Printer controls are disabled,
@@ -511,7 +511,7 @@ playback and use **Load telemetry**:
   keeps the colour it had until the purge, or until a print carries on without one.
   Extrusion while printing is not drawn.
   The heading gives Happy Hare's own `filament_position_live`, where telemetry gives the modelled tip.
-  **Save capture**, beside the slider, exports those updates as JSONL: the MMU's
+  **Save**, beside the slider, exports those updates as JSONL: the MMU's
   startup configuration, then each update, the first as a complete status. When earlier
   updates have been trimmed or cleared, it also carries where the tip had been put, so
   the capture reloads as it was shown.

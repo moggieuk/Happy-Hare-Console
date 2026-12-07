@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parkedTipShown, clearLabelY, syncIndicatorSide, bowdenAttachment, BOWDEN_EXIT_X, EXTRUDER_X, bowdenLane, bowdenLaneOffset, gateSelectionLit, timelineMarkers, homingHold, spoolTooltip, tweenTo, rackGrid, rackIdleReturn, movingTip, drawnStart, withdrawTip, nfcScan, scanMove, pastHomeDistance, bladeDrawnPosition, parkedSpan, dimensionFollowsTip, filamentAbsent, heldByGateSensors, sceneLinksActive, directFeedDistance} from './playback.js';
+import { parkedTipShown, clearLabelY, syncIndicatorSide, bowdenAttachment, BOWDEN_EXIT_X, EXTRUDER_X, bowdenLane, bowdenLaneOffset, gateSelectionLit, timelineMarkers, homingHold, spoolTooltip, tweenTo, rackGrid, rackIdleReturn, rackReturnsFor, bufferFade, movingTip, drawnStart, withdrawTip, nfcScan, scanMove, pastHomeDistance, bladeDrawnPosition, parkedSpan, dimensionFollowsTip, filamentAbsent, heldByGateSensors, sceneLinksActive, directFeedDistance} from './playback.js';
 
 test('a position past the gate homing endstop is drawn from where that endstop is drawn',()=>{
  const path=mm=>mm*2;
@@ -1030,6 +1030,18 @@ test('a hand-scrolled rack returns to the selected gate only after 2.5 seconds o
  assert.equal(rackIdleReturn(-300,2499),false);
  assert.equal(rackIdleReturn(-300,2500),true);
  assert.equal(rackIdleReturn(0,60000),false);   // Nothing to return from
+});
+test('the buffer fades out as the rack slides to the bypass of its own unit, and stays between its gates',()=>{
+ const state={bypass_gate:4,unit_layouts:[{gates:[0,1,2,3,4],buffer:'unit0'}],gate_from:3,gate_to:4};
+ assert.equal(bufferFade({...state,gate_slide:0}),1);
+ assert.equal(bufferFade({...state,gate_slide:.25}),.5);
+ assert.equal(bufferFade({...state,gate_slide:.5}),0);
+ assert.equal(bufferFade({...state,gate_slide:.25,gate_from:2,gate_to:3}),1);
+});
+test('a hand-scrolled rack returns before any command but a gate selection, which slides to its own gate',()=>{
+ assert.equal(rackReturnsFor('MMU_UNLOAD'),true);
+ assert.equal(rackReturnsFor('MMU_SELECT GATE=3'),false);
+ assert.equal(rackReturnsFor(' mmu_select BYPASS=1'),false);
 });
 test('no arrow is offered when every unit is fully shown, even close to the panel edge',()=>{
  const layouts=[{name:'a',gates:[0,1,2],selector_type:'LinearSelector'}];

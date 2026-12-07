@@ -4,7 +4,9 @@
 import {GATE_EMPTY} from './constants.js';
 
 const START_X = 8, START_Y = 8, ROW = 18, GROUP_SPACING = 11, MAP_SPACE = 48, LEADER = 10;
-const GATE_X = START_X+LEADER+MAP_SPACE+LEADER+40, GROUP_X = GATE_X+15;
+// How far a line's square stands off the tool's badge, and its arrowhead off the gate's
+const BADGE_GAP = 6;
+const GATE_X = START_X+LEADER+MAP_SPACE+LEADER+34+2*BADGE_GAP, GROUP_X = GATE_X+15;
 // Room is kept for a bracket for every pair of gates, and no fewer than this many, so that a new group resizes nothing
 const FEWEST_GROUPS = 6;
 const BADGE_WIDTH = 26, BADGE_HEIGHT = 13;
@@ -50,7 +52,7 @@ export function ttgMapChart({numGates, ttgMap = [], groups = [], gateStatus = []
     const selected = lit.includes(from), to = ttgMap[from] ?? -1;
     if (to < 0) return '';
     // The arrowhead stops short of the gate's badge, as the square stands off the tool's
-    const x = START_X+28, near = x+LEADER, far = near+MAP_SPACE-4, d = `M ${x} ${y(from)} L ${near} ${y(from)} L ${far-LEADER} ${y(to)} L ${far} ${y(to)}`;
+    const x = START_X+25+BADGE_GAP, near = x+LEADER, far = near+MAP_SPACE-4, d = `M ${x} ${y(from)} L ${near} ${y(from)} L ${far-LEADER} ${y(to)} L ${far} ${y(to)}`;
     return `<path data-tool="${from}" d="${d}" fill="none" stroke="${selected ? highlight : REGULAR}" stroke-width="${selected ? 4 : 2}" marker-start="url(#ttg-square${selected ? '-selected' : ''})" marker-end="url(#ttg-arrow${selected ? '-selected' : ''})"/>`
       +`<path data-part="ttg-pick" data-tool="${from}" d="M ${x-8}${d.slice(d.indexOf(' ', 2))}" fill="none" stroke="transparent" stroke-width="10" pointer-events="stroke"/>`;
   };

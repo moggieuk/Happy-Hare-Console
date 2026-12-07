@@ -55,7 +55,7 @@ test('per-gate heaters and sensors show the selected gate, marked as one of seve
   assert.deepEqual([info.humidity,info.temperature,info.heater,info.heaterIcon],['9% ...','48°C','55°C ...','heater']);
   [info]=unitInfo(objects,-1);
   assert.deepEqual([info.humidity,info.temperature,info.heater,info.heaterIcon],['...','...','...','heater']);
-  assert.equal(info.tooltip,'Gate 0: 25°C/30%, Heater:\nGate 1: 48°C/9%, Heater: 55°C');
+  assert.equal(info.tooltip,'Gate 0: 25°C/30%\nGate 1: 48°C/9%, Heater: 55°C');
 });
 
 test('a drying unit shows the drying icon and each gate\'s drying state in the tooltip',()=>{

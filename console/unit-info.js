@@ -110,9 +110,10 @@ export function unitInfo(objects, selectedGate) {
         const gateHeater = objects[stripQuotes(unit.filament_heaters?.[i])];
         if (gateHeater) {
           const target = gateHeater.target > 0 ? reading(gateHeater.target, '°C') : undefined;
-          parts.push(drying && states[i] === 'active' ? `Drying: ${target ?? ''}`.trim()
+          const heat = drying && states[i] === 'active' ? (target ? `Drying: ${target}` : 'Drying')
             : drying && DRYING_TEXT[states[i]] ? DRYING_TEXT[states[i]]
-            : target ? `Heater: ${target}` : 'Heater:');
+            : target ? `Heater: ${target}` : null;
+          if (heat) parts.push(heat);
         }
         return parts.length ? `Gate ${gate}: ${parts.join(', ')}` : null;
       }).filter(Boolean).join('\n') || null;
