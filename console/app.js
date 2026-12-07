@@ -193,10 +193,11 @@ function connect() {
   store.socket.onopen = () => {
     if (generation!==store.connectionGeneration) return;
     store.setup=null;
-    store.liveSubscribed=false; store.liveLatest=null;
-    store.liveState=new LiveState(); store.statusSensors=null; store.statusRecordMode=null; store.unitObjects={};
+    store.liveSubscribed=false;
     sourceMode();
-    if (store.offline) return;
+    if (store.offline) return; // A loaded recording keeps what it was loaded with
+    store.liveLatest=null;
+    store.liveState=new LiveState(); store.statusSensors=null; store.statusRecordMode=null; store.unitObjects={};
     setConnection("Connected · identifying source…", "pending");
     initializeConnection().catch((e) => message(e.message, true));
     probeLibrary();
@@ -244,9 +245,11 @@ function connect() {
     if (generation!==store.connectionGeneration) return;
     store.subscriptionGeneration++; store.liveSubscribed=false;
     telemetryStream.stop(false);
-    store.statusSensors=null; store.statusRecordMode=null; store.unitObjects={};
-    if (store.liveTarget) { store.liveTarget.homing=null; store.liveTarget.espoolers={}; }
-    if (store.viewMode==='live' && store.displayed) store.displayed.espoolers={};
+    if (!store.offline) {
+      store.statusSensors=null; store.statusRecordMode=null; store.unitObjects={};
+      if (store.liveTarget) { store.liveTarget.homing=null; store.liveTarget.espoolers={}; }
+      if (store.viewMode==='live' && store.displayed) store.displayed.espoolers={};
+    }
     draw();
     sourceMode();
     if (!store.offline && !store.refused) setConnection("Disconnected · retrying", "disconnected");
@@ -299,10 +302,13 @@ function acceptUnitObjects(status) {
 // One status subscription serves both views: a connection has only one, and each request replaces the last
 async function subscribeStatus() {
   const generation=++store.subscriptionGeneration;
+  const stale=()=>generation!==store.subscriptionGeneration; // Replaced while a reply was awaited
   store.liveSubscribed=false; // Status capture starts from the subscription's first status
   const {objects}=await rpc('printer.objects.list');
+  if (stale()) return;
   // Startup configuration and calibration come from Klipper itself; later edits arrive in mmu.config_changes.
   const startup=(await rpc('printer.objects.query',{objects:{configfile:['settings'],save_variables:['variables']}})).status;
+  if (stale()) return;
   const config=liveMachine(startup);
   const references=new Set(Object.values(config?.units || {}).flatMap(u=>[u.extruder.name,...(u.heaters || [])]));
   const wanted=Object.fromEntries(objects.filter(n=>references.has(n) || n==='mmu' || n==='save_variables' ||
@@ -313,14 +319,16 @@ async function subscribeStatus() {
   // Klipper's own account of the toolhead, for the Toolhead movement panel
   for (const [name,fields] of Object.entries(TOOLHEAD_OBJECTS)) if (objects.includes(name)) wanted[name]=fields;
   Object.assign(wanted,await unitObjectsWanted(objects));
+  if (stale()) return;
   // Everything else in mmu, so Status capture shows every change
   wanted.mmu=liveMmuFields((await rpc('printer.objects.query',{objects:{mmu:null}})).status.mmu);
+  if (stale()) return;
   const initial=await rpc('printer.objects.subscribe',{objects:wanted});
-  const subscribed=generation===store.subscriptionGeneration;
-  if (subscribed) store.liveSubscribed=true;
+  if (stale()) return;
+  store.liveSubscribed=true;
   acceptUnitObjects(initial.status);
   store.liveState.seed({configfile:startup.configfile});
-  if (subscribed && !store.offline) {
+  if (!store.offline) {
     store.statusLog.config=captureConfig(startup);
     const state=advanceLive(initial.status,initial.eventtime);
     if (store.viewMode==='live') presentLive(state);
@@ -478,6 +486,7 @@ async function changeView(mode) {
   // So does an open event stream and what it has delivered
   const streaming=streamKept({subscribed:kept,active:telemetryStream.active});
   if (!streaming) await telemetryStream.stop();
+  if (generation!==store.viewGeneration) return; // A later change of view has taken over
   if (!kept) store.subscriptionGeneration++;
   dropLoadedCapture();
   store.viewMode=mode; store.offline=false; store.playing=null; store.displayed=null; store.sensorPulse=null;
@@ -531,8 +540,10 @@ $("profiles").addEventListener("change", profileName);
 async function refresh(probed) {
   if (store.offline) return;
   if (store.setup?.connection_kind==='live_machine') return refreshLiveEditor();
-  store.setup = probed || await sim.setup(Number($("unit").value || 0));
-  if (store.offline) return;
+  const request=store.setupRequest=(store.setupRequest || 0)+1;
+  const setup = probed || await sim.setup(Number($("unit").value || 0));
+  if (store.offline || request!==store.setupRequest) return; // Only the latest reply is used
+  store.setup = setup;
   sourceMode();
   showConnection();
   const unit = $("unit").value;

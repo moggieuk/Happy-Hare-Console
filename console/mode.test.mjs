@@ -170,3 +170,44 @@ test('only a source that has no simulator methods is a printer: a simulator that
  await detectConnection(async()=>{ calls++; throw Error('Console disconnected'); },0,async()=>{});
  assert.equal(calls,1);
 });
+
+const cut=(from,to)=>app.slice(app.indexOf(from),app.indexOf(to));
+test('a reconnect behind a loaded recording leaves what it was loaded with',()=>{
+ const sockets=[], objects={mmu_machine:{num_units:1}}, liveState={loaded:true}, target={homing:'gate',espoolers:{0:'rewind'}};
+ const c=vm.createContext({store:{connectionGeneration:0,connectionUrl:'http://printer/',offline:true,viewMode:'live',unitObjects:objects,liveState,liveTarget:target,pending:new Map()},
+  URL,WebSocket:function() { sockets.push(this); },LiveState:class {},$:()=>({}),sourceMode:()=>{},setConnection:()=>{},draw:()=>{},
+  telemetryStream:{stop:()=>{}},setTimeout:()=>0});
+ vm.runInContext(cut('function connect()','// An unusable source is dropped'),c);vm.runInContext('connect()',c);
+ sockets[0].onopen();sockets[0].onclose();
+ assert.equal(c.store.unitObjects,objects);assert.equal(c.store.liveState,liveState);
+ assert.deepEqual(target,{homing:'gate',espoolers:{0:'rewind'}});
+});
+test('a change of view overtaken by another while its stream stops changes nothing',async()=>{
+ let stopped;
+ const c=vm.createContext({store:{viewGeneration:0,subscriptionGeneration:0,offline:false,socket:{readyState:0},events:[]},
+  streamKept:()=>false,telemetryStream:{active:true,stop:()=>new Promise(resolve=>{ stopped ||= resolve; if (stopped!==resolve) resolve(); })},
+  dropLoadedCapture:()=>{},TelemetryReplay:class {},LiveState:class {},$:()=>({replaceChildren:()=>{}}),isSimulator:()=>false,
+  sourceMode:()=>{},showConnection:()=>{},renderTrace:()=>{}});
+ vm.runInContext(cut('async function changeView(mode)',"$('view-mode').onchange"),c);
+ const first=vm.runInContext("changeView('playback')",c);
+ await vm.runInContext("changeView('live')",c);
+ stopped();await first;
+ assert.equal(c.store.viewMode,'live');
+});
+test('a status subscription replaced while a reply was awaited asks for nothing more',async()=>{
+ const calls=[];
+ const c=vm.createContext({store:{subscriptionGeneration:0},rpc:async method=>{ calls.push(method); c.store.subscriptionGeneration++; return {objects:[]}; }});
+ vm.runInContext(cut('async function subscribeStatus()','// The subscription, then the event stream'),c);
+ await vm.runInContext('subscribeStatus()',c);
+ assert.deepEqual(calls,['printer.objects.list']);
+});
+test('only the latest simulator setup reply is used',async()=>{
+ const replies=[];
+ const setup=profile=>({profile,units:[],profiles:[],parameters:[]});
+ const c=vm.createContext({store:{offline:false,setup:null},sim:{setup:()=>new Promise(resolve=>replies.push(resolve))},Number,
+  $:()=>({value:'0'}),options:()=>{},sourceMode:()=>{},showConnection:()=>{},profileName:()=>{},filter:()=>{}});
+ vm.runInContext(cut('async function refresh(probed)','function filter()'),c);
+ const first=vm.runInContext('refresh()',c), second=vm.runInContext('refresh()',c);
+ replies[1](setup('new'));await second;replies[0](setup('old'));await first;
+ assert.equal(c.store.setup.profile,'new');
+});
