@@ -22,7 +22,7 @@ function operationLabel(before,after) {
 // Status has no commands, so an operation is the run of updates in which Happy Hare is not idle, marked where
 // it starts. One still under way is labelled by the tool Happy Hare says it is changing to, else by how far it has
 // got. A toolchange reported with no such run is marked too.
-export function operationMarkers(entries) {
+function operationMarkers(entries) {
   const markers=[];
   for (let i=1;i<entries.length;i++) {
     const before=entries[i-1].state, state=entries[i].state;
@@ -154,7 +154,7 @@ export const stepDuration=(a,b)=>gateChanged(a.state,b.state) || liveTransition(
 // Status is sent only when something changes, so updates further apart than it is polled had a pause between them:
 // how much of the step is that pause, before what the later update reports is played
 const GAP_MS=600, MOVE_MS=300;
-export const stepHold=(a,b)=>{
+const stepHold=(a,b)=>{
   const gap=(b.time-a.time)*1000;
   if (gap<=GAP_MS || gateChanged(a.state,b.state) || liveTransition(a.state,b.state) || purgeDuration(a.state,b.state)) return 0;
   return stepDuration(a,b)-MOVE_MS;

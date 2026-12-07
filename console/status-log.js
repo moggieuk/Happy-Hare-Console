@@ -2,7 +2,7 @@
 // The status updates behind the replay steps, kept as they arrived so they can be saved and loaded again.
 // The file is JSONL: a header with the MMU's startup configuration, then one {eventtime, status} per step, the
 // first being a complete status with the tip memory it was resolved against when earlier steps have gone.
-export const CAPTURE_EVENT='status_capture';
+const CAPTURE_EVENT='status_capture';
 
 export function mergeStatus(into,delta) {
   for (const [name,fields] of Object.entries(delta || {})) into[name]={...into[name],...fields};

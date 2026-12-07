@@ -9,7 +9,7 @@ import {renderSpool, translucent} from './spool.js';
 export const spoolsQuery={request_method:'GET',path:'/v1/spool',query:'sort=id:asc',use_v2_response:true};
 
 // Spoolman keeps each extra field as a JSON-encoded string
-export function extraValue(extra, key) {
+function extraValue(extra, key) {
   try { return JSON.parse(extra?.[key]); } catch { return undefined; }
 }
 
@@ -99,9 +99,9 @@ export function libraryTooltip(entry) {
 // The wall is seen from one angle, whatever the scene's spools are turned to
 export const LIBRARY_VIEW_ANGLE=77*Math.PI/180;
 // A spool's cell in the spool's own units: as wide as the spool, and ending at its foot so that it stands on the shelf
-export const LIBRARY_CELL={x:-6,y:-19,width:22,height:36};
+const LIBRARY_CELL={x:-6,y:-19,width:22,height:36};
 // How far apart the spools stand, in the same units: almost touching
-export const LIBRARY_PITCH=22.5;
+const LIBRARY_PITCH=22.5;
 
 // How large the spools are drawn, in pixels to a unit, and how many stand on a shelf. A wall as wide as the page allows
 // holds sixteen to a shelf. Narrower, they stay that size and fewer fit, down to ten; narrower still, ten are kept and

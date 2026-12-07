@@ -131,7 +131,7 @@ export const NO_TRAIL = {active: false, last: null, path: []};
 // How many times the usual size the names are drawn on a chart `width` pixels wide, so that they stay the size they
 // are at the chart's full width; narrower than a half-width panel's chart they shrink with it
 // A chart in a box too short for its width is drawn as wide as that height allows
-export const FULL_WIDTH = 692, HALF_WIDTH = 460;
+const FULL_WIDTH = 692, HALF_WIDTH = 460;
 const plateHeight = limits => Math.round(PLATE*Math.min(1.5, Math.max(.5, ((limits.max[1]-limits.min[1]) || 1)/((limits.max[0]-limits.min[0]) || 1))));
 // The room kept right of the height strip, at the usual text size: for the strip's scale and the longest name beside
 // it. The park height comes and goes with each park, so its room is kept whether it is there or not

@@ -1,7 +1,7 @@
 /* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
 // The main view: draws one scene state into the host <svg>. It reads nothing from the page outside the host and
 // changes nothing outside it; the caller passes what to draw (view) and how (settings).
-import { SpoolRenderer, renderSpool, spoolWindingRadius, espoolerActive, translucent } from './spool.js';
+import { SpoolRenderer, spoolWindingRadius, espoolerActive, translucent } from './spool.js';
 import { SCENE_WIDTH, BUFFER_CENTER_X, BOWDEN_EXIT_X as EXIT, TD1_TOP, exitReference, mergedDevicePositions, sharedParkReach, SHARED_PARK_ROOM, EXTRUDER_X as E, gateSelectionLit, branchFade, parkedTipShown, rackIdleReturn, spoolTooltip, coneSeat, offcutSpan, pastHomeDistance, bladeDrawnPosition, parkedSpan, clearLabelY, dimensionFollowsTip, filamentAbsent, heldByGateSensors, sceneLinksActive, directFeedDistance, parkedAnchor, parkingDimensions, parkingSpanEnd, encoderParkOffset, separatedPark, sensorParkReach, preloadReach, tweenTo, virtualSelectorLayout, syncIndicatorSide, bowdenLane, rackGrid, bowdenAttachment, toolheadProgress, toolheadDrawingRange, switchFilamentDistance, syncForDisplay, encoderFilamentDistance, excessFilamentLabel, constrainFilament, gearAngle, homingTarget, bladeStroke, bowdenLengthLabel, bowdenProgressLabel, toolheadReferences, coolingTubeMeasurements, dimensionParameter, lastEncoderReading, encoderReference, gateDevicePositions, purgeOutletColor, purgeCoils, purgeStrandLength, fragmentTipShape, meltColor, retractionLabel, movingTip, visualTip, withdrawTip, drawnStart} from './playback.js';
 import {footerFit, footerTooltip, CLIMATE} from './unit-info.js';
 import {$, escape, short as sensorName, DEFAULT_COLOR, round1, clamp01, dimensionArrow, spanArrow} from './util.js';
@@ -434,7 +434,7 @@ function measure(c) {
     // and a preload and an unload that park at different distances share it in proportion, the longer where it would be alone
     const parks=[s.encoder_reference.parking, ...(samePreload === null ? [] : [samePreload])];
     const parkOffset=distance=>{
-      const other=parks.length > 1 ? parks.find((park,index)=>Math.abs(parks[1-index]-distance) < 1e-6) : undefined;
+      const other=parks.length > 1 ? parks.find((_,index)=>Math.abs(parks[1-index]-distance) < 1e-6) : undefined;
       const reach=other === undefined ? null : sharedParkReach(distance,other,encoderParkOffset(Math.abs(other) > Math.abs(distance) ? other : distance,room));
       return reach && reach.preload !== null ? reach.unload : separatedPark(encoderParkOffset(distance,room),distance,other,encoderParkOffset(other,room));
     };
@@ -540,10 +540,8 @@ function measure(c) {
   // (a tip that is melting into the nozzle is drawn as a cone too, whatever shape it came with)
   const coneLead = tipScale*coneSeat(tip,end,s.filament?.residual_mm || 0), bodyLead = coneOffset ? coneLead : 0;
   const start = s.tails[gate] === null ? 0 : pathDistance(s.tails[gate]), stop = Math.max(0,selectedTip-coneOffset+bodyLead);
-  const macroUnit=s.units?.indexOf(s.unit) ?? 0;
-  const macroParams=s.configuration?.parameters?.[macroUnit] || {};
   const filamentDash = `0 ${start} ${Math.max(0, stop - start)} ${length + 1}`;
-  Object.assign(c, {directFeed, coneLead, bodyLead, pastHome, gateScale, encoderPark, homeSensor, homeEndstop, filamentDash, spoolRequests, gate, tip, entry, end, toolheadHeight, sensorEntry, sensorGap, unitGates, previewCount, displayGates, mmuOffset, hardwareOffset, virtual, lane, guide, mmuColumn, mmuDistanceAtY, path, dimensionLink, macroLink, nozzleDiameter, nozzleWidth, funnelShoulder, nozzleExit, shadowEndX, shadowEndY, nozzleFunnel, nozzleBody, nozzleEntrance, bodyTop, bowdenPath, branchOpacity, branchShade, selectionLit, branchMask, svg, parkedTips, feedFront, tube, length, mmuExitFraction, toolheadFraction, progress, pathDistance, unitSensors, parkReach, isTouchSensor, encoderAnchor, gateSlots, descentX, sensorPoint, isBufferSensor, sensorFill, encoderPoint, scanners, scannerLabel, tipAtPathDistance, schematicDistance, schematicTip, tipScale, coneOffset, displayedSensors, presenceSensors, fragments, constrained, focus, fullTipOpacity, slidingRack, spoolTip, selectedTip, shapedTipOpacity, start, macroUnit, macroParams});
+  Object.assign(c, {directFeed, coneLead, bodyLead, pastHome, gateScale, encoderPark, homeSensor, homeEndstop, filamentDash, spoolRequests, gate, tip, entry, end, unitGates, displayGates, mmuOffset, hardwareOffset, virtual, lane, mmuColumn, dimensionLink, macroLink, nozzleDiameter, nozzleWidth, nozzleExit, shadowEndX, shadowEndY, nozzleFunnel, branchOpacity, selectionLit, svg, parkedTips, feedFront, tube, length, progress, unitSensors, parkReach, isTouchSensor, encoderAnchor, descentX, sensorPoint, isBufferSensor, sensorFill, encoderPoint, scanners, scannerLabel, tipScale, coneOffset, displayedSensors, presenceSensors, constrained, focus, fullTipOpacity, slidingRack, selectedTip, shapedTipOpacity});
 }
 
 // The rack of units: enclosures, spools, gate pills and the scroll arrows
@@ -592,7 +590,7 @@ function unitFooter(info,left,right,top,dark,fit,showName,reader=0,details=null)
 }
 
 function rack(c) {
-  let {viewMode, live, events, s, spoolRequests, gate, unitGates, displayGates, mmuOffset, virtual, lane, path, selectionLit, svg, feedFront, focus}=c;
+  let {s, spoolRequests, unitGates, displayGates, mmuOffset, virtual, selectionLit, svg, feedFront, focus}=c;
   let rackArrows='', rackFade=null, bowdenReach=1, enclosurePaths='';
   // The filament ends inside the unit fade first, before the Bowden itself.
   const endReach=()=>clamp01((bowdenReach-.7)/.3);
@@ -765,7 +763,7 @@ function rack(c) {
 
 // Shaped filament tips, including the ones parked in other branches
 function tips(c) {
-  let {s, gate, tip, end, virtual, path, nozzleExit, svg, parkedTips, feedFront, tube, length, progress, tipScale}=c;
+  let {s, gate, end, virtual, nozzleExit, svg, parkedTips, feedFront, tube, length, progress, tipScale}=c;
   c.attachedTipEdge='';
   const shapedTip = (position, color, part, hairLength=s.hair_lengths?.[gate] ?? 15, route=null) => {
     const hairScale = tipScale;
@@ -807,7 +805,7 @@ function tips(c) {
 
 // The MMU-side fade, and the synced and grip indicators
 function syncIndicators(c) {
-  let {live, paused, playing, e, s, entry, end, mmuOffset, hardwareOffset, virtual, lane, mmuColumn, svg, tube, length, progress, endReach}=c;
+  let {live, paused, playing, e, s, entry, mmuOffset, hardwareOffset, virtual, lane, mmuColumn, svg, tube, length, progress, endReach}=c;
   // Fades out at the selected spool's winding, as a virtual selector's feed does
   const fadeEnd=549.6+mmuOffset-spoolWindingRadius(spoolFill(s,c.gate))*3.3;
   // Behind a unit's glass the filament is dimmed at once; a bypass in the open fades from its full color
@@ -834,7 +832,7 @@ function syncIndicators(c) {
 
 // Toolhead reference lines and cooling tube measurements
 function references(c) {
-  let {s, entry, end, path, dimensionLink, svg, tube, length, progress, start, extruderGearY}=c;
+  let {s, dimensionLink, svg, tube, length, progress, extruderGearY}=c;
   // Nozzle-relative reference guides, matching the documentation diagrams.
   const references = toolheadReferences(s).map(ref => ({...ref,
     y: tube.getPointAtLength(progress(ref.position) * length).y})).sort((a, b) => a.y - b.y);
@@ -861,12 +859,12 @@ function references(c) {
     const midY = (startY + endY) / 2;
     svg += `<g class="cooling-measurements" fill="var(--scene-muted, #6e8190)" font-size="10"><path d="M${E-25} ${startY} H${E-70} M${E-25} ${endY} H${E-70}" fill="none" stroke="var(--scene-border, #96abba)"/><path data-part="cooling-length-arrow" d="${spanArrow(E-55,startY,endY)}" fill="none" stroke="var(--scene-border, #96abba)"/><text ${dimensionLink('Cooling tube')} x="${E-76}" y="${startY}" text-anchor="end" dominant-baseline="middle">Cooling tube · ${round1(cooling.position)}mm</text><text ${dimensionLink('Cooling tube length')} x="${E-63}" y="${midY}" text-anchor="end" dominant-baseline="middle">Cooling tube length · ${round1(cooling.length)}mm</text></g>`;
   }
-  Object.assign(c, {references, previousLabelY, cooling, svg});
+  Object.assign(c, {svg});
 }
 
 // Sensor markers with homing rings and pulses
 function sensors(c) {
-  let {viewMode, sensorPulse, s, gate, entry, end, virtual, selectionLit, svg, tube, isTouchSensor, sensorPoint, isBufferSensor, displayedSensors, start}=c;
+  let {viewMode, sensorPulse, gate, virtual, selectionLit, svg, isTouchSensor, sensorPoint, isBufferSensor, displayedSensors}=c;
   const branchSensors={};
   for (const [name, d] of displayedSensors) {
     if (isBufferSensor(name)) continue;
@@ -913,7 +911,7 @@ function sensors(c) {
 
 // MMU and extruder gear wheels
 function gears(c) {
-  let {live, paused, playing, e, s, gate, entry, end, hardwareOffset, virtual, lane, path, branchOpacity, svg, length, extruderGearY}=c;
+  let {live, paused, playing, e, s, gate, entry, end, hardwareOffset, virtual, lane, branchOpacity, svg, length, extruderGearY}=c;
   for (const [x, y, type, gearGate] of [
     [(virtual?.active ?? lane).x,GEAR_Y+hardwareOffset,"gear",gate],
     [E, extruderGearY, "extruder"],
@@ -938,7 +936,7 @@ function gears(c) {
 // From the centre of a merged selector's right-most tube to a parking dimension beside it
 const PARK_DIMENSION_GAP=22;
 function parking(c) {
-  let {s, gate, svg, gateScale, homeSensor, homeEndstop, unitSensors, presenceSensors, sensorPoint, encoderPoint, tube, dimensionLink, virtual, mmuDistanceAtY, encoderPark, descentX, hardwareOffset, pastHome, selectedTip, constrained, directFeed}=c;
+  let {s, gate, svg, gateScale, homeSensor, homeEndstop, unitSensors, presenceSensors, sensorPoint, encoderPoint, tube, dimensionLink, virtual, encoderPark, descentX, hardwareOffset, pastHome, selectedTip, constrained, directFeed}=c;
   if (!(s.gate >= 0) || !gateScale) return;
   const home = homeEndstop === 'encoder' ? s.layout.mmu_encoder : homeSensor[1].position;
   const line = 'fill="none" stroke="var(--scene-border, #96abba)"';
@@ -1013,7 +1011,7 @@ function parking(c) {
 
 // Encoder and buffer
 function devices(c) {
-  let {viewMode, live, playing, played, events, sensorPulse, e, s, end, path, dimensionLink, svg, unitSensors, encoderAnchor, sensorPoint, isBufferSensor, sensorFill, encoderPoint, scanners, scannerLabel, selectionLit, start}=c;
+  let {viewMode, live, playing, played, events, sensorPulse, e, s, dimensionLink, svg, unitSensors, encoderAnchor, sensorPoint, isBufferSensor, sensorFill, encoderPoint, scanners, scannerLabel, selectionLit}=c;
   for (const {scanner,branch,...place} of scanners) svg += td1Markup({...place,scanner,lit:branch ? selectionLit(scanner.gate) : 1});
   svg += scannerLabel;
   for (const [name, d] of Object.entries(s.devices)) {
@@ -1044,7 +1042,7 @@ function devices(c) {
 
 // Filament inside the toolhead: retained pieces, residual, the tip and the nozzle fill
 function nozzle(c) {
-  let {s, gate, tip, end, mmuColumn, path, dimensionLink, nozzleExit, shadowEndX, shadowEndY, nozzleFunnel, svg, tube, length, progress, tipScale, coneOffset, shapedTipOpacity, start, shapedTip}=c;
+  let {s, gate, tip, end, mmuColumn, dimensionLink, nozzleExit, shadowEndX, shadowEndY, nozzleFunnel, svg, tube, length, progress, tipScale, coneOffset, shapedTipOpacity, shapedTip}=c;
   const excess = s.bowden_unabsorbed_mm || 0;
   if (Number.isFinite(excess) && excess !== 0) svg += `<text id="bowden-excess" x="${E+16}" y="${/Uncalibrated|No fast/.test(bowdenLengthLabel(s)) ? 14 : 30}" font-size="10" fill="var(--scene-text, #304c65)"><tspan x="${EXIT-20}">Excess filament</tspan><tspan x="${EXIT-20}" dy="14">${excessFilamentLabel(excess)}</tspan></text>`;
   const residual = s.filament?.residual_mm || 0;
@@ -1116,12 +1114,12 @@ function nozzle(c) {
   // Keep the dissolving tip edge above the flood, clipped to the complete nozzle bore.
   if (c.attachedTipEdge) svg += `<defs>${tipClip('tip-edge-clip')}</defs><g opacity="${shapedTipOpacity}" mask="url(#bowden-end-fade)" clip-path="url(#tip-edge-clip)">${c.attachedTipEdge}</g>`;
   svg += `<path id="nozzle-side-shadows" d="M${E-5.5} 435 Q${E-3.5} 435 ${E-3.5} 437 V449 L${E-shadowEndX} ${shadowEndY} V${nozzleExit} M${E+5.5} 435 Q${E+3.5} 435 ${E+3.5} 437 V449 L${E+shadowEndX} ${shadowEndY} V${nozzleExit}" fill="none" stroke="color-mix(in srgb, var(--scene-nozzle, #9cafbe), black 50%)" stroke-width="0.8" stroke-linecap="round"/>`;
-  Object.assign(c, {excess, residual, fragment, retainedColor, residualTop, nozzleZero, cutJoint, tipClip, flooding, plan, meltingTip, svg});
+  Object.assign(c, {svg});
 }
 
 // Purged material below the nozzle
 function purge(c) {
-  let {s, path, nozzleDiameter, nozzleWidth, nozzleExit, svg, start}=c;
+  let {s, nozzleDiameter, nozzleWidth, nozzleExit, svg}=c;
   const {amount:coilAmount, layers, pitch, coils, drop} = purgeCoils(s, nozzleDiameter);
   if (coilAmount > 0) {
     const strandWidth = nozzleWidth * 1.5; // Visual emphasis only; volume uses the selected diameter.
@@ -1137,12 +1135,12 @@ function purge(c) {
     waste += `<path data-part="purge-stream" d="${strand}" fill="none" stroke="#${purgeOutletColor(s,s.extruded_mm)}" stroke-width="${strandWidth}"/>`;
     svg += `<defs><clipPath id="purge-screen"><rect x="${E-100}" y="435" width="150" height="70"/></clipPath></defs><g clip-path="url(#purge-screen)"><g id="purge-pile" transform="translate(0,${drop*75})" aria-label="Extruded filament">${waste}</g></g><text x="${E+43}" y="491" text-anchor="start" font-size="10" fill="var(--scene-muted, #6e8190)">${purgeStrandLength((s.extruded_mm || 0)-(s.purge_base_mm || 0), nozzleDiameter).toFixed(1)} mm strand</text>`;
   }
-  Object.assign(c, {coilAmount, layers, pitch, coils, drop, svg});
+  Object.assign(c, {svg});
 }
 
 // Cutter blades, painted last
 function cutters(c) {
-  let {live, playing, s, tip, end, path, svg, tube, length, progress, pastHome, shapedTip, macroLink}=c;
+  let {live, playing, s, svg, tube, length, progress, pastHome, shapedTip, macroLink}=c;
   // Paint cutters last so they remain above attached and retained filament.
   for (const cutter of s.cutters || []) {
     const onMmu = cutter.kind === 'mmu';
@@ -1183,7 +1181,7 @@ function cutters(c) {
 
 // Fades over the whole scene, then the markup goes into the page and retained nodes are mounted
 function finish(c) {
-  let {s, spoolRequests, gate, path, svg, length, unitSensors, constrained, filamentDash, focus, fullTipOpacity, slidingRack, rackArrows, rackFade, bowdenReach, enclosurePaths, excess, mmuOffset}=c;
+  let {s, spoolRequests, gate, svg, unitSensors, constrained, filamentDash, fullTipOpacity, slidingRack, rackArrows, rackFade, bowdenReach, enclosurePaths, mmuOffset}=c;
   // Away from the exit, everything attached to the MMU side fades: Bowden, branches, gears, sensors, tips.
   // The mask covers only the scene above the unit enclosures, down to the top of their covers, and the MMU side
   // (left of the buffer's centre, clear of the toolhead labels), so the rack, the toolhead and the top of the

@@ -373,15 +373,11 @@ h2[data-tooltip] { position: relative; width: fit-content; cursor: help; }
 .trace-type:is([data-type="move"], [data-type="G1"], [data-type="G0"]) { color: #17558a; background: #d8ecff; }
 .trace-type[data-type="homing move"] { color: #89500c; background: #ffebc2; }
 .trace-type[data-type="state changed"] { color: #216342; background: #d8f2e2; }
-.trace-type[data-type="filament"] { color: #8b3264; background: #f9dfee; }
-.trace-type[data-type="stepper"] { color: #22656a; background: #d5eff0; }
 [data-theme="dark"] .trace-type { color: #dce5ef; background: #40516a; }
 [data-theme="dark"] .trace-type[data-type="session"] { color: #eddaff; background: #583b76; }
 [data-theme="dark"] .trace-type:is([data-type="move"], [data-type="G1"], [data-type="G0"]) { color: #d8edff; background: #24557d; }
 [data-theme="dark"] .trace-type[data-type="homing move"] { color: #ffe7bb; background: #785119; }
 [data-theme="dark"] .trace-type[data-type="state changed"] { color: #d6f6e2; background: #2a6247; }
-[data-theme="dark"] .trace-type[data-type="filament"] { color: #ffe0f1; background: #753653; }
-[data-theme="dark"] .trace-type[data-type="stepper"] { color: #d6f6f6; background: #286066; }
 
 .trace-type:is([data-type="cut"], [data-type="release"]) { color: #4c525a; background: #e3e5e8; }
 [data-theme="dark"] .trace-type:is([data-type="cut"], [data-type="release"]) { color: #e4e6e9; background: #4b515a; }
@@ -666,9 +662,9 @@ button.collapse-toggle, #sidebar-playback button.collapse-toggle { background: n
 /* The rack has no back: the card shows between its shelves. It
    is steel: each shelf a pressed rail with a bright top edge and a folded lip, between solid uprights */
 :root { --rack-wall: transparent; --rack-shadow: rgb(0 0 0 / .3);
-  --rack-edge: #7c8893; --rack-top: #c3cbd2; --rack-bottom: #98a3ad; --rack-lip: #6c7781; --rack-upright: rgb(167 177 186 / .55);
+  --rack-edge: #7c8893; --rack-top: #c3cbd2; --rack-bottom: #98a3ad; --rack-upright: rgb(167 177 186 / .55);
   --rack-plate: rgb(255 255 255 / .55); --rack-rivet: #7b8690; --rack-label: #1c262f; --rack-badge: #ffffff; }
-:root[data-theme="dark"] { --rack-edge: #a9b6c2; --rack-top: #647280; --rack-bottom: #46525e; --rack-lip: #262e36; --rack-upright: rgb(85 98 110 / .55);
+:root[data-theme="dark"] { --rack-edge: #a9b6c2; --rack-top: #647280; --rack-bottom: #46525e; --rack-upright: rgb(85 98 110 / .55);
   --rack-plate: rgb(0 0 0 / .28); --rack-rivet: #2c353e; --rack-label: #e8eff5; --rack-badge: #0f1821; }
 /* The heading: the title, the search in the middle of the row, and the count and refresh at its end */
 .library-heading { gap: 10px; flex-wrap: nowrap; }

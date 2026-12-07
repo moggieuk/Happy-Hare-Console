@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {pauseStatus} from './pause-status.js';
+import {GATE_MENU_OBJECTS} from './gate-menu.js';
 
 const objects=(mmu,extra={})=>({configfile:{settings:{mmu_parameters:{disable_heater:600,timeout_pause:72000}}},
  idle_timeout:{state:'Ready',idle_timeout:72000},extruder:{target:220,temperature:219.6},
@@ -42,4 +43,7 @@ test('a pause already under way is given its limits, not a countdown',()=>{
  assert.match(r.text,/Extruder heater off within 10:00\nIdle timeout within 20:00:00/);
  assert.equal(pauseStatus(objects(paused),'extruder',r.memory,560).text,r.text);
  assert.match(pauseStatus(objects({...paused,config_changes:{mmu_parameters:{disable_heater:120}}}),'extruder',r.memory,560).text,/within 2:00/);
+});
+test('the status subscription asks for the idle timeout the countdown reads',()=>{
+ assert.ok(GATE_MENU_OBJECTS.idle_timeout.includes('idle_timeout'));
 });

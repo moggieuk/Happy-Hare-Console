@@ -44,7 +44,7 @@ export async function telemetryAvailable(rpc, kind) {
 }
 
 // The oldest Happy Hare this Console works with
-export const REQUIRED_VERSION = '4.3.0';
+const REQUIRED_VERSION = '4.3.0';
 export function versionAtLeast(found, needed) {
   const parts = text => String(text).split('.').map(part => parseInt(part, 10) || 0);
   const a = parts(found), b = parts(needed);
