@@ -9,7 +9,7 @@ import {escape} from '../core/util.js';
 
 // `card` is the panel, `wall` and `rack` what hold its spools, `scene` the view it can be a drawer of and `page` the
 // page's main area; `redraw()` asks for another frame and `send(script)` runs a drop's commands
-export function createLibraryView({card, wall, rack, layout, mode, status, count, filter, color, refresh, scene, page},
+export function createLibraryView({card, wall, rack, available, mode, status, count, filter, color, refresh, scene, page},
     {store, settings, rpc, redraw, send}) {
   const library={available:false,hostname:'',spools:null,error:'',version:0,gates:'',shown:'',reading:false};
   const open=()=>library.available && !store.offline && !card.classList.contains('collapsed');
@@ -49,7 +49,7 @@ export function createLibraryView({card, wall, rack, layout, mode, status, count
   function render(view) {
     library.state=view.state;
     card.hidden=!library.available || store.offline;
-    layout.closest('label').hidden=!library.available;
+    available(Boolean(library.available));
     // Where nothing can be dragged, nothing offers to be
     document.body.classList.toggle('spools-fixed',!canAssign(store.unitObjects.mmu?.spoolman_support));
     if (card.hidden || card.classList.contains('collapsed')) return;
