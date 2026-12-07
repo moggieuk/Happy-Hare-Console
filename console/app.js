@@ -37,10 +37,34 @@ import {expandPanel, confirmAction} from './chrome.js';
 import {settings} from './settings-store.js';
 import {createStore} from './store.js';
 const sim = simulatorApi(rpc);
+// Each remembered choice and the control that makes it: `event` is what the control fires when it changes
+// One speed of a pair at a time: the one just ticked is the choice, whatever the other still shows
+const speed=(slow,fast,rates)=>({event:'change',controls:[slow,fast],
+  read:changed=>changed?.checked ? rates[changed.id===fast ? 1 : 0] : $(fast).checked ? rates[1] : $(slow).checked ? rates[0] : 1,
+  show:value=>{ $(slow).checked=value===rates[0]; $(fast).checked=value===rates[1]; }});
+const ticked=id=>({event:'change',controls:[id],read:()=>$(id).checked,show:value=>{ $(id).checked=value; }});
+const chosen=(id,number)=>({event:'change',controls:[id],read:()=>number ? Number($(id).value) : $(id).value,show:value=>{ $(id).value=value; }});
+const slid=id=>({event:'input',controls:[id],read:()=>Number($(id).value),show:value=>{ $(id).value=value; }});
+// The spool picker makes its choices later, so theirs is heard from the page, on its way down to them
+const spoolStyleInput=value=>document.querySelector(`input[name=spool-style]${value ? `[value="${value}"]` : ':checked'}`);
+const REMEMBERED={
+  spoolStyle:{event:'change',controls:[document],capture:true,read:()=>spoolStyleInput()?.value ?? settings.get('spoolStyle'),
+    show:value=>{ const input=spoolStyleInput(value); input.checked=true; return input; }},
+  spoolRealism:ticked('spool-realism'), spoolAngle:slid('spool-angle'), spoolSpacing:slid('spool-spacing'),
+  unitLogos:ticked('unit-logos'), unitNames:ticked('unit-names'), toolNumbers:ticked('tool-numbers'), showDimensions:ticked('show-dimensions'),
+  libraryLayout:{event:'change',controls:['library-layout'],read:()=>$('library-layout').checked ? 'drawer' : 'panel',
+    show:value=>{ $('library-layout').checked=value==='drawer'; }},
+  statusHistory:chosen('status-history',true), originCorner:chosen('thm-corner'),
+  bowdenSpeed:speed('compress-bowden-2','compress-bowden',[2,4]), purgeSpeed:speed('compress-purge','compress-purge-8',[4,8]),
+};
+const control=item=>typeof item==='string' ? $(item) : item;
+// A control only sets its setting. This is listened for before anything else on the page, so whatever else a
+// change sets off already reads the new value from the settings
+for (const [key,{event,controls,read,capture}] of Object.entries(REMEMBERED))
+  for (const item of controls) control(item).addEventListener(event,e=>settings.set(key,read(e.target)),capture);
 // The event window: how many status updates, or telemetry records, are kept for replay. The choice in Settings
-function historyLimit() { return Number($('status-history').value); }
+function historyLimit() { return settings.get('statusHistory'); }
 function newReplay() { return new StatusReplay(historyLimit()); }
-$('status-history').value=settings.get('statusHistory');
 const store = createStore({replay: newReplay(),
   connectionUrl: settings.printerUrl || (location.protocol === 'file:' ? 'http://localhost:7125' : location.origin)});
 /* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
@@ -253,7 +277,7 @@ function refuseConnection(problem) {
 async function initializeConnection() {
   const generation=store.connectionGeneration;
   editorStatic=null;
-  const probe=await detectConnection(rpc,Number($('unit').value || 0));
+  const probe=await detectConnection(rpc,store.unit);
   if (generation!==store.connectionGeneration || !store.socketOpen) return;
   const problem=await versionProblem(rpc);
   if (generation!==store.connectionGeneration || !store.socketOpen) return;
@@ -356,8 +380,8 @@ function presentLive(next) {
   if (next.live_warnings.length) setTimeout(draw,1050);
   if (isSimulator() && previous?.unit!==next.unit) {
     const unit=next.units.indexOf(next.unit);
-    if (unit>=0 && $('unit').value!==String(unit)) {
-      $('unit').value=String(unit); refresh().catch(error=>message(error.message,true));
+    if (unit>=0 && store.unit!==unit) {
+      selectUnit(unit); refresh().catch(error=>message(error.message,true));
     }
   }
   store.live=true; store.paused=false; store.playing=null; store.session='subscription';
@@ -510,13 +534,13 @@ async function editorState() {   // configfile once per connection, config_chang
   return {configfile,catalog,mmu};
 }
 async function refreshLiveEditor() {
-  const state=await editorState(), {configfile,catalog}=state, unit=Number($('unit').value || 0);
+  const state=await editorState(), {configfile,catalog}=state, unit=store.unit;
   const names=[].concat(configfile.settings.mmu_machine?.units || []);
   const macroObjects=Object.fromEntries([...new Set(catalog.map(([macro])=>`gcode_macro ${macro}`))].map(name=>[name,null]));
   const {status:macros}=await rpc('printer.objects.query',{objects:macroObjects});
   store.setup={...store.setup,units:names,parameters:editorParameters(state,unit),macro_parameters:editorMacroParameters(catalog,macros)};
   options($('unit'),names.map((name,i)=>[i,name]));
-  $('unit').value=String(unit);
+  selectUnit(unit<names.length ? unit : 0);
   filter();
 }
 // Closed, the profile list shows only the chosen profile's name, laid over the browser's own text
@@ -526,17 +550,13 @@ async function refresh(probed) {
   if (store.offline) return;
   if (store.setup?.connection_kind==='live_machine') return refreshLiveEditor();
   const request=++store.setupRequest;
-  const setup = probed || await sim.setup(Number($("unit").value || 0));
+  const setup = probed || await sim.setup(store.unit);
   if (store.offline || request!==store.setupRequest) return; // Only the latest reply is used
   store.setup = setup;
   sourceMode();
   showConnection();
-  const unit = $("unit").value;
-  options(
-    $("unit"),
-    store.setup.units.map((name, i) => [i, name]),
-  );
-  $("unit").value = unit || "0";
+  options($("unit"), store.setup.units.map((name, i) => [i, name]));
+  selectUnit(store.unit < store.setup.units.length ? store.unit : 0);
   options(
     $("profiles"),
     store.setup.profiles.map((p) => [p.name, p.name + " · " + p.description]),
@@ -630,7 +650,7 @@ async function selectDimension(event, pressed = null) {
       requestAnimationFrame(()=>group.scrollIntoView({block:'start',inline:'nearest'}));
       return;
     }
-    if (Number(target.dataset.unit) >= 0) $('unit').value = target.dataset.unit;
+    if (Number(target.dataset.unit) >= 0) selectUnit(Number(target.dataset.unit));
     await refresh();
     $('filter').value = '';
     filter();
@@ -699,13 +719,15 @@ $('library-mode').addEventListener('click', selectDimension);
 $('library-mode').addEventListener('keydown', selectDimension);
 $("filter").oninput = filter;
 $("parameter").onchange = value;
-$("unit").onchange = () => refresh().catch((e) => message(e.message, true));
+// The unit select shows store.unit, and choosing in it sets it
+function selectUnit(unit) { store.unit=unit; $("unit").value=String(unit); }
+$("unit").onchange = () => { store.unit=Number($("unit").value || 0); refresh().catch((e) => message(e.message, true)); };
 $("apply").onclick = () =>
   action(async () => {
     const p = selectedParameter();
     if (!p) return;
     const script = p.macro ? macroCommand(p.macro, p.name, $("value").value, p.value)
-      : parameterCommand(Number($("unit").value), p.name, $("value").value);
+      : parameterCommand(store.unit, p.name, $("value").value);
     await rpc("printer.gcode.script", { script });
     await refresh();
     message("Runtime parameter applied.");
@@ -776,15 +798,15 @@ function renderLibrary(view) {
   // Where nothing can be dragged, nothing offers to be
   document.body.classList.toggle('spools-fixed',!canAssign(store.unitObjects.mmu?.spoolman_support));
   if (card.hidden || card.classList.contains('collapsed')) return;
-  const gateSpoolIds=view.state?.gate_map?.spool_id || [], units=view.unitInfo || [], settings=sceneSettings();
+  const gateSpoolIds=view.state?.gate_map?.spool_id || [], units=view.unitInfo || [];
   const mode=store.offline ? '' : spoolmanModeLine(store.unitObjects.mmu?.spoolman_support);
   const modeLinked=sceneLinksActive({offline:store.offline,connected:isIdentified(),running:false});
   sizeLibrary();
   const gates=gateSpoolIds.join(',');
   // Read again shortly after: Happy Hare tells Spoolman of a gate's spool after the gate map has changed
   if (gates!==library.gates) { library.gates=gates; refreshLibrary(); setTimeout(refreshLibrary,3000); }
-  const style=document.querySelector('input[name=spool-style]:checked')?.value || 'cardboard-windowed';
-  const key=[library.version,gates,units.map(unit=>unit.display_name).join(','),library.hostname,style,settings.spoolRealism,library.error,mode,modeLinked,$('library-filter').value,$('library-color').value].join('|');
+  const {style,realism}=spoolStyle();
+  const key=[library.version,gates,units.map(unit=>unit.display_name).join(','),library.hostname,style,realism,library.error,mode,modeLinked,$('library-filter').value,$('library-color').value].join('|');
   if (key===library.shown) return;
   library.shown=key;
   const entries=libraryEntries(library.spools,{gateSpoolIds,units,hostname:library.hostname});
@@ -797,7 +819,7 @@ function renderLibrary(view) {
   $('library-status').hidden=!library.error;
   $('library-status').textContent=library.error;
   $('library-count').textContent=!library.spools ? '' : shown.length===entries.length ? `${entries.length} spool${entries.length===1 ? '' : 's'}` : `${shown.length} of ${entries.length} spools`;
-  $('spool-rack').innerHTML=spoolLibraryMarkup(shown,{style,realism:settings.spoolRealism});
+  $('spool-rack').innerHTML=spoolLibraryMarkup(shown,{style,realism});
 }
 $('library-refresh').onclick=refreshLibrary;
 $('library-color').append(...COLOR_NAMES.map(name=>new Option(name,name)));
@@ -805,14 +827,13 @@ $('library-filter').oninput=draw;
 $('library-color').onchange=draw;
 // The library is a drawer at the foot of the view, two shelves deep, unless a panel of its own is chosen
 function placeLibrary() {
-  const card=$('spool-library'), view=$('scene').closest('.card'), drawer=$('library-layout').checked;
+  const card=$('spool-library'), view=$('scene').closest('.card'), drawer=settings.get('libraryLayout')==='drawer';
   card.classList.toggle('card',!drawer);
   card.classList.toggle('library-drawer',drawer);
   if (drawer) view.append(card); else view.after(card);
   sizeLibrary();
   draw();
 }
-$('library-layout').checked=settings.get('libraryLayout')==='drawer';
 // As a drawer its title opens and shuts it, as its arrow does
 $('spool-library').querySelector('h2').onclick=()=>{
   const card=$('spool-library');
@@ -821,7 +842,7 @@ $('spool-library').querySelector('h2').onclick=()=>{
 $('library-layout').onchange=placeLibrary;
 placeLibrary();
 // A spool is dragged from the rack to a gate, between gates, or from a gate back to the rack: see spool-drop.js
-const spoolStyle=()=>({style:document.querySelector('input[name=spool-style]:checked')?.value || 'cardboard-windowed',realism:sceneSettings().spoolRealism});
+const spoolStyle=()=>({style:settings.get('spoolStyle'),realism:settings.get('spoolRealism')});
 function draggedSpool(element) {
   if (!store.connected || !canAssign(store.unitObjects.mmu?.spoolman_support)) return null;
   const state=library.state, map=state?.gate_map || {};
@@ -911,7 +932,7 @@ $('thm-corner').onchange=draw;
 // The names keep their size as the chart narrows, so it is drawn again at its new width
 new ResizeObserver(()=>draw()).observe($('thm-map'));
 function renderToolheadMovement(view) {
-  const source=toolheadSource(view), corner=$('thm-corner').value;
+  const source=toolheadSource(view), corner=settings.get('originCorner');
   const zMarks=source ? heightMarks(source.macros) : [];
   // What it parked for is Happy Hare's to say, and a recording does not hold it
   const status=source ? parkStatus(source.macros,store.viewMode==='live' ? source.operation : '',Number(view.state?.filament?.retracted_length) || 0) : '';
@@ -969,7 +990,7 @@ $("restart").onclick = () =>
     if (!$("profiles").value) throw Error("Choose a profile first.");
     simulatorMessage("Restarting simulator…");
     await sim.restart({ profile: $("profiles").value });
-    $("unit").value = "0";
+    selectUnit(0);
     await refresh();
     simulatorMessage("Fresh profile session started.");
   });
@@ -988,7 +1009,7 @@ $("files").onchange = () =>
     );
     simulatorMessage("Loading configuration…");
     await sim.restart({ files });
-    $("unit").value = "0";
+    selectUnit(0);
     await refresh();
     simulatorMessage("Configuration loaded.");
   });
@@ -1047,10 +1068,13 @@ function idleOverlay() {
   if (store.overlayCache.key!==key) store.overlayCache={key,state:overlaySnapshot(store.sourceReplay,store.statusSensors,switched.sensors)};
   return store.overlayCache.state;
 }
+// How the scene is drawn: the remembered choices, the page it is drawn in, and the debug controls
 function sceneSettings() {
-  return {spoolSpacing:spoolSpacingPixels(Number($('spool-spacing').value)), spoolAngle:Number($('spool-angle').value),
-    spoolRealism:$('spool-realism').checked, heatingPreview:$('heating-preview').checked, unitLogos:$('unit-logos').checked, unitNames:$('unit-names').checked, toolNumbers:$('tool-numbers').checked,
-    previewGateCount:Number($('preview-gate-count').value), nozzleDiameter:Number($("nozzle-diameter").value)};
+  return {spoolSpacing:spoolSpacingPixels(settings.get('spoolSpacing')), spoolAngle:settings.get('spoolAngle'),
+    spoolStyle:settings.get('spoolStyle'), spoolRealism:settings.get('spoolRealism'),
+    unitLogos:settings.get('unitLogos'), unitNames:settings.get('unitNames'), toolNumbers:settings.get('toolNumbers'),
+    dark:settings.get('theme')==='dark', width:$('scene').clientWidth, reducedMotion:matchMedia('(prefers-reduced-motion: reduce)').matches,
+    heatingPreview:$('heating-preview').checked, previewGateCount:Number($('preview-gate-count').value), nozzleDiameter:Number($("nozzle-diameter").value)};
 }
 // Klipper's time for the state drawn, for a countdown to a deadline it carries: now where the printer's present state
 // is shown, else the moment of the recorded step, or of the last update folded into it
@@ -1130,7 +1154,6 @@ function renderScene() {
   renderDevices(view.state);
 }
 // What a trace row shows, as one string: a row is rebuilt only when this changes
-const bowdenSpeed=()=>$('compress-bowden').checked ? 4 : $('compress-bowden-2').checked ? 2 : 1;
 function traceRowKey(e, showDetails, compressed) {
   return [showDetails, compressed && e.fast_bowden, traceText(e), e.label || e.telemetry?.start?.label, e.origin,
     Boolean(e.telemetry?.outcome), (e.changes || []).map(c=>`${c.name}=${JSON.stringify(c.after)}`).join()].join('|');
@@ -1214,7 +1237,7 @@ function renderTrace() {
   const view = $("trace"),
     scroll = view.scrollTop;
   const expanded = new Set([...view.querySelectorAll('details[open]')].map(row=>row.dataset.seq));
-  const showDetails=$('show-internal').checked, compressed=bowdenSpeed() > 1;
+  const showDetails=$('show-internal').checked, compressed=settings.get('bowdenSpeed') > 1;
   const records=new Map(showDetails ? store.sourceRecords.map(record=>[record.sequence,record]) : []);
   // Most steps are unchanged from one batch to the next: keep their rows and build only new or changed ones
   const rows=new Map();
@@ -1334,7 +1357,7 @@ $("slow-animation").onchange = () => {
   animationRate=$("slow-animation").checked ? .1 : 1;
 };
 $("show-dimensions").onchange = () => {
-  $("scene").classList.toggle('hide-dimensions', !$("show-dimensions").checked);
+  $("scene").classList.toggle('hide-dimensions', !settings.get('showDimensions'));
 };
 $("nozzle-diameter").onchange = () => draw();
 function download(text,name) {
@@ -1471,8 +1494,8 @@ const telemetryStream=new TelemetryStream(rpc, async data=>{
   if (latest && selectedGate!==store.parameterGate && isSimulator()) {
     store.parameterGate=selectedGate;
     const unit=latest.units?.indexOf(latest.unit) ?? -1;
-    if (unit>=0 && $('unit').value!==String(unit)) {
-      $('unit').value=String(unit); refresh().catch(error=>message(error.message,true));  // Not awaited: the batch must be acknowledged promptly
+    if (unit>=0 && store.unit!==unit) {
+      selectUnit(unit); refresh().catch(error=>message(error.message,true));  // Not awaited: the batch must be acknowledged promptly
     }
   }
   return store.sourceRecords.length>historyLimit();   // Past the window the stream starts again from a checkpoint
@@ -1534,7 +1557,7 @@ function drawFrame() {
       if (event) { store.playing={event,start:now,selectionGrip:store.displayed?.mmu_gripped ?? event.before?.mmu_gripped}; followTrace(); }
     }
     if (store.playing) {
-      const ms=duration(store.playing.event, $("compress-bowden").checked ? 4 : $("compress-bowden-2").checked ? 2 : 1, $("compress-purge-8").checked ? 8 : $("compress-purge").checked ? 4 : 1);
+      const ms=duration(store.playing.event, settings.get('bowdenSpeed'), settings.get('purgeSpeed'));
       const arrival=nozzleArrivalTime(store.playing.event,ms);
       const total=Math.max(ms,arrival === null ? 0 : arrival+500), elapsed=Math.min(total,now-store.playing.start);
       const f=total ? elapsed/total : 1;
@@ -1594,24 +1617,6 @@ const pageLayout=createLayout($('layout-editor'),settings.get('layout'),layout=>
 settings.watch(()=>pageLayout.set(settings.get('layout')));
 $('settings-toggle').addEventListener('click',()=>pageLayout.draw());
 
-// Each remembered choice and the control that makes it: `event` is what the control fires when it changes
-const speed=(slow,fast,rates)=>({event:'change',controls:[slow,fast],read:()=>$(fast).checked ? rates[1] : $(slow).checked ? rates[0] : 1,
-  show:value=>{ $(slow).checked=value===rates[0]; $(fast).checked=value===rates[1]; }});
-const ticked=id=>({event:'change',controls:[id],read:()=>$(id).checked,show:value=>{ $(id).checked=value; }});
-const chosen=(id,number)=>({event:'change',controls:[id],read:()=>number ? Number($(id).value) : $(id).value,show:value=>{ $(id).value=value; }});
-const slid=id=>({event:'input',controls:[id],read:()=>Number($(id).value),show:value=>{ $(id).value=value; }});
-const spoolStyles=[...document.querySelectorAll('input[name=spool-style]')];
-const REMEMBERED={
-  spoolStyle:{event:'change',controls:spoolStyles,read:()=>spoolStyles.find(input=>input.checked).value,
-    show:value=>{ const input=spoolStyles.find(input=>input.value===value); input.checked=true; return input; }},
-  spoolRealism:ticked('spool-realism'), spoolAngle:slid('spool-angle'), spoolSpacing:slid('spool-spacing'),
-  unitLogos:ticked('unit-logos'), unitNames:ticked('unit-names'), toolNumbers:ticked('tool-numbers'), showDimensions:ticked('show-dimensions'),
-  libraryLayout:{event:'change',controls:['library-layout'],read:()=>$('library-layout').checked ? 'drawer' : 'panel',
-    show:value=>{ $('library-layout').checked=value==='drawer'; }},
-  statusHistory:chosen('status-history',true), originCorner:chosen('thm-corner'),
-  bowdenSpeed:speed('compress-bowden-2','compress-bowden',[2,4]), purgeSpeed:speed('compress-purge','compress-purge-8',[4,8]),
-};
-const control=item=>typeof item==='string' ? $(item) : item;
 // The controls set to the settings, each telling the page as if it had been changed by hand
 function showSettings() {
   for (const [key,{event,controls,read,show}] of Object.entries(REMEMBERED)) {
@@ -1620,8 +1625,6 @@ function showSettings() {
     changed.dispatchEvent(new Event(event,{bubbles:true}));
   }
 }
-for (const [key,{event,controls,read}] of Object.entries(REMEMBERED))
-  for (const item of controls) control(item).addEventListener(event,()=>settings.set(key,read()));
 settings.watch(showSettings);
 settings.errors(text=>message(text,true));
 showSettings();

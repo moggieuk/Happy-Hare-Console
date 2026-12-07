@@ -18,6 +18,7 @@ function harness() {
       playing:{event,start:0},displayed:state,live:true,paused:false,
       events:[event],played:0,pauseAfterStep:false,offline:false,
       sensorPulse:{start:0},nextStepAt:0,sceneDirty:false}),
+    settings:{get:()=>1},
     now:100,animationNow:()=>context.now,advances:[],
     renders:0,scheduled:0,spoolUpdates:0,
     // The scene owns spool rotation; here it only reports whether a spool is turning
