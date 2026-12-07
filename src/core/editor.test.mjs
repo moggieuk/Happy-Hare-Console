@@ -53,3 +53,13 @@ test('encoder resolution comes from the saved calibration, else the configured v
  objects.save_variables.variables.mmu_unit0_encoder_resolution=0.8;
  assert.equal(liveMachine(objects).units.unit0.encoder.parameters.resolution,0.8);
 });
+
+test('the parameter list is grouped by owner and section, and filtered by name',async()=>{
+  const {parameterGroups, parameterText}=await import('./editor.js');
+  const parameters=[{name:'gear_speed',section:'Speeds',group:'Unit'},{name:'gate_speed',section:'Speeds',group:'Unit'},
+    {name:'t_macro',scope:'machine'},{id:'_MMU_PURGE_VARS.depth',name:'depth',macro:'_MMU_PURGE_VARS',literal:'5'}];
+  assert.deepEqual(parameterGroups(parameters).map(group=>[group.label,group.macro,group.sections.map(s=>[s.section,s.parameters.map(p=>p.id)])]),
+    [['Unit','',[['Speeds',['gear_speed','gate_speed']]]],['Machine wide','',[['',['t_macro']]]],['Macro · _MMU_PURGE_VARS','_MMU_PURGE_VARS',[['',['_MMU_PURGE_VARS.depth']]]]]);
+  assert.deepEqual(parameterGroups(parameters,' GATE ').flatMap(group=>group.sections.flatMap(s=>s.parameters.map(p=>p.name))),['gate_speed']);
+  assert.deepEqual([parameterText(parameters[3]),parameterText({value:[1,2]}),parameterText({value:null}),parameterText(undefined)],['5','1,2','','']);
+});

@@ -12,7 +12,10 @@ export interface Engine {
   send(script: string): void;
   history: {navigate(step: number, typed: string): string};
   toggleSensor(name: string, enable: boolean): void;
-  link(event: Event): void;
+  selectUnit(unit: number): void;
+  chooseUnit(unit: number): void;
+  refreshEditor(): Promise<void>;
+  applyParameter(parameter: object, value: string): void;
   seek(index: number): void;
   seekStep(seq: number): void;
   seekStatus(seq: number): void;

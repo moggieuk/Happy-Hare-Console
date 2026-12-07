@@ -19,6 +19,7 @@ export const usePage = defineStore('page', {
     connectionUrl: '', connectionError: '', recordingName: '',
     profiles: [] as Profile[], profile: '', running: '',
     simulatorMessage: {text: '', error: false} as Told,
+    message: {text: '', error: false} as Told,
     pauseLocked: false,
     alerts: {error: box(), notice: box(), warning: box()} as Record<string, AlertBox>,
   }),
