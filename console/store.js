@@ -11,6 +11,7 @@ const fields = () => ({
   connectionUrl: '', refused: false,
   setup: null,                                  // What the simulator offers, or the machine built from a printer's status
   setupRequest: 0, telemetryAvailable: false,
+  unit: 0,                                      // The unit whose parameters the editor lists, by index
   // Which source is shown
   viewMode: 'live', modeChosen: false, viewGeneration: 0, offline: false,
   // Live status subscription

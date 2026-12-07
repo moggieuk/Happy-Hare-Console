@@ -206,7 +206,7 @@ test('only the latest simulator setup reply is used',async()=>{
  const replies=[];
  const setup=profile=>({profile,units:[],profiles:[],parameters:[]});
  const c=vm.createContext({store:createStore({offline:false,setup:null}),sim:{setup:()=>new Promise(resolve=>replies.push(resolve))},Number,
-  $:()=>({value:'0'}),options:()=>{},sourceMode:()=>{},showConnection:()=>{},profileName:()=>{},filter:()=>{}});
+  $:()=>({value:'0'}),options:()=>{},selectUnit:()=>{},sourceMode:()=>{},showConnection:()=>{},profileName:()=>{},filter:()=>{}});
  vm.runInContext(cut('async function refresh(probed)','function filter()'),c);
  const first=vm.runInContext('refresh()',c), second=vm.runInContext('refresh()',c);
  replies[1](setup('new'));await second;replies[0](setup('old'));await first;

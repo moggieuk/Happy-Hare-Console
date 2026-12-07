@@ -67,7 +67,7 @@ function advanceSpools(now, {espoolers, running, session, scan, backward=false})
     }
   }
   const scanned=Boolean(spoolScan);
-  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduced=settings.reducedMotion;
   spoolScan=running && scan?.pulse ? {gate:scan.gate,phase:reduced ? .4 : (now%SCAN_PULSE_MS)/SCAN_PULSE_MS} : null;
   spoolLastFrame=now;
   return spoolFading || spoolRotating || scanned || Boolean(spoolScan);
@@ -83,7 +83,7 @@ const rackScrollTime = 350, rackBleedPx = 12, MASK_HEIGHT = 700;
 // The MMU gears ease between gripped and released instead of snapping.
 let gearSpacingTween = null;
 function animatedGearSpacing(target) {
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduced = settings.reducedMotion;
   gearSpacingTween = tweenTo(reduced ? null : gearSpacingTween, target, animationNow());
   if (!gearSpacingTween.done) draw();
   return gearSpacingTween.value;
@@ -91,7 +91,7 @@ function animatedGearSpacing(target) {
 let withdrawal = null;
 function withdrawnTip(gate, tip, empty, spool, placed) {
   withdrawal = withdrawTip(withdrawal, {gate, tip, empty, spool, placed, now: animationNow(),
-    animate: !matchMedia('(prefers-reduced-motion: reduce)').matches});
+    animate: !settings.reducedMotion});
   if (!withdrawal.tween.done) draw();
   return withdrawal.tip;
 }
@@ -100,7 +100,7 @@ function homingRing(name,x,y) {
   const {viewMode,playing,homing}=view;
   const active=viewMode==='live' ? homing?.endstops.includes(name) : playing && homingTarget(playing.event)===name;
   if (!active) return '';
-  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduced=settings.reducedMotion;
   const phase=((animationNow()-(viewMode==='live' ? 0 : playing.start))%600)/600;
   const reverse=viewMode==='live' ? !homing.triggered : (playing.event.requested ?? playing.event.distance ?? 0) < 0;
   const color=reverse ? '#48c982' : 'var(--sensor-clear-pulse)';
@@ -608,13 +608,13 @@ function rack(c) {
     rackSliding=sliding;
     if (s.gate!==rackGate || sliding) { rackGate=s.gate; rackManualShift=0; rackMoved?.(); }
     // The scene reaches the panel edges: it bleeds into the card padding, at the same scale.
-    const sceneWidth=host.clientWidth, bleed=sceneWidth>2*rackBleedPx ? rackBleedPx*SCENE_WIDTH/(sceneWidth-2*rackBleedPx) : 0;
+    const sceneWidth=settings.width, bleed=sceneWidth>2*rackBleedPx ? rackBleedPx*SCENE_WIDTH/(sceneWidth-2*rackBleedPx) : 0;
     const rackOptions={focus:focusGate,spacing:settings.spoolSpacing,angle:spoolViewAngle,bleed,
       fullOpacity:s.gate_full_opacity ?? 1,slide:sliding ? {from:s.gate_from,to:s.gate_to,t:s.gate_slide,start:rackSlideStart,hidden:rackSlideHidden,progress:s.gate_progress} : null};
     const targetGrid=rackGrid(layouts,{...rackOptions,manual:rackManualShift});
     rackManualShift=targetGrid.manual;
     // The arrows scroll with a short ease instead of jumping.
-    const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reducedMotion=settings.reducedMotion;
     rackTween=tweenTo(reducedMotion ? null : rackTween,rackManualShift,animationNow(),rackScrollTime);
     if (!rackTween.done) draw();
     const grid=rackTween.value===rackManualShift ? targetGrid : rackGrid(layouts,{...rackOptions,manual:rackTween.value});
@@ -657,7 +657,7 @@ function rack(c) {
       svg += '</g>';
     }
     svg += '<defs><filter id="spool-separation-shadow" x="-30%" y="-20%" width="160%" height="145%"><feDropShadow dx="1.2" dy=".8" stdDeviation=".6" flood-color="#000" flood-opacity=".65"/></filter></defs><g id="espooler-indicators" clip-path="url(#spool-cover-clip)">';
-    const spoolStyle=document.querySelector('input[name=spool-style]:checked').value;
+    const spoolStyle=settings.spoolStyle;
     const spoolDepth=34/3, spoolScale=3.3;
 
     for (const {index,x:laneX,row,lift} of visible) {
@@ -721,7 +721,7 @@ function rack(c) {
       const bypass=isBypass(s,index), half=bypass ? 22 : 16;
       svg += `<g data-part="gate-status-pill" data-gate="${index}"${bypass ? ' data-bypass' : ''} data-tooltip="${escape(bypass ? spoolTooltip(s,index) : `Gate ${index} · ${status===0 ? 'Empty' : status>0 ? 'Available' : 'Unknown'}`)}"><rect x="${x-half}" y="${587+row*rowSpacing+mmuOffset}" width="${2*half}" height="18" rx="9" fill="${selected ? '#36ca42' : 'color-mix(in srgb, var(--scene-body, #edf2f6), black 12%)'}" stroke="${border}" stroke-width="2"/><text x="${x}" y="${596+row*rowSpacing+mmuOffset}" dominant-baseline="central" text-anchor="middle" font-size="${bypass ? 9 : 11}" font-weight="700" fill="${selected ? '#102514' : 'var(--scene-text, #304c65)'}">${bypass ? 'bypass' : index}</text>${bypass ? '' : toolBadge}</g>`;
     }
-    const dark=document.documentElement.dataset.theme==='dark';
+    const dark=settings.dark;
     // A spool waiting with no tag shows on the selected unit, a bypass of its own included, and on the first where
     // none is, in place of its reader
     const known=shells.filter(({unit})=>view.unitInfo?.some(entry=>entry.name===unit.name));
@@ -741,7 +741,7 @@ function rack(c) {
       if (reader) {
         // The rings turn only while the countdown runs
         const counting=Boolean(status) && status.remaining!==null && view.clock?.running;
-        const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const still=settings.reducedMotion;
         svg += readerMarkup({name:info?.nfcReader,scanner,unit:info?.index ?? unit.name,status,right:enclosureRight-10,
           spool:status?.spoolId ? view.spools?.find(entry=>entry.id===status.spoolId) : null,y:footerTop+23,
           phase:!status || status.uid===null ? null : counting && !still ? (animationNow()%READER_PULSE_MS)/READER_PULSE_MS : .4});
@@ -893,7 +893,7 @@ function sensors(c) {
     if (sensorPulse?.sensor === name) {
       const elapsed = (animationNow() - sensorPulse.start) / 650;
       if (elapsed >= 0 && elapsed < 1) {
-        const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const reduced = settings.reducedMotion;
         svg += `<circle data-part="sensor-pulse" cx="${sensorX}" cy="${pt.y}" r="${reduced ? 10 : 7 + elapsed * 15}" fill="none" stroke="${sensorPulse.reverse ? 'var(--sensor-clear-pulse)' : '#48c982'}" stroke-width="2.5" opacity="${1-elapsed}"/>`;
       }
     }
