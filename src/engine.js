@@ -1,37 +1,37 @@
 /* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
-// The panels that are not components yet, wired by the ids of their elements as the old page was. `shell` is what
-// App.vue owns: the settings, connection and ui stores, the confirm dialog, the tooltip and the published frame.
+// The session behind the page: the connection, its source, playback and the frame loop, wired to the stores the
+// panels are drawn from. `shell` is those stores, and `publish(frame)` for what each frame is drawn from.
 import {watch} from 'vue';
-import {TelemetryStream, historyPending} from '../core/telemetry-stream.js';
-import {lastingWarnings} from '../core/live-tip.js';
-import {pauseStatus} from '../core/pause-status.js';
-import {createAlerts} from '../core/alerts.js';
-import {simulatorApi, hasMmuConfig} from '../core/simulator.js';
-import {idleOverlay, sensorsSwitched} from '../core/overlay.js';
-import {selectorNotice} from '../core/trace-text.js';
-import {arrowKeySteps} from '../core/playback-timing.js';
-import {setEngine} from '../composables/useEngine';
-import {CommandHistory} from '../core/command-history.js';
-import {sceneView} from '../composables/useScene';
-import {showingLive} from '../core/live-indicator.js';
-import {StatusReplay} from '../core/status-replay.js';
-import {StatusLog} from '../core/status-log.js';
-import {settings} from '../core/settings-store.js';
-import {createStore} from '../core/store.js';
-import {viewModel} from '../core/view-model.js';
-import {createClock, createFrameLoop} from '../core/frame.js';
-import {createTransport, printerUrl} from '../core/transport.js';
-import {createStatusView} from '../core/status-view.js';
-import {createEditor} from '../core/editor-control.js';
-import {liveToolhead, trailStep, NO_TRAIL} from '../core/toolhead-map.js';
-import {createConnection} from '../core/connection.js';
-import {createSession} from '../core/session.js';
-import {createPlayback} from '../core/playback-control.js';
-import {createCommands} from '../core/commands.js';
-import {createSource} from '../core/source.js';
-import {readRecording, showRecording, RECORDING_LIMIT} from '../core/recording.js';
-import {warningBoxes} from '../core/alert-text.js';
-export function startLegacy(shell) {
+import {TelemetryStream, historyPending} from './core/telemetry-stream.js';
+import {lastingWarnings} from './core/live-tip.js';
+import {pauseStatus} from './core/pause-status.js';
+import {createAlerts} from './core/alerts.js';
+import {simulatorApi, hasMmuConfig} from './core/simulator.js';
+import {idleOverlay, sensorsSwitched} from './core/overlay.js';
+import {selectorNotice} from './core/trace-text.js';
+import {arrowKeySteps} from './core/playback-timing.js';
+import {setEngine} from './composables/useEngine';
+import {CommandHistory} from './core/command-history.js';
+import {sceneView} from './composables/useScene';
+import {showingLive} from './core/live-indicator.js';
+import {StatusReplay} from './core/status-replay.js';
+import {StatusLog} from './core/status-log.js';
+import {settings} from './core/settings-store.js';
+import {createStore} from './core/store.js';
+import {viewModel} from './core/view-model.js';
+import {createClock, createFrameLoop} from './core/frame.js';
+import {createTransport, printerUrl} from './core/transport.js';
+import {createStatusView} from './core/status-view.js';
+import {createEditor} from './core/editor-control.js';
+import {liveToolhead, trailStep, NO_TRAIL} from './core/toolhead-map.js';
+import {createConnection} from './core/connection.js';
+import {createSession} from './core/session.js';
+import {createPlayback} from './core/playback-control.js';
+import {createCommands} from './core/commands.js';
+import {createSource} from './core/source.js';
+import {readRecording, showRecording, RECORDING_LIMIT} from './core/recording.js';
+import {warningBoxes} from './core/alert-text.js';
+export function startEngine(shell) {
   const consoleLog=shell.consoleLog, page=shell.page, libraryView=shell.library, scene=sceneView();
   const sim = simulatorApi(rpc);
   // The event window: how many status updates, or telemetry records, are kept for replay. The choice in Settings

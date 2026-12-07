@@ -13,11 +13,10 @@ import StatusCapturePanel from './panels/StatusCapturePanel.vue';
 import ToolMappingPanel from './panels/ToolMappingPanel.vue';
 import ToolheadPanel from './panels/ToolheadPanel.vue';
 import TracePanel from './panels/TracePanel.vue';
-import {confirmAction} from './composables/useConfirm';
 import {publishFrame} from './composables/useFrame';
 import {installPressFeedback} from './composables/usePressFeedback';
-import {installTooltip, tooltipShown} from './composables/useTooltip';
-import {startLegacy} from './legacy/app.js';
+import {installTooltip} from './composables/useTooltip';
+import {startEngine} from './engine.js';
 import {useConnection} from './stores/connection';
 import {useSettings} from './stores/settings';
 import {useCapture} from './stores/capture';
@@ -34,8 +33,7 @@ watchEffect(() => { document.documentElement.dataset.theme = settings.values.the
 const stops: Array<() => void> = [];
 onMounted(() => {
   stops.push(installTooltip(), installPressFeedback());
-  // The panels that are not components of their own yet are still driven by the old page's code
-  startLegacy({settings, connection, ui, confirm: confirmAction, tooltipShown, publish: publishFrame, page: usePage(), consoleLog: useConsoleLog(), trace: useTrace(), capture: useCapture(), editor: useEditor(), library: useLibrary()});
+  startEngine({settings, connection, ui, publish: publishFrame, page: usePage(), consoleLog: useConsoleLog(), trace: useTrace(), capture: useCapture(), editor: useEditor(), library: useLibrary()});
 });
 onBeforeUnmount(() => stops.forEach(stop => stop()));
 </script>

@@ -1,5 +1,5 @@
 /* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
-// Small helpers shared by the console modules. None touches the page: those are in dom.js
+// Small helpers shared by the console modules. None touches the page
 export const DEFAULT_COLOR = '808182';
 // A filament whose colour is not known is drawn in that grey, slightly see-through: Happy Hare's #808182E3
 export const DEFAULT_ALPHA = 'e3';

@@ -95,7 +95,7 @@ onBeforeUnmount(() => resized?.disconnect());
 <template>
   <Teleport defer to="[data-panel=scene]" :disabled="!drawer">
     <Panel id="spool-library" ref="panel" class="collapsible" :class="drawer ? 'library-drawer' : 'card'" panel="library" name="Spoolman library"
-      start-collapsed heading-class="library-heading" :hidden="!library.available || page.offline">
+      start-collapsed heading-class="library-heading" :drawer="drawer" :hidden="!library.available || page.offline">
       <template #heading>
         <!-- As a drawer its title opens and shuts it, as its arrow does -->
         <h2 data-short="Spoolman" @click="drawer && panel?.toggle()">Spoolman library</h2>

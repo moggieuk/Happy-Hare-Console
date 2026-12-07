@@ -9,7 +9,6 @@ import {coneSeat, offcutSpan, pastHomeDistance, bladeDrawnPosition, heldByGateSe
 import {purgeOutletColor, purgeCoils, purgeStrandLength, meltColor} from '../core/purge.js';
 import {footerFit, footerTooltip, CLIMATE} from '../core/unit-info.js';
 import {escape, short as sensorName, DEFAULT_COLOR, round1, clamp01, dimensionArrow, spanArrow} from '../core/util.js';
-import {$} from '../legacy/dom.js';
 import {renderBuffer} from './buffer-view.js';
 import {measurePath} from '../core/path-measure.js';
 import {parkedAt, preloadPark} from '../core/scene-state.js';
@@ -24,6 +23,7 @@ export function spoolFill(state, gate) {
   return state.spool_percentages?.[gate] ?? (state.gate_status?.[gate] === 0 ? 0 : 100);
 }
 
+const $=id=>document.getElementById(id);
 export function createScene(host, {now: animationNow, requestFrame: draw, rackHeld, rackMoved}) {
   let view={}, settings={};
 const spoolAngles=new Map(), spoolArrowVisibility=new Map(), spoolDirections=new Map();
