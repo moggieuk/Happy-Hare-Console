@@ -3,13 +3,20 @@
 import {mergedSelector} from './scene-geometry.js';
 import {gateTransitionMs, gripChanges, motionProfile, motionFraction, interpolate, gateTransitionFrame, PRELOAD_FADE_MS, visualTip} from './filament-motion.js';
 import {clamp, clamp01} from './util.js';
+import {isBypass} from './bypass.js';
 
 const gateTiming={retract:200,fade:340,slide:900,advance:200};
-// Between a virtual selector's own gates nothing retracts or fades, so the selection moves at once
+// Between a virtual selector's own gates nothing retracts or fades, so the selection moves at once. The bypass is
+// not one of them: to it and back the MMU side fades as it does between units
 const gatePhases=event=>mergedSelector(event.state?.selector_type) && event.before?.unit===event.state.unit
+  && !isBypass(event.before,event.before.gate) && !isBypass(event.state,event.state.gate)
   ? {...gateTiming,retract:0,fade:0,advance:0} : gateTiming;
 const gateDuration=event=>{ const {retract,fade,slide,advance}=gatePhases(event); return retract+2*fade+slide+advance; };
 const TOOLHEAD_MS=[150,3000];
+// A hop of a millimeter is over in less than a tenth of a second: a move that changes height is given long enough
+// to be seen rising or falling
+const LIFT_MS=400;
+const lifts=event=>Number.isFinite(event.toolhead?.from?.[2]) && event.toolhead.from[2]!==event.toolhead.to?.[2];
 // How many times faster than its usual pace a fast Bowden move (`bowdenSpeed`: 1, 2 or 4) and a purge (`purgeSpeed`:
 // 1, 4 or 8) are played
 export function duration(event, bowdenSpeed = 1, purgeSpeed = 1) {
@@ -17,7 +24,7 @@ export function duration(event, bowdenSpeed = 1, purgeSpeed = 1) {
   if (event.kind === 'gate_changed') return gateDuration(event);
   if (event.kind === 'cut' || event.kind === 'release') return 650;
   // A toolhead move takes its own time, within what can be followed by eye
-  if (event.kind === 'toolhead') return clamp((event.duration || 0)*1000,TOOLHEAD_MS[0],TOOLHEAD_MS[1]);
+  if (event.kind === 'toolhead') return clamp((event.duration || 0)*1000,lifts(event) ? LIFT_MS : TOOLHEAD_MS[0],TOOLHEAD_MS[1]);
   if (gripChanges(event)) return 650; // Long enough to see the gears grip or release
   if (event.kind !== 'movement') return 0;
   const travel=Math.abs(event.distance ?? Math.max(0,...Object.values(event.motors||{}).map(Math.abs)));
@@ -36,7 +43,7 @@ export function duration(event, bowdenSpeed = 1, purgeSpeed = 1) {
   if ((event.state?.extruded_mm || 0) > (event.before?.extruded_mm || 0)) seconds *= 2/Math.max(1,purgeSpeed);
   // Let the detached purge fall visibly even when the releasing retract is brief.
   const releasingPurge = (event.state?.purge_base_mm || 0) > (event.before?.purge_base_mm || 0);
-  return Math.max(releasingPurge ? 0.65 : 0.12,seconds)*1000;
+  return Math.max(releasingPurge ? 0.65 : lifts(event) ? LIFT_MS/1000 : 0.12,seconds)*1000;
 }
 
 // A short pause after a homing move that found its sensor, before the next step starts.

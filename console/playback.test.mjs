@@ -1015,6 +1015,19 @@ test('the MMU side fades only when the rack changes units: before the slide, and
  for (const t of [0,.25,.5,.75,1]) assert.equal(reach({slide:{from:0,to:3,t},fullOpacity:0}),1);
  for (const t of [0,.5,1]) assert.equal(reach({slide:{from:5,to:7,t},fullOpacity:0}),1);
 });
+test('a toolhead move that changes height plays long enough to be seen, however quick the hop',()=>{
+ const hop={kind:'toolhead',duration:.072,toolhead:{from:[175,175,10],to:[175,175,11]}};
+ assert.equal(duration(hop),400);
+ assert.equal(duration({...hop,toolhead:{from:[175,175,10],to:[176,175,10]}}),150);
+ assert.equal(duration({...hop,duration:1.2}),1200);   // A long lift keeps its own time
+});
+test('a gate change to or from the bypass fades the MMU side, even on a unit whose own gates change at once',()=>{
+ const state={selector_type:'VirtualSelector',unit:'unit0',bypass_gate:4,gate:0};
+ const between={kind:'gate_changed',before:{...state,gate:1},state}, back={kind:'gate_changed',before:{...state,gate:4},state};
+ assert.equal(duration(between),900);   // The slide alone
+ assert.equal(duration(back),1980);
+ assert.equal(duration({kind:'gate_changed',before:state,state:{...state,gate:4}}),1980);
+});
 test('virtual spool feeds rise only after the unit has arrived and the Bowden has faded in',()=>{
  const before={unit:'a',gate:0,tips:[-20,-30],gate_colors:['ff0000','0000ff']};
  const event={kind:'gate_changed',before,state:{...before,unit:'b',gate:1}};
