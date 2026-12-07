@@ -93,7 +93,6 @@ export function createLibraryView({card, wall, rack, layout, mode, status, count
   card.querySelector('h2').onclick=()=>{
     if (card.classList.contains('library-drawer')) card.querySelector('.collapse-toggle')?.click();
   };
-  layout.onchange=place;
   place();
   // A spool is dragged from the rack to a gate, between gates, or from a gate back to the rack: see spool-drop.js
   const spoolStyle=()=>({style:settings.get('spoolStyle'),realism:settings.get('spoolRealism')});
@@ -129,5 +128,5 @@ export function createLibraryView({card, wall, rack, layout, mode, status, count
     run:action=>action.commands.forEach(send)});
   card.addEventListener('click',event=>{ if (event.target.closest('.collapse-toggle')) setTimeout(()=>{ read(); redraw(); }); });
   setInterval(read,30000);
-  return {probe, read, render, entries:()=>library.entries, dragging:()=>spoolDrag.active()};
+  return {place, probe, read, render, entries:()=>library.entries, dragging:()=>spoolDrag.active()};
 }

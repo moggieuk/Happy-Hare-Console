@@ -54,6 +54,7 @@ the simulator.
 | `layout-view.js` | That layout applied to the page, and its editor in the settings menu |
 | `settings.js` | What the Console remembers: each setting's usual value and what it may hold |
 | `settings-store.js` | Those settings kept in the browser and in the printer's Moonraker database |
+| `remembered.js` | The settings that have a control on the page: a control sets its setting, and the page is told of the change wherever it came from |
 | `toolhead-map.js` | The toolhead movement chart: the build plate, the macros' positions, the path and its height, as SVG markup |
 | `spool.js`, `buffer-view.js`, `spool-picker.js`, `simulator.js` | Spool and buffer drawing, side panels, simulator calls |
 | `chrome.js` | The page's furniture, started by `initChrome` and stopped by what it gives back: tooltips, theme, the Settings menu, pressed buttons and the panels that open and shut |
