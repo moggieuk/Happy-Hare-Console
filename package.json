@@ -1,0 +1,33 @@
+{
+  "name": "happy-hare-console",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "license": "GPL-3.0-only",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "vue-tsc --noEmit",
+    "test:js": "node --test \"src/**/*.test.mjs\"",
+    "test:unit": "vitest run --passWithNoTests",
+    "test:browser": "node --test \"tests/browser/*.browser.mjs\""
+  },
+  "dependencies": {
+    "pinia": "^4.1.0",
+    "vue": "^3.5.47"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^6.1.1",
+    "@vue/test-utils": "^2.6.0",
+    "jsdom": "^31.0.1",
+    "playwright": "1.65.2",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2",
+    "vue-tsc": "^3.4.1"
+  }
+}

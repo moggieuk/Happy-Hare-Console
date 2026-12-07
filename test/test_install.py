@@ -10,7 +10,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = REPO_ROOT / "install.sh"
-CONSOLE = REPO_ROOT / "console"
+SOURCE = REPO_ROOT / "src"
 
 
 def nginx_runs():
@@ -161,9 +161,10 @@ class TestInstall(unittest.TestCase):
 
 class TestConsoleIsHostable(unittest.TestCase):
     def test_no_root_absolute_assets(self):
-        """The same files are served from a sub-path by the simulator and from a port's root by nginx."""
+        """The built site is served from a sub-path by the simulator and from a port's root by nginx."""
         pattern = re.compile(r"""(?:src|href)\s*=\s*["']/(?!/)|from\s+["']/|import\(\s*["']/|url\(\s*["']?/(?!/)""")
-        for path in list(CONSOLE.glob("*.html")) + list(CONSOLE.glob("*.js")) + list(CONSOLE.glob("*.css")):
+        sources = [REPO_ROOT / "index.html"] + [path for kind in ("js", "ts", "vue", "css") for path in SOURCE.rglob("*." + kind)]
+        for path in sources:
             if ".test." in path.name or ".browser." in path.name:
                 continue
             for number, line in enumerate(path.read_text().splitlines(), 1):

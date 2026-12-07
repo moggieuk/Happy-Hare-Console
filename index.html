@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Happy Hare Console</title>
+    <link rel="stylesheet" href="./src/styles/style.css" />
+  </head>
+  <body>
+    <header>
+      <h1>Happy Hare Console <span class="beta">Beta</span></h1>
+      <div class="header-actions"><span id="connection" class="connection-status" role="status" data-state="pending">Connecting…</span><button id="settings-toggle" type="button" aria-label="Settings" aria-haspopup="true" aria-expanded="false" aria-controls="console-settings" data-tooltip="Settings"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94s-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96a7.03 7.03 0 0 0-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.48.48 0 0 0-.47.41l-.36 2.54c-.59.24-1.13.56-1.62.94l-2.39-.96a.48.48 0 0 0-.59.22L2.74 8.87a.48.48 0 0 0 .12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.48.48 0 0 0-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/></svg></button>
+      <section class="card settings-menu" id="console-settings" aria-label="Console settings" hidden>
+        <div class="heading"><h2>Settings</h2><label class="playback-option"><input id="theme-dark" type="checkbox">Dark mode</label></div>
+        <div class="spool-settings-row">
+          <div><div id="spool-type-label" class="setting-label">Spool type</div><details class="spool-style-picker" id="spool-style-menu"><summary aria-labelledby="spool-type-label"><span id="spool-style-current"></span></summary><div id="spool-style-grid" role="group" aria-label="Spool type"></div></details>
+          <label class="playback-option"><input id="spool-realism" type="checkbox" checked>Shadows</label>
+          </div>
+          <div class="spool-sliders">
+        <label class="console-setting-slider" for="spool-angle">Viewing angle <output id="spool-angle-value">77°</output><span class="slider-track"><input id="spool-angle" type="range" min="65" max="90" value="77" step="1"><span class="slider-ticks"><span style="left:48%"></span></span></span></label>
+        <label class="console-setting-slider" for="spool-spacing">Spool spacing <output id="spool-spacing-value">25</output><span class="slider-track"><input id="spool-spacing" type="range" min="10" max="60" value="25" step="1"><span class="slider-ticks"><span style="left:30%"></span></span></span></label>
+          </div>
+        </div>
+        <label class="playback-option"><input id="unit-logos" type="checkbox" checked>Show unit logos</label>
+        <label class="playback-option"><input id="unit-names" type="checkbox" checked>Show unit names</label>
+        <label class="playback-option"><input id="tool-numbers" type="checkbox" checked>Show tool numbers</label>
+        <label class="playback-option"><input id="show-dimensions" type="checkbox" checked>Show dimensions</label>
+        <label class="playback-option" hidden><input id="library-layout" type="checkbox" checked>Show Spoolman library as drawer</label>
+        <label class="nozzle-control setting-select" for="status-history">Event window size
+          <select id="status-history" aria-label="Events kept for replay">
+            <option value="500">500 events</option><option value="1000">1,000 events</option><option value="2500">2,500 events</option>
+            <option value="5000" selected>5,000 events</option><option value="10000">10,000 events</option>
+          </select>
+        </label>
+        <div class="settings-divider" role="separator" aria-label="Panel layout">Panel layout</div>
+        <div id="layout-editor">
+          <div class="layout-map"><div class="layout-side"></div><div class="layout-main"></div></div>
+          <div class="layout-help"><span class="note">Drag to reorder · click for half width</span><button type="button" class="layout-reset">Reset</button></div>
+        </div>
+        <div id="telemetry-settings-divider" class="settings-divider" role="separator" aria-label="Telemetry playback">Telemetry playback</div>
+        <div class="playback-speeds">
+          <label class="playback-option"><input id="compress-bowden-2" type="checkbox">x2 Bowden speed</label>
+          <label class="playback-option"><input id="compress-bowden" type="checkbox">x4 Bowden speed</label>
+          <label class="playback-option"><input id="compress-purge" type="checkbox">x4 purge speed</label>
+          <label class="playback-option"><input id="compress-purge-8" type="checkbox">x8 purge speed</label>
+        </div>
+        <div id="debug-settings">
+        <div class="settings-divider" role="separator" aria-label="Debug controls">Debug (temporary)</div>
+        <label class="nozzle-control" for="nozzle-diameter">Nozzle size
+          <select id="nozzle-diameter" aria-label="Nozzle diameter">
+            <option value="0.2">0.2mm</option>
+            <option value="0.4" selected>0.4mm</option><option value="0.6">0.6mm</option><option value="0.8">0.8mm</option>
+          </select>
+        </label>
+        <div class="gate-preview-control"><label for="preview-gate-count">Gate count (preview)<input id="preview-gate-count" type="number" min="0" max="42" step="1" value="0"></label><span class="note">0 = actual count · visual only</span></div>
+        <label class="playback-option"><input id="heating-preview" type="checkbox">Heating preview (visual only)</label>
+        <label class="playback-option"><input id="slow-animation" type="checkbox">Slow animation 10× (debug)</label>
+        </div>
+      </section>
+      </div>
+    </header>
+    <main>
+      <div class="left-column">
+      <section class="card" id="connection-panel" data-panel="connection" aria-label="Connection">
+        <div class="heading"><h2>Connection</h2><span id="console-live" class="console-live" role="status" aria-label="Not live"><span aria-hidden="true"></span>Live</span></div>
+        <label>Printer / simulator URL<input id="printer-url" type="text" aria-label="Printer or simulator URL"></label>
+        <div class="connect-row"><button id="connect-printer" type="button">Connect</button><span>or</span><button id="load-telemetry" type="button">Load telemetry</button></div>
+        <p id="connection-error" class="note error" role="alert" hidden></p>
+        <label id="source-row" hidden>Data source<select id="view-mode"><option value="live">Live status subscription</option><option id="telemetry-option" value="playback">Telemetry stream</option></select></label>
+        <p id="telemetry-hint" class="note" hidden>Add [mmu_telemetry] to moonraker.conf to enable the telemetry stream.</p>
+        <label id="record-row" hidden>Record to log<select id="record-mode"><option value="off">Off</option><option value="on">On</option><option value="toolchange">Next toolchange only</option></select></label>
+        <input id="telemetry-file" type="file" accept=".jsonl,.ndjson,.json" hidden>
+        <p id="recording-name" class="note" hidden></p>
+        <div id="simulator-controls" hidden>
+          <div id="profile" class="settings-divider" role="separator">Simulator</div>
+          <label>Choose simulator profile<span class="profile-choice"><select id="profiles"></select><span id="profile-name" aria-hidden="true"></span></span></label>
+          <div class="connect-row"><button id="restart" type="button">Restart profile</button><span>or</span><button id="load-config" type="button">Load config</button></div>
+          <p id="simulator-message" class="note" role="status" hidden></p>
+          <input id="files" type="file" webkitdirectory multiple hidden>
+        </div>
+      </section>
+      <section class="card" id="sidebar-playback" data-panel="playback" aria-label="Telemetry playback" hidden>
+        <h2 id="playback-title">Telemetry playback</h2>
+        <div class="playback-row"><button id="beginning" data-tooltip="Beginning" aria-label="Beginning"><svg class="transport-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 5h2v14H2z M13 5v14L5 12z M22 5v14l-8-7z"/></svg></button><button id="previous-toolchange" data-tooltip="Previous toolchange" aria-label="Previous toolchange"><svg class="transport-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 5h3v14H5z M19 5v14L9 12z"/></svg></button><button id="replay" data-tooltip="Play continuously — follow live when caught up" aria-label="Play continuously — follow live when caught up" disabled><svg class="transport-icon transport-outline" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 4v16l13-8z"/></svg></button><button id="next-toolchange" data-tooltip="Next toolchange" aria-label="Next toolchange"><svg class="transport-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M16 5h3v14h-3z M5 5v14l10-7z"/></svg></button><button id="live" data-tooltip="End, go live" aria-label="End, go live"><svg class="transport-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 5h2v14h-2z M2 5v14l8-7z M11 5v14l8-7z"/></svg></button></div>
+        <div class="playback-row"><button id="previous" data-tooltip="Previous step (Left Arrow)" aria-label="Previous step (Left Arrow)"><svg class="transport-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M11 5v14L2 12z M22 5v14l-9-7z"/></svg></button><button id="play-previous" data-tooltip="Play previous step in reverse (Shift+Left)" aria-label="Play previous step in reverse" disabled><svg class="transport-icon transport-outline" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M23 4v16L11 12z"/><text x="4" y="16" text-anchor="middle" font-size="12" font-family="sans-serif" font-weight="700" fill="currentColor">1</text></svg></button><button id="play-step" data-tooltip="Play one step (Shift+Right)" aria-label="Play one step" disabled><svg class="transport-icon transport-outline" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M1 4v16l12-8z"/><text x="20" y="16" text-anchor="middle" font-size="12" font-family="sans-serif" font-weight="700" fill="currentColor">1</text></svg></button><button id="next" data-tooltip="Next step (Right Arrow)" aria-label="Next step (Right Arrow)"><svg class="transport-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 5v14l9-7z M13 5v14l9-7z"/></svg></button></div>
+      </section>
+      <section class="card" id="tool-mapping" data-panel="tool-mapping" aria-label="Tool mapping" hidden>
+        <div class="heading"><h2>Tool mapping</h2><span class="ttg-tools"><button id="ttg-undo" type="button" data-tooltip="Undo the last change" hidden>Undo</button><span id="ttg-editing" class="console-live editing" role="status" hidden><span aria-hidden="true"></span>Edit</span><button id="ttg-reset" type="button" data-tooltip="Reset the map and the endless spool groups to their configured defaults">Reset</button></span></div>
+        <svg id="ttg-map" role="img" aria-label="Tools and the gates they are mapped to, with endless spool groups"></svg>
+      </section>
+      <section class="card" id="sensor-readout" data-panel="sensors" aria-label="Sensors and shared components" data-collapsed>
+        <h2>Sensors &amp; Components</h2>
+        <div id="sensors"></div>
+        <div id="devices"></div>
+      </section>
+      <aside id="runtime-parameters" data-panel="parameters" aria-label="Runtime parameters" data-collapsed>
+        <h2>Runtime parameters</h2>
+        <label>MMU unit<select id="unit"></select></label>
+        <input
+          id="filter"
+          type="search"
+          placeholder="Filter parameters and variables"
+          aria-label="Filter parameter and macro variable names"
+        />
+        <label>Parameter<select id="parameter"></select></label>
+        <label>Value<input id="value" /></label>
+        <button id="apply">Apply MMU_TEST_CONFIG</button>
+        <p class="note">
+          Runtime settings and macro variables apply to the live system. Macro values use Python literals. Changes are
+          temporary.
+        </p>
+        <p id="message" role="status"></p>
+      </aside>
+      </div>
+      <section>
+        <div class="card" data-panel="scene">
+          <div class="heading">
+            <h2 id="mode" tabindex="0" data-tooltip="Live view animates subscribed printer state. Telemetry playback reconstructs recorded movement." aria-description="Live view animates subscribed printer state. Telemetry playback reconstructs recorded movement.">Live</h2>
+            <span id="position"></span>
+          </div>
+          <div class="scene-container">
+          <div class="scene-annotations">
+          <div id="scene-macros"></div>
+          <div id="filament-error" class="scene-alert" data-kind="error" role="alert" hidden>
+            <span class="warning-bang" aria-hidden="true">!</span>
+            <span id="filament-error-message"></span>
+            <div class="alert-actions"><button id="pause-unlock" type="button">Unlock</button><button id="pause-resume" type="button">Resume</button></div>
+          </div>
+          <div id="filament-notice" class="scene-alert" data-kind="notice" role="status" hidden>
+            <span class="warning-bang" aria-hidden="true">i</span>
+            <span id="filament-notice-message"></span>
+          </div>
+          <div id="filament-warning" class="scene-alert" data-kind="warning" role="status" hidden>
+            <span class="warning-bang" aria-hidden="true">!</span>
+            <span id="filament-warning-message"></span>
+          </div>
+          </div>
+          <svg
+            id="scene"
+            viewBox="0 0 850 710"
+            role="img"
+            aria-label="Filament path from MMU through Bowden to extruder"
+          ></svg>
+          </div>
+        </div>
+        <div class="card collapsible" id="toolhead-movement" data-panel="toolhead-movement" data-collapsed hidden>
+          <div class="heading">
+          <h2 data-short="Toolhead">Toolhead movement</h2>
+          <span id="thm-status" class="thm-status" role="status"></span>
+          <label class="thm-corner">Origin
+            <select id="thm-corner" aria-label="The corner of the build plate that X 0, Y 0 is at">
+              <option value="front-left">Front left</option><option value="front-right">Front right</option>
+              <option value="rear-left">Rear left</option><option value="rear-right">Rear right</option>
+            </select>
+          </label>
+          </div>
+          <div id="thm-readout" class="thm-readout"></div>
+          <p id="thm-note" hidden></p>
+          <svg id="thm-map" role="img" aria-label="The build plate from above, with the toolhead's path and its height beside it"></svg>
+        </div>
+        <div class="card collapsible" id="spool-library" data-panel="library" data-collapsed hidden>
+          <div class="heading library-heading">
+          <h2 data-short="Spoolman">Spoolman library</h2>
+          <div class="library-search">
+          <input id="library-filter" type="search" placeholder="Material, filament, vendor" aria-label="Show spools whose material, filament name or vendor has this">
+          <select id="library-color" aria-label="Show spools of about this color"><option value="">Any color</option></select>
+          </div>
+          <div class="library-tools">
+          <span id="library-count"></span>
+          <button id="library-refresh" type="button" data-tooltip="Read the spools from Spoolman again">Refresh</button>
+          </div>
+          </div>
+          <p id="library-status" hidden></p>
+          <div id="spool-wall"><div id="spool-rack"></div></div>
+          <p id="library-mode" hidden></p>
+        </div>
+        <div class="card collapsible" data-panel="trace">
+          <div class="heading trace-heading">
+          <h2 id="trace-title" tabindex="0" data-short="Trace">Movement trace</h2>
+          <label class="trace-options"><input id="show-internal" type="checkbox" data-tooltip="Show diagnostic updates; playback skips these rows">Show internal updates</label>
+          </div>
+          <div id="trace" role="log"></div>
+        <div class="trace-footer">
+        <div class="controls timeline-control">
+          <input
+            id="timeline"
+            aria-label="Trace position"
+            type="range"
+            min="0"
+            max="0"
+            value="0"
+          />
+          <div id="toolchange-ticks" aria-hidden="true"></div>
+        </div>
+        <button id="save-motion" type="button" aria-label="Save telemetry" hidden>Save</button>
+        </div>
+        </div>
+        <div class="card collapsible" id="status-capture-card" data-panel="trace" hidden>
+          <div class="heading trace-heading"><h2 id="capture-title" tabindex="0">Status capture</h2></div>
+          <div id="status-capture" role="log" aria-label="Status capture"></div>
+          <div class="trace-footer">
+          <div class="controls timeline-control">
+            <input id="status-timeline" aria-label="Status update position" type="range" min="0" max="0" value="0" />
+            <div id="status-ticks" class="slider-ticks" aria-hidden="true"></div>
+          </div>
+          <button id="save-status" type="button" aria-label="Save capture" disabled>Save</button>
+          </div>
+        </div>
+        <div class="card collapsible" data-panel="console">
+          <div class="heading"><h2 tabindex="0" data-tooltip="Live commands and responses · latest 500 lines. Independent of trace replay." aria-description="Live commands and responses · latest 500 lines. Independent of trace replay.">Console</h2><button id="clear-console" type="button">Clear</button></div>
+          <div id="mini-console" role="log" aria-label="Simulator console" aria-live="polite"></div>
+          <form id="command-form" class="command-row">
+            <label for="command">Console command</label>
+            <div class="command-input"><input id="command" value="MMU_LOAD" autocomplete="off" spellcheck="false" /><button id="send" type="submit">Run</button></div>
+          </form>
+        </div>
+
+      </section>
+    </main>
+    <script type="module" src="./src/legacy/app.js"></script>
+  </body>
+</html>
