@@ -104,3 +104,13 @@ test('the printer address is remembered by the browser alone', async () => {
   assert.equal(settings.printerUrl, 'http://printer:7125/');
   assert.equal(JSON.stringify(database.value).includes('printer:7125'), false);
 });
+
+test('a watcher that has been stopped is not told again', async () => {
+  const settings = createSettings(storage(), {delay: 1});
+  let told = 0;
+  const stop = settings.watch(() => told++);
+  await settings.connect(printer({spoolAngle: 70}).rpc);
+  stop();
+  await settings.connect(printer({spoolAngle: 60}).rpc);
+  assert.equal(told, 1);
+});
