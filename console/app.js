@@ -26,6 +26,7 @@ import {StatusReplay} from './status-replay.js';
 import {StatusLog, isStatusCapture, mergeStatus} from './status-log.js';
 import {createLayout} from './layout-view.js';
 import {initSpoolPicker} from './spool-picker.js';
+import {createRemembered} from './remembered.js';
 import {createScene} from './scene.js';
 import {renderControls} from './controls.js';
 import {renderMacros, renderSensors, renderDevices} from './readout.js';
@@ -47,31 +48,27 @@ import {createSession, motorsFrom} from './session.js';
 initChrome(settings);
 const consoleLog=createConsoleLog($('mini-console'),$('clear-console'));
 const sim = simulatorApi(rpc);
-// Each remembered choice and the control that makes it: `event` is what the control fires when it changes
+// Each remembered choice and the controls that make it: `event` is what they fire when they change
 // One speed of a pair at a time: the one just ticked is the choice, whatever the other still shows
-const speed=(slow,fast,rates)=>({event:'change',controls:[slow,fast],
+const speed=(slow,fast,rates)=>({event:'change',controls:[$(slow),$(fast)],
   read:changed=>changed?.checked ? rates[changed.id===fast ? 1 : 0] : $(fast).checked ? rates[1] : $(slow).checked ? rates[0] : 1,
   show:value=>{ $(slow).checked=value===rates[0]; $(fast).checked=value===rates[1]; }});
-const ticked=id=>({event:'change',controls:[id],read:()=>$(id).checked,show:value=>{ $(id).checked=value; }});
-const chosen=(id,number)=>({event:'change',controls:[id],read:()=>number ? Number($(id).value) : $(id).value,show:value=>{ $(id).value=value; }});
-const slid=id=>({event:'input',controls:[id],read:()=>Number($(id).value),show:value=>{ $(id).value=value; }});
+const ticked=id=>({event:'change',controls:[$(id)],read:()=>$(id).checked,show:value=>{ $(id).checked=value; }});
+const chosen=(id,number)=>({event:'change',controls:[$(id)],read:()=>number ? Number($(id).value) : $(id).value,show:value=>{ $(id).value=value; }});
+const slid=id=>({event:'input',controls:[$(id)],read:()=>Number($(id).value),show:value=>{ $(id).value=value; }});
 // The spool picker makes its choices later, so theirs is heard from the page, on its way down to them
 const spoolStyleInput=value=>document.querySelector(`input[name=spool-style]${value ? `[value="${value}"]` : ':checked'}`);
 const REMEMBERED={
-  spoolStyle:{event:'change',controls:[document],capture:true,read:()=>spoolStyleInput()?.value ?? settings.get('spoolStyle'),
-    show:value=>{ const input=spoolStyleInput(value); input.checked=true; return input; }},
+  spoolStyle:{event:'change',controls:[document],capture:true,from:target=>target.name==='spool-style',
+    read:()=>spoolStyleInput()?.value ?? settings.get('spoolStyle'),show:value=>{ spoolStyleInput(value).checked=true; }},
   spoolRealism:ticked('spool-realism'), spoolAngle:slid('spool-angle'), spoolSpacing:slid('spool-spacing'),
   unitLogos:ticked('unit-logos'), unitNames:ticked('unit-names'), toolNumbers:ticked('tool-numbers'), showDimensions:ticked('show-dimensions'),
-  libraryLayout:{event:'change',controls:['library-layout'],read:()=>$('library-layout').checked ? 'drawer' : 'panel',
+  libraryLayout:{event:'change',controls:[$('library-layout')],read:()=>$('library-layout').checked ? 'drawer' : 'panel',
     show:value=>{ $('library-layout').checked=value==='drawer'; }},
   statusHistory:chosen('status-history',true), originCorner:chosen('thm-corner'),
   bowdenSpeed:speed('compress-bowden-2','compress-bowden',[2,4]), purgeSpeed:speed('compress-purge','compress-purge-8',[4,8]),
 };
-const control=item=>typeof item==='string' ? $(item) : item;
-// A control only sets its setting. This is listened for before anything else on the page, so whatever else a
-// change sets off already reads the new value from the settings
-for (const [key,{event,controls,read,capture}] of Object.entries(REMEMBERED))
-  for (const item of controls) control(item).addEventListener(event,e=>settings.set(key,read(e.target)),capture);
+const remembered=createRemembered(settings,REMEMBERED);
 // The event window: how many status updates, or telemetry records, are kept for replay. The choice in Settings
 function historyLimit() { return settings.get('statusHistory'); }
 function newReplay() { return new StatusReplay(historyLimit()); }
@@ -380,7 +377,7 @@ const libraryView=createLibraryView({card:$('spool-library'),wall:$('spool-wall'
   page:document.querySelector('main')},{store,settings,rpc,redraw:draw,send:sendScript});
 const toolheadView=createToolheadView({panel:$('toolhead-movement'),map:$('thm-map'),readout:$('thm-readout'),status:$('thm-status'),note:$('thm-note')},
   {store,settings,redraw:draw});
-$('thm-corner').onchange=draw;
+remembered.on('originCorner',draw);
 // A command sent from this page is watched; commands from elsewhere never move a paused view
 function sendScript(script) {
   if (store.viewMode==='playback') followLive();
@@ -602,21 +599,19 @@ for (const [id,act] of Object.entries({
   };
 }
 $("timeline").oninput = () => seek(Number($("timeline").value));
-// One Bowden speed and one purge speed at a time
-for (const [one, other] of [['compress-bowden-2','compress-bowden'],['compress-bowden','compress-bowden-2'],['compress-purge','compress-purge-8'],['compress-purge-8','compress-purge']])
-  $(one).onchange = () => { if ($(one).checked) $(other).checked=false; if (one.includes('bowden')) traceView.render(); };
-initSpoolPicker(draw);
+remembered.on('bowdenSpeed',()=>traceView.render());
+const spoolPicker=initSpoolPicker();
+remembered.on('spoolStyle',style=>{ spoolPicker.style(style); draw(); });
+remembered.on('spoolRealism',()=>{ spoolPicker.realism(); draw(); });
+for (const [key,id] of [['spoolAngle','spool-angle'],['spoolSpacing','spool-spacing']]) remembered.on(key,()=>{ spoolPicker.slider(id); draw(); });
+remembered.on('libraryLayout',libraryView.place);
 $('preview-gate-count').oninput=draw;
 $('heating-preview').onchange=draw;
-$('unit-logos').onchange=draw;
-$('unit-names').onchange=draw;
-$('tool-numbers').onchange=draw;
+for (const key of ['unitLogos','unitNames','toolNumbers']) remembered.on(key,draw);
 $("slow-animation").onchange = () => {
   clock.setRate($("slow-animation").checked ? .1 : 1);
 };
-$("show-dimensions").onchange = () => {
-  $("scene").classList.toggle('hide-dimensions', !settings.get('showDimensions'));
-};
+remembered.on('showDimensions',shown=>$('scene').classList.toggle('hide-dimensions',!shown));
 $("nozzle-diameter").onchange = () => draw();
 function download(text,name) {
   const url = URL.createObjectURL(new Blob([text],{type:'application/x-ndjson'}));
@@ -659,13 +654,13 @@ function renderWindowTooltips() {
   }
 }
 renderWindowTooltips();
-$('status-history').onchange=()=>{
+remembered.on('statusHistory',()=>{
   renderWindowTooltips();
   store.replay.resize(historyLimit());
   if (store.replay.count) store.statusLog.trim(store.replay.entries[0].seq);
   statusView.renderTimeline();
   draw();
-};
+});
 $('load-telemetry').onclick = () => $('telemetry-file').click();
 $('telemetry-file').onchange = () => loadRecording($('telemetry-file').files[0]);
 // A recording dropped on the Connection panel loads as one chosen with the button does
@@ -774,17 +769,8 @@ const pageLayout=createLayout($('layout-editor'),settings.get('layout'),layout=>
 settings.watch(()=>pageLayout.set(settings.get('layout')));
 $('settings-toggle').addEventListener('click',()=>pageLayout.draw());
 
-// The controls set to the settings, each telling the page as if it had been changed by hand
-function showSettings() {
-  for (const [key,{event,controls,read,show}] of Object.entries(REMEMBERED)) {
-    if (read()===settings.get(key)) continue;
-    const changed=show(settings.get(key)) || control(controls[0]);
-    changed.dispatchEvent(new Event(event,{bubbles:true}));
-  }
-}
-settings.watch(showSettings);
 settings.errors(text=>message(text,true));
-showSettings();
+remembered.show();
 
 $('printer-url').value=store.connectionUrl;
 $('printer-url').oninput=renderConnectionControls;
