@@ -3,11 +3,12 @@
 import {computed, onBeforeUnmount, onMounted, ref} from 'vue';
 import {useSettings, type Settings} from '../stores/settings';
 import {usePage} from '../stores/page';
+import {useLibrary} from '../stores/library';
 import {useUi} from '../stores/ui';
 import LayoutEditor from './LayoutEditor.vue';
 import SpoolStylePicker from './SpoolStylePicker.vue';
 
-const settings = useSettings(), ui = useUi(), page = usePage();
+const settings = useSettings(), ui = useUi(), page = usePage(), library = useLibrary();
 const open = ref(false);
 const toggle = ref<HTMLElement | null>(null), menu = ref<HTMLElement | null>(null);
 const setting = <K extends keyof Settings>(key: K) => computed({get: () => settings.values[key], set: value => settings.set(key, value)});
@@ -54,7 +55,7 @@ onBeforeUnmount(() => { document.removeEventListener('pointerdown', pressedElsew
     <label class="playback-option"><input id="unit-names" v-model="unitNames" type="checkbox">Show unit names</label>
     <label class="playback-option"><input id="tool-numbers" v-model="toolNumbers" type="checkbox">Show tool numbers</label>
     <label class="playback-option"><input id="show-dimensions" v-model="showDimensions" type="checkbox">Show dimensions</label>
-    <label v-show="ui.libraryAvailable" class="playback-option"><input id="library-layout" v-model="drawer" type="checkbox">Show Spoolman library as drawer</label>
+    <label v-show="library.available" class="playback-option"><input id="library-layout" v-model="drawer" type="checkbox">Show Spoolman library as drawer</label>
     <label class="nozzle-control setting-select" for="status-history">Event window size
       <select id="status-history" v-model.number="statusHistory" aria-label="Events kept for replay">
         <option :value="500">500 events</option><option :value="1000">1,000 events</option><option :value="2500">2,500 events</option>

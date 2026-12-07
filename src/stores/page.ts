@@ -21,6 +21,8 @@ export const usePage = defineStore('page', {
     simulatorMessage: {text: '', error: false} as Told,
     message: {text: '', error: false} as Told,
     pauseLocked: false,
+    // The two status lines above the scene
+    modeText: 'Live', positionText: '',
     alerts: {error: box(), notice: box(), warning: box()} as Record<string, AlertBox>,
   }),
   actions: {

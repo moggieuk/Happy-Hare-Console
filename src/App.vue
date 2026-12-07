@@ -23,6 +23,7 @@ import {useSettings} from './stores/settings';
 import {useCapture} from './stores/capture';
 import {useConsoleLog} from './stores/consoleLog';
 import {useEditor} from './stores/editor';
+import {useLibrary} from './stores/library';
 import {usePage} from './stores/page';
 import {useTrace} from './stores/trace';
 import {useUi} from './stores/ui';
@@ -34,7 +35,7 @@ const stops: Array<() => void> = [];
 onMounted(() => {
   stops.push(installTooltip(), installPressFeedback());
   // The panels that are not components of their own yet are still driven by the old page's code
-  startLegacy({settings, connection, ui, confirm: confirmAction, tooltipShown, publish: publishFrame, page: usePage(), consoleLog: useConsoleLog(), trace: useTrace(), capture: useCapture(), editor: useEditor()});
+  startLegacy({settings, connection, ui, confirm: confirmAction, tooltipShown, publish: publishFrame, page: usePage(), consoleLog: useConsoleLog(), trace: useTrace(), capture: useCapture(), editor: useEditor(), library: useLibrary()});
 });
 onBeforeUnmount(() => stops.forEach(stop => stop()));
 </script>

@@ -35,7 +35,7 @@ onMounted(() => {
   });
 });
 onBeforeUnmount(() => { watcher?.disconnect(); remove(); });
-defineExpose({expand: () => ui.expand(entry)});
+defineExpose({expand: () => ui.expand(entry), toggle: () => ui.toggle(entry), collapsed});
 </script>
 
 <template>
