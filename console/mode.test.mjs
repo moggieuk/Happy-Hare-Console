@@ -8,6 +8,7 @@ import {createTransport} from './transport.js';
 import {createConnection} from './connection.js';
 import {createSession} from './session.js';
 import {createEditorView} from './editor-view.js';
+import {createStatusView} from './status-view.js';
 import {detectConnection, telemetryAvailable, hasMmuConfig, versionProblem, versionAtLeast, simulatorApi} from './simulator.js';
 import {connectionControls} from './telemetry-stream.js';
 const app=readFileSync(new URL('./app.js',import.meta.url),'utf8');
@@ -138,12 +139,11 @@ test('a command from elsewhere never pulls a paused view back to live; one typed
 });
 
 test('jumping to the end of a status capture shows the latest state at once, as the telemetry view does',()=>{
- const follow=app.slice(app.indexOf('function followStatus('),app.indexOf('// The near-live stream'));
  const shown={tip:1}, latest={tip:9};
- const c=vm.createContext({store:createStore({replay:{follow(){}},displayed:shown,liveTarget:latest}),animationNow:()=>0,liveDuration:()=>1,draw:()=>{}});
- vm.runInContext(follow,c);
- vm.runInContext('followStatus()',c);assert.equal(c.store.liveFrom,latest);
- vm.runInContext('followStatus(true)',c);assert.equal(c.store.liveFrom,shown);   // A step played off the end carries on from it
+ const store=createStore({replay:{follow(){}},displayed:shown,liveTarget:latest});
+ const view=createStatusView({timeline:{},ticks:{},list:{},save:{}},{store,now:()=>0,redraw:()=>{}});
+ view.follow();assert.equal(store.liveFrom,latest);
+ view.follow(true);assert.equal(store.liveFrom,shown);   // A step played off the end carries on from it
 });
 
 test('a status capture played to its end goes back to the printer from its last state, not the frame before it',()=>{
