@@ -1,5 +1,5 @@
 import {TelemetryStream, recordControl, connectionControls, historyEnd, historyPending, connectIdle} from './telemetry-stream.js';
-import {LiveState, liveDuration} from './live-state.js';
+import {LiveState} from './live-state.js';
 import {lastingWarnings} from './live-tip.js';
 import {BYPASS} from './bypass.js';
 import {pauseStatus} from './pause-status.js';
@@ -18,9 +18,9 @@ import {arrowKeySteps} from './playback-timing.js';
 import {interpolate} from './filament-motion.js';
 import {CommandHistory} from './command-history.js';
 import {spoolSpacingPixels, recordingFile} from './util.js';
-import {$, timelineTicks} from './dom.js';
+import {$} from './dom.js';
 import {consoleLine, consoleEndsWith, scrollConsoleToEnd} from './console-log.js';
-import {captureStatus, captureRows, clearStatusCapture, highlightCapture} from './status-capture.js';
+import {clearStatusCapture} from './status-capture.js';
 import {StatusReplay} from './status-replay.js';
 import {StatusLog, isStatusCapture, mergeStatus} from './status-log.js';
 import {createLayout} from './layout-view.js';
@@ -34,6 +34,7 @@ import {createStore} from './store.js';
 import {viewModel} from './view-model.js';
 import {createClock, createFrameLoop} from './frame.js';
 import {createTransport, printerUrl} from './transport.js';
+import {createStatusView} from './status-view.js';
 import {createEditorView} from './editor-view.js';
 import {createToolMappingView} from './tool-mapping-view.js';
 import {createLibraryView} from './library-view.js';
@@ -203,7 +204,7 @@ function notified(method, params) {
     const state=session.advance(params[0],params[1]);
     toolheadView.sample();
     if (store.viewMode==='live') presentLive(state);
-    if (store.liveSubscribed) recordStatus(params[0],params[1],state);
+    if (store.liveSubscribed) statusView.record(params[0],params[1],state);
     if (store.viewMode!=='live') {
       const mmu=params[0].mmu;
       if (mmu?.sensors) store.statusSensors=mmu.sensors;
@@ -211,7 +212,7 @@ function notified(method, params) {
       if (mmu && 'telemetry_mode' in mmu) { store.statusRecordMode=mmu.telemetry_mode; renderRecordControl(); }
     }
   } else if (['notify_klippy_ready','notify_klippy_shutdown','notify_klippy_disconnected'].includes(method)) {
-    if (method==='notify_klippy_ready') { editor.reload(); clearCapture(); }
+    if (method==='notify_klippy_ready') { editor.reload(); statusView.clear(); }
     store.resetStatus();
     telemetryStream.stop(false);
     if (store.viewMode==='live') { store.liveTarget=null; store.displayed=null; store.stopMotion(); }
@@ -264,54 +265,12 @@ function presentLive(next) {
 // A status update as the page shows it: drawn in the Live view, and listed in the capture in either
 function statusArrived(delta,time,state,initial) {
   if (store.viewMode==='live') presentLive(state);
-  recordStatus(delta,time,state,initial);
+  statusView.record(delta,time,state,initial);
 }
-// The Live view opened on a capture already under way: the printer as last reported, with nothing to animate from
+const statusView=createStatusView({timeline:$('status-timeline'),ticks:$('status-ticks'),list:$('status-capture'),save:$('save-status')},
+  {store,newReplay,now:()=>animationNow(),redraw:draw});
 function showLatest() {
-  store.replay.follow(); renderStatusTimeline();
-  const state=store.liveLatest;
-  if (!state) { $('mode').textContent='Live view · Waiting for MMU configuration'; return; }
-  store.liveTarget=store.liveFrom=store.displayed=state; store.liveStart=store.liveMoved=animationNow(); store.liveDuration=1; store.liveSettled=true;
-  store.live=true; store.paused=false; store.session='subscription';
-  draw();
-}
-// Each update the capture panel lists is a step the playback controls can return to, kept after its rows have gone
-function recordStatus(delta,time,state,initial=false,memory=store.liveState.memory()) {
-  const listed=captureRows(delta).length>0, seq=listed && state ? store.replay.record(state,time).seq : null;
-  store.statusLog.add(delta,time,seq,memory);
-  if (!listed) return;
-  captureStatus(delta,time,initial,seq);
-  if (store.replay.count) store.statusLog.trim(store.replay.entries[0].seq);
-  renderStatusTimeline();
-}
-function clearCapture() {
-  clearStatusCapture();
-  store.replay=newReplay();
-  store.statusLog.clear();
-  renderStatusTimeline();
-  draw();
-}
-// A loaded capture is another session's: it must not run on into what the printer reports next
-function dropLoadedCapture() {
-  if (!store.offline || store.viewMode!=='live') return;
-  clearStatusCapture();
-  store.replay=newReplay(); store.statusLog=new StatusLog();
-  renderStatusTimeline();
-}
-function renderStatusTimeline() {
-  const replay=store.replay, last=Math.max(0,replay.count-1), markers=replay.markers();
-  $('status-ticks').closest('.timeline-control').classList.toggle('has-labels',markers.some(marker=>marker.label));
-  $('status-ticks').replaceChildren(...timelineTicks(markers,last));
-  $('status-timeline').max=last;
-  $('status-timeline').value=replay.index;
-  $('save-status').disabled=!replay.count;
-}
-// Back to the printer. A jump shows it as it is now; a step played off the end carries on from what is on screen
-function followStatus(carryOn=false) {
-  store.replay.follow();
-  store.liveFrom=carryOn || !store.liveTarget ? store.displayed : store.liveTarget; store.liveStart=animationNow(); store.liveSettled=false;
-  if (store.liveTarget) store.liveDuration=liveDuration(store.liveFrom,store.liveTarget);
-  draw();
+  if (!statusView.showLatest()) $('mode').textContent='Live view · Waiting for MMU configuration';
 }
 // The near-live stream shows the printer's event stream; sensor readings are overlaid while it is idle, and the
 // recording mode (a status variable) drives the Record control. Both come from the status subscription.
@@ -533,8 +492,7 @@ function renderScene() {
     // Following, the play button pauses on the latest update; there is nothing after it to play
     $('replay').disabled=!replay.count;
     $('live').disabled=replay.following;
-    $('status-timeline').value=replay.index;
-    highlightCapture(replay.entries[replay.index]?.seq,!replay.following);
+    statusView.show();
   } else $('live').disabled=false;
   toolMappingView.render(view.state);
   toolheadView.render(view);
@@ -630,22 +588,15 @@ for (const [id,act] of Object.entries({
   'play-previous':replay=>replay.play(animationNow(),{reverse:true}),
   'play-step':replay=>replay.play(animationNow(),{once:true}),
   replay:replay=>replay.following || (replay.playing && !replay.playing.once) ? replay.pause() : replay.play(animationNow()),
-  live:()=>followStatus()})) {
+  live:()=>statusView.follow()})) {
   const telemetry=$(id).onclick;
   $(id).onclick=event=>{
     if (store.viewMode!=='live') return telemetry(event);
     act(store.replay);   // Each is safe at either end of what has been recorded
-    if (store.replay.following && id!=='live') followStatus();   // Played off the end
+    if (store.replay.following && id!=='live') statusView.follow();   // Played off the end
     draw();
   };
 }
-const seekStatus=index=>{ store.replay.seek(index); if (store.replay.following) followStatus(); draw(); };
-$('status-timeline').oninput=()=>seekStatus(Number($('status-timeline').value));
-$('status-capture').onclick=event=>{
-  const seq=Number(event.target.closest('.capture-group')?.dataset.seq);
-  const index=store.replay.entries.findIndex(entry=>entry.seq===seq);
-  if (index>=0 && !event.target.closest('summary')) seekStatus(index);
-};
 $("timeline").oninput = () => seek(Number($("timeline").value));
 // One Bowden speed and one purge speed at a time
 for (const [one, other] of [['compress-bowden-2','compress-bowden'],['compress-bowden','compress-bowden-2'],['compress-purge','compress-purge-8'],['compress-purge-8','compress-purge']])
@@ -708,7 +659,7 @@ $('status-history').onchange=()=>{
   renderWindowTooltips();
   store.replay.resize(historyLimit());
   if (store.replay.count) store.statusLog.trim(store.replay.entries[0].seq);
-  renderStatusTimeline();
+  statusView.renderTimeline();
   draw();
 };
 $('load-telemetry').onclick = () => $('telemetry-file').click();
@@ -744,7 +695,7 @@ async function loadRecording(file) {
       clearStatusCapture(); scene.clear();
       store.replay=newReplay(); store.statusLog=new StatusLog(capture.config); store.statusLog.start=capture.start;
       store.liveState=capture.liveState; store.unitObjects=capture.objects; store.unitObjectsChanged?.();
-      capture.steps.forEach(({status,eventtime,state,memory},i)=>recordStatus(status,eventtime,state,i===0,memory));
+      capture.steps.forEach(({status,eventtime,state,memory},i)=>statusView.record(status,eventtime,state,i===0,memory));
       store.liveTarget=store.liveFrom=capture.last; store.liveStart=animationNow(); store.liveDuration=1; store.liveSettled=true;
       store.replay.seek(0); store.displayed=store.replay.frame(0);
     }
@@ -817,11 +768,11 @@ function updateLiveIndicator() {
   $('console-live').setAttribute('aria-label',active ? 'Live' : 'Not live');
 }
 const session=createSession(store,{rpc, stream:telemetryStream, now:animationNow,
-  page:{status:statusArrived, leaving:dropLoadedCapture, viewChanged, showStreamStatus, showLatest, showStream, identify:identifyConnection}});
+  page:{status:statusArrived, leaving:statusView.dropLoaded, viewChanged, showStreamStatus, showLatest, showStream, identify:identifyConnection}});
 const connection=createConnection(store,transport,{settings,
   page:{connecting:()=>{ $('connection-error').hidden=true; }, opened:socketOpened, notified, closed:socketClosed, refused:connectionRefused,
     identified:sourceIdentified, start:session.begin}});
-const frameLoop=createFrameLoop(store,{now:animationNow, scene, settings, indicate:updateLiveIndicator, followStatus, followTrace:()=>traceView.follow(), seek,
+const frameLoop=createFrameLoop(store,{now:animationNow, scene, settings, indicate:updateLiveIndicator, followStatus:statusView.follow, followTrace:()=>traceView.follow(), seek,
   render:renderScene, report:text=>message(text,true), schedule:callback=>requestAnimationFrame(callback)});
 
 // The panels in the order and widths chosen in the settings menu, whose map is drawn afresh each time it opens
@@ -847,7 +798,7 @@ $('connect-printer').onclick=()=>{
   try {
     const url=printerUrl($('printer-url').value);
     telemetryStream.stop(false);
-    dropLoadedCapture();
+    statusView.dropLoaded();
     connection.reconnect(url);
     scene.clear(); $('mode').textContent='Live view · Connecting…';
   } catch(error) { message(error.message,true); }

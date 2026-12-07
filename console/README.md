@@ -10,6 +10,7 @@ the simulator.
 | Module | Holds |
 |---|---|
 | `app.js` | The page: what each stage of a connection and a session shows, data sources, playback state and the sidebar |
+| `status-view.js` | The Status capture panel and its timeline: each update listed and kept as a step, and the way back to the printer from one |
 | `editor-view.js` | The Runtime parameters panel: parameters and macro variables listed, filtered and applied, the unit they are for, and a link in the scene followed to its parameter |
 | `tool-mapping-view.js` | The Tool mapping panel: the tool to gate chart drawn only when it changes, and the edits made on it |
 | `library-view.js` | The Spool library panel: Spoolman read through Moonraker, the rack sized to its wall, drawer or panel, and spools dragged to and from gates |
