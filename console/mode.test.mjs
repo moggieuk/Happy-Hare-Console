@@ -3,6 +3,7 @@ import {createStore} from './store.js';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
+import {createFrameLoop} from './frame.js';
 import {detectConnection, telemetryAvailable, hasMmuConfig, versionProblem, versionAtLeast, simulatorApi} from './simulator.js';
 import {connectionControls} from './telemetry-stream.js';
 const app=readFileSync(new URL('./app.js',import.meta.url),'utf8');
@@ -46,7 +47,7 @@ test('reconnect preserves explicitly selected live or playback mode, and status 
  assert.deepEqual(await connection('live_machine',true,'playback'),['subscribe','telemetry']);
 });
 
-const warning=app.slice(app.indexOf('function renderWarning('),app.indexOf('const RPC_TIMEOUT_MS'));
+const warning=app.slice(app.indexOf('function renderWarning('),app.indexOf('function message('));
 test('the subscription note is information that gives way, the amber box is for ambiguous status, and both clear on mode and connection changes',()=>{
  const nodes={'filament-warning':{},'filament-warning-message':{},'filament-notice':{},'filament-notice-message':{}};
  let clock=1000;
@@ -138,11 +139,9 @@ test('jumping to the end of a status capture shows the latest state at once, as 
 });
 
 test('a status capture played to its end goes back to the printer from its last state, not the frame before it',()=>{
- const frame=app.slice(app.indexOf('  const followed=store.viewMode'),app.indexOf("  } else if (store.viewMode==='live' && store.liveTarget)"))+'}';
  const partway={drop:.9}, last={drop:0}, from=[];
- const c=vm.createContext({now:0,draw:()=>{},withMotion:s=>s,actionPlayed:()=>({}),reportedAt:()=>0,offcutHeld:()=>null,followStatus:()=>from.push(c.store.displayed),
-  store:createStore({viewMode:'live',displayed:partway,replay:{following:false,frame(){ this.following=true; return last; }}})});
- vm.runInContext(frame,c);
+ const store=createStore({viewMode:'live',displayed:partway,replay:{following:false,frame(){ this.following=true; return last; }}});
+ createFrameLoop(store,{now:()=>0,scene:{advanceSpools:()=>false,returnRackWhenIdle:()=>{}},indicate:()=>{},followStatus:()=>from.push(store.displayed),render:()=>{}}).frame();
  assert.deepEqual(from,[last]);
 });
 
@@ -177,7 +176,7 @@ test('a reconnect behind a loaded recording leaves what it was loaded with',()=>
  const sockets=[], objects={mmu_machine:{num_units:1}}, liveState={loaded:true}, target={homing:'gate',espoolers:{0:'rewind'}};
  const c=vm.createContext({store:createStore({connectionGeneration:0,connectionUrl:'http://printer/',offline:true,viewMode:'live',unitObjects:objects,liveState,liveTarget:target,pending:new Map()}),
   URL,WebSocket:function() { sockets.push(this); },LiveState:class {},$:()=>({}),sourceMode:()=>{},setConnection:()=>{},draw:()=>{},
-  telemetryStream:{stop:()=>{}},setTimeout:()=>0});
+  telemetryStream:{stop:()=>{}},setTimeout:()=>0,websocketUrl:url=>url,transport:{abandon:()=>{}}});
  vm.runInContext(cut('function connect()','// An unusable source is dropped'),c);vm.runInContext('connect()',c);
  sockets[0].onopen();sockets[0].onclose();
  assert.equal(c.store.unitObjects,objects);assert.equal(c.store.liveState,liveState);
