@@ -2,11 +2,11 @@
 // The panels that are not components yet, wired by the ids of their elements as the old page was. `shell` is what
 // App.vue owns: the settings, connection and ui stores, the confirm dialog, the tooltip and the published frame.
 import {watch} from 'vue';
-import {TelemetryStream, recordControl, connectionControls, historyPending, connectIdle} from '../core/telemetry-stream.js';
+import {TelemetryStream, connectionControls, historyPending} from '../core/telemetry-stream.js';
 import {lastingWarnings} from '../core/live-tip.js';
 import {BYPASS} from '../core/bypass.js';
 import {pauseStatus} from '../core/pause-status.js';
-import {createAlerts} from './alerts.js';
+import {createAlerts} from '../core/alerts.js';
 import {simulatorApi, hasMmuConfig} from '../core/simulator.js';
 import {idleOverlay, sensorsSwitched} from '../core/overlay.js';
 import {unitInfo} from '../core/unit-info.js';
@@ -16,17 +16,16 @@ import {td1Menu} from '../core/td1-menu.js';
 import {nfcMenu} from '../core/nfc-menu.js';
 import {selectorNotice} from '../core/trace-text.js';
 import {arrowKeySteps} from '../core/playback-timing.js';
+import {setEngine} from '../composables/useEngine';
 import {CommandHistory} from '../core/command-history.js';
-import {spoolSpacingPixels, recordingFile} from '../core/util.js';
+import {spoolSpacingPixels} from '../core/util.js';
 import {$} from './dom.js';
-import {createConsoleLog} from './console-log.js';
-import {createLiveIndicator} from './live-indicator.js';
+import {showingLive} from '../core/live-indicator.js';
 import {clearStatusCapture} from './status-capture.js';
 import {StatusReplay} from '../core/status-replay.js';
 import {StatusLog} from '../core/status-log.js';
 import {createScene} from '../scene/scene.js';
 import {renderControls} from './controls.js';
-import {renderMacros, renderSensors, renderDevices} from './readout.js';
 import {settings} from '../core/settings-store.js';
 import {createStore} from '../core/store.js';
 import {viewModel} from '../core/view-model.js';
@@ -50,7 +49,7 @@ function expandPanel(card) {
 }
 
 export function startLegacy(shell) {
-  const consoleLog=createConsoleLog($('mini-console'),$('clear-console'));
+  const consoleLog=shell.consoleLog, page=shell.page;
   const sim = simulatorApi(rpc);
   // The event window: how many status updates, or telemetry records, are kept for replay. The choice in Settings
   function historyLimit() { return settings.get('statusHistory'); }
@@ -69,42 +68,25 @@ export function startLegacy(shell) {
     if (!store.socketOpen) return setConnection('Disconnected · retrying', 'disconnected');
     setConnection(kind === 'simulator' ? 'Connected to the simulator' : kind === 'live_machine' ? 'Connected to printer' : 'Connected · unknown source', 'connected');
   }
-  function renderRecordControl() {
-    const {visible,value}=recordControl({viewMode:store.viewMode,offline:store.offline,simulator:isSimulator(),connected:store.socketOpen,mode:store.statusRecordMode});
-    $('record-row').hidden=!visible;
-    if (visible) $('record-mode').value=value;
+  // The record control, the source row and the like follow the store through the page's copy of it
+  function renderRecordControl() { page.sync(store); }
+  function setRecordMode(mode) {
+    return rpc('printer.gcode.script',{script:`MMU_TELEMETRY MODE=${mode}`}).then(()=>true,error=>{ message(error.message,true); return false; });
   }
-  $('record-mode').onchange=()=>rpc('printer.gcode.script',{script:`MMU_TELEMETRY MODE=${$('record-mode').value}`})
-    .catch(error=>{ message(error.message,true); renderRecordControl(); });
   function renderConnectionControls() {
+    page.sync(store);
     const c=connectionControls({kind:store.setup?.connection_kind,offline:store.offline,connected:store.socketOpen,
       viewMode:store.viewMode,telemetryAvailable:store.telemetryAvailable,records:store.sourceRecords?.length || 0});
-    $('source-row').hidden=!c.sourceRow;
-    $('telemetry-option').disabled=!c.telemetryOption;
-    $('telemetry-hint').hidden=!c.hint;
     $('save-motion').hidden=!c.save;
     $('save-motion').disabled=!c.saveEnabled;
-    $('simulator-controls').hidden=!c.simulator;
-    $('connect-printer').disabled=connectIdle({offline:store.offline,connected:store.socketOpen,typed:$('printer-url').value,url:store.connectionUrl});
   }
   function sourceMode() {
-    renderRecordControl();
-    $('view-mode').value=store.viewMode;
     renderConnectionControls();
-    // The same controls replay telemetry, or the status updates a subscription has delivered
-    $('sidebar-playback').hidden=false;
-    $('playback-title').textContent=store.viewMode==='live' ? 'Status playback' : 'Telemetry playback';
-    $('sidebar-playback').setAttribute('aria-label',$('playback-title').textContent);
     $('trace').closest('.card').hidden=store.viewMode==='live';
     $('status-capture-card').hidden=store.viewMode!=='live';
-    shell.ui.viewMode=store.viewMode;
-    $('recording-name').hidden = !store.offline;
-    $('connect-printer').textContent = store.offline ? 'Reconnect' : 'Connect';
     $('runtime-parameters').hidden = store.offline;
-    document.querySelectorAll('#simulator-controls input, #simulator-controls select, #simulator-controls button, #runtime-parameters input, #runtime-parameters select, #runtime-parameters button, #command-form input, #command-form button, [data-simulator-config] input, [data-simulator-config] select, [data-simulator-config] button')
+    document.querySelectorAll('#runtime-parameters input, #runtime-parameters select, #runtime-parameters button, [data-simulator-config] input, [data-simulator-config] select, [data-simulator-config] button')
       .forEach(node=>node.disabled=store.offline);
-    $('live').dataset.tooltip = store.offline ? 'End of recording' : 'End, follow stream';
-    $('live').setAttribute('aria-label', $('live').dataset.tooltip);
     renderWarning();
   }
 
@@ -116,17 +98,17 @@ export function startLegacy(shell) {
       store.liveState.eventtime+now-store.liveReceived) : {memory:null,text:''};
     store.pauseMemory=result.memory;
     store.pauseShown=Boolean(result.text);
-    showAlert('filament-error',result.text,{linger:false});   // Dealt with: it must not go on saying the MMU is paused
-    if (result.text) $('pause-unlock').hidden=!result.locked;   // RESUME unlocks too, so it is always offered
+    showAlert('error',result.text,{linger:false});   // Dealt with: it must not go on saying the MMU is paused
+    if (result.text) page.pauseLocked=Boolean(result.locked);   // RESUME unlocks too, so it is always offered
   }
-  const showAlert=createAlerts($);
+  const showAlert=createAlerts(id=>page.alerts[id]);
   // The countdowns tick, and the subscription note runs out
   setInterval(()=>{ renderPause(); renderWarning(...(store.alertArguments || [])); },1000);
 
   // A notice (blue, "i") and a warning (amber, "!") each have their own box, stacked
   function renderWarning(warnings=[], notice=null) {
     const {info, warning, linger}=warningBoxes(store,warnings,notice,performance.now());
-    for (const [id,text] of [['filament-notice',info],['filament-warning',warning]]) showAlert(id,text,{linger});
+    for (const [id,text] of [['notice',info],['warning',warning]]) showAlert(id,text,{linger});
   }
 
   function message(text, error = false) {
@@ -139,8 +121,8 @@ export function startLegacy(shell) {
   // `report` shows a failure in the status line too; the command box leaves that to the console, which already has it.
   async function action(fn, report = true) {
     if (store.busy) return;
-    store.busy = true;
-    const disabled = [...document.querySelectorAll("aside button, #simulator-controls button, #send")].filter((b) => !b.disabled);
+    store.busy = page.busy = true;
+    const disabled = [...document.querySelectorAll("aside button")].filter((b) => !b.disabled);
     disabled.forEach((b) => (b.disabled = true));
     try {
       await fn();
@@ -148,7 +130,7 @@ export function startLegacy(shell) {
       if (report) message(e.message, true);
       if (!consoleLog.endsWith(e.message)) consoleLog.line(e.message, 'error');
     } finally {
-      store.busy = false;
+      store.busy = page.busy = false;
       disabled.forEach((b) => (b.disabled = false));
       if (store.offline) sourceMode();
     }
@@ -200,7 +182,7 @@ export function startLegacy(shell) {
     if (!store.offline && !store.refused) setConnection("Disconnected · retrying", "disconnected");
   }
   function connectionRefused(problem) {
-    $('connection-error').textContent=problem; $('connection-error').hidden=false;
+    page.connectionError=problem;
     setConnection('Connection refused', 'disconnected');
   }
   function identifyConnection() {
@@ -211,7 +193,7 @@ export function startLegacy(shell) {
   async function sourceIdentified(probe) {
     if (probe.connection_kind==='live_machine') {
       store.setup=probe;
-      if ($('command').value==='MMU_LOAD') $('command').value=''; // The simulator's default must not be one Enter away on a printer
+      if (consoleLog.command==='MMU_LOAD') consoleLog.command=''; // The simulator's default must not be one Enter away on a printer
       setConnection('Connected to printer', 'connected'); sourceMode();
       await editor.refreshLive().catch(error=>message(error.message,true));
     } else await refresh(probe);
@@ -258,13 +240,12 @@ export function startLegacy(shell) {
     if (mode==='live' || !streaming || !store.events.length) $('mode').textContent=mode==='live' ? 'Live view · Connecting…' : isSimulator() ? 'Telemetry playback · Waiting for simulator stream' : 'Telemetry playback · Waiting for printer stream';
     sourceMode(); showConnection(); traceView.render();
   }
-  $('view-mode').onchange=()=>{
+  function changeView(mode) {
     store.modeChosen=true;
-    session.changeView($('view-mode').value).catch(e=>message(e.message,true));
-  };
-  const editor=createEditorView({panel:$('runtime-parameters'),unit:$('unit'),parameter:$('parameter'),filter:$('filter'),value:$('value'),apply:$('apply'),
-    profiles:$('profiles'),profileName:$('profile-name'),profile:$('profile')},
-    {store,rpc,sim,action,message,shown:()=>{ sourceMode(); showConnection(); },expand:expandPanel});
+    session.changeView(mode).catch(e=>message(e.message,true));
+  }
+  const editor=createEditorView({panel:$('runtime-parameters'),unit:$('unit'),parameter:$('parameter'),filter:$('filter'),value:$('value'),apply:$('apply')},
+    {store,rpc,sim,action,message,shown:()=>{ page.setupRead(store.setup); sourceMode(); showConnection(); },expand:expandPanel});
   function selectUnit(unit) { editor.selectUnit(unit); }
   function refresh(probed) { return editor.refresh(probed); }
   // A scene that is animating is redrawn before the button comes up, so no click follows: the link or gate is taken
@@ -311,19 +292,9 @@ export function startLegacy(shell) {
   $('scene').addEventListener('keydown', editor.link);
   $('thm-map').addEventListener('click', editor.link);
   $('thm-map').addEventListener('keydown', editor.link);
-  $('scene-macros').addEventListener('click', editor.link);
-  $('scene-macros').addEventListener('keydown', editor.link);
   $('library-mode').addEventListener('click', editor.link);
   $('library-mode').addEventListener('keydown', editor.link);
   const commandHistory = new CommandHistory();
-  $("command").addEventListener('keydown', event => {
-    if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
-    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
-    event.preventDefault();
-    const input = event.currentTarget;
-    input.value = commandHistory.navigate(event.key === 'ArrowUp' ? -1 : 1, input.value);
-    input.setSelectionRange(input.value.length, input.value.length);
-  });
   const toolMappingView=createToolMappingView({panel:$('tool-mapping'),svg:$('ttg-map'),editing:$('ttg-editing'),undo:$('ttg-undo'),reset:$('ttg-reset')},
     {store,send:sendScript,confirm:shell.confirm});
   const libraryView=createLibraryView({card:$('spool-library'),wall:$('spool-wall'),rack:$('spool-rack'),available:shown=>{ shell.ui.libraryAvailable=shown; },mode:$('library-mode'),
@@ -336,21 +307,8 @@ export function startLegacy(shell) {
     page:{draw, sending:script=>{ consoleLog.scrollToEnd(); scene.returnRackFor(script); },
       failed:text=>{ if (!consoleLog.endsWith(text)) consoleLog.line(text, 'error'); }}});
   function sendScript(script) { commands.send(script); }
-  $('pause-unlock').onclick=()=>sendScript('MMU_UNLOCK');
-  $('pause-resume').onclick=()=>sendScript('RESUME');
-  $("command-form").onsubmit = (event) => {
-    event.preventDefault();
-    const script = $("command").value.trim();
-    if (!script) return;
-    sendScript(script);
-    if (store.socketOpen) $("command").value = "";
-  };
   // Progress and errors from the simulator's own controls show beside them
-  function simulatorMessage(text, error = false) {
-    $("simulator-message").textContent = text;
-    $("simulator-message").hidden = !text;
-    $("simulator-message").classList.toggle("error", error);
-  }
+  function simulatorMessage(text, error = false) { page.simulatorMessage={text, error}; }
   const simulatorAction = (fn) =>
     action(async () => {
       try {
@@ -360,20 +318,18 @@ export function startLegacy(shell) {
         throw e;
       }
     }, false);
-  $("restart").onclick = () =>
+  const restartProfile = profile =>
     simulatorAction(async () => {
-      if (!$("profiles").value) throw Error("Choose a profile first.");
+      if (!profile) throw Error("Choose a profile first.");
       simulatorMessage("Restarting simulator…");
-      await sim.restart({ profile: $("profiles").value });
+      await sim.restart({ profile });
       selectUnit(0);
       await refresh();
       simulatorMessage("Fresh profile session started.");
     });
-  $("load-config").onclick = () => $("files").click();
-  $("files").onchange = () =>
+  const loadConfig = chosenFiles =>
     simulatorAction(async () => {
-      const chosen = [...$("files").files].filter((f) => f.name.endsWith(".cfg"));
-      $("files").value = "";
+      const chosen = chosenFiles.filter((f) => f.name.endsWith(".cfg"));
       if (!hasMmuConfig(chosen.map((f) => f.webkitRelativePath || f.name)))
         throw Error("No Happy Hare configuration in that folder. Choose the folder holding printer.cfg, or its mmu folder.");
       const files = await Promise.all(
@@ -413,51 +369,26 @@ export function startLegacy(shell) {
   function renderScene() {
     if (store.viewMode==='live' ? !store.displayed : !store.events.length || store.historyPending) return;
     const view=currentView();
-    shell.publish(view);
     renderControls(view);
-    if (store.viewMode==='live') {
-      const replay=store.replay;
-      // Following, the play button pauses on the latest update; there is nothing after it to play
-      $('replay').disabled=!replay.count;
-      $('live').disabled=replay.following;
-      statusView.show();
-    } else $('live').disabled=false;
+    if (store.viewMode==='live') statusView.show();
     toolMappingView.render(view.state);
     toolheadView.render(view);
     libraryView.render(view);
     const {warnings, unitSensors}=scene.render(view, sceneSettings());
-    renderMacros(view.state, !store.offline && isIdentified());
+    shell.publish({...view, unitSensors, status:store.viewMode==='live' ? {count:store.replay.count, following:store.replay.following} : null});
     const live=store.viewMode==='live';
     renderPause();
     // A replayed step carries its own warnings; the printer's current ones are held until they have lasted
     renderWarning(live && !store.replay.following ? view.state.live_warnings || []
       : live ? lastingWarnings(store.liveWarnings,store.liveTarget?.live_warnings || [],performance.now(),view.state.action==='Idle') : warnings, store.viewMode==='playback' ? selectorNotice(store.events, view.event, Boolean(store.playing), store.live && !store.paused) : null);
-    renderSensors(unitSensors, {offline:store.offline, atLatest:view.atLatest, editable:!store.busy && isSimulator(),
-      onToggle:(name, enable)=>action(async () => {
-        const {enabled}=await sim.sensor(name, enable);
-        sensorsSwitched(store).sensors[name]=enabled ?? enable;
-        draw();
-        message(`Sensor ${name} ${enable ? 'enabled' : 'disabled'}.`);
-      })});
-    renderDevices(view.state);
   }
-  // The same buttons step through telemetry, or in the Live view through the recorded status updates
-  for (const id of playback.controls) $(id).onclick=()=>{
-    if (store.viewMode!=='live' && ['play-previous','play-step'].includes(id) && $(id).disabled) return;
-    playback.press(id);
-  };
-  document.addEventListener('keydown', event => {
-    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || !['ArrowLeft', 'ArrowRight'].includes(event.key)
-        || !arrowKeySteps(store.viewMode==='live' ? store.replay.following : !store.paused && store.live,event.key)) return;
-    if (event.target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="slider"]')) return;
-    const button = $(event.shiftKey
-      ? (event.key === 'ArrowLeft' ? 'play-previous' : 'play-step')
-      : (event.key === 'ArrowLeft' ? 'previous' : 'next'));
-    if (!button.disabled) {
-      event.preventDefault();
-      button.click();
-    }
+  const toggleSensor=(name, enable)=>action(async () => {
+    const {enabled}=await sim.sensor(name, enable);
+    sensorsSwitched(store).sensors[name]=enabled ?? enable;
+    draw();
+    message(`Sensor ${name} ${enable ? 'enabled' : 'disabled'}.`);
   });
+  const arrowSteps=key=>arrowKeySteps(store.viewMode==='live' ? store.replay.following : !store.paused && store.live,key);
   $("timeline").oninput = () => seek(Number($("timeline").value));
   shell.settings.on('bowdenSpeed',()=>traceView.render());
   for (const key of ['spoolStyle','spoolRealism','spoolAngle','spoolSpacing','unitLogos','unitNames','toolNumbers']) shell.settings.on(key,draw);
@@ -495,19 +426,8 @@ export function startLegacy(shell) {
     statusView.renderTimeline();
     draw();
   });
-  $('load-telemetry').onclick = () => $('telemetry-file').click();
-  $('telemetry-file').onchange = () => loadRecording($('telemetry-file').files[0]);
-  // A recording dropped on the Connection panel loads as one chosen with the button does
+  // One dropped beside the Connection panel must not make the browser leave the page to open it
   const fileDragged = event => [...(event.dataTransfer?.types || [])].includes('Files');
-  const dropPanel = $('connection-panel');
-  dropPanel.ondragover = event => { if (fileDragged(event)) { event.preventDefault(); event.dataTransfer.dropEffect='copy'; dropPanel.classList.add('drop-target'); } };
-  dropPanel.ondragleave = event => { if (!dropPanel.contains(event.relatedTarget)) dropPanel.classList.remove('drop-target'); };
-  dropPanel.ondrop = event => {
-    if (!fileDragged(event)) return;
-    event.preventDefault(); dropPanel.classList.remove('drop-target');
-    loadRecording(recordingFile(event.dataTransfer.files));
-  };
-  // One dropped beside the panel must not make the browser leave the page to open it
   for (const type of ['dragover','drop']) window.addEventListener(type,event=>{ if (fileDragged(event)) event.preventDefault(); });
   async function loadRecording(file) {
     if (!file) return;
@@ -525,16 +445,15 @@ export function startLegacy(shell) {
         store.liveTarget=store.liveFrom=capture.last; store.liveStart=animationNow(); store.liveDuration=1; store.liveSettled=true;
         store.replay.seek(0); store.displayed=store.replay.frame(0);
       }
-      $('recording-name').textContent='Loaded: '+file.name;
+      page.recordingName='Loaded: '+file.name;
       setConnection('Offline recording · not connected', 'offline');
       sourceMode(); draw(); traceView.render();
       if (replay.checkpoint) message('Loaded checkpoint: earlier motion and inferred geometry are unavailable.');
     } catch(error) { message(error.message,true); }
-    finally { $('telemetry-file').value=''; }
   }
 
   const source=createSource(store,{followLive,
-    page:{changed:renderConnectionControls, sessionChanged:()=>$('mini-console').replaceChildren(), draw, render:()=>traceView.render()}});
+    page:{changed:renderConnectionControls, sessionChanged:()=>consoleLog.clear(), draw, render:()=>traceView.render()}});
   const telemetryStream=new TelemetryStream(rpc, async data=>{
     if (store.offline) return false;
     store.historyPending=historyPending(data,store.historyUntil);
@@ -554,27 +473,28 @@ export function startLegacy(shell) {
     setConnection('Telemetry stream unavailable', 'warning');
     message(`${error.message}. On a printer, enable [mmu_telemetry] in moonraker.conf. You can also load a recording.`,true);
   });
-  const updateLiveIndicator=createLiveIndicator($('console-live'),{store,stream:telemetryStream});
+  const updateLiveIndicator=()=>{ const live=showingLive(store,telemetryStream); if (page.live!==live) page.live=live; };
   const session=createSession(store,{rpc, stream:telemetryStream, now:animationNow,
     page:{status:statusArrived, leaving:statusView.dropLoaded, viewChanged, showStreamStatus, showLatest, showStream, identify:identifyConnection}});
   const connection=createConnection(store,transport,{settings,
-    page:{connecting:()=>{ $('connection-error').hidden=true; }, opened:socketOpened, notified, closed:socketClosed, refused:connectionRefused,
+    page:{connecting:()=>{ page.connectionError=''; }, opened:socketOpened, notified, closed:socketClosed, refused:connectionRefused,
       identified:sourceIdentified, start:session.begin}});
   const frameLoop=createFrameLoop(store,{now:animationNow, scene, settings, indicate:updateLiveIndicator, followStatus:statusView.follow, followTrace:()=>traceView.follow(), seek,
     render:renderScene, report:text=>message(text,true), schedule:callback=>requestAnimationFrame(callback)});
 
   settings.errors(text=>message(text,true));
-  $('printer-url').value=store.connectionUrl;
-  $('printer-url').oninput=renderConnectionControls;
-  $('connect-printer').onclick=()=>{
+  function connect(typed) {
     try {
-      const url=printerUrl($('printer-url').value);
+      const url=printerUrl(typed);
       telemetryStream.stop(false);
       statusView.dropLoaded();
       connection.reconnect(url);
       scene.clear(); $('mode').textContent='Live view · Connecting…';
     } catch(error) { message(error.message,true); }
-  };
+  }
+  setEngine({connect, loadRecording, changeView, setRecordMode, restartProfile, loadConfig, press:control=>playback.press(control), arrowSteps,
+    send:sendScript, history:commandHistory, toggleSensor, link:event=>editor.link(event)});
+  page.sync(store);
   try { connection.connect(); } catch (error) { message(error.message, true); }
   requestAnimationFrame(frameLoop.animate);
 }

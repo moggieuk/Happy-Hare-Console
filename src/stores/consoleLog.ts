@@ -1,0 +1,32 @@
+/* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
+// The mini console: the commands sent and what came back, the latest 500 lines, and the command being typed.
+import {defineStore} from 'pinia';
+import {ref, shallowRef} from 'vue';
+import {consoleMarkup} from '../composables/consoleMarkup';
+
+export interface ConsoleLine { id: number; kind: string; time: string; command?: string; html?: string; tail: string }
+const LIMIT = 500;
+
+export const useConsoleLog = defineStore('consoleLog', () => {
+  const lines = shallowRef<ConsoleLine[]>([]);
+  const command = ref('MMU_LOAD');
+  const toEnd = ref(0);
+  let next = 0;
+  function line(text: unknown, kind = 'response') {
+    const time = new Date().toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit'}) + ' ';
+    const added = String(text).split('\n').map((entry): ConsoleLine => {
+      const shown = (entry.startsWith('!!') || entry.startsWith('Unknown command:')) ? 'error' : kind;
+      return kind === 'command' ? {id: next++, kind: shown, time, command: entry, tail: entry} : {id: next++, kind: shown, time, ...consoleMarkup(entry)};
+    });
+    lines.value = [...lines.value, ...added].slice(-LIMIT);
+  }
+  // True when the newest row already shows this message: a failed command's error is also echoed as output
+  function endsWith(text: unknown) {
+    const last = lines.value.at(-1)?.tail ?? '';
+    return last.replace(/^!!\s*/, '') === String(text).split('\n').at(-1)!.replace(/^!!\s*/, '');
+  }
+  // Brings the newest line into view; later lines then follow, as they do whenever the log is already at its end
+  function scrollToEnd() { toEnd.value++; }
+  function clear() { lines.value = []; }
+  return {lines, command, toEnd, line, endsWith, scrollToEnd, clear};
+});

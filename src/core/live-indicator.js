@@ -6,15 +6,3 @@ export function showingLive(store, stream) {
     : stream.active && stream.ready && store.live && !store.paused
       && (store.playing?.event.seq ?? store.played) >= (store.events.at(-1)?.seq ?? 0)));
 }
-
-// Gives back what brings the lamp up to date, to be called every frame
-export function createLiveIndicator(lamp, {store, stream}) {
-  let shown=null;
-  return () => {
-    const active=showingLive(store,stream);
-    if (active===shown) return;
-    shown=active;
-    lamp.classList.toggle('active',active);
-    lamp.setAttribute('aria-label',active ? 'Live' : 'Not live');
-  };
-}

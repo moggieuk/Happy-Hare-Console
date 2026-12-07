@@ -2,11 +2,12 @@
 // The Settings panel drops down from its button, and closes on Escape or a click anywhere else.
 import {computed, onBeforeUnmount, onMounted, ref} from 'vue';
 import {useSettings, type Settings} from '../stores/settings';
+import {usePage} from '../stores/page';
 import {useUi} from '../stores/ui';
 import LayoutEditor from './LayoutEditor.vue';
 import SpoolStylePicker from './SpoolStylePicker.vue';
 
-const settings = useSettings(), ui = useUi();
+const settings = useSettings(), ui = useUi(), page = usePage();
 const open = ref(false);
 const toggle = ref<HTMLElement | null>(null), menu = ref<HTMLElement | null>(null);
 const setting = <K extends keyof Settings>(key: K) => computed({get: () => settings.values[key], set: value => settings.set(key, value)});
@@ -19,7 +20,7 @@ const showDimensions = setting('showDimensions'), statusHistory = setting('statu
 const speed = (key: 'bowdenSpeed' | 'purgeSpeed', rate: number) =>
   computed({get: () => settings.values[key] === rate, set: on => settings.set(key, on ? rate : 1)});
 const bowden2 = speed('bowdenSpeed', 2), bowden4 = speed('bowdenSpeed', 4), purge4 = speed('purgeSpeed', 4), purge8 = speed('purgeSpeed', 8);
-const playback = computed(() => ui.viewMode !== 'live');
+const playback = computed(() => page.viewMode !== 'live');
 
 function pressedElsewhere(event: Event) {
   const target = event.target as Node;

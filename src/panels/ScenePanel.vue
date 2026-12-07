@@ -1,5 +1,14 @@
 <script setup lang="ts">
+import {computed} from 'vue';
 import Panel from '../components/Panel.vue';
+import {engine} from '../composables/useEngine';
+import {useFrame} from '../composables/useFrame';
+import {macroEntries} from '../core/readout.js';
+import {usePage} from '../stores/page';
+
+const page = usePage(), frame = useFrame();
+const macros = computed(() => frame.value ? macroEntries(frame.value.state) : []);
+const linkable = computed(() => !page.offline && page.identified);
 </script>
 
 <template>
@@ -10,19 +19,29 @@ import Panel from '../components/Panel.vue';
     </template>
     <div class="scene-container">
       <div class="scene-annotations">
-        <div id="scene-macros" />
-        <div id="filament-error" class="scene-alert" data-kind="error" role="alert" hidden>
-          <span class="warning-bang" aria-hidden="true">!</span>
-          <span id="filament-error-message" />
-          <div class="alert-actions"><button id="pause-unlock" type="button">Unlock</button><button id="pause-resume" type="button">Resume</button></div>
+        <div id="scene-macros" @click="engine().link($event)" @keydown="engine().link($event)">
+          <div v-for="macro in macros" :key="macro.key" class="macro-entry">
+            <div class="macro-label">{{ macro.label }}</div>
+            <span v-if="linkable" class="macro-name" role="button" tabindex="0" :data-parameter="macro.key" :data-macro="macro.macro"
+              :data-unit="macro.unit" :aria-label="`Browse ${macro.label} variables`">{{ macro.text }}</span>
+            <span v-else class="macro-name">{{ macro.text }}</span>
+          </div>
         </div>
-        <div id="filament-notice" class="scene-alert" data-kind="notice" role="status" hidden>
+        <div id="filament-error" class="scene-alert" :class="{leaving: page.alerts.error.leaving}" data-kind="error" role="alert"
+          :hidden="page.alerts.error.hidden" :style="{order: page.alerts.error.order}">
+          <span class="warning-bang" aria-hidden="true">!</span>
+          <span id="filament-error-message">{{ page.alerts.error.text }}</span>
+          <div class="alert-actions"><button id="pause-unlock" type="button" :hidden="!page.pauseLocked" @click="engine().send('MMU_UNLOCK')">Unlock</button><button id="pause-resume" type="button" @click="engine().send('RESUME')">Resume</button></div>
+        </div>
+        <div id="filament-notice" class="scene-alert" :class="{leaving: page.alerts.notice.leaving}" data-kind="notice" role="status"
+          :hidden="page.alerts.notice.hidden" :style="{order: page.alerts.notice.order}">
           <span class="warning-bang" aria-hidden="true">i</span>
-          <span id="filament-notice-message" />
+          <span id="filament-notice-message">{{ page.alerts.notice.text }}</span>
         </div>
-        <div id="filament-warning" class="scene-alert" data-kind="warning" role="status" hidden>
+        <div id="filament-warning" class="scene-alert" :class="{leaving: page.alerts.warning.leaving}" data-kind="warning" role="status"
+          :hidden="page.alerts.warning.hidden" :style="{order: page.alerts.warning.order}">
           <span class="warning-bang" aria-hidden="true">!</span>
-          <span id="filament-warning-message" />
+          <span id="filament-warning-message">{{ page.alerts.warning.text }}</span>
         </div>
       </div>
       <svg id="scene" viewBox="0 0 850 710" role="img" aria-label="Filament path from MMU through Bowden to extruder" />

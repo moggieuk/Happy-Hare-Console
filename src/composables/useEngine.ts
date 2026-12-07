@@ -1,0 +1,22 @@
+/* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
+// What a panel may ask of the session: it is made once the page is up, so panels reach for it when they act.
+export interface Engine {
+  connect(url: string): void;
+  loadRecording(file: File | null | undefined): Promise<void>;
+  changeView(mode: string): void;
+  setRecordMode(mode: string): Promise<boolean>;
+  restartProfile(profile: string): void;
+  loadConfig(files: File[]): void;
+  press(control: string): void;
+  arrowSteps(key: string): boolean;
+  send(script: string): void;
+  history: {navigate(step: number, typed: string): string};
+  toggleSensor(name: string, enable: boolean): void;
+  link(event: Event): void;
+}
+let current: Engine | null = null;
+export function setEngine(engine: Engine) { current = engine; }
+export function engine(): Engine {
+  if (!current) throw Error('The page is not up yet');
+  return current;
+}
