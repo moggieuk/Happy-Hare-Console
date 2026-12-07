@@ -7,9 +7,6 @@ import {createAlerts} from './alerts.js';
 import {simulatorApi, hasMmuConfig} from './simulator.js';
 import {overlayAllowed, overlaySnapshot} from './overlay.js';
 import {unitInfo, savedUnits} from './unit-info.js';
-import {libraryEntries, spoolLibraryMarkup, spoolGhostMarkup, spoolsQuery, rackLayout, filterEntries, COLOR_NAMES} from './spool-library.js';
-import {dropAction, dragRefusal, spoolmanModeLine, spoolmanModeParts, canAssign} from './spool-drop.js';
-import {createSpoolDrag} from './spool-drag.js';
 import {gateMenu} from './gate-menu.js';
 import {createGateMenu} from './gate-menu-view.js';
 import {td1Menu} from './td1-menu.js';
@@ -19,12 +16,11 @@ import {createTtgEdit} from './ttg-edit.js';
 import {parameterCommand, macroCommand, editorParameters, macroCatalog, editorMacroParameters} from './editor.js';
 import {TelemetryReplay, parseRecords, checkTelemetry} from './telemetry.js';
 import {visibleSteps, toolchangeIndex} from './steps.js';
-import {sceneLinksActive} from './parking.js';
 import {selectorNotice} from './trace-text.js';
 import {arrowKeySteps} from './playback-timing.js';
 import {interpolate} from './filament-motion.js';
 import {CommandHistory} from './command-history.js';
-import {spoolSpacingPixels, recordingFile, escape} from './util.js';
+import {spoolSpacingPixels, recordingFile} from './util.js';
 import {$, options, timelineTicks} from './dom.js';
 import {consoleLine, consoleEndsWith, scrollConsoleToEnd} from './console-log.js';
 import {captureStatus, captureRows, clearStatusCapture, highlightCapture} from './status-capture.js';
@@ -41,6 +37,7 @@ import {createStore} from './store.js';
 import {viewModel} from './view-model.js';
 import {createClock, createFrameLoop} from './frame.js';
 import {createTransport, printerUrl} from './transport.js';
+import {createLibraryView} from './library-view.js';
 import {createTraceView} from './trace-view.js';
 import {createToolheadView} from './toolhead-view.js';
 import {createConnection} from './connection.js';
@@ -196,7 +193,7 @@ function socketOpened() {
   if (store.offline) return;
   setConnection("Connected · identifying source…", "pending");
   identifyConnection().catch((e) => message(e.message, true));
-  probeLibrary();
+  libraryView.probe();
 }
 function notified(method, params) {
   if (method === 'notify_mmu_telemetry') {
@@ -222,7 +219,7 @@ function notified(method, params) {
     if (method==='notify_klippy_ready') session.startView().catch(e=>message(e.message,true));
     else if (store.viewMode==='live') { $('mode').textContent='Live view · Printer unavailable'; $('scene').replaceChildren(); }
   } else if (['notify_active_spool_set','notify_spoolman_status_changed'].includes(method)) {
-    refreshLibrary();
+    libraryView.read();
   } else if (method === "notify_gcode_command") {
     consoleLine(params[0], "command");
   } else if (method === "notify_gcode_response") {
@@ -587,128 +584,9 @@ const ttgEdit=createTtgEdit({svg:$('ttg-map'),panel:$('tool-mapping'),mapOf:()=>
   ask:(apply,keep)=>confirmAction('Apply the changes to the tool map and endless spool groups?','Apply',apply,{cancel:'Keep editing',cancelled:keep})});
 $('ttg-reset').onclick=()=>confirmAction('Reset the tool to gate map and the endless spool groups to their configured defaults?','Reset',()=>ttgEdit.reset());
 $('ttg-undo').onclick=()=>ttgEdit.undo();
-// The Spoolman library: read through Moonraker, which passes on none of Spoolman's changes, so it is read again
-// when the panel opens, when the gate map's spools change, when Moonraker says something of Spoolman, and now and then
-const library={available:false,hostname:'',spools:null,error:'',version:0,gates:'',shown:'',reading:false};
-const libraryOpen=()=>library.available && !store.offline && !$('spool-library').classList.contains('collapsed');
-async function probeLibrary() {
-  Object.assign(library,{available:false,spools:null,error:'',gates:''});
-  const [info,printer]=await Promise.all([rpc('server.info').catch(()=>null),rpc('printer.info').catch(()=>null)]);
-  library.available=Boolean(info?.components?.includes('spoolman'));
-  library.hostname=printer?.hostname || '';
-  refreshLibrary();
-}
-async function refreshLibrary() {
-  if (!libraryOpen() || library.reading || !store.socketOpen) return;
-  library.reading=true;
-  try {
-    const status=await rpc('server.spoolman.status');
-    const reply=status?.spoolman_connected ? await rpc('server.spoolman.proxy',spoolsQuery) : null;
-    library.error=!reply ? 'Spoolman is not connected.' : reply.error ? `Spoolman: ${reply.error.message || reply.error.status_code}` : '';
-    library.spools=reply && !reply.error && Array.isArray(reply.response) ? reply.response : [];
-  } catch (error) { library.error=error.message; library.spools=[]; }
-  library.reading=false;
-  library.version++;
-  draw();
-}
-// The spools are sized to the wall: see rackLayout. What the wall would be on a page at its full width is the wall as
-// it is and the width the page has lost, while the page still has its two columns
-function sizeLibrary() {
-  const wall=$('spool-wall'), page=document.querySelector('main'), style=getComputedStyle(page);
-  const rack=$('spool-rack'), width=rack.clientWidth-parseFloat(getComputedStyle(rack).paddingLeft)-parseFloat(getComputedStyle(rack).paddingRight);
-  if (!(width > 0)) return;
-  // A panel set to half the main area's width holds eight to a shelf
-  const card=$('spool-library'), half=card.classList.contains('half') && !card.classList.contains('library-drawer') && card.offsetWidth < card.parentElement.clientWidth*.75;
-  if (!half && style.gridTemplateColumns.trim().split(/\s+/).length > 1) library.fullWidth=width+Math.max(0,parseFloat(style.maxWidth)-parseFloat(style.width));
-  const layout=half ? rackLayout(width,width,8,8) : rackLayout(width,library.fullWidth || width);
-  wall.style.setProperty('--unit',`${(layout.unit*.999).toFixed(3)}px`);
-}
-new ResizeObserver(sizeLibrary).observe($('spool-library'));
-function renderLibrary(view) {
-  const card=$('spool-library');
-  library.state=view.state;
-  card.hidden=!library.available || store.offline;
-  $('library-layout').closest('label').hidden=!library.available;
-  // Where nothing can be dragged, nothing offers to be
-  document.body.classList.toggle('spools-fixed',!canAssign(store.unitObjects.mmu?.spoolman_support));
-  if (card.hidden || card.classList.contains('collapsed')) return;
-  const gateSpoolIds=view.state?.gate_map?.spool_id || [], units=view.unitInfo || [];
-  const mode=store.offline ? '' : spoolmanModeLine(store.unitObjects.mmu?.spoolman_support);
-  const modeLinked=sceneLinksActive({offline:store.offline,connected:isIdentified(),running:false});
-  sizeLibrary();
-  const gates=gateSpoolIds.join(',');
-  // Read again shortly after: Happy Hare tells Spoolman of a gate's spool after the gate map has changed
-  if (gates!==library.gates) { library.gates=gates; refreshLibrary(); setTimeout(refreshLibrary,3000); }
-  const {style,realism}=spoolStyle();
-  const key=[library.version,gates,units.map(unit=>unit.display_name).join(','),library.hostname,style,realism,library.error,mode,modeLinked,$('library-filter').value,$('library-color').value].join('|');
-  if (key===library.shown) return;
-  library.shown=key;
-  const entries=libraryEntries(library.spools,{gateSpoolIds,units,hostname:library.hostname});
-  library.entries=entries;
-  const shown=filterEntries(entries,{text:$('library-filter').value,color:$('library-color').value});
-  $('library-mode').hidden=!mode;
-  const parts=spoolmanModeParts(store.unitObjects.mmu?.spoolman_support);
-  $('library-mode').innerHTML=!mode ? '' : !modeLinked ? escape(mode)
-    : `<span class="library-mode-link" role="button" tabindex="0" data-parameter="spoolman_support" aria-label="Edit spoolman_support">${escape(parts.label)}</span> · ${escape(parts.note)}`;
-  $('library-status').hidden=!library.error;
-  $('library-status').textContent=library.error;
-  $('library-count').textContent=!library.spools ? '' : shown.length===entries.length ? `${entries.length} spool${entries.length===1 ? '' : 's'}` : `${shown.length} of ${entries.length} spools`;
-  $('spool-rack').innerHTML=spoolLibraryMarkup(shown,{style,realism});
-}
-$('library-refresh').onclick=refreshLibrary;
-$('library-color').append(...COLOR_NAMES.map(name=>new Option(name,name)));
-$('library-filter').oninput=draw;
-$('library-color').onchange=draw;
-// The library is a drawer at the foot of the view, two shelves deep, unless a panel of its own is chosen
-function placeLibrary() {
-  const card=$('spool-library'), view=$('scene').closest('.card'), drawer=settings.get('libraryLayout')==='drawer';
-  card.classList.toggle('card',!drawer);
-  card.classList.toggle('library-drawer',drawer);
-  if (drawer) view.append(card); else view.after(card);
-  sizeLibrary();
-  draw();
-}
-// As a drawer its title opens and shuts it, as its arrow does
-$('spool-library').querySelector('h2').onclick=()=>{
-  const card=$('spool-library');
-  if (card.classList.contains('library-drawer')) card.querySelector('.collapse-toggle')?.click();
-};
-$('library-layout').onchange=placeLibrary;
-placeLibrary();
-// A spool is dragged from the rack to a gate, between gates, or from a gate back to the rack: see spool-drop.js
-const spoolStyle=()=>({style:settings.get('spoolStyle'),realism:settings.get('spoolRealism')});
-function draggedSpool(element) {
-  if (!store.connected || !canAssign(store.unitObjects.mmu?.spoolman_support)) return null;
-  const state=library.state, map=state?.gate_map || {};
-  if (element.classList.contains('library-spool')) {
-    const spool=library.entries?.find(entry=>entry.id===Number(element.dataset.spoolId));
-    return spool && !(spool.place && !spool.place.here) ? {spool,fromGate:null} : null;
-  }
-  const gate=Number(element.dataset.gate), id=map.spool_id?.[gate];
-  if (!(id > 0) || 'bypass' in element.dataset) return null;
-  // A spool Spoolman has not told of is carried as the gate describes it
-  const spool=library.entries?.find(entry=>entry.id===id) || {id,color:state.gate_colors?.[gate],alpha:state.gate_color_alpha?.[gate] || 'ff',colored:true,
-    material:map.material?.[gate] || '',name:map.filament_name?.[gate] || '',vendor:map.vendor?.[gate] || '',temperature:map.temperature?.[gate],
-    initial:map.initial_weight?.[gate],remaining:map.remaining_weight?.[gate],percent:state.spool_percentages?.[gate] ?? null};
-  return {spool:{...spool,place:{here:true,gate}},fromGate:gate};
-}
-function refusedSpool(element) {
-  const context={mode:store.unitObjects.mmu?.spoolman_support,connected:store.connected};
-  if (element.classList.contains('library-spool')) return dragRefusal({...context,place:library.entries?.find(entry=>entry.id===Number(element.dataset.spoolId))?.place});
-  const gate=Number(element.dataset.gate);
-  if ('bypass' in element.dataset) return '';
-  return dragRefusal({...context,gate,spoolId:library.state?.gate_map?.spool_id?.[gate]});
-}
-const spoolDrag=createSpoolDrag({wall:$('spool-wall'),library:$('spool-library'),aside:$('library-mode'),scene:$('scene'),sourceOf:draggedSpool,refusal:refusedSpool,
-  actionFor:(source,target)=>{
-    const mmu=store.unitObjects.mmu || {};
-    return dropAction(source,target,{mode:mmu.spoolman_support,connected:store.connected,enabled:mmu.enabled,
-      loadedGate:mmu.filament_pos > 0 ? mmu.gate : -1,gateSpoolIds:mmu.gate_spool_id || library.state?.gate_map?.spool_id || [],gateStatus:mmu.gate_status || []});
-  },
-  ghost:source=>spoolGhostMarkup(source.spool,spoolStyle()),
-  run:action=>action.commands.forEach(sendScript)});
-$('spool-library').addEventListener('click',event=>{ if (event.target.closest('.collapse-toggle')) setTimeout(()=>{ refreshLibrary(); draw(); }); });
-setInterval(refreshLibrary,30000);
+const libraryView=createLibraryView({card:$('spool-library'),wall:$('spool-wall'),rack:$('spool-rack'),layout:$('library-layout'),mode:$('library-mode'),
+  status:$('library-status'),count:$('library-count'),filter:$('library-filter'),color:$('library-color'),refresh:$('library-refresh'),scene:$('scene'),
+  page:document.querySelector('main')},{store,settings,rpc,redraw:draw,send:sendScript});
 function renderToolMapping(state) {
   const map=state?.gate_map, numGates=realGates(state);
   toolMapState=state; toolMapLive=map?.ttg_map || []; toolGroupsLive=map?.endless_spool_groups || [];
@@ -796,7 +674,7 @@ $("files").onchange = () =>
 // Temporary visual-debug clock: telemetry and simulator execution keep their original timing.
 const clock=createClock(), animationNow=clock.now;
 const scene=createScene($('scene'), {now:animationNow, requestFrame:draw,
-  rackHeld:()=>!$('console-tooltip').hidden || gateMenuView.isOpen() || spoolDrag.active(), rackMoved:()=>gateMenuView.close()});
+  rackHeld:()=>!$('console-tooltip').hidden || gateMenuView.isOpen() || libraryView.dragging(), rackMoved:()=>gateMenuView.close()});
 const traceView=createTraceView({list:$('trace'),ticks:$('toolchange-ticks'),details:$('show-internal')},{store,settings,seek});
 function seek(index) {
   store.pauseAfterStep = false; store.nextStepAt = 0;
@@ -834,7 +712,7 @@ function sceneSettings() {
 // Everything one frame draws from: see view-model.js. What the view finds settled is recorded here
 function currentView() {
   store.cursor = Math.max(0, Math.min(store.cursor, store.events.length - 1));
-  const view=viewModel(store,{overlay:idleOverlay(),spools:library.entries,now:performance.now()/1000});
+  const view=viewModel(store,{overlay:idleOverlay(),spools:libraryView.entries(),now:performance.now()/1000});
   if (view.caughtUp) store.replayingHistory = false;
   return view;
 }
@@ -852,7 +730,7 @@ function renderScene() {
   } else $('live').disabled=false;
   renderToolMapping(view.state);
   toolheadView.render(view);
-  renderLibrary(view);
+  libraryView.render(view);
   const {warnings, unitSensors}=scene.render(view, sceneSettings());
   renderMacros(view.state, !store.offline && isIdentified());
   const live=store.viewMode==='live';

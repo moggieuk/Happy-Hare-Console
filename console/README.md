@@ -10,6 +10,7 @@ the simulator.
 | Module | Holds |
 |---|---|
 | `app.js` | The page: what each stage of a connection and a session shows, data sources, playback state and the sidebar |
+| `library-view.js` | The Spool library panel: Spoolman read through Moonraker, the rack sized to its wall, drawer or panel, and spools dragged to and from gates |
 | `trace-view.js` | The Telemetry view's trace panel: a row for each step, kept from one batch to the next, and the step shown kept in sight |
 | `toolhead-view.js` | The Toolhead movement panel: the path sampled from the printer and the chart drawn only when it changes |
 | `connection.js` | The printer's socket opened, kept and retried, and the source behind it identified |
