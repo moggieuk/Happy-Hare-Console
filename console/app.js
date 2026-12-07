@@ -305,7 +305,7 @@ async function subscribeStatus() {
   const startup=(await rpc('printer.objects.query',{objects:{configfile:['settings'],save_variables:['variables']}})).status;
   const config=liveMachine(startup);
   const references=new Set(Object.values(config?.units || {}).flatMap(u=>[u.extruder.name,...(u.heaters || [])]));
-  const wanted=Object.fromEntries(objects.filter(n=>references.has(n) || n==='mmu' || n==='save_variables' || n==='idle_timeout' ||
+  const wanted=Object.fromEntries(objects.filter(n=>references.has(n) || n==='mmu' || n==='save_variables' ||
     /^mmu_(encoder|buffer|extruder|toolhead|espooler) /.test(n) || /:filament_proportional$/.test(n) ||
     /^(extruder\d*|heater_generic .+|gcode_macro .+)$/.test(n)).map(n=>[n,n.startsWith('gcode_macro ') ? ['blade_pos','cutter_before_extruder','cooling_tube_position','cooling_tube_length','retracted_length','pushback_length','retract_length',...TOOLHEAD_MACRO_FIELDS]
       : /^extruder\d*$/.test(n) ? ['target','temperature'] : /^heater_generic .+$/.test(n) ? ['target'] : null]));
@@ -878,7 +878,7 @@ function renderToolMapping(state) {
   $('ttg-map').setAttribute('viewBox',viewBox);
   $('ttg-map').innerHTML=markup;
 }
-const TOOLHEAD_OBJECTS={toolhead:['position','axis_minimum','axis_maximum','homed_axes'],gcode_move:['position','gcode_position'],motion_report:['live_position']};
+const TOOLHEAD_OBJECTS={toolhead:['position','axis_minimum','axis_maximum'],gcode_move:['position','gcode_position'],motion_report:['live_position']};
 const TOOLHEAD_MACRO_FIELDS=['park_toolchange','park_runout','park_pause','park_cancel','park_complete','pre_unload_position','post_form_tip_position','pre_load_position',
   'min_toolchange_z','pin_loc_xy','pin_loc_compressed_xy','pin_park_dist','cutting_axis','safe_margin_xy','purge_x','y_offset','brush_start','brush_width','brush_y_offset',
   'brush_clearance_x','enable_shaker','shaker_pos_x','tray_top','purge_start','brush_top','shaker_arm_z','saved_xyz','saved_pos','next_xy','next_pos','toolchange_z'];

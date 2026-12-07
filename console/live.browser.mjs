@@ -38,7 +38,6 @@ test('live subscriptions remain isolated from file playback',async()=>{
   notify({mmu:{bowden_progress:60,sensors:{mmu_entry:true,encoder:false,extruder:false,toolhead:false}}});
   await page.waitForTimeout(100);
   assert.deepEqual(telemetryRequests,[]);
-  assert.equal(await page.locator('#open-recording').count(),0);
   assert.equal(await page.locator('#telemetry-option').isDisabled(),true);
   assert.equal(await page.locator('#save-motion').isVisible(),false);
   assert.equal(await page.locator('#load-telemetry').isVisible(),true);

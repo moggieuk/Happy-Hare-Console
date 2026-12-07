@@ -75,7 +75,7 @@ export const streamLabel=({paused,live,playing,behind,offline,awaiting})=>paused
   : playing || behind>0 ? 'Playing' : offline ? 'End of recording' : awaiting ? WAITING : 'Following stream';
 
 // The address a typed printer URL names, as the connection keeps it; null where it is not one
-export function printerAddress(text) {
+function printerAddress(text) {
   const value=String(text || '').trim();
   try { return new URL(value.includes('://') ? value : 'http://'+value).href; } catch { return null; }
 }

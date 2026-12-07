@@ -2,7 +2,7 @@
 // The alert boxes beside the scene. The newest to appear goes to the top of the stack and pushes the others down.
 // One that no longer applies stays long enough to be read, then fades; a third arrival sends it off at once.
 const FADE_MS=400;
-export const READ_MS=10000;
+const READ_MS=10000;
 export function createAlerts($, {later=setTimeout, cancel=clearTimeout, now=()=>performance.now()}={}) {
   const state={};
   let arrivals=0;

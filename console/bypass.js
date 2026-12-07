@@ -7,7 +7,7 @@ export const BYPASS=-2;
 export const BYPASS_UNIT='(bypass)';
 export const isBypass=(state, index)=>Number.isInteger(index) && index===state?.bypass_gate;
 // Happy Hare's own gate number, as text
-export const gateLabel=gate=>gate===BYPASS ? 'Bypass' : `Gate ${gate}`;
+const gateLabel=gate=>gate===BYPASS ? 'Bypass' : `Gate ${gate}`;
 export const gateName=(state, index)=>isBypass(state,index) ? 'Bypass' : `Gate ${index}`;
 // Real gates only: what a per-gate array held before the bypass entry was added
 export const realGates=state=>state?.num_gates ?? state?.gate_colors?.length ?? 0;

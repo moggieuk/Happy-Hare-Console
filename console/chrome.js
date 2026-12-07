@@ -101,7 +101,7 @@ document.addEventListener('click', e => {
   setTimeout(() => button.classList.remove('pressed'), 300);
 });
 
-export function makeCollapsible(card) {
+function makeCollapsible(card) {
   const title = card.querySelector(':scope > h2, :scope > .heading > h2');
   if (!title || card.querySelector('.collapse-toggle')) return;
   const name = title.textContent.trim();

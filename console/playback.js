@@ -6,9 +6,9 @@ import {td1Scanner} from './td1.js';
 export const SCENE_WIDTH=850, BOWDEN_EXIT_X=270, EXTRUDER_X=680;
 // The buffer sits on the Bowden's horizontal run; everything left of its centre belongs to the MMU side.
 export const BUFFER_CENTER_X=BOWDEN_EXIT_X+200;
-export const VIRTUAL_COLUMNS=6;
+const VIRTUAL_COLUMNS=6;
 // From the exit up and over to the top of the extruder: a vertical run, then a rounded horizontal run at y=75.
-export const BOWDEN_STRAIGHT_TOP=150;
+const BOWDEN_STRAIGHT_TOP=150;
 // A scanner in the Bowden sits just before its top bend, whatever the selector
 export const TD1_TOP=BOWDEN_STRAIGHT_TOP+12;
 const bowdenToExtruder=endY=>`L${BOWDEN_EXIT_X} ${BOWDEN_STRAIGHT_TOP} Q${BOWDEN_EXIT_X} 75 ${BOWDEN_EXIT_X+95} 75 L${EXTRUDER_X-95} 75 Q${EXTRUDER_X} 75 ${EXTRUDER_X} 170 L${EXTRUDER_X} ${endY}`;
@@ -703,7 +703,7 @@ export function configurationLabel(name) {
 }
 
 // The Klipper objects a config step changed, each once: the variables are in the telemetry details
-export function configurationObjects(changes) {
+function configurationObjects(changes) {
   return [...new Set((changes || []).map(({name}) => {
     const [root, next] = name.split('.');
     if (root === 'printer' && next) return next;
@@ -1104,7 +1104,7 @@ export function retractionLabel(state) {
 
 // Deposited strand color depends only on extrusion, never the timed nozzle fill.
 // Purged past the nozzle's melt, the new colour takes this much more to clear the outlet
-export const OUTLET_FLUSH_MM=2;
+const OUTLET_FLUSH_MM=2;
 export function purgeOutletColor(state, deposited) {
   const plan=state.purge_transition;
   if (!plan) return purgeColor(state,deposited);

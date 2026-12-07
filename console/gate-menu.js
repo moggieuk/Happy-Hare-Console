@@ -18,8 +18,7 @@ const ICONS = {
 };
 
 // The printer objects the rules read, as a subscription: {object name: fields}
-export const GATE_MENU_OBJECTS = {print_stats: ['state'], idle_timeout: ['state']};
-export const GATE_MENU_MMU_FIELDS = ['enabled', 'gate', 'filament_pos', 'gate_status'];
+export const GATE_MENU_OBJECTS = {print_stats: ['state'], idle_timeout: ['state', 'idle_timeout']};
 
 export function unitOf(machine, gate) {
   for (let i = 0; i < (machine?.num_units ?? 1); i++) {

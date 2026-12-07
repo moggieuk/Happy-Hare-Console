@@ -14,6 +14,10 @@ the simulator.
 | `controls.js`, `readout.js` | The playback controls; the macro names and the sensor and device chips |
 | `telemetry-stream.js` | The stream transport: subscribe, acknowledge, and never replay a repeated batch |
 | `telemetry.js`, `live-state.js`, `live-config.js`, `scene-state.js` | Telemetry replay and live status, both reduced to the same scene state |
+| `live-tip.js`, `live-action.js` | Where a status update allows the filament tip to be, and the reported action shown as a repeating motion |
+| `status-replay.js`, `status-log.js`, `status-capture.js` | The status updates a subscription has delivered: their replay steps, the file they are saved to and loaded from, and the Status capture panel's rows |
+| `pause-status.js` | What an MMU pause means for the printer: the reason, the heater and the idle timeout countdowns |
+| `alerts.js` | The alert boxes beside the scene: their order, and how long one that no longer applies stays |
 | `playback.js`, `overlay.js`, `editor.js` | Pure helpers: step timing, geometry, labels, the idle sensor overlay, editor commands |
 | `path-measure.js` | Length and point-at-length of the scene's paths, computed without the page |
 | `unit-info.js` | What the footer under each unit shows, worked out from live printer objects |
@@ -22,9 +26,13 @@ the simulator.
 | `td1.js` | The TD-1 scanner: which gates pass through one, the color it last measured, and how it is drawn |
 | `gate-menu.js` | The action menu on a gate or the bypass: its commands and when each can be sent |
 | `td1-menu.js` | The action menu on a TD-1 scanner: its commands and when each can be sent |
+| `nfc-menu.js` | The action menu on a unit's shared NFC reader: its commands and when each can be sent |
 | `bypass.js` | The bypass's place in the scene state (the slot after the last gate) and its names |
 | `gate-menu-view.js` | That menu as a pop-up over the scene |
 | `ttg-map.js` | The tool-to-gate mapping chart, as SVG markup |
+| `ttg-edit.js` | Editing the tool-to-gate map and the endless-spool groups in that chart |
+| `spool-library.js` | The Spoolman library: every spool Spoolman knows and where each one is, as markup |
+| `spool-drop.js`, `spool-drag.js` | What dropping a spool on a gate or the library does, as G-code; and the pointer handling of the drag |
 | `layout.js` | Where the page's panels go: their order, and which main panels are half width |
 | `layout-view.js` | That layout applied to the page, and its editor in the settings menu |
 | `settings.js` | What the Console remembers: each setting's usual value and what it may hold |

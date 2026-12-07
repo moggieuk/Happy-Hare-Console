@@ -164,9 +164,6 @@ export function recordedUnitInfo(session, selectedGate) {
     nfcReader: recorded[info.name]?.nfc_reader || info.nfcReader, td1Device: recorded[info.name]?.td1_device || info.td1Device}));
 }
 
-export function extruderObjectFields(available) {
-  return Object.fromEntries(available.filter(name => /^extruder\d*$/.test(name)).map(name => [name, ['target']]));
-}
 export function extruderTarget(objects, name) {
   const target = objects?.[name]?.target;
   return Number.isFinite(target) ? target : null;

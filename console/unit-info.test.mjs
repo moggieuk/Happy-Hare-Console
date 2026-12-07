@@ -122,8 +122,7 @@ test('a loaded recording shows the units saved with it, or its own unit names un
 });
 
 test('the telemetry view reads the extruder target from the printer, as telemetry carries no heater state',async()=>{
-  const {extruderObjectFields, extruderTarget}=await import('./unit-info.js');
-  assert.deepEqual(extruderObjectFields(['mmu','extruder','extruder1','extruder_stepper belt']),{extruder:['target'],extruder1:['target']});
+  const {extruderTarget}=await import('./unit-info.js');
   assert.equal(extruderTarget({extruder:{target:215}},'extruder'),215);
   assert.equal(extruderTarget({},'extruder'),null);
 });
