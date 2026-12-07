@@ -7,6 +7,7 @@ import {createFrameLoop} from './frame.js';
 import {createTransport} from './transport.js';
 import {createConnection} from './connection.js';
 import {createSession} from './session.js';
+import {createEditorView} from './editor-view.js';
 import {detectConnection, telemetryAvailable, hasMmuConfig, versionProblem, versionAtLeast, simulatorApi} from './simulator.js';
 import {connectionControls} from './telemetry-stream.js';
 const app=readFileSync(new URL('./app.js',import.meta.url),'utf8');
@@ -178,7 +179,6 @@ test('only a source that has no simulator methods is a printer: a simulator that
  assert.equal(calls,1);
 });
 
-const cut=(from,to)=>app.slice(app.indexOf(from),app.indexOf(to));
 test('a reconnect behind a loaded recording leaves what it was loaded with',()=>{
  const sockets=[], objects={mmu_machine:{num_units:1}}, liveState={loaded:true}, target={homing:'gate',espoolers:{0:'rewind'}};
  const store=createStore({connectionGeneration:0,connectionUrl:'http://printer/',offline:true,viewMode:'live',unitObjects:objects,liveState,liveTarget:target});
@@ -208,10 +208,14 @@ test('a status subscription replaced while a reply was awaited asks for nothing 
 test('only the latest simulator setup reply is used',async()=>{
  const replies=[];
  const setup=profile=>({profile,units:[],profiles:[],parameters:[]});
- const c=vm.createContext({store:createStore({offline:false,setup:null}),sim:{setup:()=>new Promise(resolve=>replies.push(resolve))},Number,
-  $:()=>({value:'0'}),options:()=>{},selectUnit:()=>{},sourceMode:()=>{},showConnection:()=>{},profileName:()=>{},filter:()=>{}});
- vm.runInContext(cut('async function refresh(probed)','function filter()'),c);
- const first=vm.runInContext('refresh()',c), second=vm.runInContext('refresh()',c);
- replies[1](setup('new'));await second;replies[0](setup('old'));await first;
- assert.equal(c.store.setup.profile,'new');
+ const box=()=>({value:'0',options:[],replaceChildren() {},addEventListener() {}});
+ const store=createStore({offline:false,setup:null});
+ globalThis.document={createElement:()=>({append() {},dataset:{}})};
+ try {
+  const editor=createEditorView({unit:box(),parameter:box(),filter:box(),value:box(),apply:box(),profiles:box(),profileName:box(),profile:box()},
+   {store,sim:{setup:()=>new Promise(resolve=>replies.push(resolve))},shown:()=>{}});
+  const first=editor.refresh(), second=editor.refresh();
+  replies[1](setup('new'));await second;replies[0](setup('old'));await first;
+ } finally { delete globalThis.document; }
+ assert.equal(store.setup.profile,'new');
 });

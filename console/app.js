@@ -1,7 +1,7 @@
 import {TelemetryStream, recordControl, connectionControls, historyEnd, historyPending, connectIdle} from './telemetry-stream.js';
 import {LiveState, liveDuration} from './live-state.js';
 import {lastingWarnings} from './live-tip.js';
-import {BYPASS, realGates} from './bypass.js';
+import {BYPASS} from './bypass.js';
 import {pauseStatus} from './pause-status.js';
 import {createAlerts} from './alerts.js';
 import {simulatorApi, hasMmuConfig} from './simulator.js';
@@ -11,9 +11,6 @@ import {gateMenu} from './gate-menu.js';
 import {createGateMenu} from './gate-menu-view.js';
 import {td1Menu} from './td1-menu.js';
 import {nfcMenu} from './nfc-menu.js';
-import {ttgMapChart, mappedWith} from './ttg-map.js';
-import {createTtgEdit} from './ttg-edit.js';
-import {parameterCommand, macroCommand, editorParameters, macroCatalog, editorMacroParameters} from './editor.js';
 import {TelemetryReplay, parseRecords, checkTelemetry} from './telemetry.js';
 import {visibleSteps, toolchangeIndex} from './steps.js';
 import {selectorNotice} from './trace-text.js';
@@ -21,7 +18,7 @@ import {arrowKeySteps} from './playback-timing.js';
 import {interpolate} from './filament-motion.js';
 import {CommandHistory} from './command-history.js';
 import {spoolSpacingPixels, recordingFile} from './util.js';
-import {$, options, timelineTicks} from './dom.js';
+import {$, timelineTicks} from './dom.js';
 import {consoleLine, consoleEndsWith, scrollConsoleToEnd} from './console-log.js';
 import {captureStatus, captureRows, clearStatusCapture, highlightCapture} from './status-capture.js';
 import {StatusReplay} from './status-replay.js';
@@ -37,6 +34,8 @@ import {createStore} from './store.js';
 import {viewModel} from './view-model.js';
 import {createClock, createFrameLoop} from './frame.js';
 import {createTransport, printerUrl} from './transport.js';
+import {createEditorView} from './editor-view.js';
+import {createToolMappingView} from './tool-mapping-view.js';
 import {createLibraryView} from './library-view.js';
 import {createTraceView} from './trace-view.js';
 import {createToolheadView} from './toolhead-view.js';
@@ -212,7 +211,7 @@ function notified(method, params) {
       if (mmu && 'telemetry_mode' in mmu) { store.statusRecordMode=mmu.telemetry_mode; renderRecordControl(); }
     }
   } else if (['notify_klippy_ready','notify_klippy_shutdown','notify_klippy_disconnected'].includes(method)) {
-    if (method==='notify_klippy_ready') { reloadEditor(); clearCapture(); }
+    if (method==='notify_klippy_ready') { editor.reload(); clearCapture(); }
     store.resetStatus();
     telemetryStream.stop(false);
     if (store.viewMode==='live') { store.liveTarget=null; store.displayed=null; store.stopMotion(); }
@@ -238,7 +237,7 @@ function connectionRefused(problem) {
   setConnection('Connection refused', 'disconnected');
 }
 function identifyConnection() {
-  editorStatic=null;
+  editor.forget();
   return connection.identify();
 }
 // The source shown, and its editor filled, before anything is asked of it
@@ -247,7 +246,7 @@ async function sourceIdentified(probe) {
     store.setup=probe;
     if ($('command').value==='MMU_LOAD') $('command').value=''; // The simulator's default must not be one Enter away on a printer
     setConnection('Connected to printer', 'connected'); sourceMode();
-    await refreshLiveEditor().catch(error=>message(error.message,true));
+    await editor.refreshLive().catch(error=>message(error.message,true));
   } else await refresh(probe);
 }
 function presentLive(next) {
@@ -349,155 +348,11 @@ $('view-mode').onchange=()=>{
   store.modeChosen=true;
   session.changeView($('view-mode').value).catch(e=>message(e.message,true));
 };
-// A printer has no simulator RPC: the editor lists come from configfile, mmu.config_changes and the
-// macro objects, and edits are sent as G-code like the command console does.
-let editorStatic=null;
-function reloadEditor() {
-  editorStatic=null;
-  return (isSimulator() ? refresh() : refreshLiveEditor()).catch(error=>message(error.message,true));
-}
-async function editorState() {   // configfile once per connection, config_changes every time
-  editorStatic ||= rpc('printer.objects.query',{objects:{configfile:['settings','config']}})
-    .then(({status})=>({configfile:status.configfile,catalog:macroCatalog(status.configfile.config)}))
-    .catch(error=>{ editorStatic=null; throw error; });
-  const {configfile,catalog}=await editorStatic;
-  const {status:{mmu}}=await rpc('printer.objects.query',{objects:{mmu:['config_changes']}});
-  return {configfile,catalog,mmu};
-}
-async function refreshLiveEditor() {
-  const state=await editorState(), {configfile,catalog}=state, unit=store.unit;
-  const names=[].concat(configfile.settings.mmu_machine?.units || []);
-  const macroObjects=Object.fromEntries([...new Set(catalog.map(([macro])=>`gcode_macro ${macro}`))].map(name=>[name,null]));
-  const {status:macros}=await rpc('printer.objects.query',{objects:macroObjects});
-  store.setup={...store.setup,units:names,parameters:editorParameters(state,unit),macro_parameters:editorMacroParameters(catalog,macros)};
-  options($('unit'),names.map((name,i)=>[i,name]));
-  selectUnit(unit<names.length ? unit : 0);
-  filter();
-}
-// Closed, the profile list shows only the chosen profile's name, laid over the browser's own text
-const profileName = () => { $("profile-name").textContent = $("profiles").value || "Choose…"; };
-$("profiles").addEventListener("change", profileName);
-async function refresh(probed) {
-  if (store.offline) return;
-  if (store.setup?.connection_kind==='live_machine') return refreshLiveEditor();
-  const request=++store.setupRequest;
-  const setup = probed || await sim.setup(store.unit);
-  if (store.offline || request!==store.setupRequest) return; // Only the latest reply is used
-  store.setup = setup;
-  sourceMode();
-  showConnection();
-  options($("unit"), store.setup.units.map((name, i) => [i, name]));
-  selectUnit(store.unit < store.setup.units.length ? store.unit : 0);
-  options(
-    $("profiles"),
-    store.setup.profiles.map((p) => [p.name, p.name + " · " + p.description]),
-  );
-  if (store.setup.profiles.some((p) => p.name === store.setup.profile))
-    $("profiles").value = store.setup.profile;
-  else $("profiles").selectedIndex = -1; // An uploaded configuration is none of the listed profiles
-  $("profile").textContent = "Simulator: Running " + store.setup.profile.split("/").at(-1);
-  profileName();
-  filter();
-}
-function filter() {
-  const previous = $("parameter").value,
-    query = $("filter").value.trim().toLowerCase();
-  const groups = new Map();
-  for (const p of [...store.setup.parameters, ...(store.setup.macro_parameters || [])]) {
-    if (!p.name.toLowerCase().includes(query)) continue;
-    // Older servers already expose MMU_TEST_CONFIG section names, even when
-    // owner metadata is unavailable. Never misclassify these as "Other".
-    const label = p.macro ? `Macro · ${p.macro}`
-      : p.scope === 'machine' || p.group === 'Machine Wide' ? 'Machine wide'
-      : p.scope === 'other' || p.group?.startsWith('Other') ? 'Other calibration'
-      : p.group || p.section || 'Parameters';
-    if (!groups.has(label)) groups.set(label, []);
-    groups.get(label).push(p);
-  }
-  $("parameter").replaceChildren(...[...groups].map(([label, matches]) => {
-    const group = document.createElement('optgroup');
-    group.label = label;
-    if (matches[0]?.macro) group.dataset.macro=matches[0].macro;
-    const sections = new Map();
-    for (const p of matches) {
-      const section = p.section || '';
-      if (!sections.has(section)) sections.set(section, []);
-      sections.get(section).push(p);
-    }
-    for (const [section, parameters] of sections) {
-      if (section) {
-        const heading = document.createElement('option');
-        heading.disabled = true;
-        heading.value = '';
-        heading.className = 'parameter-section';
-        heading.textContent = section;
-        group.append(heading);
-      }
-      for (const p of parameters) {
-        const option = document.createElement('option');
-        option.value = p.id || p.name;
-        option.textContent = p.name;
-        group.append(option);
-      }
-    }
-    return group;
-  }));
-  if ([...$("parameter").options].some((o) => !o.disabled && o.value === previous))
-    $("parameter").value = previous;
-  value();
-}
-function selectedParameter() {
-  return [...(store.setup?.parameters || []), ...(store.setup?.macro_parameters || [])]
-    .find(p => (p.id || p.name) === $("parameter").value);
-}
-function value() {
-  const p = selectedParameter();
-  $("apply").textContent = p?.macro ? 'Apply macro variable' : 'Apply MMU_TEST_CONFIG';
-  $("value").value = p?.macro ? p.literal : p
-    ? Array.isArray(p.value)
-      ? p.value.join(",")
-      : (p.value ?? "")
-    : "";
-}
-async function selectDimension(event, pressed = null) {
-  const target = pressed ? {dataset:pressed} : event.target.closest('[data-parameter]');
-  if (!target) return;
-  if (event.type === 'keydown' && !['Enter', ' '].includes(event.key)) return;
-  event.preventDefault();
-  expandPanel($('runtime-parameters'));
-  try {
-    if (target.dataset.macro) {
-      $('filter').value='';
-      filter();
-      const menu=$('parameter');
-      const name=target.dataset.macro.trim().split(/\s+/)[0].toUpperCase();
-      const groups=[...menu.querySelectorAll('optgroup')];
-      const group=[name+'_VARS','_'+name+'_VARS',name].map(candidate=>groups.find(item=>item.dataset.macro?.toUpperCase()===candidate)).find(Boolean);
-      if (!group) { message('This macro has no editable variables in the current configuration.',true); return; }
-      menu.scrollIntoView({block:'nearest'});
-      menu.focus();
-      menu.style.setProperty('--macro-picker-padding','400px');
-      menu.showPicker();
-      requestAnimationFrame(()=>group.scrollIntoView({block:'start',inline:'nearest'}));
-      return;
-    }
-    if (Number(target.dataset.unit) >= 0) selectUnit(Number(target.dataset.unit));
-    await refresh();
-    $('filter').value = '';
-    filter();
-    const id = target.dataset.parameter;
-    if (![...$('parameter').options].some(option => option.value === id)) {
-      message('This item has no editable parameter in the current configuration.', true);
-      return;
-    }
-    $('parameter').value = id;
-    value();
-    $('value').focus();
-    $('value').select();
-    $('parameter').scrollIntoView({block: 'nearest'});
-    message('Parameter selected. Apply to update the live configuration.');
-  } catch (error) { message(error.message, true); }
-}
+const editor=createEditorView({panel:$('runtime-parameters'),unit:$('unit'),parameter:$('parameter'),filter:$('filter'),value:$('value'),apply:$('apply'),
+  profiles:$('profiles'),profileName:$('profile-name'),profile:$('profile')},
+  {store,rpc,sim,action,message,shown:()=>{ sourceMode(); showConnection(); },expand:expandPanel});
+function selectUnit(unit) { editor.selectUnit(unit); }
+function refresh(probed) { return editor.refresh(probed); }
 // A scene that is animating is redrawn before the button comes up, so no click follows: the link or gate is taken
 // at the press and followed at the release, where a picker it opens stays open
 let pressedLink=null, pressedGate=null;
@@ -525,7 +380,7 @@ $('scene').addEventListener('mouseup', event=>{
   const link=pressedLink, gate=pressedGate;
   pressedLink=pressedGate=null;
   // after the click, if one follows: it would close the picker again
-  if (link && event.button === 0) setTimeout(()=>selectDimension(event,link));
+  if (link && event.button === 0) setTimeout(()=>editor.link(event,link));
   if (gate !== null && event.button === 0 && !store.offline) gateMenuView.open(gate,event.clientX,event.clientY);
 });
 // The action menu on a gate's spool or number, while connected to a printer or the simulator
@@ -539,30 +394,13 @@ const gateMenuView=createGateMenu($('scene').parentNode,{
     : gate.offpath === undefined ? `TD-1 · Gate ${gate.gate}` : 'TD-1 · off-path',
   run:script=>sendScript(script)});
 store.unitObjectsChanged=()=>gateMenuView.refresh();  // What can be sent follows the printer's state
-$('scene').addEventListener('keydown', selectDimension);
-$('parameter').addEventListener('pointerdown',()=> $('parameter').style.removeProperty('--macro-picker-padding'));
-$('parameter').addEventListener('change',()=> $('parameter').style.removeProperty('--macro-picker-padding'));
-$('thm-map').addEventListener('click', selectDimension);
-$('thm-map').addEventListener('keydown', selectDimension);
-$('scene-macros').addEventListener('click', selectDimension);
-$('scene-macros').addEventListener('keydown', selectDimension);
-$('library-mode').addEventListener('click', selectDimension);
-$('library-mode').addEventListener('keydown', selectDimension);
-$("filter").oninput = filter;
-$("parameter").onchange = value;
-// The unit select shows store.unit, and choosing in it sets it
-function selectUnit(unit) { store.unit=unit; $("unit").value=String(unit); }
-$("unit").onchange = () => { store.unit=Number($("unit").value || 0); refresh().catch((e) => message(e.message, true)); };
-$("apply").onclick = () =>
-  action(async () => {
-    const p = selectedParameter();
-    if (!p) return;
-    const script = p.macro ? macroCommand(p.macro, p.name, $("value").value, p.value)
-      : parameterCommand(store.unit, p.name, $("value").value);
-    await rpc("printer.gcode.script", { script });
-    await refresh();
-    message("Runtime parameter applied.");
-  });
+$('scene').addEventListener('keydown', editor.link);
+$('thm-map').addEventListener('click', editor.link);
+$('thm-map').addEventListener('keydown', editor.link);
+$('scene-macros').addEventListener('click', editor.link);
+$('scene-macros').addEventListener('keydown', editor.link);
+$('library-mode').addEventListener('click', editor.link);
+$('library-mode').addEventListener('keydown', editor.link);
 const commandHistory = new CommandHistory();
 $("command").addEventListener('keydown', event => {
   if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
@@ -572,41 +410,11 @@ $("command").addEventListener('keydown', event => {
   input.value = commandHistory.navigate(event.key === 'ArrowUp' ? -1 : 1, input.value);
   input.setSelectionRange(input.value.length, input.value.length);
 });
-// The tool-to-gate chart, redrawn only when what it shows changes
-let toolMappingShown='', toolMapLive=[], toolGroupsLive=[], toolMapState=null;
-// Happy Hare sets the groups itself from the gate map where it is told to, and ignores any it is given
-const groupsEditable=()=>!Number(store.setup?.parameters?.find(parameter=>parameter.name==='endless_spool_auto_groups')?.value);
-// The map can be changed while the chart shows the printer as it is now
-const toolMapEditable=()=>store.connected && isIdentified() && store.unitObjects.mmu?.enabled !== false
-  && (store.viewMode==='live' ? store.replay.following : store.live && !store.paused && !store.playing);
-const ttgEdit=createTtgEdit({svg:$('ttg-map'),panel:$('tool-mapping'),mapOf:()=>toolMapLive,groupsOf:()=>toolGroupsLive,editable:toolMapEditable,
-  redraw:()=>renderToolMapping(toolMapState),run:commands=>commands.forEach(sendScript),
-  ask:(apply,keep)=>confirmAction('Apply the changes to the tool map and endless spool groups?','Apply',apply,{cancel:'Keep editing',cancelled:keep})});
-$('ttg-reset').onclick=()=>confirmAction('Reset the tool to gate map and the endless spool groups to their configured defaults?','Reset',()=>ttgEdit.reset());
-$('ttg-undo').onclick=()=>ttgEdit.undo();
+const toolMappingView=createToolMappingView({panel:$('tool-mapping'),svg:$('ttg-map'),editing:$('ttg-editing'),undo:$('ttg-undo'),reset:$('ttg-reset')},
+  {store,send:sendScript,confirm:confirmAction});
 const libraryView=createLibraryView({card:$('spool-library'),wall:$('spool-wall'),rack:$('spool-rack'),layout:$('library-layout'),mode:$('library-mode'),
   status:$('library-status'),count:$('library-count'),filter:$('library-filter'),color:$('library-color'),refresh:$('library-refresh'),scene:$('scene'),
   page:document.querySelector('main')},{store,settings,rpc,redraw:draw,send:sendScript});
-function renderToolMapping(state) {
-  const map=state?.gate_map, numGates=realGates(state);
-  toolMapState=state; toolMapLive=map?.ttg_map || []; toolGroupsLive=map?.endless_spool_groups || [];
-  const edit=ttgEdit.state();
-  const inputs={numGates,ttgMap:mappedWith(toolMapLive,edit.edits),groups:mappedWith(toolGroupsLive,edit.groupEdits),gateStatus:state?.gate_status || [],tool:state?.tool ?? -1,gate:state?.gate ?? -1,
-    editing:edit.editing,selection:edit.selection,interactive:toolMapEditable(),groupsEditable:groupsEditable(),edited:edit.edited};
-  const key=JSON.stringify(inputs);
-  if (key===toolMappingShown) return;
-  toolMappingShown=key;
-  $('tool-mapping').hidden=!numGates;
-  $('ttg-editing').hidden=!edit.editing;
-  $('ttg-undo').hidden=!edit.edited;
-  $('ttg-reset').hidden=edit.editing;
-  $('ttg-reset').disabled=!inputs.interactive;
-  $('ttg-map').classList.toggle('editable',inputs.interactive);
-  if (!numGates) return;
-  const {viewBox,markup}=ttgMapChart(inputs);
-  $('ttg-map').setAttribute('viewBox',viewBox);
-  $('ttg-map').innerHTML=markup;
-}
 const toolheadView=createToolheadView({panel:$('toolhead-movement'),map:$('thm-map'),readout:$('thm-readout'),status:$('thm-status'),note:$('thm-note')},
   {store,settings,redraw:draw});
 $('thm-corner').onchange=draw;
@@ -728,7 +536,7 @@ function renderScene() {
     $('status-timeline').value=replay.index;
     highlightCapture(replay.entries[replay.index]?.seq,!replay.following);
   } else $('live').disabled=false;
-  renderToolMapping(view.state);
+  toolMappingView.render(view.state);
   toolheadView.render(view);
   libraryView.render(view);
   const {warnings, unitSensors}=scene.render(view, sceneSettings());
