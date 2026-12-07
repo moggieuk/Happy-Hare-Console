@@ -1,4 +1,4 @@
-# Runs the JavaScript tests, the installer tests and the spelling check on PRs against main
+# Runs the JavaScript tests, the browser tests, the installer tests and the spelling check on PRs against main
 # and after merge.
 name: Test Suite
 
@@ -53,3 +53,19 @@ jobs:
 
       - name: Run installer tests
         run: make test-install
+
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+
+      - name: Install Playwright and its headless Chromium
+        run: make test-browser-setup
+
+      - name: Run browser tests
+        run: make test-browser
