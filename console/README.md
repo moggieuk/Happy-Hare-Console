@@ -9,7 +9,9 @@ the simulator.
 ## Modules
 | Module | Holds |
 |---|---|
-| `app.js` | Connection, data sources, playback state and the sidebar |
+| `app.js` | The page: what each stage of a connection and a session shows, data sources, playback state and the sidebar |
+| `connection.js` | The printer's socket opened, kept and retried, and the source behind it identified |
+| `session.js` | The one status subscription, the updates that arrive on it and the change from one view to the other |
 | `transport.js` | JSON-RPC over the printer's websocket: requests, their replies and timeouts, and the addresses they go to |
 | `frame.js` | The frame loop: what is on screen is moved on each frame and drawn again only when asked, and the animation clock |
 | `store.js` | Everything the app knows, in one object: its fields, what is worked out from them (`connected`, `atLatest`) and the resets several places share |
