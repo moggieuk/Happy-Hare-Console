@@ -2,7 +2,7 @@
 // The panels that are not components yet, wired by the ids of their elements as the old page was. `shell` is what
 // App.vue owns: the settings, connection and ui stores, the confirm dialog, the tooltip and the published frame.
 import {watch} from 'vue';
-import {TelemetryStream, connectionControls, historyPending} from '../core/telemetry-stream.js';
+import {TelemetryStream, historyPending} from '../core/telemetry-stream.js';
 import {lastingWarnings} from '../core/live-tip.js';
 import {BYPASS} from '../core/bypass.js';
 import {pauseStatus} from '../core/pause-status.js';
@@ -21,7 +21,6 @@ import {CommandHistory} from '../core/command-history.js';
 import {spoolSpacingPixels} from '../core/util.js';
 import {$} from './dom.js';
 import {showingLive} from '../core/live-indicator.js';
-import {clearStatusCapture} from './status-capture.js';
 import {StatusReplay} from '../core/status-replay.js';
 import {StatusLog} from '../core/status-log.js';
 import {createScene} from '../scene/scene.js';
@@ -31,11 +30,10 @@ import {createStore} from '../core/store.js';
 import {viewModel} from '../core/view-model.js';
 import {createClock, createFrameLoop} from '../core/frame.js';
 import {createTransport, printerUrl} from '../core/transport.js';
-import {createStatusView} from './status-view.js';
+import {createStatusView} from '../core/status-view.js';
 import {createEditorView} from './editor-view.js';
 import {createToolMappingView} from './tool-mapping-view.js';
 import {createLibraryView} from './library-view.js';
-import {createTraceView} from './trace-view.js';
 import {createToolheadView} from './toolhead-view.js';
 import {createConnection} from '../core/connection.js';
 import {createSession} from '../core/session.js';
@@ -73,17 +71,9 @@ export function startLegacy(shell) {
   function setRecordMode(mode) {
     return rpc('printer.gcode.script',{script:`MMU_TELEMETRY MODE=${mode}`}).then(()=>true,error=>{ message(error.message,true); return false; });
   }
-  function renderConnectionControls() {
-    page.sync(store);
-    const c=connectionControls({kind:store.setup?.connection_kind,offline:store.offline,connected:store.socketOpen,
-      viewMode:store.viewMode,telemetryAvailable:store.telemetryAvailable,records:store.sourceRecords?.length || 0});
-    $('save-motion').hidden=!c.save;
-    $('save-motion').disabled=!c.saveEnabled;
-  }
+  function renderConnectionControls() { page.sync(store); }
   function sourceMode() {
     renderConnectionControls();
-    $('trace').closest('.card').hidden=store.viewMode==='live';
-    $('status-capture-card').hidden=store.viewMode!=='live';
     $('runtime-parameters').hidden = store.offline;
     document.querySelectorAll('#runtime-parameters input, #runtime-parameters select, #runtime-parameters button, [data-simulator-config] input, [data-simulator-config] select, [data-simulator-config] button')
       .forEach(node=>node.disabled=store.offline);
@@ -215,7 +205,9 @@ export function startLegacy(shell) {
     if (store.viewMode==='live') presentLive(state);
     statusView.record(delta,time,state,initial);
   }
-  const statusView=createStatusView({timeline:$('status-timeline'),ticks:$('status-ticks'),list:$('status-capture'),save:$('save-status')},
+  const capture=shell.capture;
+  const statusView=createStatusView({capture:capture.add, clear:capture.clear, timeline:()=>capture.timeline(store.replay),
+    show:(seq,reveal)=>capture.show(store.replay,seq,reveal)},
     {store,newReplay,now:()=>animationNow(),redraw:draw});
   function showLatest() {
     if (!statusView.showLatest()) $('mode').textContent='Live view · Waiting for MMU configuration';
@@ -348,7 +340,9 @@ export function startLegacy(shell) {
   const clock=createClock(), animationNow=clock.now;
   const scene=createScene($('scene'), {now:animationNow, requestFrame:draw,
     rackHeld:()=>shell.tooltipShown() || gateMenuView.isOpen() || libraryView.dragging(), rackMoved:()=>gateMenuView.close()});
-  const traceView=createTraceView({list:$('trace'),ticks:$('toolchange-ticks'),details:$('show-internal')},{store,settings,seek});
+  const trace=shell.trace;
+  const traceView={render:()=>trace.render(store,settings.get('bowdenSpeed') > 1), follow:()=>trace.follow(store)};
+  watch(()=>trace.showDetails,traceView.render);
   // UI, telemetry, and animation changes share the existing frame loop.
   function draw() { store.sceneDirty=true; }
   // How the scene is drawn: the remembered choices, the page it is drawn in, and the debug controls
@@ -389,7 +383,6 @@ export function startLegacy(shell) {
     message(`Sensor ${name} ${enable ? 'enabled' : 'disabled'}.`);
   });
   const arrowSteps=key=>arrowKeySteps(store.viewMode==='live' ? store.replay.following : !store.paused && store.live,key);
-  $("timeline").oninput = () => seek(Number($("timeline").value));
   shell.settings.on('bowdenSpeed',()=>traceView.render());
   for (const key of ['spoolStyle','spoolRealism','spoolAngle','spoolSpacing','unitLogos','unitNames','toolNumbers']) shell.settings.on(key,draw);
   shell.settings.on('libraryLayout',libraryView.place);
@@ -407,20 +400,8 @@ export function startLegacy(shell) {
     if (!store.sourceRecords.length) return message('No telemetry captured yet', true);
     download(source.saved(),'happy-hare-motion.jsonl');
   }
-  $('save-motion').onclick = downloadTelemetry;
-  $('save-status').onclick = () => download(store.statusLog.serialize(),'happy-hare-status.jsonl');
-  // Both panels say how much they keep, which is the window size chosen
-  function renderWindowTooltips() {
-    const size=historyLimit().toLocaleString('en-US');
-    for (const [id,text] of [
-      ['trace-title',`Replay inspects history without rewinding the running simulator. Up to ${size} events are kept, the Event window size in Settings: past that the capture starts again from the current state. A restart begins a new capture.`],
-      ['capture-title',`Every change the status subscription reports for the mmu objects, as it arrives · the latest 500 rows are listed, and the latest ${size} updates are kept for replay, the Event window size in Settings.`]]) {
-      $(id).dataset.tooltip=text; $(id).setAttribute('aria-description',text);
-    }
-  }
-  renderWindowTooltips();
+  const saveStatus = () => download(store.statusLog.serialize(),'happy-hare-status.jsonl');
   shell.settings.on('statusHistory',()=>{
-    renderWindowTooltips();
     store.replay.resize(historyLimit());
     if (store.replay.count) store.statusLog.trim(store.replay.entries[0].seq);
     statusView.renderTimeline();
@@ -438,7 +419,7 @@ export function startLegacy(shell) {
       await telemetryStream.stop();
       showRecording(store,loaded,()=>transport.abandon('Switched to offline recording'));
       if (capture) {
-        clearStatusCapture(); scene.clear();
+        capture.clear(); scene.clear();
         store.replay=newReplay(); store.statusLog=new StatusLog(capture.config); store.statusLog.start=capture.start;
         store.liveState=capture.liveState; store.unitObjects=capture.objects; store.unitObjectsChanged?.();
         capture.steps.forEach(({status,eventtime,state,memory},i)=>statusView.record(status,eventtime,state,i===0,memory));
@@ -493,7 +474,10 @@ export function startLegacy(shell) {
     } catch(error) { message(error.message,true); }
   }
   setEngine({connect, loadRecording, changeView, setRecordMode, restartProfile, loadConfig, press:control=>playback.press(control), arrowSteps,
-    send:sendScript, history:commandHistory, toggleSensor, link:event=>editor.link(event)});
+    send:sendScript, history:commandHistory, toggleSensor, link:event=>editor.link(event),
+    seek, seekStep:seq=>seek(store.events.findIndex(event=>event.seq===seq)),
+    seekStatus:seq=>{ const index=store.replay.entries.findIndex(entry=>entry.seq===seq); if (index>=0) statusView.seek(index); },
+    seekStatusIndex:statusView.seek, saveTelemetry:downloadTelemetry, saveStatus});
   page.sync(store);
   try { connection.connect(); } catch (error) { message(error.message, true); }
   requestAnimationFrame(frameLoop.animate);

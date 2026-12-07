@@ -6,7 +6,7 @@ import {createTransport} from '../core/transport.js';
 import {createConnection} from '../core/connection.js';
 import {createSession} from '../core/session.js';
 import {createEditorView} from './editor-view.js';
-import {createStatusView} from './status-view.js';
+import {createStatusView} from '../core/status-view.js';
 import {detectConnection, telemetryAvailable, hasMmuConfig, versionProblem, versionAtLeast, simulatorApi} from '../core/simulator.js';
 import {connectionControls} from '../core/telemetry-stream.js';
 // A source identified and its view started, as the real modules do it. What was asked of it, in order
@@ -90,7 +90,7 @@ test('a simulator too busy to answer the probe in time is asked again, not taken
 test('jumping to the end of a status capture shows the latest state at once, as the telemetry view does',()=>{
  const shown={tip:1}, latest={tip:9};
  const store=createStore({replay:{follow(){}},displayed:shown,liveTarget:latest});
- const view=createStatusView({timeline:{},ticks:{},list:{},save:{}},{store,now:()=>0,redraw:()=>{}});
+ const view=createStatusView({capture() {},clear() {},timeline() {},show() {}},{store,now:()=>0,redraw:()=>{}});
  view.follow();assert.equal(store.liveFrom,latest);
  view.follow(true);assert.equal(store.liveFrom,shown);   // A step played off the end carries on from it
 });
@@ -161,7 +161,7 @@ test('only the latest simulator setup reply is used',async()=>{
  const store=createStore({offline:false,setup:null});
  globalThis.document={createElement:()=>({append() {},dataset:{}})};
  try {
-  const editor=createEditorView({unit:box(),parameter:box(),filter:box(),value:box(),apply:box(),profiles:box(),profileName:box(),profile:box()},
+  const editor=createEditorView({unit:box(),parameter:box(),filter:box(),value:box(),apply:box()},
    {store,sim:{setup:()=>new Promise(resolve=>replies.push(resolve))},shown:()=>{}});
   const first=editor.refresh(), second=editor.refresh();
   replies[1](setup('new'));await second;replies[0](setup('old'));await first;

@@ -20,8 +20,10 @@ import {installTooltip, tooltipShown} from './composables/useTooltip';
 import {startLegacy} from './legacy/app.js';
 import {useConnection} from './stores/connection';
 import {useSettings} from './stores/settings';
+import {useCapture} from './stores/capture';
 import {useConsoleLog} from './stores/consoleLog';
 import {usePage} from './stores/page';
+import {useTrace} from './stores/trace';
 import {useUi} from './stores/ui';
 
 const settings = useSettings(), connection = useConnection(), ui = useUi();
@@ -31,7 +33,7 @@ const stops: Array<() => void> = [];
 onMounted(() => {
   stops.push(installTooltip(), installPressFeedback());
   // The panels that are not components of their own yet are still driven by the old page's code
-  startLegacy({settings, connection, ui, confirm: confirmAction, tooltipShown, publish: publishFrame, page: usePage(), consoleLog: useConsoleLog()});
+  startLegacy({settings, connection, ui, confirm: confirmAction, tooltipShown, publish: publishFrame, page: usePage(), consoleLog: useConsoleLog(), trace: useTrace(), capture: useCapture()});
 });
 onBeforeUnmount(() => stops.forEach(stop => stop()));
 </script>
