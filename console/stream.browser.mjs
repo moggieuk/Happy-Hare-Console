@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {liveObjects} from './live-fixture.mjs';
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
-test('printer telemetry arrives by subscription and stops when leaving playback',async()=>{
+test('printer telemetry arrives by subscription, is kept across a change of view and stops when a recording is loaded',async()=>{
  const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_PATH});
  try {
   const page=await browser.newPage(), errors=[],calls=[];
@@ -47,12 +47,17 @@ test('printer telemetry arrives by subscription and stops when leaving playback'
   await page.waitForTimeout(150);
   await page.locator('#previous').click();
   await page.waitForFunction(()=>!document.querySelector('#console-live').classList.contains('active'));
+  // A change of view keeps the open stream; a loaded recording ends it
+  const opened=calls.filter(c=>c==='server.mmu.telemetry.subscribe').length;
   await page.locator('#view-mode').selectOption('live');
   await page.waitForTimeout(100);
-  assert.ok(calls.includes('server.mmu.telemetry.unsubscribe'));
   await page.locator('#view-mode').selectOption('playback');
+  await page.waitForTimeout(100);
+  assert.equal(calls.includes('server.mmu.telemetry.unsubscribe'),false);
+  assert.equal(calls.filter(c=>c==='server.mmu.telemetry.subscribe').length,opened);
   await page.locator('#telemetry-file').setInputFiles(new URL('./fixtures/emu.json',import.meta.url).pathname);
   await page.waitForFunction(()=>document.querySelector('#source-row').hidden);
+  assert.ok(calls.includes('server.mmu.telemetry.unsubscribe'));
   const subscribed=calls.filter(c=>c==='server.mmu.telemetry.subscribe').length;
   socket.send(JSON.stringify({method:'notify_klippy_ready',params:[]}));
   await page.waitForTimeout(100);

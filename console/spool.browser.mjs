@@ -3,7 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
-const source=readFileSync(new URL('./spool.js',import.meta.url),'utf8');
+// spool.js and whatever it imports, each by its own name
+const script=url=>readFileSync(new URL('./'+new URL(url).pathname.split('/').at(-1),import.meta.url),'utf8');
 
 test('retained spool updates match fresh SVG without replacing geometry',async()=>{
   const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_PATH,
@@ -20,7 +21,7 @@ test('retained spool updates match fresh SVG without replacing geometry',async()
     for (const retained of [false,true]) {
       const page=await browser.newPage({viewport:{width:1200,height:Math.ceil(cases.length/8)*130+40}});pages.push(page);
       await page.route('http://spool.test/**',route=>route.fulfill(route.request().url().endsWith('.js')
-        ? {body:source,contentType:'text/javascript'}
+        ? {body:script(route.request().url()),contentType:'text/javascript'}
         : {body:'<body style="margin:0;background:#1b2933"><svg width="1200" height="6000"></svg>',contentType:'text/html'}));
       await page.goto('http://spool.test/');
       await page.evaluate(async({cases,retained})=>{

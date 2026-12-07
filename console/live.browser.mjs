@@ -32,7 +32,8 @@ test('live subscriptions remain isolated from file playback',async()=>{
   await page.goto('http://console.test/');
   await page.locator('#scene [data-part="espooler"]').first().waitFor();
   assert.match(await page.locator('#mode').textContent(),/^Live view/);
-  assert.equal(await page.locator('#previous').isVisible(),false);
+  // The playback controls replay the status updates here
+  assert.equal(await page.locator('#playback-title').textContent(),'Status playback');
   assert.equal(await page.locator('#simulator-controls').isVisible(),false);
   const notify=delta=>socket.send(JSON.stringify({method:'notify_status_update',params:[delta,++time]}));
   notify({mmu:{bowden_progress:60,sensors:{mmu_entry:true,encoder:false,extruder:false,toolhead:false}}});

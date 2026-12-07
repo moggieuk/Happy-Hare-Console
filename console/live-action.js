@@ -27,7 +27,7 @@ export function actionMotion(action, elapsed, still = null) {
 // that reports an action may also report where the one before it ended (`target`): getting there is not the action
 // moving the filament. `later` is for a live view, where a new target is a later update and so the action's doing
 export function actionProgress(memory, action, position, now, target = position, later = false) {
-  if (memory?.name!==action) return {name:action,start:now,position,base:target,arrived:position===target,moved:false,stillSince:now};
+  if (!memory || memory.name!==action) return {name:action,start:now,position,base:target,arrived:position===target,moved:false,stillSince:now};
   const changed=position!==memory.position;
   if (!changed && !(later && target!==memory.base && !memory.moved)) return memory;
   return {...memory,position,arrived:memory.arrived || position===memory.base,
