@@ -1,6 +1,6 @@
 /* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
 // The mini console: Happy Hare output lines, rendered with a small allowlist of markup (colour spans, bold, line breaks).
-import {$} from './util.js';
+import {$} from './dom.js';
 
 function consoleMarkup(text) {
   const template = document.createElement('template');

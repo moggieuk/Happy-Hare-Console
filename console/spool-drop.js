@@ -1,12 +1,13 @@
 /* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
 // What dropping a spool does: the G-code that puts a spool from the Spoolman library in a gate, moves it between
 // gates, or takes it out. Pure; the pointer handling is in spool-drag.js.
+import {GATE_EMPTY} from './constants.js';
 
 // Klipper reads parameters as a shell would and ends a line at # or ; so text goes in quotes without them
 export const gcodeText=value=>String(value ?? '').replace(/["#;\\]/g,'').replace(/\s+/g,' ').trim();
 
 const weight=value=>Number.isFinite(value) && value >= 0 ? Math.round(value) : -1;
-const UNKNOWN=' AVAILABLE=-1', EMPTY=' AVAILABLE=0', GATE_EMPTY=0;
+const UNKNOWN=' AVAILABLE=-1', EMPTY=' AVAILABLE=0';
 
 // A spool in a gate. Happy Hare takes the gate's attributes from Spoolman itself except with spoolman_support off,
 // but they are sent in every mode so that the gate shows them at once. In pull mode the gate map cannot be set

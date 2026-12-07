@@ -2,8 +2,7 @@
 // The action menu on a TD-1 scanner: which commands it offers and when each can be sent. The scanner measures by
 // itself; these ask Happy Hare to use what it reads.
 import {canSend, unitOf} from './gate-menu.js';
-
-const FILAMENT_POS_UNLOADED = 0, FILAMENT_POS_LOADED = 10, GATE_EMPTY = 0;
+import {FILAMENT_POS_UNLOADED, FILAMENT_POS_LOADED, GATE_EMPTY} from './constants.js';
 
 // Material Design Icons (Apache 2.0), 24x24
 const ICONS = {

@@ -1,6 +1,6 @@
 /* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
 // The playback buttons, timeline and the two status lines above the scene.
-import {$} from './util.js';
+import {$} from './dom.js';
 
 export function renderControls({running, stepping, index, count, pauseAfterStep, offline, previousToolchange, nextToolchange,
     modeText, positionText, timelineValue}) {

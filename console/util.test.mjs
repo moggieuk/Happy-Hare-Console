@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {syncChildren, brightness, spanArrow, recordingFile} from './util.js';
+import {brightness, spanArrow, recordingFile} from './util.js';
+import {syncChildren} from './dom.js';
 
 // The few DOM calls syncChildren makes, with a count of the nodes it moved
 function parentOf(names) {

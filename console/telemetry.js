@@ -1,6 +1,7 @@
 import {SceneModel, preloadEndstop, noteFilamentPos} from './scene-state.js';
 /* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
-import {purgeColor, shortenedHair} from './playback.js';
+import {purgeColor} from './purge.js';
+import {shortenedHair} from './filament-motion.js';
 import {finite, number, short, positions} from './util.js';
 import {BYPASS, gateChange} from './bypass.js';
 

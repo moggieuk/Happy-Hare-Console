@@ -19,7 +19,12 @@ the simulator.
 | `status-replay.js`, `status-log.js`, `status-capture.js` | The status updates a subscription has delivered: their replay steps, the file they are saved to and loaded from, and the Status capture panel's rows |
 | `pause-status.js` | What an MMU pause means for the printer: the reason, the heater and the idle timeout countdowns |
 | `alerts.js` | The alert boxes beside the scene: their order, and how long one that no longer applies stays |
-| `playback.js`, `overlay.js`, `editor.js` | Pure helpers: step timing, geometry, labels, the idle sensor overlay, editor commands |
+| `scene-geometry.js`, `parking.js` | The scene's fixed geometry (the Bowden's path, the selector's lanes, the rack, the toolhead's range), and where filament parks and the dimensions are placed |
+| `filament-motion.js`, `purge.js` | Where the filament is drawn between two states, and the purge's color and pile |
+| `steps.js`, `playback-timing.js` | Telemetry records made into the steps that are played, and how long each plays and what is drawn at each moment of it |
+| `trace-text.js`, `command-history.js` | The words for a step and the scene's labels, and the console's recalled commands |
+| `playback.js` | Those eight modules under one name, for a caller that wants several |
+| `overlay.js`, `editor.js` | Pure helpers: the idle sensor overlay, editor commands |
 | `path-measure.js` | Length and point-at-length of the scene's paths, computed without the page |
 | `unit-info.js` | What the footer under each unit shows, worked out from live printer objects |
 | `unit-icons.js` | The vendor logos and climate glyphs, as SVG paths |
@@ -39,7 +44,8 @@ the simulator.
 | `settings.js` | What the Console remembers: each setting's usual value and what it may hold |
 | `settings-store.js` | Those settings kept in the browser and in the printer's Moonraker database |
 | `toolhead-map.js` | The toolhead movement chart: the build plate, the macros' positions, the path and its height, as SVG markup |
-| `spool.js`, `buffer-view.js`, `spool-picker.js`, `console-log.js`, `chrome.js`, `simulator.js`, `util.js` | Spool and buffer drawing, side panels, the console, theme and tooltips, simulator calls, shared helpers |
+| `spool.js`, `buffer-view.js`, `spool-picker.js`, `console-log.js`, `chrome.js`, `simulator.js` | Spool and buffer drawing, side panels, the console, theme and tooltips, simulator calls |
+| `util.js`, `dom.js`, `constants.js` | Shared helpers that are pure, the few that touch the page, and Happy Hare's own values |
 
 Everything outside `app.js`, `scene.js` and the small DOM modules has no DOM access and is covered by the JS tests.
 

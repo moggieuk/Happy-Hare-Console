@@ -1,5 +1,5 @@
 /* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
-import {purgeOutletColor} from './playback.js';
+import {purgeOutletColor} from './purge.js';
 import {DEFAULT_COLOR, DEFAULT_ALPHA, finite, number, clamp, short, positions} from './util.js';
 import {BYPASS, BYPASS_UNIT} from './bypass.js';
 const copy = value => structuredClone(value);

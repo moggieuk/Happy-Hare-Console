@@ -21,9 +21,14 @@ import {keyPositions, heightMarks, toolheadMapChart, textScale, nameRoom, positi
 import {createTtgEdit} from './ttg-edit.js';
 import {parameterCommand, macroCommand, editorParameters, macroCatalog, editorMacroParameters} from './editor.js';
 import {TelemetryReplay, parseRecords, checkTelemetry} from './telemetry.js';
-import {timelineMarkers, scanMove, sceneLinksActive} from './playback.js';
-import {selectorNotice, orderedSteps, homingHold, holdsAfterStep, arrowKeySteps, nozzleArrivalTime, playbackFrame, isInternalUpdate, changeRows, visibleSteps, toolchangeIndex, annotatedStep, stepHeading, interpolate, duration, CommandHistory, traceText, toolheadText, homingPulse, configurationLabel} from './playback.js';
-import {$, options, syncChildren, spoolSpacingPixels, positionLabel, recordingFile, escape} from './util.js';
+import {timelineMarkers, scanMove, orderedSteps, isInternalUpdate, visibleSteps, toolchangeIndex, annotatedStep} from './steps.js';
+import {sceneLinksActive} from './parking.js';
+import {selectorNotice, changeRows, stepHeading, traceText, toolheadText, configurationLabel} from './trace-text.js';
+import {homingHold, holdsAfterStep, arrowKeySteps, nozzleArrivalTime, playbackFrame, duration} from './playback-timing.js';
+import {interpolate, homingPulse} from './filament-motion.js';
+import {CommandHistory} from './command-history.js';
+import {spoolSpacingPixels, positionLabel, recordingFile, escape} from './util.js';
+import {$, options, syncChildren} from './dom.js';
 import {consoleLine, consoleEndsWith, scrollConsoleToEnd} from './console-log.js';
 import {captureStatus, captureRows, clearStatusCapture, highlightCapture, statusRow} from './status-capture.js';
 import {StatusReplay} from './status-replay.js';

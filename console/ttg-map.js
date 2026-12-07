@@ -1,6 +1,7 @@
 /* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
 // The tool-to-gate mapping chart: tools on the left, gates on the right, a line from each tool to its gate,
 // and a bracket for each endless-spool group. The geometry is Mainsail Happy Hare Edition's (MmuTtgMap.vue).
+import {GATE_EMPTY} from './constants.js';
 
 const START_X = 8, START_Y = 8, ROW = 18, GROUP_SPACING = 11, MAP_SPACE = 48, LEADER = 10;
 const GATE_X = START_X+LEADER+MAP_SPACE+LEADER+40, GROUP_X = GATE_X+15;
@@ -9,7 +10,7 @@ const FEWEST_GROUPS = 6;
 const BADGE_WIDTH = 26, BADGE_HEIGHT = 13;
 const TOOL_BADGE = {x: START_X-8, width: BADGE_WIDTH}, GATE_BADGE = {x: GATE_X-16, width: BADGE_WIDTH};
 const REGULAR = '#808080', SELECTED = '#2ca9bc', EDITED = '#e0a030';
-const ORDER_FADE = [1, 0.55], GATE_EMPTY = 0;
+const ORDER_FADE = [1, 0.55];
 
 // Endless-spool groups of more than one gate: [[group id, gates in order]], by group id
 export function spoolGroups(groups) {

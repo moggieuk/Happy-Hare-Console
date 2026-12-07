@@ -2,9 +2,14 @@
 // The main view: draws one scene state into the host <svg>. It reads nothing from the page outside the host and
 // changes nothing outside it; the caller passes what to draw (view) and how (settings).
 import { SpoolRenderer, spoolWindingRadius, espoolerActive, translucent } from './spool.js';
-import { SCENE_WIDTH, BUFFER_CENTER_X, BOWDEN_EXIT_X as EXIT, TD1_TOP, exitReference, mergedDevicePositions, sharedParkReach, SHARED_PARK_ROOM, EXTRUDER_X as E, gateSelectionLit, branchFade, parkedTipShown, rackIdleReturn, spoolTooltip, coneSeat, offcutSpan, pastHomeDistance, bladeDrawnPosition, parkedSpan, clearLabelY, dimensionFollowsTip, filamentAbsent, heldByGateSensors, sceneLinksActive, directFeedDistance, parkedAnchor, parkingDimensions, parkingSpanEnd, encoderParkOffset, separatedPark, sensorParkReach, preloadReach, tweenTo, virtualSelectorLayout, syncIndicatorSide, bowdenLane, rackGrid, bowdenAttachment, toolheadProgress, toolheadDrawingRange, switchFilamentDistance, syncForDisplay, encoderFilamentDistance, excessFilamentLabel, constrainFilament, gearAngle, homingTarget, bladeStroke, bowdenLengthLabel, bowdenProgressLabel, toolheadReferences, coolingTubeMeasurements, dimensionParameter, lastEncoderReading, encoderReference, gateDevicePositions, purgeOutletColor, purgeCoils, purgeStrandLength, fragmentTipShape, meltColor, retractionLabel, movingTip, visualTip, withdrawTip, drawnStart} from './playback.js';
+import {SCENE_WIDTH, BUFFER_CENTER_X, BOWDEN_EXIT_X as EXIT, TD1_TOP, EXTRUDER_X as E, gateSelectionLit, branchFade, parkedTipShown, rackIdleReturn, tweenTo, virtualSelectorLayout, syncIndicatorSide, bowdenLane, rackGrid, bowdenAttachment, toolheadProgress, toolheadDrawingRange, gearAngle} from './scene-geometry.js';
+import {exitReference, mergedDevicePositions, sharedParkReach, SHARED_PARK_ROOM, parkedSpan, clearLabelY, dimensionFollowsTip, filamentAbsent, sceneLinksActive, directFeedDistance, parkedAnchor, parkingDimensions, parkingSpanEnd, encoderParkOffset, separatedPark, sensorParkReach, preloadReach, switchFilamentDistance, encoderFilamentDistance, toolheadReferences, coolingTubeMeasurements, dimensionParameter, lastEncoderReading, encoderReference, gateDevicePositions} from './parking.js';
+import {spoolTooltip, excessFilamentLabel, bowdenLengthLabel, bowdenProgressLabel, retractionLabel} from './trace-text.js';
+import {coneSeat, offcutSpan, pastHomeDistance, bladeDrawnPosition, heldByGateSensors, syncForDisplay, constrainFilament, homingTarget, bladeStroke, fragmentTipShape, movingTip, visualTip, withdrawTip, drawnStart} from './filament-motion.js';
+import {purgeOutletColor, purgeCoils, purgeStrandLength, meltColor} from './purge.js';
 import {footerFit, footerTooltip, CLIMATE} from './unit-info.js';
-import {$, escape, short as sensorName, DEFAULT_COLOR, round1, clamp01, dimensionArrow, spanArrow} from './util.js';
+import {escape, short as sensorName, DEFAULT_COLOR, round1, clamp01, dimensionArrow, spanArrow} from './util.js';
+import {$} from './dom.js';
 import {renderBuffer} from './buffer-view.js';
 import {measurePath} from './path-measure.js';
 import {parkedAt, preloadPark} from './scene-state.js';
