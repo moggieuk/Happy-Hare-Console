@@ -598,6 +598,12 @@ and `emu` console profiles using `MMU_LOAD`, `MMU_UNLOAD`, then `MMU_LOAD`.
 They contain source records only. Tests compare batched live reduction with JSONL
 loading and exercise every interpolated movement endpoint.
 
+`scene-golden.test.mjs` draws every step of those fixtures with the real scene, settled and
+half played, and holds a digest of the markup to `fixtures/scene-golden.json`. A change meant
+to alter the drawing rewrites the file: `UPDATE_SCENE_GOLDEN=1 node --test console/scene-golden.test.mjs`.
+Set `SCENE_GOLDEN_DUMP` to a directory to have each drawing written there, to compare two checkouts.
+The spools themselves are not in that markup: they are retained nodes, covered by the browser test below.
+
 The optional spool browser regression compares retained SVG updates with fresh
 renders across styles, fill levels, viewing angles, and rotation. With Playwright
 and Chromium available, run `node --test console/spool.browser.mjs`.
