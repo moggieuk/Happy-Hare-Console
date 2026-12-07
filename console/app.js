@@ -15,20 +15,19 @@ import {createGateMenu} from './gate-menu-view.js';
 import {td1Menu} from './td1-menu.js';
 import {nfcMenu} from './nfc-menu.js';
 import {ttgMapChart, mappedWith} from './ttg-map.js';
-import {keyPositions, heightMarks, toolheadMapChart, textScale, nameRoom, positionText, parkStatus, liveToolhead, trailStep, NO_TRAIL} from './toolhead-map.js';
 import {createTtgEdit} from './ttg-edit.js';
 import {parameterCommand, macroCommand, editorParameters, macroCatalog, editorMacroParameters} from './editor.js';
 import {TelemetryReplay, parseRecords, checkTelemetry} from './telemetry.js';
-import {timelineMarkers, orderedSteps, isInternalUpdate, visibleSteps, toolchangeIndex} from './steps.js';
+import {visibleSteps, toolchangeIndex} from './steps.js';
 import {sceneLinksActive} from './parking.js';
-import {selectorNotice, changeRows, traceText, toolheadText, configurationLabel} from './trace-text.js';
+import {selectorNotice} from './trace-text.js';
 import {arrowKeySteps} from './playback-timing.js';
 import {interpolate} from './filament-motion.js';
 import {CommandHistory} from './command-history.js';
 import {spoolSpacingPixels, recordingFile, escape} from './util.js';
-import {$, options, syncChildren} from './dom.js';
+import {$, options, timelineTicks} from './dom.js';
 import {consoleLine, consoleEndsWith, scrollConsoleToEnd} from './console-log.js';
-import {captureStatus, captureRows, clearStatusCapture, highlightCapture, statusRow} from './status-capture.js';
+import {captureStatus, captureRows, clearStatusCapture, highlightCapture} from './status-capture.js';
 import {StatusReplay} from './status-replay.js';
 import {StatusLog, isStatusCapture, mergeStatus} from './status-log.js';
 import {createLayout} from './layout-view.js';
@@ -39,9 +38,11 @@ import {renderMacros, renderSensors, renderDevices} from './readout.js';
 import {expandPanel, confirmAction} from './chrome.js';
 import {settings} from './settings-store.js';
 import {createStore} from './store.js';
-import {viewModel, toolheadSource} from './view-model.js';
+import {viewModel} from './view-model.js';
 import {createClock, createFrameLoop} from './frame.js';
 import {createTransport, printerUrl} from './transport.js';
+import {createTraceView} from './trace-view.js';
+import {createToolheadView} from './toolhead-view.js';
 import {createConnection} from './connection.js';
 import {createSession, motorsFrom} from './session.js';
 const sim = simulatorApi(rpc);
@@ -204,7 +205,7 @@ function notified(method, params) {
     session.acceptUnitObjects(params[0]);
     // Status is captured in either view; only the Live view shows it
     const state=session.advance(params[0],params[1]);
-    sampleToolhead();
+    toolheadView.sample();
     if (store.viewMode==='live') presentLive(state);
     if (store.liveSubscribed) recordStatus(params[0],params[1],state);
     if (store.viewMode!=='live') {
@@ -301,21 +302,6 @@ function dropLoadedCapture() {
   store.replay=newReplay(); store.statusLog=new StatusLog();
   renderStatusTimeline();
 }
-// A timeline's marks. Their labels alternate below and above the slider, so neighbours do not run together
-function timelineTicks(markers,last) {
-  let labelled=0;
-  return markers.map(({index,label})=>{
-    const tick=document.createElement('span');
-    tick.style.left=`${last>0 ? 100*index/last : 0}%`;
-    if (label) {
-      const text=document.createElement('small');
-      text.textContent=label;
-      text.classList.toggle('above',labelled++%2===1);
-      tick.append(text);
-    }
-    return tick;
-  });
-}
 function renderStatusTimeline() {
   const replay=store.replay, last=Math.max(0,replay.count-1), markers=replay.markers();
   $('status-ticks').closest('.timeline-control').classList.toggle('has-labels',markers.some(marker=>marker.label));
@@ -343,7 +329,7 @@ function showStream() {
   showStreamStatus();
   store.session=store.sourceReplay.session;
   if (store.events.length) followLive();
-  renderTrace();
+  traceView.render();
 }
 // The stream opens on the printer as it is now, however many batches its history arrives in
 function skipHistory() {
@@ -354,13 +340,13 @@ function skipHistory() {
   if (complete || !following) store.historyUntil=null;
   if (!event || !following || event.seq<=store.played) return;
   store.stopMotion(); store.played=event.seq; store.displayed=event.settled_state || event.state;
-  draw(); followTrace();
+  draw(); traceView.follow();
 }
 // The page cleared for the view chosen, before its source is asked for anything
 function viewChanged(mode,streaming) {
   $('scene').replaceChildren();
   if (mode==='live' || !streaming || !store.events.length) $('mode').textContent=mode==='live' ? 'Live view · Connecting…' : isSimulator() ? 'Telemetry playback · Waiting for simulator stream' : 'Telemetry playback · Waiting for printer stream';
-  sourceMode(); showConnection(); renderTrace();
+  sourceMode(); showConnection(); traceView.render();
 }
 $('view-mode').onchange=()=>{
   store.modeChosen=true;
@@ -743,35 +729,9 @@ function renderToolMapping(state) {
   $('ttg-map').setAttribute('viewBox',viewBox);
   $('ttg-map').innerHTML=markup;
 }
-let toolheadTrail=NO_TRAIL, toolheadShown='';
-function sampleToolhead() {
-  const status=liveToolhead(store.liveState.objects);
-  if (status) toolheadTrail=trailStep(toolheadTrail,status.head,status.active);
-}
+const toolheadView=createToolheadView({panel:$('toolhead-movement'),map:$('thm-map'),readout:$('thm-readout'),status:$('thm-status'),note:$('thm-note')},
+  {store,settings,redraw:draw});
 $('thm-corner').onchange=draw;
-// The names keep their size as the chart narrows, so it is drawn again at its new width
-new ResizeObserver(()=>draw()).observe($('thm-map'));
-function renderToolheadMovement(view) {
-  const source=toolheadSource(store,view,toolheadTrail), corner=settings.get('originCorner');
-  const zMarks=source ? heightMarks(source.macros) : [];
-  // What it parked for is Happy Hare's to say, and a recording does not hold it
-  const status=source ? parkStatus(source.macros,store.viewMode==='live' ? source.operation : '',Number(view.state?.filament?.retracted_length) || 0) : '';
-  const inputs=source && {limits:source.limits,origin:source.origin,markers:keyPositions(source.macros,source.limits),path:source.path,head:source.head,
-    zMarks,flipX:corner.endsWith('right'),flipY:corner.startsWith('rear'),text:source ? Number(textScale($('thm-map').clientWidth,$('thm-map').clientHeight,source.limits,nameRoom(zMarks)).toFixed(2)) : 1};
-  const key=JSON.stringify([inputs,source?.note,status]);
-  if (key===toolheadShown) return;
-  toolheadShown=key;
-  $('toolhead-movement').hidden=!source;
-  if (!source) return;
-  $('thm-readout').textContent=positionText(source.head);
-  $('thm-status').textContent=status;
-  $('thm-note').textContent=source.note || '';
-  $('thm-note').hidden=!source.note;
-  const {viewBox,markup}=toolheadMapChart(inputs);
-  $('thm-map').setAttribute('viewBox',viewBox);
-  $('thm-map').style.setProperty('--thm-text',inputs.text);
-  $('thm-map').innerHTML=markup;
-}
 // A command sent from this page is watched; commands from elsewhere never move a paused view
 function sendScript(script) {
   if (store.viewMode==='playback') followLive();
@@ -837,30 +797,14 @@ $("files").onchange = () =>
 const clock=createClock(), animationNow=clock.now;
 const scene=createScene($('scene'), {now:animationNow, requestFrame:draw,
   rackHeld:()=>!$('console-tooltip').hidden || gateMenuView.isOpen() || spoolDrag.active(), rackMoved:()=>gateMenuView.close()});
-// Gate lanes and spool columns share the same spacing.
-function followTrace() {
-  const view = $("trace"), index = store.currentIndex;
-  const sequence = store.events[index]?.seq;
-  for (const row of view.children) {
-    const selected = Number(row.dataset.seq) === sequence;
-    row.classList.toggle('selected', selected);
-    if (selected) row.setAttribute('aria-current', 'step');
-    else row.removeAttribute('aria-current');
-  }
-  const row = [...view.children].find(row => Number(row.dataset.seq) === sequence);
-  if (row) {
-    const box = row.getBoundingClientRect(), bounds = view.getBoundingClientRect();
-    if (box.top < bounds.top) view.scrollTop -= bounds.top - box.top;
-    else if (box.bottom > bounds.bottom) view.scrollTop += box.bottom - bounds.bottom;
-  }
-}
+const traceView=createTraceView({list:$('trace'),ticks:$('toolchange-ticks'),details:$('show-internal')},{store,settings,seek});
 function seek(index) {
   store.pauseAfterStep = false; store.nextStepAt = 0;
   scene.resetSpoolArrows();
   store.cursor = Math.max(0, Math.min(index, store.events.length - 1));
   if (!store.offline && store.cursor === store.events.length - 1) return followLive();   // The end is the stream
   store.live = false; store.paused = true; store.replayingHistory = true; store.stopMotion();
-  draw(); followTrace();
+  draw(); traceView.follow();
 }
 // UI, telemetry, and animation changes share the existing frame loop.
 function draw() { store.sceneDirty=true; }
@@ -907,7 +851,7 @@ function renderScene() {
     highlightCapture(replay.entries[replay.index]?.seq,!replay.following);
   } else $('live').disabled=false;
   renderToolMapping(view.state);
-  renderToolheadMovement(view);
+  toolheadView.render(view);
   renderLibrary(view);
   const {warnings, unitSensors}=scene.render(view, sceneSettings());
   renderMacros(view.state, !store.offline && isIdentified());
@@ -925,104 +869,6 @@ function renderScene() {
     })});
   renderDevices(view.state);
 }
-// What a trace row shows, as one string: a row is rebuilt only when this changes
-function traceRowKey(e, showDetails, compressed) {
-  return [showDetails, compressed && e.fast_bowden, traceText(e), e.label || e.telemetry?.start?.label, e.origin,
-    Boolean(e.telemetry?.outcome), (e.changes || []).map(c=>`${c.name}=${JSON.stringify(c.after)}`).join()].join('|');
-}
-let traceRows=new Map();
-function traceRow(e, {showDetails, records, expanded}) {
-  const internal = isInternalUpdate(e);
-  const row = document.createElement(internal ? 'details' : 'div');
-  row.dataset.seq = e.seq;
-  const b = document.createElement(internal ? 'summary' : 'button');
-  if (!internal) { row.className='trace-event'; row.append(b); }
-  if (internal) { row.className = 'trace-internal'; row.open = expanded.has(String(e.seq)); }
-  const [sequence, time, type, ...detail] = traceText(e).split(' · ');
-  const pill = document.createElement('span');
-  pill.className = 'trace-type';
-  pill.dataset.type = internal ? 'internal' : type;
-  pill.textContent = internal ? 'internal' : type;
-  b.append(`${sequence} · ${time} · `, pill);
-  const reason = e.label || e.telemetry?.start?.label;
-  // A move is headed by its reason or its G-code, with what it did on the lines below
-  if ((e.kind === 'movement' || e.kind === 'toolhead') && reason) {
-    const heading = document.createElement('strong');
-    heading.textContent = reason;
-    const details = document.createElement('span');
-    details.className = 'trace-details';
-    details.textContent = detail.join(' · ');
-    b.append(' · ', heading, details);
-    // Where a move that also extruded took the toolhead, on a line of its own
-    if (e.kind === 'movement' && e.toolhead) {
-      const path = document.createElement('span');
-      path.className = 'trace-toolhead';
-      path.textContent = toolheadText(e.toolhead);
-      b.append(path);
-    }
-  } else if (internal) {
-    const name = e.telemetry?.event;
-    b.append(' · ' + (name && name !== 'state_delta' ? name.replaceAll('_',' ') : 'State update'));
-    // A state update is listed as the status subscription lists one; anything else is shown as recorded
-    const details = document.createElement(e.telemetry?.changes ? 'div' : 'pre');
-    if (e.telemetry?.changes) {
-      details.className='capture-body trace-changes';
-      details.append(...changeRows(e.telemetry.changes).map(([heading,fields])=>statusRow(heading,fields)));
-    } else details.textContent = JSON.stringify(e.telemetry || e.state, null, 2);
-    row.append(b, details);
-  } else b.append(` · ${detail.join(' · ')}`);
-  // Detailed provenance stays in the tooltip.
-  b.dataset.tooltip = [e.origin,
-    e.fast_bowden && settings.get('bowdenSpeed') > 1 ? 'Compressed Bowden playback' : '',
-    ...(e.changes || []).map(c => `${configurationLabel(c.name)}: ${JSON.stringify(c.before)} → ${JSON.stringify(c.after)}`)]
-    .filter(Boolean).join(' · ');
-  if (!internal) {
-    b.onclick = () => seek(store.events.findIndex(item => item.seq === e.seq));
-    if (showDetails) {
-      const details=document.createElement('details'), summary=document.createElement('summary'), payload=document.createElement('pre');
-      details.className='trace-telemetry'; details.dataset.seq=e.seq;
-      details.open=expanded.has(String(e.seq));
-      summary.textContent='Telemetry details';
-      const telemetry=e.kind === 'movement' ? {
-        start:records.get(e.telemetry?.start?.sequence) || e.telemetry?.start,
-        outcome:records.get(e.telemetry?.outcome?.sequence) || e.telemetry?.outcome
-      } : records.get(e.seq) || e.telemetry || e.changes || {event:e.kind,label:e.label};
-      // A state update is listed as the status subscription lists one
-      if (Array.isArray(telemetry.changes) && telemetry.changes.every(change=>Array.isArray(change.path))) {
-        const changes=document.createElement('div');
-        changes.className='capture-body trace-changes';
-        changes.append(...changeRows(telemetry.changes).map(([heading,fields])=>statusRow(heading,fields)));
-        details.append(summary,changes);
-      } else {
-        payload.textContent=JSON.stringify(telemetry,null,2);
-        details.append(summary,payload);
-      }
-      row.append(details);
-    }
-  }
-  return row;
-}
-function renderTrace() {
-  const markers=timelineMarkers(store.events);
-  $('toolchange-ticks').closest('.timeline-control').classList.toggle('has-labels',markers.some(marker=>marker.label));
-  $('toolchange-ticks').replaceChildren(...timelineTicks(markers,store.events.length-1));
-  const view = $("trace"),
-    scroll = view.scrollTop;
-  const expanded = new Set([...view.querySelectorAll('details[open]')].map(row=>row.dataset.seq));
-  const showDetails=$('show-internal').checked, compressed=settings.get('bowdenSpeed') > 1;
-  const records=new Map(showDetails ? store.sourceRecords.map(record=>[record.sequence,record]) : []);
-  // Most steps are unchanged from one batch to the next: keep their rows and build only new or changed ones
-  const rows=new Map();
-  for (const e of showDetails ? orderedSteps(store.rawEvents) : store.events) {
-    const key=traceRowKey(e, showDetails, compressed), kept=traceRows.get(e.seq);
-    rows.set(e.seq, kept?.key===key ? kept : {key, row:traceRow(e, {showDetails, records, expanded})});
-  }
-  traceRows=rows;
-  syncChildren(view, [...rows.values()].map(entry=>entry.row));
-  view.scrollTop = scroll;
-  followTrace();
-}
-$("show-internal").onchange = renderTrace;
 $("beginning").onclick = () => seek(0);
 $("previous").onclick = () => seek(store.currentIndex - 1);
 for (const [id, direction] of [['previous-toolchange', -1], ['next-toolchange', 1]]) {
@@ -1053,7 +899,7 @@ function startPlayback() {
     store.playing = null;
   }
   store.paused = false; store.live = true;
-  draw(); followTrace();
+  draw(); traceView.follow();
 }
 $("play-previous").onclick = () => {
   if ($("play-previous").disabled) return;
@@ -1064,7 +910,7 @@ $("play-previous").onclick = () => {
   store.displayed = interpolate(store.playing.event,1);
   store.live = true; store.paused = false; store.pauseAfterStep = true; store.replayingHistory = true;
   store.sensorPulse = null;
-  draw(); followTrace();
+  draw(); traceView.follow();
 };
 $("play-step").onclick = () => {
   if ($("play-step").disabled) return;
@@ -1085,7 +931,7 @@ function followLive() {
   store.live = true; store.paused = store.offline; store.stopMotion();
   store.played = store.events.at(-1)?.seq || 0;
   store.displayed = store.events.at(-1)?.settled_state || store.events.at(-1)?.state;
-  draw(); followTrace();
+  draw(); traceView.follow();
 }
 $("live").onclick = followLive;
 // In the live view the same buttons work on the recorded status updates
@@ -1117,7 +963,7 @@ $('status-capture').onclick=event=>{
 $("timeline").oninput = () => seek(Number($("timeline").value));
 // One Bowden speed and one purge speed at a time
 for (const [one, other] of [['compress-bowden-2','compress-bowden'],['compress-bowden','compress-bowden-2'],['compress-purge','compress-purge-8'],['compress-purge-8','compress-purge']])
-  $(one).onchange = () => { if ($(one).checked) $(other).checked=false; if (one.includes('bowden')) renderTrace(); };
+  $(one).onchange = () => { if ($(one).checked) $(other).checked=false; if (one.includes('bowden')) traceView.render(); };
 initSpoolPicker(draw);
 $('preview-gate-count').oninput=draw;
 $('heating-preview').onchange=draw;
@@ -1218,7 +1064,7 @@ async function loadRecording(file) {
     }
     $('recording-name').textContent='Loaded: '+file.name;
     setConnection('Offline recording · not connected', 'offline');
-    sourceMode(); draw(); renderTrace();
+    sourceMode(); draw(); traceView.render();
     if (replay.checkpoint) message('Loaded checkpoint: earlier motion and inferred geometry are unavailable.');
   } catch(error) { message(error.message,true); }
   finally { $('telemetry-file').value=''; }
@@ -1252,7 +1098,7 @@ function updateSource(records, reset=false) {
       else if (store.played > (store.events.at(-1)?.seq ?? 0)) followLive();
     }
   }
-  draw(); renderTrace();
+  draw(); traceView.render();
 }
 const telemetryStream=new TelemetryStream(rpc, async data=>{
   if (store.offline) return false;
@@ -1289,7 +1135,7 @@ const session=createSession(store,{rpc, stream:telemetryStream, now:animationNow
 const connection=createConnection(store,transport,{settings,
   page:{connecting:()=>{ $('connection-error').hidden=true; }, opened:socketOpened, notified, closed:socketClosed, refused:connectionRefused,
     identified:sourceIdentified, start:session.begin}});
-const frameLoop=createFrameLoop(store,{now:animationNow, scene, settings, indicate:updateLiveIndicator, followStatus, followTrace, seek,
+const frameLoop=createFrameLoop(store,{now:animationNow, scene, settings, indicate:updateLiveIndicator, followStatus, followTrace:()=>traceView.follow(), seek,
   render:renderScene, report:text=>message(text,true), schedule:callback=>requestAnimationFrame(callback)});
 
 // The panels in the order and widths chosen in the settings menu, whose map is drawn afresh each time it opens
