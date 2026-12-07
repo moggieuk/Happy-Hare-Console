@@ -1,69 +1,59 @@
 import test from 'node:test';
 import {createStore} from './store.js';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
-import vm from 'node:vm';
 import {espoolerActive} from './spool.js';
-import {homingHold, holdsAfterStep} from './playback.js';
+import {createFrameLoop} from './frame.js';
 
 // Exercise the actual frame loop without SVG/layout cost or a browser clock.
-const app=readFileSync(new URL('./app.js',import.meta.url),'utf8');
-const invalidation=app.slice(app.indexOf('function draw()'),app.indexOf('function renderScene()'));
-const animation=app.slice(app.indexOf('function drawFrame()'),app.indexOf('const pageLayout=createLayout'));
 function harness() {
-  const state={espoolers:{0:{direction:'assist',output_power:1}}};
-  const event={seq:1,kind:'movement',source:'mmu_gcode',state,before:state};
-  const context=vm.createContext({
+  const state={gate:0,tips:[10],tails:[null],motors:{gear:10},devices:{},buffers:{},sensors:{},espoolers:{0:{direction:'assist',output_power:1}}};
+  const event={seq:1,kind:'movement',source:'mmu_gcode',duration:1,state,before:state};
+  const c={now:100,advances:[],renders:0,scheduled:0,spoolUpdates:0,messages:[],
     store:createStore({viewMode:"playback", setup:{connection_kind:"simulator"}, session:'test',
       playing:{event,start:0},displayed:state,live:true,paused:false,
       events:[event],played:0,pauseAfterStep:false,offline:false,
-      sensorPulse:{start:0},nextStepAt:0,sceneDirty:false}),
-    settings:{get:()=>1},
-    now:100,animationNow:()=>context.now,advances:[],
-    renders:0,scheduled:0,spoolUpdates:0,
-    // The scene owns spool rotation; here it only reports whether a spool is turning
-    scene:{advanceSpools:(now,spools)=>{ context.advances.push(spools); return spools.running && Object.values(spools.espoolers || {}).some(espoolerActive); },
-      updateSpoolMotion:()=>context.spoolUpdates++,returnRackWhenIdle:()=>{}},
-    homingHold,holdsAfterStep,scanMove:()=>null,
-    updateLiveIndicator:()=>{},
-    $:()=>({checked:false}),duration:()=>1000,nozzleArrivalTime:()=>null,
-    playbackFrame:()=>({fraction:.1,state}),homingPulse:()=>null,followTrace:()=>{},
-    renderScene:()=>context.renders++,requestAnimationFrame:()=>context.scheduled++,
-  });
-  vm.runInContext(invalidation+animation,context);
-  return context;
+      sensorPulse:{start:0},nextStepAt:0,sceneDirty:false})};
+  c.draw=()=>{ c.store.sceneDirty=true; };
+  c.render=()=>c.renders++;
+  c.seek=()=>{};
+  // The scene owns spool rotation; here it only reports whether a spool is turning
+  const scene={advanceSpools:(now,spools)=>{ c.advances.push(spools); return spools.running && Object.values(spools.espoolers || {}).some(espoolerActive); },
+    updateSpoolMotion:()=>c.spoolUpdates++,returnRackWhenIdle:()=>{}};
+  c.animate=createFrameLoop(c.store,{now:()=>c.now,scene,settings:{get:()=>1},indicate:()=>{},followStatus:()=>{},followTrace:()=>{},
+    seek:index=>c.seek(index),render:()=>c.render(),report:text=>c.messages.push(text),schedule:()=>c.scheduled++}).animate;
+  return c;
 }
 
 test('UI invalidations, rotating spools, playback and sensor pulses share one draw',()=>{
   const c=harness();
-  vm.runInContext('draw(); draw(); animate();',c);
+  c.draw(); c.draw(); c.animate();
   assert.equal(c.renders,1);
   assert.equal(c.scheduled,1);
   assert.ok(c.advances.at(-1).running);
-  vm.runInContext('animate();',c);
+  c.animate();
   assert.equal(c.renders,2);
 });
 
 test('idle frames do not redraw, but a paused UI change does',()=>{
   const c=harness();c.store.playing=null;c.store.paused=true;c.store.sensorPulse=null;c.store.displayed={};
-  vm.runInContext('animate();',c);assert.equal(c.renders,0);
-  vm.runInContext('draw(); draw(); animate(); animate();',c);
+  c.animate();assert.equal(c.renders,0);
+  c.draw(); c.draw(); c.animate(); c.animate();
   assert.equal(c.renders,1);
 });
 
 test('reverse-step completion and pulse expiry render their final state once',()=>{
   const c=harness();c.now=1100;c.store.playing.reverse=true;c.store.playing.targetSeq=1;
-  c.seek=()=>vm.runInContext('store.playing=null; store.paused=true; store.sensorPulse=null; draw();',c);
-  vm.runInContext('animate();',c);
+  c.seek=()=>{ c.store.playing=null; c.store.paused=true; c.store.sensorPulse=null; c.draw(); };
+  c.animate();
   assert.equal(c.renders,1);assert.equal(c.store.playing,null);
   c.store.sensorPulse={start:0};
-  vm.runInContext('animate();',c);
+  c.animate();
   assert.equal(c.renders,2);assert.equal(c.store.sensorPulse,null);
 });
 
 test('spool-only animation updates retained elements without redrawing the scene',()=>{
   const c=harness();c.store.playing=null;c.store.sensorPulse=null;c.store.played=1;
-  vm.runInContext('animate(); animate();',c);
+  c.animate(); c.animate();
   assert.equal(c.renders,0);
   assert.equal(c.spoolUpdates,2);
   assert.ok(c.advances.at(-1).running);
@@ -73,18 +63,17 @@ test('a completed MMU move starts the next animation on the next frame without a
  const c=harness();c.now=1000;c.store.sensorPulse=null;
  c.store.playing.event.kind='movement';c.store.playing.event.source='move_filament';
  c.store.events.push({seq:2,kind:'movement',state:c.store.displayed});
- vm.runInContext('animate();',c);
+ c.animate();
  assert.equal(c.store.played,1);assert.equal(c.store.playing,null);
- c.now=1016;vm.runInContext('animate();',c);
+ c.now=1016;c.animate();
  assert.equal(c.store.playing.event.seq,2);assert.equal(c.store.playing.start,1016);
 });
 
 test('a frame that throws is reported once and the loop keeps running',()=>{
-  const c=harness();const messages=[];
-  c.message=text=>messages.push(text);
-  c.renderScene=()=>{throw Error('bad value');};
+  const c=harness();
+  c.render=()=>{throw Error('bad value');};
   const log=console.error;console.error=()=>{};
-  try { vm.runInContext('draw(); animate(); draw(); animate();',c); } finally { console.error=log; }
+  try { c.draw(); c.animate(); c.draw(); c.animate(); } finally { console.error=log; }
   assert.equal(c.scheduled,2);                 // Both frames still asked for the next one
-  assert.deepEqual(messages,['Drawing failed: bad value']);
+  assert.deepEqual(c.messages,['Drawing failed: bad value']);
 });

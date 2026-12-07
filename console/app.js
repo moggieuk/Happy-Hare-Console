@@ -1,10 +1,9 @@
 import {TelemetryStream, recordControl, connectionControls, historyEnd, historyPending, streamKept, connectIdle} from './telemetry-stream.js';
-import {LiveState, liveFrame, liveDuration, liveProgress, liveSteady, liveTransition, gateChanged, liveMmuFields, homedSensor} from './live-state.js';
+import {LiveState, liveDuration, liveSteady, liveTransition, gateChanged, liveMmuFields, homedSensor} from './live-state.js';
 import {lastingWarnings} from './live-tip.js';
 import {BYPASS, realGates} from './bypass.js';
 import {pauseStatus} from './pause-status.js';
 import {createAlerts} from './alerts.js';
-import {actionMotion, actionProgress, settleMotion, withMotion, motionActive, offcutHeld} from './live-action.js';
 import {liveMachine} from './live-config.js';
 import {simulatorApi, detectConnection, telemetryAvailable, hasMmuConfig, versionProblem} from './simulator.js';
 import {overlayAllowed, overlaySnapshot} from './overlay.js';
@@ -21,11 +20,11 @@ import {keyPositions, heightMarks, toolheadMapChart, textScale, nameRoom, positi
 import {createTtgEdit} from './ttg-edit.js';
 import {parameterCommand, macroCommand, editorParameters, macroCatalog, editorMacroParameters} from './editor.js';
 import {TelemetryReplay, parseRecords, checkTelemetry} from './telemetry.js';
-import {timelineMarkers, scanMove, orderedSteps, isInternalUpdate, visibleSteps, toolchangeIndex} from './steps.js';
+import {timelineMarkers, orderedSteps, isInternalUpdate, visibleSteps, toolchangeIndex} from './steps.js';
 import {sceneLinksActive} from './parking.js';
 import {selectorNotice, changeRows, traceText, toolheadText, configurationLabel} from './trace-text.js';
-import {homingHold, holdsAfterStep, arrowKeySteps, nozzleArrivalTime, playbackFrame, duration} from './playback-timing.js';
-import {interpolate, homingPulse} from './filament-motion.js';
+import {arrowKeySteps} from './playback-timing.js';
+import {interpolate} from './filament-motion.js';
 import {CommandHistory} from './command-history.js';
 import {spoolSpacingPixels, recordingFile, escape} from './util.js';
 import {$, options, syncChildren} from './dom.js';
@@ -42,6 +41,8 @@ import {expandPanel, confirmAction} from './chrome.js';
 import {settings} from './settings-store.js';
 import {createStore} from './store.js';
 import {viewModel, toolheadSource} from './view-model.js';
+import {createClock, createFrameLoop} from './frame.js';
+import {createTransport, printerUrl, websocketUrl} from './transport.js';
 const sim = simulatorApi(rpc);
 // Each remembered choice and the control that makes it: `event` is what the control fires when it changes
 // One speed of a pair at a time: the one just ticked is the choice, whatever the other still shows
@@ -73,6 +74,8 @@ function historyLimit() { return settings.get('statusHistory'); }
 function newReplay() { return new StatusReplay(historyLimit()); }
 const store = createStore({replay: newReplay(),
   connectionUrl: settings.printerUrl || (location.protocol === 'file:' ? 'http://localhost:7125' : location.origin)});
+const transport = createTransport(store);
+function rpc(method, params) { return transport.rpc(method, params); }
 /* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
 // The Connection panel's status: a dot coloured by `state` (connected, pending, warning, offline or disconnected) and a label.
 function setConnection(text, state) {
@@ -161,7 +164,6 @@ function renderWarning(warnings=[], notice=null) {
   for (const [id,text] of [['filament-notice',info],['filament-warning',warning]]) showAlert(id,text,{linger:subscribed});
 }
 
-const RPC_TIMEOUT_MS = 15000;
 function message(text, error = false) {
   $("message").textContent = text;
   $("message").classList.toggle("error", error);
@@ -169,19 +171,6 @@ function message(text, error = false) {
 function isSimulator() { return store.simulator; }
 // A simulator or a printer, once it is known which
 function isIdentified() { return store.identified; }
-function rpc(method, params = {}) {
-  return new Promise((resolve, reject) => {
-    if (store.offline) return reject(Error("Select a live source before changing the printer"));
-    if (!store.socketOpen) return reject(Error("Console disconnected"));
-    const id = ++store.serial;
-    // A lost reply must not hold the console forever; only G-code is allowed to take as long as it takes.
-    const timer = method === 'printer.gcode.script' ? null
-      : setTimeout(() => { if (store.pending.delete(id)) reject(Error(`${method} timed out`)); }, RPC_TIMEOUT_MS);
-    const done = (settle) => (value) => { clearTimeout(timer); settle(value); };
-    store.pending.set(id, { resolve: done(resolve), reject: done(reject) });
-    store.socket.send(JSON.stringify({ jsonrpc: "2.0", id, method, params }));
-  });
-}
 // `report` shows a failure in the status line too; the command box leaves that to the console, which already has it.
 async function action(fn, report = true) {
   if (store.busy) return;
@@ -202,10 +191,7 @@ async function action(fn, report = true) {
 function connect() {
   store.refused=false; $('connection-error').hidden=true;
   const generation=++store.connectionGeneration;
-  const endpoint=new URL(store.connectionUrl);
-  endpoint.protocol=endpoint.protocol==='https:' || endpoint.protocol==='wss:' ? 'wss:' : 'ws:';
-  endpoint.pathname='/websocket'; endpoint.search=''; endpoint.hash='';
-  store.socket = new WebSocket(endpoint);
+  store.socket = new WebSocket(websocketUrl(store.connectionUrl));
   store.socket.onopen = () => {
     if (generation!==store.connectionGeneration) return;
     store.setup=null;
@@ -221,11 +207,8 @@ function connect() {
     if (generation!==store.connectionGeneration) return;
     if (store.offline) return;
     const data = JSON.parse(e.data);
-    if (store.pending.has(data.id)) {
-      const p = store.pending.get(data.id);
-      store.pending.delete(data.id);
-      data.error ? p.reject(Error(data.error.message)) : p.resolve(data.result);
-    } else if (data.method === 'notify_mmu_telemetry') {
+    if (transport.settle(data)) return;
+    if (data.method === 'notify_mmu_telemetry') {
       telemetryStream.receive(data.params[0]);
     } else if (data.method === 'notify_status_update') {
       acceptUnitObjects(data.params[0]);
@@ -268,8 +251,7 @@ function connect() {
     draw();
     sourceMode();
     if (!store.offline && !store.refused) setConnection("Disconnected · retrying", "disconnected");
-    store.pending.forEach((p) => p.reject(Error("Console disconnected")));
-    store.pending.clear();
+    transport.abandon("Console disconnected");
     if (!store.refused) store.reconnectTimer=setTimeout(connect, 1500);
   };
 }
@@ -996,13 +978,7 @@ $("files").onchange = () =>
     simulatorMessage("Configuration loaded.");
   });
 // Temporary visual-debug clock: telemetry and simulator execution keep their original timing.
-let animationRate=1, animationTime=0, animationRealTime=performance.now();
-function animationNow() {
-  const now=performance.now();
-  animationTime+=(now-animationRealTime)*animationRate;
-  animationRealTime=now;
-  return animationTime;
-}
+const clock=createClock(), animationNow=clock.now;
 const scene=createScene($('scene'), {now:animationNow, requestFrame:draw,
   rackHeld:()=>!$('console-tooltip').hidden || gateMenuView.isOpen() || spoolDrag.active(), rackMoved:()=>gateMenuView.close()});
 // Gate lanes and spool columns share the same spacing.
@@ -1293,8 +1269,7 @@ $('unit-logos').onchange=draw;
 $('unit-names').onchange=draw;
 $('tool-numbers').onchange=draw;
 $("slow-animation").onchange = () => {
-  animationNow();
-  animationRate=$("slow-animation").checked ? .1 : 1;
+  clock.setRate($("slow-animation").checked ? .1 : 1);
 };
 $("show-dimensions").onchange = () => {
   $("scene").classList.toggle('hide-dimensions', !settings.get('showDimensions'));
@@ -1374,7 +1349,7 @@ async function loadRecording(file) {
     if (store.connected) rpc('printer.objects.subscribe',{objects:{}}).catch(()=>{}); // Not awaited: a long G-code would hold the load up
     await telemetryStream.stop();
     store.modeChosen=true; store.viewMode=capture ? 'live' : 'playback'; store.offline=true; store.historyPending=false; store.subscriptionGeneration++; store.liveSubscribed=false; store.liveTarget=null; store.liveFrom=null;
-    store.pending.forEach(p=>p.reject(Error('Switched to offline recording'))); store.pending.clear();
+    transport.abandon('Switched to offline recording');
     store.sourceReplay=replay; store.sourceRecords=capture ? [] : records;
     store.rawEvents=replay.events; store.events=visibleSteps(store.rawEvents); store.session=capture ? 'subscription' : replay.session;
     store.live=Boolean(capture); store.paused=!capture; store.cursor=0; store.stopMotion(); store.pauseAfterStep=false; store.displayed=null;
@@ -1454,103 +1429,8 @@ function updateLiveIndicator() {
   $('console-live').classList.toggle('active',active);
   $('console-live').setAttribute('aria-label',active ? 'Live' : 'Not live');
 }
-// The reported action plays for as long as it lasts, live or replayed
-// Where the filament is reported to be in a frame: an unloaded tip is drawn parked whatever a macro then moves
-const reportedAt=frame=>Number.isFinite(frame?.filament_position_live) ? frame.filament_position_live : frame?.tips?.[frame.gate];
-// `still`, for a replayed step, is read from the updates; live, it is followed as the frames go by
-function actionPlayed(action,now,position,target,still=null) {
-  const progress=store.liveAction=actionProgress(store.liveAction,action,position,now,target,!still);
-  store.liveMotion=settleMotion(store.liveMotion || {},actionMotion(action,now-progress.start,still || {moved:progress.moved,ms:now-progress.stillSince}),now-(store.liveMotionAt ?? now));
-  store.liveMotionAt=now;
-  return store.liveMotion;
-}
-function drawFrame() {
-  updateLiveIndicator();
-  const now=animationNow();
-  const spoolRunning=Boolean(store.playing) || (store.live && !store.paused);
-  // An event jumped to is shown from its own state: what was last played is not what is on screen
-  const jumped=store.viewMode==='playback' && !store.live ? store.events[store.cursor] : null;
-  const spoolMoving=scene.advanceSpools(now, {espoolers:(jumped ? jumped.settled_state || jumped.state : store.displayed)?.espoolers, running:spoolRunning, session:store.session,
-    scan:playingScan(), backward:Boolean(store.playing?.reverse)});
-  const followed=store.viewMode!=='live' || store.replay.following;
-  const replayed=store.viewMode==='live' ? store.replay.frame(now) : null;
-  if (replayed) {
-    // A step of the recorded status, not the printer as it is now
-    const motion=actionPlayed(store.replay.action,now,reportedAt(replayed),undefined,store.replay.still?.(now) || {moved:false,ms:0});
-    const shown=withMotion(replayed,motion,store.liveOffcut=offcutHeld(store.liveOffcut,motion,replayed));
-    if (shown!==store.displayed || replayed.homing) draw();
-    store.displayed=shown;
-    if (store.replay.homed) store.sensorPulse={...store.replay.homed,start:now};
-    store.replay.homed=null;
-    if (!followed && store.replay.following) followStatus(true);   // Played to the end
-  } else if (store.viewMode==='live' && store.liveTarget) {
-    const progress=liveProgress(now-store.liveStart,store.liveDuration,store.liveSettled);
-    const frame=liveFrame(store.liveFrom,store.liveTarget,progress.fraction);
-    const motion=actionPlayed(store.liveTarget.action,now,reportedAt(frame),reportedAt(store.liveTarget));
-    store.displayed=withMotion(frame,motion,store.liveOffcut=offcutHeld(store.liveOffcut,motion,frame));
-    if (progress.draw || store.sceneDirty || store.liveTarget.homing || motionActive(store.liveMotion)) draw();
-    store.liveSettled=progress.settled;
-  }
-  if (store.viewMode==='playback' && store.live && !store.paused && store.events.length) {
-    if (!store.playing && now>=store.nextStepAt) {
-      const event = store.events.find(e=>e.seq>store.played);
-      if (event) { store.playing={event,start:now,selectionGrip:store.displayed?.mmu_gripped ?? event.before?.mmu_gripped}; followTrace(); }
-    }
-    if (store.playing) {
-      const ms=duration(store.playing.event, settings.get('bowdenSpeed'), settings.get('purgeSpeed'));
-      const arrival=nozzleArrivalTime(store.playing.event,ms);
-      const total=Math.max(ms,arrival === null ? 0 : arrival+500), elapsed=Math.min(total,now-store.playing.start);
-      const f=total ? elapsed/total : 1;
-      const frame=playbackFrame(store.playing.event,store.playing.reverse ? total-elapsed : elapsed,ms,store.playing.selectionGrip);
-      store.playing.fraction=frame.fraction;
-      store.displayed=frame.state;
-      if (f===1 && store.playing.reverse) {
-        seek(store.events.findIndex(e=>e.seq === store.playing.targetSeq));
-      } else if (f===1) {
-        const pulse = homingPulse(store.playing.event);
-        if (pulse) store.sensorPulse = {...pulse, start:now};
-        store.played=store.playing.event.seq;
-        store.nextStepAt=now+homingHold(store.playing.event);
-        store.playing=null;
-        if (holdsAfterStep({stepping:store.pauseAfterStep, held:store.holdAtEnd, offline:store.offline, atEnd:store.played >= store.events.at(-1).seq})) store.paused = true;
-        else store.replayingHistory = false;
-        store.pauseAfterStep = false;
-        followTrace();
-      }
-      draw();
-    }
-  }
-  if (store.sensorPulse) {
-    if (now - store.sensorPulse.start >= 650) store.sensorPulse = null;
-    draw();
-  }
-  scene.returnRackWhenIdle();
-  if (store.sceneDirty) {
-    store.sceneDirty=false;
-    renderScene();
-  } else if (spoolMoving) {
-    scene.updateSpoolMotion();
-  }
-}
-// The scan the playing event belongs to, worked out once for each event
-function playingScan() {
-  const playing=store.playing;
-  if (!playing) return null;
-  if (playing.scan === undefined) playing.scan=scanMove(store.events,playing.event);
-  return playing.scan;
-}
-// One bad frame must not end the animation loop: report it once and carry on.
-let lastFrameError = '';
-function animate() {
-  try {
-    drawFrame();
-  } catch (error) {
-    if (error.message !== lastFrameError) { lastFrameError = error.message; message(`Drawing failed: ${error.message}`, true); }
-    console.error(error);
-  } finally {
-    requestAnimationFrame(animate);
-  }
-}
+const frameLoop=createFrameLoop(store,{now:animationNow, scene, settings, indicate:updateLiveIndicator, followStatus, followTrace, seek,
+  render:renderScene, report:text=>message(text,true), schedule:callback=>requestAnimationFrame(callback)});
 
 // The panels in the order and widths chosen in the settings menu, whose map is drawn afresh each time it opens
 const pageLayout=createLayout($('layout-editor'),settings.get('layout'),layout=>settings.set('layout',layout));
@@ -1573,14 +1453,11 @@ $('printer-url').value=store.connectionUrl;
 $('printer-url').oninput=renderConnectionControls;
 $('connect-printer').onclick=()=>{
   try {
-    const value=$('printer-url').value.trim();
-    const endpoint=new URL(value.includes('://') ? value : 'http://'+value);
-    if (!['http:','https:','ws:','wss:'].includes(endpoint.protocol)) throw Error('Use an HTTP or WebSocket printer URL');
-    store.connectionUrl=endpoint.href;
+    store.connectionUrl=printerUrl($('printer-url').value);
     clearTimeout(store.reconnectTimer); store.connectionGeneration++; store.subscriptionGeneration++;
     telemetryStream.stop(false);
     store.socket?.close();
-    store.pending.forEach(p=>p.reject(Error('Connection changed'))); store.pending.clear();
+    transport.abandon('Connection changed');
     dropLoadedCapture();
     store.modeChosen=false; store.offline=false; store.viewMode='live'; store.liveTarget=null; store.displayed=null; store.stopMotion();
     store.clearTelemetry();
@@ -1589,4 +1466,4 @@ $('connect-printer').onclick=()=>{
   } catch(error) { message(error.message,true); }
 };
 try { connect(); } catch (error) { message(error.message, true); }
-requestAnimationFrame(animate);
+requestAnimationFrame(frameLoop.animate);
