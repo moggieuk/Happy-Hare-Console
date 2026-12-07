@@ -1,35 +1,50 @@
 # Happy Hare Console internals
 
-![The Console connected to the simulator (boxturtle2_ercf profile), mid-load on a BoxTurtle gate with its espooler assisting](docs/boxturtle2-ercf-load.jpg)
+![The Console connected to the simulator (boxturtle2_ercf profile), mid-load on a BoxTurtle gate with its espooler assisting](boxturtle2-ercf-load.jpg)
 
-A standalone, build-free web application that animates Happy Hare's filament movement. It is plain
-ES modules, CSS and one `index.html`; it talks to a Moonraker-compatible API and has no dependency on
-the simulator.
+A standalone web application that animates Happy Hare's filament movement. It is a Vue 3 application
+built by Vite into a flat `dist/` folder; it talks to a Moonraker-compatible API and has no dependency
+on the simulator.
+
+## Structure
+| Folder | Holds |
+|---|---|
+| `src/core/` | The logic: plain JavaScript with no DOM access and no Vue, each module with its tests beside it |
+| `src/scene/` | The main view, which builds its own SVG: `scene.js`, `spool.js`, `buffer-view.js`, `td1.js`, `nfc-reader.js` |
+| `src/engine.js` | The session: what each stage of a connection shows, data sources, playback state and the frame loop, wired to the stores |
+| `src/stores/` | Pinia stores, what the panels are drawn from: `settings`, `connection`, `ui` (layout, shut panels), `page` (source, messages, alert boxes, the mode line), `consoleLog`, `trace`, `capture`, `editor`, `library` |
+| `src/composables/` | What components share: the published frame (`useFrame`), the engine and the scene as panels reach them (`useEngine`, `useScene`), the tooltip, the confirm dialog, pressed buttons, parameter links, and the pointer handling of a spool drag and of the tool map's edits |
+| `src/components/` | `Panel` (placed by the layout, opened and shut), `SceneView` (the scene's `<svg>` and what is pressed in it), `GateMenu`, `SettingsMenu`, `LayoutEditor`, `SpoolStylePicker`, `ConfirmDialog` and the trace's rows |
+| `src/panels/` | One component a panel: Connection, Playback, Tool mapping, Sensors, Runtime parameters, the playback window, Toolhead movement, Spoolman library, Movement trace, Status capture and Console |
+| `src/styles/style.css` | The one stylesheet |
+
+The engine's store is plain and is written many times a frame. Each drawn frame is worked out from it
+by `view-model.js`, drawn by the scene and then published as one `shallowRef`; the panels are computed
+from that and from the stores, and ask the engine to act through `engine()`.
 
 ## Modules
+The logic modules, in `src/core/` unless a folder is given:
+
 | Module | Holds |
 |---|---|
-| `app.js` | The page: what each stage of a connection and a session shows, data sources, playback state and the sidebar |
-| `status-view.js` | The Status capture panel and its timeline: each update listed and kept as a step, and the way back to the printer from one |
-| `editor-view.js` | The Runtime parameters panel: parameters and macro variables listed, filtered and applied, the unit they are for, and a link in the scene followed to its parameter |
-| `tool-mapping-view.js` | The Tool mapping panel: the tool to gate chart drawn only when it changes, and the edits made on it |
-| `library-view.js` | The Spool library panel: Spoolman read through Moonraker, the rack sized to its wall, drawer or panel, and spools dragged to and from gates |
-| `trace-view.js` | The Telemetry view's trace panel: a row for each step, kept from one batch to the next, and the step shown kept in sight |
-| `toolhead-view.js` | The Toolhead movement panel: the path sampled from the printer and the chart drawn only when it changes |
+| `status-view.js` | Status capture: each update kept as a replay step, and the way back to the printer from one |
+| `editor-control.js` | Runtime parameters: parameters and macro variables read and applied, and the unit they are for |
+| `playback-control.js`, `commands.js`, `source.js`, `recording.js` | Seeking and playing steps and following the stream; G-code sent and its failures; the telemetry source's records; a loaded recording or status capture read and shown |
+| `trace-rows.js` | The rows of the Movement trace and Status capture panels and their timeline marks |
 | `connection.js` | The printer's socket opened, kept and retried, and the source behind it identified |
 | `session.js` | The one status subscription, the updates that arrive on it and the change from one view to the other |
 | `transport.js` | JSON-RPC over the printer's websocket: requests, their replies and timeouts, and the addresses they go to |
 | `frame.js` | The frame loop: what is on screen is moved on each frame and drawn again only when asked, and the animation clock |
 | `store.js` | Everything the app knows, in one object: its fields, what is worked out from them (`connected`, `atLatest`) and the resets several places share |
 | `view-model.js` | Everything one frame draws from, worked out from the store: the step shown, the mode line, the controls and what the toolhead chart draws |
-| `scene.js` | The main view: `createScene(host, hooks).render(view, settings)` draws one scene state. It reads no sidebar input and writes no control. The render is a sequence of named parts (`measure`, `rack`, `tips`, `sensors`, `gears`, `nozzle` and others) sharing one frame context |
-| `controls.js`, `readout.js` | The playback controls; the macro names and the sensor and device chips |
+| `scene/scene.js` | The main view: `createScene(host, hooks).render(view, settings)` draws one scene state. It reads no sidebar input and writes no control. The render is a sequence of named parts (`measure`, `rack`, `tips`, `sensors`, `gears`, `nozzle` and others) sharing one frame context |
+| `readout.js` | The macro names and the sensor and device chips |
 | `telemetry-stream.js` | The stream transport: subscribe, acknowledge, and never replay a repeated batch |
 | `telemetry.js`, `live-state.js`, `live-config.js`, `scene-state.js` | Telemetry replay and live status, both reduced to the same scene state |
 | `live-tip.js`, `live-action.js` | Where a status update allows the filament tip to be, and the reported action shown as a repeating motion |
-| `status-replay.js`, `status-log.js`, `status-capture.js` | The status updates a subscription has delivered: their replay steps, the file they are saved to and loaded from, and the Status capture panel's rows |
+| `status-replay.js`, `status-log.js` | The status updates a subscription has delivered: their replay steps, and the file they are saved to and loaded from |
 | `pause-status.js` | What an MMU pause means for the printer: the reason, the heater and the idle timeout countdowns |
-| `alerts.js` | The alert boxes beside the scene: their order, and how long one that no longer applies stays |
+| `alerts.js`, `alert-text.js` | The alert boxes beside the scene: their order, how long one that no longer applies stays, and what the notice and warning say |
 | `scene-geometry.js`, `parking.js` | The scene's fixed geometry (the Bowden's path, the selector's lanes, the rack, the toolhead's range) and `sceneLayout()`, where a state's path is drawn and the scale along it, and where filament parks and the dimensions are placed |
 | `filament-motion.js`, `purge.js` | Where the filament is drawn between two states, and the purge's color and pile |
 | `steps.js`, `playback-timing.js` | Telemetry records made into the steps that are played, and how long each plays and what is drawn at each moment of it |
@@ -39,30 +54,26 @@ the simulator.
 | `path-measure.js` | Length and point-at-length of the scene's paths, computed without the page |
 | `unit-info.js` | What the footer under each unit shows, worked out from live printer objects |
 | `unit-icons.js` | The vendor logos and climate glyphs, as SVG paths |
-| `nfc-reader.js` | A unit's shared NFC reader: the tag it holds, its countdown and how it is drawn |
-| `td1.js` | The TD-1 scanner: which gates pass through one, the color it last measured, and how it is drawn |
+| `scene/nfc-reader.js` | A unit's shared NFC reader: the tag it holds, its countdown and how it is drawn |
+| `scene/td1.js` | The TD-1 scanner: which gates pass through one, the color it last measured, and how it is drawn |
 | `gate-menu.js` | The action menu on a gate or the bypass: its commands and when each can be sent |
 | `td1-menu.js` | The action menu on a TD-1 scanner: its commands and when each can be sent |
 | `nfc-menu.js` | The action menu on a unit's shared NFC reader: its commands and when each can be sent |
 | `bypass.js` | The bypass's place in the scene state (the slot after the last gate) and its names |
-| `gate-menu-view.js` | That menu as a pop-up over the scene |
 | `ttg-map.js` | The tool-to-gate mapping chart, as SVG markup |
-| `ttg-edit.js` | Editing the tool-to-gate map and the endless-spool groups in that chart |
+| `composables/ttg-edit.js` | Editing the tool-to-gate map and the endless-spool groups in that chart |
 | `spool-library.js` | The Spoolman library: every spool Spoolman knows and where each one is, as markup |
-| `spool-drop.js`, `spool-drag.js` | What dropping a spool on a gate or the library does, as G-code; and the pointer handling of the drag |
+| `spool-drop.js`, `composables/spool-drag.js` | What dropping a spool on a gate or the library does, as G-code; and the pointer handling of the drag |
 | `layout.js` | Where the page's panels go: their order, and which main panels are half width |
-| `layout-view.js` | That layout applied to the page, and its editor in the settings menu |
 | `settings.js` | What the Console remembers: each setting's usual value and what it may hold |
 | `settings-store.js` | Those settings kept in the browser and in the printer's Moonraker database |
-| `remembered.js` | The settings that have a control on the page: a control sets its setting, and the page is told of the change wherever it came from |
 | `toolhead-map.js` | The toolhead movement chart: the build plate, the macros' positions, the path and its height, as SVG markup |
-| `spool.js`, `buffer-view.js`, `spool-picker.js`, `simulator.js` | Spool and buffer drawing, side panels, simulator calls |
-| `chrome.js` | The page's furniture, started by `initChrome` and stopped by what it gives back: tooltips, theme, the Settings menu, pressed buttons and the panels that open and shut |
-| `console-log.js` | The mini console: Happy Hare's output lines, with a small allowlist of markup |
+| `scene/spool.js`, `scene/buffer-view.js`, `simulator.js` | Spool and buffer drawing, simulator calls |
+| `composables/consoleMarkup.ts` | The mini console's lines: Happy Hare's output, with a small allowlist of markup |
 | `live-indicator.js` | The Live lamp, lit while what is shown is the printer as it is now |
-| `util.js`, `dom.js`, `constants.js` | Shared helpers that are pure, the few that touch the page, and Happy Hare's own values |
+| `util.js`, `constants.js` | Shared helpers, all pure, and Happy Hare's own values |
 
-Everything outside `app.js`, `scene.js` and the small DOM modules has no DOM access and is covered by the JS tests.
+Everything in `src/core/` has no DOM access and is covered by the JavaScript tests.
 
 ## Data sources
 - **Live status subscription**: subscribes to Moonraker printer objects (`configfile`, `save_variables`, `mmu`, macros).
@@ -146,15 +157,17 @@ See the [repository README](../README.md) for installing it on a printer, runnin
 simulator and other ways to host it.
 
 ## Tests
-`make test` from the repository root, or `node --test console/*.test.mjs` for the JavaScript tests alone
-(the browser tests, `console/*.browser.mjs`, are apart: `make test-browser-setup` once, then `make test-browser`).
+`make test` from the repository root runs the logic tests (`make test-js`, plain `node --test` with no build), the
+component tests (`make test-unit`, Vitest over `src/**/*.spec.ts`), the type check and the installer tests. The browser
+tests, `tests/browser/*.browser.mjs`, are apart and run against the built site: `make test-browser-setup` once, then
+`make test-browser`.
 
 ## Using the Console
 
 The diagram follows the console session, including commands typed at the terminal
 or sent from the browser. It shows the MMU and extruder gears, a compressed Bowden
 path, configured switches and encoder/buffer state. Animation is reconstructed
-from Happy Hare source telemetry in `console/telemetry.js`; it never reads the
+from Happy Hare source telemetry in `src/core/telemetry.js`; it never reads the
 simulator's filament coordinates or stepper-observer hooks. This is a schematic
 interpretation of commanded motion and sensor observations, not a melt simulation.
 Most macro bodies retain the harness's recorded-only behavior described below.
@@ -539,7 +552,7 @@ builds the machine description from state Klipper already publishes (see
 reduces recordings. Both use `scene-state.js` for scene geometry and share the SVG
 components. New movement recordings omit heater target changes; old recordings
 containing these fields remain readable. Run the live browser regression with
-`node --test console/live.browser.mjs` using the same Playwright/Chrome
+`node --test tests/browser/live.browser.mjs` (after `make build`) using the same Playwright/Chrome
 settings as the spool browser test below.
 
 ## How telemetry is drawn
@@ -594,20 +607,20 @@ earlier operation. Older recordings without markers disable these buttons.
 
 ## Fixtures and browser tests
 
-The replay fixtures under `console/fixtures/` were captured with `ercf_vvd`
+The replay fixtures under `src/fixtures/` were captured with `ercf_vvd`
 and `emu` console profiles using `MMU_LOAD`, `MMU_UNLOAD`, then `MMU_LOAD`.
 They contain source records only. Tests compare batched live reduction with JSONL
 loading and exercise every interpolated movement endpoint.
 
 `scene-golden.test.mjs` draws every step of those fixtures with the real scene, settled and
 half played, and holds a digest of the markup to `fixtures/scene-golden.json`. A change meant
-to alter the drawing rewrites the file: `UPDATE_SCENE_GOLDEN=1 node --test console/scene-golden.test.mjs`.
+to alter the drawing rewrites the file: `UPDATE_SCENE_GOLDEN=1 node --test src/scene/scene-golden.test.mjs`.
 Set `SCENE_GOLDEN_DUMP` to a directory to have each drawing written there, to compare two checkouts.
 The spools themselves are not in that markup: they are retained nodes, covered by the browser test below.
 
 The browser tests run in CI on every pull request. The spool browser regression compares retained SVG updates with fresh
 renders across styles, fill levels, viewing angles, and rotation. With Playwright
-and Chromium available, run `node --test console/spool.browser.mjs`.
+and Chromium available, run `node --test tests/browser/spool.browser.mjs`.
 Set `PLAYWRIGHT_MODULE` to its module path and `CHROME_PATH` to a Chrome executable
 when using external installations. It also checks that motion preserves geometry
 nodes and unchanged props do not write to the DOM.
