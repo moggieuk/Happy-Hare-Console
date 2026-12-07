@@ -391,7 +391,8 @@ during an MMU command, and beside it a strip showing the height along that path.
   that only travels (`toolhead_move`) lists its `TOOLHEAD` path, and one that also extrudes keeps its
   extrusion line with the path on a line below it. The header above the scene names such a step by what it moved
 (`G1 · EXTRUDER`, `G1 · GEAR+EXTRUDER`, `G0 · TOOLHEAD`); the trace has the line itself. The toolhead is drawn speeding up from rest to the move's
-  speed and slowing to rest again, at the acceleration recorded with it. The path starts again at each load,
+  speed and slowing to rest again, at the acceleration recorded with it. A move that changes height plays for at least
+  0.4 seconds, so a hop of a millimeter is seen rising rather than jumping. The path starts again at each load,
   unload or toolchange. A Happy Hare that records no toolhead moves still has the plate, the positions and
   the toolhead from status.
 - **Live view** draws the position Klipper reports (`motion_report.live_position`, else `toolhead.position`),
