@@ -147,7 +147,7 @@ simulator and other ways to host it.
 
 ## Tests
 `make test` from the repository root, or `node --test console/*.test.mjs` for the JavaScript tests alone
-(optional browser tests: `console/*.browser.mjs`, need Playwright).
+(the browser tests, `console/*.browser.mjs`, are apart: `make test-browser-setup` once, then `make test-browser`).
 
 ## Using the Console
 
@@ -604,7 +604,7 @@ to alter the drawing rewrites the file: `UPDATE_SCENE_GOLDEN=1 node --test conso
 Set `SCENE_GOLDEN_DUMP` to a directory to have each drawing written there, to compare two checkouts.
 The spools themselves are not in that markup: they are retained nodes, covered by the browser test below.
 
-The optional spool browser regression compares retained SVG updates with fresh
+The browser tests run in CI on every pull request. The spool browser regression compares retained SVG updates with fresh
 renders across styles, fill levels, viewing angles, and rotation. With Playwright
 and Chromium available, run `node --test console/spool.browser.mjs`.
 Set `PLAYWRIGHT_MODULE` to its module path and `CHROME_PATH` to a Chrome executable
