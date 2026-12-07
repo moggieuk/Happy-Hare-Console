@@ -1,13 +1,13 @@
 # Happy Hare Console
 
-![The Console connected to the Happy Hare simulator (boxturtle2_ercf profile), mid-load on a BoxTurtle gate with its espooler assisting](console/docs/boxturtle2-ercf-load.jpg)
+![The Console connected to the Happy Hare simulator (boxturtle2_ercf profile), mid-load on a BoxTurtle gate with its espooler assisting](docs/boxturtle2-ercf-load.jpg)
 
 A web interface for [Happy Hare](https://github.com/moggieuk/Happy-Hare) that animates what the MMU
 is doing: the filament in every gate, the selector, gears, sensors, buffer, spools and toolhead, live
 or replayed from a recording. It installs beside Mainsail or Fluidd and talks to the printer through
 Moonraker, as they do.
 
-It is plain ES modules, CSS and one `index.html`. There is no build step and nothing to compile.
+It is a Vue application. A printer installs a built release, so there is nothing to compile there.
 
 ## What you need
 
@@ -28,13 +28,15 @@ cd Happy-Hare-Console
 ./install.sh
 ```
 
-The installer does two things and prints the Console's address when it finishes:
+The installer does three things and prints the Console's address when it finishes:
 
-1. **Adds an nginx site of its own**, beside Mainsail or Fluidd, on the first free port from 8090 (for
-   example `http://<printer>:8090/`). It serves the `console/` folder and proxies `/websocket` and the
+1. **Downloads the latest release** into `~/happy-hare-console`, as Mainsail and Fluidd are kept in
+   folders of their own.
+2. **Adds an nginx site of its own**, beside Mainsail or Fluidd, on the first free port from 8090 (for
+   example `http://<printer>:8090/`). It serves that folder and proxies `/websocket` and the
    Moonraker API paths to Moonraker, exactly as Mainsail's own site does, so the page and the API share
    an origin and nothing needs adding to `cors_domains`.
-2. **Registers the checkout with Moonraker's update manager**, so the Console appears in the update
+3. **Registers it with Moonraker's update manager**, so the Console appears in the update
    list of Mainsail and Fluidd. Restart Moonraker once to see it there.
 
 It asks before using `sudo`, runs `nginx -t` before reloading, and puts the old configuration back if
@@ -48,19 +50,34 @@ nginx rejects it. Running it again keeps the same port.
 | `-y` | Answer yes to the prompt |
 | `-u` | Uninstall |
 
+The checkout is only needed to run the installer. It can be deleted afterwards, or kept for uninstalling.
+
 ### Updating
 
-Use the update manager in Mainsail or Fluidd, or run `git pull` in the checkout. The site serves the
-checkout directly, so there is nothing to reinstall.
+Use the update manager in Mainsail or Fluidd. It downloads each new release into the same folder, so
+there is nothing to reinstall.
 
 The entry the installer adds to `moonraker.conf`:
 
 ```ini
 [update_manager happy-hare-console]
-type: git_repo
-path: ~/Happy-Hare-Console
-origin: https://github.com/moggieuk/Happy-Hare-Console.git
-primary_branch: main
+type: web
+channel: stable
+repo: moggieuk/Happy-Hare-Console
+path: ~/happy-hare-console
+```
+
+### Moving from an install that served the checkout
+
+Before the Console had releases, the site served the checkout's `console/` folder and the update
+manager entry was `type: git_repo`. That folder is gone, so such an install stops working when its
+checkout is updated. Remove it and install again; the port is chosen afresh, so pass `-p` to keep one:
+
+```bash
+cd ~/Happy-Hare-Console
+git pull
+./install.sh -u
+./install.sh
 ```
 
 ### Uninstalling
@@ -69,8 +86,8 @@ primary_branch: main
 ./install.sh -u
 ```
 
-This removes the nginx site and the update manager entry. No other site is touched. Delete the
-checkout afterwards if you no longer want it.
+This removes the nginx site, the update manager entry and `~/happy-hare-console`. No other site is
+touched. Delete the checkout afterwards if you no longer want it.
 
 ### Troubleshooting
 
@@ -83,7 +100,8 @@ checkout afterwards if you no longer want it.
 
 ## Other ways to host it
 
-Any static web server can serve the `console/` folder. The page connects to Moonraker at its own
+Any static web server can serve the files in a release's `happy-hare-console.zip`, or the `dist/`
+folder that `make build` makes. The page connects to Moonraker at its own
 origin, so either proxy Moonraker's paths as `nginx/happy-hare-console.conf` does, or set the
 connection address in the page and allow the page's host in Moonraker's `cors_domains`.
 
@@ -92,16 +110,22 @@ A recording (`.jsonl`) can be loaded and played with no printer at all.
 ## Development
 
 ```bash
-make serve        # the Console at http://127.0.0.1:8000/
-make test         # JavaScript tests and installer tests
+make dev          # the Console from source at http://127.0.0.1:8000/, reloading as files change
+make build        # the site, built into dist/
+make test         # JavaScript and component tests, the type check and the installer tests
+make test-browser # the browser tests, against the built site
 make lint         # ruff
 make spellcheck   # CSpell
 ```
 
-`make test` needs Node.js 22 or later and Python 3. The same checks run on every pull request.
+These need Node.js 22 or later and Python 3; `make setup` installs the Node packages. The same checks
+run on every pull request. The Happy Hare simulator serves `dist/` from a checkout beside it.
+
+A release is made by pushing a `v` tag: the Release workflow builds `happy-hare-console.zip` and
+attaches it to a draft release, and publishing the draft makes it the version printers update to.
 Pull request titles follow conventional commits (`feat`, `fix`, `chore` or `docs`).
 
-[console/README.md](console/README.md) describes the modules, the data sources, how telemetry is drawn
+[docs/README.md](docs/README.md) describes the modules, the data sources, how telemetry is drawn
 and the fixtures.
 
 ## License

@@ -1,5 +1,5 @@
 // The scene's markup for every step of the recorded fixtures, held to what it was when the golden file was written.
-// A change that is meant to alter the drawing rewrites it: UPDATE_SCENE_GOLDEN=1 node --test console/scene-golden.test.mjs
+// A change that is meant to alter the drawing rewrites it: UPDATE_SCENE_GOLDEN=1 node --test src/scene/scene-golden.test.mjs
 // SCENE_GOLDEN_DUMP=<directory> also writes each drawing there, to compare two checkouts with diff.
 import test from 'node:test';
 import assert from 'node:assert/strict';

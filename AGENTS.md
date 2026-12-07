@@ -7,17 +7,28 @@ listed at the end.
 
 ## Layout
 
-- `console/` is the whole application: one `index.html`, one `style.css` and flat ES modules. There is
-  **no build step, no bundler and no dependencies**. `console/README.md` is the technical reference
-  (modules, data sources, how telemetry is drawn); read it before changing behavior.
-- `install.sh` and `nginx/happy-hare-console.conf` serve `console/` from a printer.
-- `test/test_install.py` tests the installer; the JavaScript tests sit beside their modules as
-  `console/*.test.mjs`.
+- The application is Vue 3 with Pinia, built by Vite into `dist/` (not committed). New code is
+  TypeScript and `<script setup>` components; the logic that predates the build is plain JavaScript.
+  - `src/core/`: the logic, with no DOM access, and its tests (`*.test.mjs`).
+  - `src/scene/`: the drawn scene (`scene.js`, `spool.js`), which builds its own SVG.
+  - `src/engine.js`: the session: connection, source, playback and the frame loop, wired to the stores.
+  - `src/stores/`, `src/composables/`, `src/components/`, `src/panels/`: the page, one component a panel.
+  - `src/styles/style.css`: the one stylesheet.
+- `docs/README.md` is the technical reference (modules, data sources, how telemetry is drawn); read
+  it before changing behavior.
+- `install.sh` and `nginx/happy-hare-console.conf` install a release on a printer; the Release
+  workflow builds the zip it downloads.
+- `test/test_install.py` tests the installer, `src/**/*.spec.ts` are the component tests and
+  `tests/browser/` the browser tests, which run against `dist/`.
 
 ## Testing
 
 ```bash
-make test         # JavaScript tests, then the installer tests
+make setup        # install the Node packages
+make dev          # serve from source, reloading as files change
+make build        # build dist/
+make test         # JavaScript and component tests, the type check, then the installer tests
+make test-browser # the browser tests, against the built site
 make lint         # ruff
 make spellcheck   # CSpell, US English; add real project terms to .project-words.txt
 ```
@@ -27,23 +38,30 @@ enough.
 
 ## Rules that are easy to break
 
-- **Keep `console/` flat.** The Happy Hare simulator serves only `index.html` and `<name>.js` /
-  `<name>.css` directly inside `console/`. A module in a subfolder, or an image or font file, loads
-  from nginx but 404s under the simulator. Artwork is inline SVG paths (`unit-icons.js`).
+- **Keep `dist/` flat.** The Happy Hare simulator serves only `index.html` and `<name>.js` /
+  `<name>.css` directly inside the built folder (`assetsDir: ''` in `vite.config.ts`). An image or
+  font file, or a second folder, loads from nginx but 404s under the simulator. Artwork is inline
+  SVG paths (`unit-icons.js`).
 - **Relative URLs only.** The page is served from a port's root by nginx and from `/sim/console/` by
   the simulator. `test/test_install.py` fails on a root-absolute `src`, `href`, `import` or `url()`.
-- **Logic modules have no DOM access.** Only `app.js`, `scene.js` and the small view modules touch
-  the page; everything else is pure and is what the JavaScript tests cover.
+- **`src/core/` has no DOM access and no Vue.** It is what the JavaScript tests cover, with plain
+  `node --test`. What touches the page is a component, a composable or `src/scene/`.
+- **The engine's store is not reactive.** It is written many times a frame. Panels draw from the
+  frame the loop publishes (`useFrame`) and from the Pinia stores, and ask the engine to act through
+  `engine()` (`src/composables/useEngine.ts`).
+- **Vue renders nothing inside the scene's `<svg>`.** `scene.js` owns its children, and the spools
+  keep their nodes between frames.
 - **Happy Hare is a separate repository.** The telemetry stream, the `mmu_machine` object and the
   simulator's `sim.console.*` calls are a contract with it. A change to what the Console expects
   usually needs a matching change there, and nothing here tests that side.
 - **Changes that break existing setups will probably be rejected.** That includes the installed
-  nginx site name, its port choice and the update manager section name.
+  nginx site name, its port choice, the update manager section name and the release asset's name
+  (`happy-hare-console.zip`, which Moonraker takes from the section name).
 
 ## Branches
 
-There is one branch, `main`. Pull requests target it and printers install and update from it
-(`primary_branch: main` in the update manager entry). The simulator that serves this checkout is on
+There is one branch, `main`, and pull requests target it. Printers install and update from
+published releases, not from the branch. The simulator that serves this checkout's `dist/` is on
 Happy Hare's `development` branch until it reaches a Happy Hare release.
 
 ## Commit and PR titles
@@ -58,12 +76,12 @@ before touching that area.
 
 - **`telemetry-playback`**: what a telemetry record means, how moves become animation steps, and the
   inferences the Console makes because telemetry does not say (NFC scans, empty gates, sensor limits).
-- **`scene-and-frame-loop`**: how `app.js` and `scene.js` divide the work, the frame loop, spool
-  rotation conventions, and the test that slices `app.js` by source text.
+- **`scene-and-frame-loop`**: how the engine, the published frame and `scene.js` divide the work,
+  the frame loop and spool rotation conventions.
 - **`simulator-verification`**: running the Console against the Happy Hare simulator, capturing a
   recording, and checking an animation frame by frame instead of by eye.
-- **`installer-nginx`**: `install.sh`, the nginx site, the Moonraker update manager entry and how
-  the installer is tested without root.
+- **`installer-nginx`**: `install.sh`, the release zip, the nginx site, the Moonraker update manager
+  entry and how the installer is tested without root.
 
 These do not replace reading the code. They record invariants and decisions that already cost a
 debugging session once.

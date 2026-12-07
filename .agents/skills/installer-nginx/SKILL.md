@@ -1,12 +1,13 @@
 ---
 name: installer-nginx
-description: Explains the Happy Hare Console's installer — install.sh, the nginx site it writes from nginx/happy-hare-console.conf, the port choice, the rollback when nginx rejects a configuration, the [update_manager happy-hare-console] entry in moonraker.conf, and how test/test_install.py exercises all of it with a stub nginx and no root. Use this whenever touching install.sh, the nginx template, test/test_install.py or the install section of README.md, adding an install option, or debugging a 403, a port clash or a Console missing from the Mainsail/Fluidd update list.
+description: Explains the Happy Hare Console's installer — install.sh, the release zip it downloads, the nginx site it writes from nginx/happy-hare-console.conf, the port choice, the rollback when nginx rejects a configuration, the [update_manager happy-hare-console] entry in moonraker.conf, and how test/test_install.py exercises all of it with a stub nginx and no root. Use this whenever touching install.sh, the nginx template, test/test_install.py or the install section of README.md, adding an install option, or debugging a 403, a port clash or a Console missing from the Mainsail/Fluidd update list.
 ---
 
 # Installer and nginx site
 
-`./install.sh` makes the Console available on a printer the way Mainsail and Fluidd are: an nginx
-site, plus an entry in Moonraker's update manager. `./install.sh -u` removes both.
+`./install.sh` makes the Console available on a printer the way Mainsail and Fluidd are: a folder
+holding a built release, an nginx site, and an entry in Moonraker's update manager. `./install.sh -u`
+removes all three.
 
 ## What it does, in order
 
@@ -16,11 +17,13 @@ site, plus an entry in Moonraker's update manager. `./install.sh -u` removes bot
    skipping every `listen` port in `nginx.conf`, `conf.d/*.conf` and `sites-enabled/*`. `-p` starts
    the search from another port and replaces the one in use.
 3. Asks before using `sudo` (`-y` skips the question).
-4. Renders `nginx/happy-hare-console.conf` (`%ROOT%`, `%PORT%`, `%UPSTREAM%`) into
+4. Downloads `happy-hare-console.zip` from the latest release and unpacks it into
+   `~/happy-hare-console`, unless a release is already there (`index.html` and `release_info.json`).
+5. Renders `nginx/happy-hare-console.conf` (`%ROOT%`, `%PORT%`, `%UPSTREAM%`) into
    `sites-available/happy-hare-console` and links it into `sites-enabled`.
-5. Runs `nginx -t`. On failure it restores the previous site, or removes the new one, and exits
+6. Runs `nginx -t`. On failure it restores the previous site, or removes the new one, and exits
    non-zero. Only then does it reload nginx.
-6. Appends `[update_manager happy-hare-console]` to `moonraker.conf` if it is not already there. With
+7. Appends `[update_manager happy-hare-console]` to `moonraker.conf` if it is not already there. With
    no `moonraker.conf` it prints the section for the user to add.
 
 ## Decisions
@@ -28,9 +31,16 @@ site, plus an entry in Moonraker's update manager. `./install.sh -u` removes bot
 - **The site proxies Moonraker** (`/websocket` and the API paths) so the page and the API share an
   origin. That is why no `cors_domains` entry is needed and why the page's default connection
   address is its own origin.
-- **The update manager type is `git_repo`,** not `web`. There is no build step, so the site serves
-  the checkout and an update is a `git pull`. Moonraker reports a checkout with local changes as dirty, so
-  the installer must never write inside the repository.
+- **The update manager type is `web`.** The site is built, and the build is not committed, so a
+  printer gets it as a release asset. Moonraker names the asset after the section
+  (`happy-hare-console.zip`), needs `release_info.json` at the zip's root (`make zip` writes it, with
+  the tag as its version) and refuses a path inside a git repository, which is why the folder is
+  outside the checkout. The Release workflow builds the zip on a `v` tag and attaches it to a draft
+  release; a release with no such asset cannot be installed or updated to.
+- **An installed release is left alone.** Running the installer again does not download it again:
+  updating is the update manager's job.
+- **Uninstall removes the folder only when it holds `release_info.json`,** so a folder that is not a
+  release of ours is never deleted.
 - **It is a site of its own.** It shares no file with Mainsail or Fluidd, so removing it cannot
   affect them. Keep it that way.
 - **Only the commands that need root use `sudo`.** Editing `moonraker.conf` does not.
@@ -46,10 +56,11 @@ site, plus an entry in Moonraker's update manager. `./install.sh -u` removes bot
 
 - `NGINX_DIR` points at a fake `/etc/nginx`, `NGINX_BIN` at a stub that records its arguments and
   fails when `FAIL_NGINX` is set, `SUDO` is empty and `NO_RELOAD` skips the reload.
-- `CONSOLE_DIR` and `MOONRAKER_CONF` point at stand-ins, so a test never touches the real checkout's
-  site or a real `moonraker.conf`.
+- `CONSOLE_DIR`, `CONSOLE_ZIP` and `MOONRAKER_CONF` point at stand-ins: a folder that does not exist
+  yet, a small zip made by the test in place of the download, and a `moonraker.conf`. Nothing is
+  fetched and nothing real is touched.
 - One test renders the site and runs a real `nginx -t` on it. It is skipped where no working nginx
   is installed and runs in CI.
-- `TestConsoleIsHostable` is the check that `console/` uses no root-absolute URLs.
+- `TestConsoleIsHostable` is the check that `index.html` and `src/` use no root-absolute URLs.
 
 The script is POSIX `sh`, not bash; CI runs `sh -n install.sh`.
