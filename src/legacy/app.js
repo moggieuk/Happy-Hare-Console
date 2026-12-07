@@ -31,7 +31,8 @@ import {viewModel} from '../core/view-model.js';
 import {createClock, createFrameLoop} from '../core/frame.js';
 import {createTransport, printerUrl} from '../core/transport.js';
 import {createStatusView} from '../core/status-view.js';
-import {createEditorView} from './editor-view.js';
+import {createEditor} from '../core/editor-control.js';
+import {followParameterLink} from '../composables/useParameterLink';
 import {createToolMappingView} from './tool-mapping-view.js';
 import {createLibraryView} from './library-view.js';
 import {createToolheadView} from './toolhead-view.js';
@@ -42,10 +43,6 @@ import {createCommands} from '../core/commands.js';
 import {createSource} from '../core/source.js';
 import {readRecording, showRecording, RECORDING_LIMIT} from '../core/recording.js';
 import {warningBoxes} from '../core/alert-text.js';
-function expandPanel(card) {
-  if (card?.classList.contains('collapsed')) card.querySelector('.collapse-toggle')?.click();
-}
-
 export function startLegacy(shell) {
   const consoleLog=shell.consoleLog, page=shell.page;
   const sim = simulatorApi(rpc);
@@ -74,9 +71,6 @@ export function startLegacy(shell) {
   function renderConnectionControls() { page.sync(store); }
   function sourceMode() {
     renderConnectionControls();
-    $('runtime-parameters').hidden = store.offline;
-    document.querySelectorAll('#runtime-parameters input, #runtime-parameters select, #runtime-parameters button, [data-simulator-config] input, [data-simulator-config] select, [data-simulator-config] button')
-      .forEach(node=>node.disabled=store.offline);
     renderWarning();
   }
 
@@ -101,10 +95,7 @@ export function startLegacy(shell) {
     for (const [id,text] of [['notice',info],['warning',warning]]) showAlert(id,text,{linger});
   }
 
-  function message(text, error = false) {
-    $("message").textContent = text;
-    $("message").classList.toggle("error", error);
-  }
+  function message(text, error = false) { page.message={text, error}; }
   function isSimulator() { return store.simulator; }
   // A simulator or a printer, once it is known which
   function isIdentified() { return store.identified; }
@@ -112,8 +103,6 @@ export function startLegacy(shell) {
   async function action(fn, report = true) {
     if (store.busy) return;
     store.busy = page.busy = true;
-    const disabled = [...document.querySelectorAll("aside button")].filter((b) => !b.disabled);
-    disabled.forEach((b) => (b.disabled = true));
     try {
       await fn();
     } catch (e) {
@@ -121,7 +110,6 @@ export function startLegacy(shell) {
       if (!consoleLog.endsWith(e.message)) consoleLog.line(e.message, 'error');
     } finally {
       store.busy = page.busy = false;
-      disabled.forEach((b) => (b.disabled = false));
       if (store.offline) sourceMode();
     }
   }
@@ -236,8 +224,8 @@ export function startLegacy(shell) {
     store.modeChosen=true;
     session.changeView(mode).catch(e=>message(e.message,true));
   }
-  const editor=createEditorView({panel:$('runtime-parameters'),unit:$('unit'),parameter:$('parameter'),filter:$('filter'),value:$('value'),apply:$('apply')},
-    {store,rpc,sim,action,message,shown:()=>{ page.setupRead(store.setup); sourceMode(); showConnection(); },expand:expandPanel});
+  const editor=createEditor({shown:()=>{ page.setupRead(store.setup); sourceMode(); showConnection(); }, listed:()=>shell.editor.listed(store)},
+    {store,rpc,sim,action,message});
   function selectUnit(unit) { editor.selectUnit(unit); }
   function refresh(probed) { return editor.refresh(probed); }
   // A scene that is animating is redrawn before the button comes up, so no click follows: the link or gate is taken
@@ -267,7 +255,7 @@ export function startLegacy(shell) {
     const link=pressedLink, gate=pressedGate;
     pressedLink=pressedGate=null;
     // after the click, if one follows: it would close the picker again
-    if (link && event.button === 0) setTimeout(()=>editor.link(event,link));
+    if (link && event.button === 0) setTimeout(()=>followParameterLink(event,link));
     if (gate !== null && event.button === 0 && !store.offline) gateMenuView.open(gate,event.clientX,event.clientY);
   });
   // The action menu on a gate's spool or number, while connected to a printer or the simulator
@@ -281,11 +269,11 @@ export function startLegacy(shell) {
       : gate.offpath === undefined ? `TD-1 · Gate ${gate.gate}` : 'TD-1 · off-path',
     run:script=>sendScript(script)});
   store.unitObjectsChanged=()=>gateMenuView.refresh();  // What can be sent follows the printer's state
-  $('scene').addEventListener('keydown', editor.link);
-  $('thm-map').addEventListener('click', editor.link);
-  $('thm-map').addEventListener('keydown', editor.link);
-  $('library-mode').addEventListener('click', editor.link);
-  $('library-mode').addEventListener('keydown', editor.link);
+  $('scene').addEventListener('keydown', followParameterLink);
+  $('thm-map').addEventListener('click', followParameterLink);
+  $('thm-map').addEventListener('keydown', followParameterLink);
+  $('library-mode').addEventListener('click', followParameterLink);
+  $('library-mode').addEventListener('keydown', followParameterLink);
   const commandHistory = new CommandHistory();
   const toolMappingView=createToolMappingView({panel:$('tool-mapping'),svg:$('ttg-map'),editing:$('ttg-editing'),undo:$('ttg-undo'),reset:$('ttg-reset')},
     {store,send:sendScript,confirm:shell.confirm});
@@ -474,7 +462,7 @@ export function startLegacy(shell) {
     } catch(error) { message(error.message,true); }
   }
   setEngine({connect, loadRecording, changeView, setRecordMode, restartProfile, loadConfig, press:control=>playback.press(control), arrowSteps,
-    send:sendScript, history:commandHistory, toggleSensor, link:event=>editor.link(event),
+    send:sendScript, history:commandHistory, toggleSensor, selectUnit, chooseUnit:editor.chooseUnit, refreshEditor:refresh, applyParameter:editor.apply,
     seek, seekStep:seq=>seek(store.events.findIndex(event=>event.seq===seq)),
     seekStatus:seq=>{ const index=store.replay.entries.findIndex(entry=>entry.seq===seq); if (index>=0) statusView.seek(index); },
     seekStatusIndex:statusView.seek, saveTelemetry:downloadTelemetry, saveStatus});

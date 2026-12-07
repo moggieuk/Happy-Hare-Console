@@ -5,7 +5,7 @@ import {createFrameLoop} from '../core/frame.js';
 import {createTransport} from '../core/transport.js';
 import {createConnection} from '../core/connection.js';
 import {createSession} from '../core/session.js';
-import {createEditorView} from './editor-view.js';
+import {createEditor} from '../core/editor-control.js';
 import {createStatusView} from '../core/status-view.js';
 import {detectConnection, telemetryAvailable, hasMmuConfig, versionProblem, versionAtLeast, simulatorApi} from '../core/simulator.js';
 import {connectionControls} from '../core/telemetry-stream.js';
@@ -157,14 +157,11 @@ test('a status subscription replaced while a reply was awaited asks for nothing 
 test('only the latest simulator setup reply is used',async()=>{
  const replies=[];
  const setup=profile=>({profile,units:[],profiles:[],parameters:[]});
- const box=()=>({value:'0',options:[],replaceChildren() {},addEventListener() {}});
  const store=createStore({offline:false,setup:null});
- globalThis.document={createElement:()=>({append() {},dataset:{}})};
- try {
-  const editor=createEditorView({unit:box(),parameter:box(),filter:box(),value:box(),apply:box()},
-   {store,sim:{setup:()=>new Promise(resolve=>replies.push(resolve))},shown:()=>{}});
+ const editor=createEditor({shown() {},listed() {}},{store,sim:{setup:()=>new Promise(resolve=>replies.push(resolve))}});
+ {
   const first=editor.refresh(), second=editor.refresh();
   replies[1](setup('new'));await second;replies[0](setup('old'));await first;
- } finally { delete globalThis.document; }
+ }
  assert.equal(store.setup.profile,'new');
 });

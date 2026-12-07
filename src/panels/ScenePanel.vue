@@ -2,6 +2,7 @@
 import {computed} from 'vue';
 import Panel from '../components/Panel.vue';
 import {engine} from '../composables/useEngine';
+import {followParameterLink} from '../composables/useParameterLink';
 import {useFrame} from '../composables/useFrame';
 import {macroEntries} from '../core/readout.js';
 import {usePage} from '../stores/page';
@@ -19,7 +20,7 @@ const linkable = computed(() => !page.offline && page.identified);
     </template>
     <div class="scene-container">
       <div class="scene-annotations">
-        <div id="scene-macros" @click="engine().link($event)" @keydown="engine().link($event)">
+        <div id="scene-macros" @click="followParameterLink" @keydown="followParameterLink">
           <div v-for="macro in macros" :key="macro.key" class="macro-entry">
             <div class="macro-label">{{ macro.label }}</div>
             <span v-if="linkable" class="macro-name" role="button" tabindex="0" :data-parameter="macro.key" :data-macro="macro.macro"

@@ -99,3 +99,25 @@ export function editorMacroParameters(catalog,values) {
     });
 }
 
+
+// The parameters and macro variables whose name has `query`, as the list shows them: grouped by owner, and within a
+// group by section
+export function parameterGroups(parameters, query='') {
+  const wanted=query.trim().toLowerCase(), groups=new Map();
+  for (const p of parameters) {
+    if (!p.name.toLowerCase().includes(wanted)) continue;
+    // Older servers already expose MMU_TEST_CONFIG section names, even when owner metadata is unavailable: these
+    // are never "Other"
+    const label=p.macro ? `Macro · ${p.macro}`
+      : p.scope === 'machine' || p.group === 'Machine Wide' ? 'Machine wide'
+      : p.scope === 'other' || p.group?.startsWith('Other') ? 'Other calibration'
+      : p.group || p.section || 'Parameters';
+    if (!groups.has(label)) groups.set(label,{label, macro:p.macro || '', sections:new Map()});
+    const sections=groups.get(label).sections, section=p.section || '';
+    if (!sections.has(section)) sections.set(section,[]);
+    sections.get(section).push({id:p.id || p.name, name:p.name});
+  }
+  return [...groups.values()].map(group=>({...group, sections:[...group.sections].map(([section,parameters])=>({section, parameters}))}));
+}
+// What the value box shows for a parameter
+export const parameterText=p=>p?.macro ? p.literal : p ? Array.isArray(p.value) ? p.value.join(',') : (p.value ?? '') : '';
