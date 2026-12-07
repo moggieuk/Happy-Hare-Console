@@ -1201,7 +1201,7 @@ function traceRow(e, {showDetails, records, expanded}) {
   } else b.append(` · ${detail.join(' · ')}`);
   // Detailed provenance stays in the tooltip.
   b.dataset.tooltip = [e.origin,
-    e.fast_bowden && bowdenSpeed() > 1 ? 'Compressed Bowden playback' : '',
+    e.fast_bowden && settings.get('bowdenSpeed') > 1 ? 'Compressed Bowden playback' : '',
     ...(e.changes || []).map(c => `${configurationLabel(c.name)}: ${JSON.stringify(c.before)} → ${JSON.stringify(c.after)}`)]
     .filter(Boolean).join(' · ');
   if (!internal) {
