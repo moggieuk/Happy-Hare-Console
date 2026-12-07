@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -33,9 +34,11 @@ class TestInstall(unittest.TestCase):
         self.stub = self.root / "nginx-stub"
         self.stub.write_text('#!/bin/sh\necho "$@" >> "%s"\n[ -z "$FAIL_NGINX" ] || { echo "bad config" >&2; exit 1; }\n' % self.calls)
         self.stub.chmod(0o755)
-        self.console = self.root / "console"
-        self.console.mkdir()
-        (self.console / "index.html").write_text("<html></html>")
+        self.console = self.root / "happy-hare-console"
+        self.zip = self.root / "release.zip"
+        with zipfile.ZipFile(self.zip, "w") as release:
+            release.writestr("index.html", "<html></html>")
+            release.writestr("release_info.json", '{"project_name": "Happy-Hare-Console", "project_owner": "moggieuk", "version": "v1.0.0"}')
         self.moonraker = self.root / "moonraker.conf"
         self.moonraker.write_text("[server]\nport: 7125\n\n[update_manager mainsail]\ntype: web\n")
 
@@ -44,7 +47,7 @@ class TestInstall(unittest.TestCase):
 
     def env(self, **env):
         return dict(os.environ, NGINX_DIR=str(self.nginx), NGINX_BIN=str(self.stub), SUDO="", NO_RELOAD="y",
-                    CONSOLE_DIR=str(self.console), MOONRAKER_CONF=str(self.moonraker), **env)
+                    CONSOLE_DIR=str(self.console), CONSOLE_ZIP=str(self.zip), MOONRAKER_CONF=str(self.moonraker), **env)
 
     def run_script(self, *args, **env):
         return subprocess.run(["/bin/sh", str(SCRIPT), "-y", *args], env=self.env(**env), text=True,
@@ -62,6 +65,7 @@ class TestInstall(unittest.TestCase):
     def test_site_serves_the_folder_and_proxies_moonraker(self):
         result = self.run_script()
         self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue((self.console / "index.html").is_file())
         text = self.site().read_text()
         self.assertIn("listen 8090;", text)
         self.assertIn("root %s;" % self.console, text)
@@ -91,10 +95,24 @@ class TestInstall(unittest.TestCase):
         self.run_script()
         text = self.moonraker.read_text()
         self.assertEqual(text.count("[update_manager happy-hare-console]"), 1)
-        self.assertIn("type: git_repo\npath: %s\n" % REPO_ROOT, text)
+        self.assertIn("type: web\nchannel: stable\nrepo: moggieuk/Happy-Hare-Console\npath: %s\n" % self.console, text)
         self.assertIn("[update_manager mainsail]", text)
         self.run_script("-u")
         self.assertEqual(self.moonraker.read_text(), before)
+        self.assertFalse(self.console.exists())
+
+    def test_an_installed_release_is_left_for_the_update_manager(self):
+        self.run_script()
+        (self.console / "index.html").write_text("updated")
+        self.run_script()
+        self.assertEqual((self.console / "index.html").read_text(), "updated")
+
+    def test_a_release_that_cannot_be_unpacked_fails(self):
+        self.zip.write_text("not a zip")
+        result = self.run_script()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Unable to unpack", result.stderr)
+        self.assertNotIn("happy-hare-console", self.moonraker.read_text())
 
     def test_without_moonraker_conf_the_entry_is_printed(self):
         self.moonraker.unlink()
@@ -110,6 +128,7 @@ class TestInstall(unittest.TestCase):
     def test_declining_changes_nothing(self):
         subprocess.run(["/bin/sh", str(SCRIPT)], env=self.env(), text=True, input="n\n", capture_output=True)
         self.assertFalse(self.site().exists())
+        self.assertFalse(self.console.exists())
         self.assertNotIn("happy-hare-console", self.moonraker.read_text())
 
     def test_a_rejected_configuration_is_rolled_back(self):

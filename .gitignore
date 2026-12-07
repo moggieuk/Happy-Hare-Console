@@ -7,8 +7,9 @@ venv/
 # Node
 node_modules/
 
-# The built site
+# The built site and its release zip
 dist/
+happy-hare-console.zip
 
 # Local tools
 .DS_Store

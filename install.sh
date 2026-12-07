@@ -1,21 +1,24 @@
 #!/usr/bin/env sh
 # Happy Hare Console
 #
-# Serve the Console (the console/ folder of this checkout) from an nginx site of its own, beside
-# Mainsail/Fluidd, and register the checkout with Moonraker's update manager.
+# Download the latest release of the Console, serve it from an nginx site of its own, beside
+# Mainsail/Fluidd, and register it with Moonraker's update manager, which updates it from then on.
 #
 # The site shares no files with other web UIs, so removing it never affects them.
 # Only the few commands that need root use sudo.
 #
 # Environment (for testing and unusual layouts):
 #   NGINX_DIR (/etc/nginx)  NGINX_BIN (nginx)  NGINX_ARGS (extra args for nginx -t)
-#   SUDO (sudo, or empty when root)  NO_RELOAD (skip the reload)  CONSOLE_DIR (folder to serve)
+#   SUDO (sudo, or empty when root)  NO_RELOAD (skip the reload)
+#   CONSOLE_DIR (folder the release is put in and served from, ~/happy-hare-console)
+#   CONSOLE_ZIP (a release zip to install instead of downloading one)
 #   MOONRAKER_CONF (moonraker.conf to register with)
 #
 HERE=$(cd "$(dirname "$0")" && pwd -P)
 NGINX_DIR="${NGINX_DIR:-/etc/nginx}"
 NGINX_BIN="${NGINX_BIN:-nginx}"
-CONSOLE_DIR="${CONSOLE_DIR:-${HERE}/console}"
+REPO=moggieuk/Happy-Hare-Console
+CONSOLE_DIR="${CONSOLE_DIR:-${HOME}/happy-hare-console}"
 CONFIG_DIR="${HOME}/printer_data/config"
 UPSTREAM_PORT=7125
 FIRST_PORT=8090
@@ -25,6 +28,7 @@ NAME=happy-hare-console
 SITE="${NGINX_DIR}/sites-available/${NAME}"
 LINK="${NGINX_DIR}/sites-enabled/${NAME}"
 SECTION="[update_manager ${NAME}]"
+RELEASE_URL="https://github.com/${REPO}/releases/latest/download/${NAME}.zip"
 if [ -z "${SUDO+x}" ]; then
     if [ "$(id -u)" = 0 ]; then SUDO=; else SUDO=sudo; fi
 fi
@@ -34,8 +38,8 @@ fail() { echo "$*" >&2; exit 1; }
 
 usage() {
     echo "Usage: $0 [options]"
-    echo "  (no options) serve the Console from this printer and register it for updates"
-    echo "  -u uninstall: remove the nginx site and the update manager entry"
+    echo "  (no options) download the Console, serve it from this printer and register it for updates"
+    echo "  -u uninstall: remove the nginx site, the update manager entry and the downloaded Console"
     echo "  -p <port> first port to try for the Console (default ${FIRST_PORT})"
     echo "  -m <port> Moonraker's port (default ${UPSTREAM_PORT})"
     echo "  -c <dir> non-default klipper config directory (holding moonraker.conf)"
@@ -99,13 +103,32 @@ confirm() {
     case "${yn}" in y | Y | yes) return 0 ;; *) return 1 ;; esac
 }
 
+# The built Console is a release zip, as Moonraker's update manager expects of a web client: the folder it is
+# unpacked into holds release_info.json, which is how an install of ours is known
+fetch_console() { # <console_dir>
+    [ -f "$1/index.html" ] && [ -f "$1/release_info.json" ] && return 0
+    zip=${CONSOLE_ZIP:-}
+    downloaded=
+    if [ -z "${zip}" ]; then
+        zip=$(mktemp) || fail "Cannot create a temporary file"
+        downloaded=${zip}
+        say "Downloading ${RELEASE_URL}"
+        if command -v curl >/dev/null 2>&1; then curl -fsSL -o "${zip}" "${RELEASE_URL}"; else wget -q -O "${zip}" "${RELEASE_URL}"; fi ||
+            { rm -f "${zip}"; fail "Unable to download the Console"; }
+    fi
+    mkdir -p "$1" || fail "Cannot create $1"
+    if command -v unzip >/dev/null 2>&1; then unzip -qo "${zip}" -d "$1"; else python3 -m zipfile -e "${zip}" "$1"; fi
+    unpacked=$?
+    [ -n "${downloaded}" ] && rm -f "${downloaded}"
+    [ "${unpacked}" = 0 ] && [ -f "$1/index.html" ] || fail "Unable to unpack the Console into $1"
+}
+
 update_entry() {
-    origin=$(git -C "${HERE}" remote get-url origin 2>/dev/null)
     echo "${SECTION}"
-    echo "type: git_repo"
-    echo "path: ${HERE}"
-    echo "origin: ${origin:-https://github.com/moggieuk/Happy-Hare-Console.git}"
-    echo "primary_branch: main"
+    echo "type: web"
+    echo "channel: stable"
+    echo "repo: ${REPO}"
+    echo "path: ${CONSOLE_DIR}"
 }
 
 register_updates() {
@@ -136,7 +159,6 @@ unregister_updates() {
 
 do_install() {
     console=${CONSOLE_DIR}
-    [ -f "${console}/index.html" ] || fail "No Console found at ${console}"
     if ! have_nginx; then
         say "The Console needs a web server and nginx was not found (or is not laid out like a Debian install)."
         say "See README.md: 'Other ways to host it' for installing nginx or serving the folder yourself."
@@ -145,6 +167,7 @@ do_install() {
     port=$(choose_port)
     say "Serving ${console} on port ${port}, proxying Moonraker on port ${UPSTREAM_PORT}."
     confirm "This uses sudo to write ${SITE} and reload nginx. Continue?" || { say "Nothing changed."; return 0; }
+    fetch_console "${console}"
     tmp=$(mktemp) || fail "Cannot create a temporary file"
     render "${console}" "${port}" >"${tmp}"
     previous=
@@ -166,6 +189,10 @@ do_install() {
 
 do_remove() {
     unregister_updates
+    if [ -f "${CONSOLE_DIR}/release_info.json" ]; then
+        say "Removing ${CONSOLE_DIR}."
+        rm -rf "${CONSOLE_DIR}"
+    fi
     [ -e "${SITE}" ] || [ -L "${LINK}" ] || return 0
     say "Removing the Console's nginx site."
     ${SUDO} rm -f "${LINK}" "${SITE}"
