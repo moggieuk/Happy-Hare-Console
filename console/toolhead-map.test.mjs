@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {keyPositions, heightMarks, toolheadMapChart, positionText, liveToolhead, trailStep, travelFraction, NO_TRAIL, textScale, nameRoom} from './toolhead-map.js';
+import {keyPositions, heightMarks, toolheadMapChart, positionText, parkStatus, liveToolhead, trailStep, travelFraction, NO_TRAIL, textScale, nameRoom} from './toolhead-map.js';
 
 const limits={min:[0,0,0],max:[350,350,340]};
 const marker=(markup,id)=>markup.match(new RegExp(`<g data-part="thm-marker" data-kind="[a-z]+" data-id="${id}"[^>]*>.*?</g>`))[0];
@@ -125,8 +125,8 @@ test('the height strip dims earlier moves, colors the move in progress and marks
 });
 
 test('the plate keeps the travel\'s proportions, with Y running up',()=>{
-  assert.equal(toolheadMapChart({limits}).viewBox,'0 -6.4 308.5 254');
-  assert.equal(toolheadMapChart({limits:{min:[0,0,0],max:[300,200,200]}}).viewBox,'0 -6.4 308.5 177');
+  assert.equal(toolheadMapChart({limits}).viewBox,'0 -6.4 335.8 254');
+  assert.equal(toolheadMapChart({limits:{min:[0,0,0],max:[300,200,200]}}).viewBox,'0 -6.4 335.8 177');
   const {markup}=toolheadMapChart({limits,markers:[{id:'a',label:'A',kind:'park',x:0,y:0},{id:'b',label:'B',kind:'park',x:350,y:350}]});
   assert.match(marker(markup,'a'),/<circle cx="10" cy="238" r="3"\/>/);
   assert.match(marker(markup,'b'),/<circle cx="240" cy="8" r="3"\/>/);
@@ -178,9 +178,9 @@ test('status gives the travel, the toolhead where it is now, the gcode offset an
     'gcode_macro _MMU_PARK':{saved_pos:false}};
   assert.equal(liveToolhead({}),null);
   assert.deepEqual(liveToolhead(objects),{limits:{min:[0,0,0],max:[350,350,340]},head:[10,20,5],origin:[0,0,2],
-    macros:{_MMU_PARK:{saved_pos:false}},active:false});
+    macros:{_MMU_PARK:{saved_pos:false}},operation:'',active:false});
   const moving=liveToolhead({...objects,motion_report:{live_position:[11,20,5,0]},mmu:{operation:'toolchange',action:'Idle'}});
-  assert.deepEqual([moving.head,moving.active],[[11,20,5],true]);
+  assert.deepEqual([moving.head,moving.operation,moving.active],[[11,20,5],'toolchange',true]);
 });
 
 test('the trail is laid while an operation is under way, kept after it and begun again by the next',()=>{
@@ -196,8 +196,10 @@ test('the trail is laid while an operation is under way, kept after it and begun
 
 test('names keep their size on a narrower chart, down to a half-width panel, and are given the room',()=>{
   // The room right of the strip is what the longest name there needs
-  const zMarks=[{label:'Cut',z:12.5}], room=nameRoom(zMarks);
+  const zMarks=[{label:'Cutter',z:12.5}], room=nameRoom(zMarks);
   assert.ok(nameRoom() < room && room < 56 && nameRoom([{label:'A name far too long to be given room for',z:1}]) === 56);
+  // The park height comes and goes, so the chart is no wider with it than without
+  assert.equal(nameRoom([{label:'Park',z:15}]),nameRoom());
   const size=width=>5*textScale(width,0,null,room)*width/Number(toolheadMapChart({limits:{min:[0,0,0],max:[200,200,200]},zMarks,text:textScale(width,0,null,room)}).viewBox.split(' ')[2]);
   assert.equal(textScale(692),1);
   assert.ok(Math.abs(size(692)-10) < .01 && Math.abs(size(560)-10) < .01 && Math.abs(size(460)-10) < .01);
@@ -211,4 +213,13 @@ test('where the toolhead is reads under the plate, level with the strip caption'
   const y=/data-part="thm-caption"[^>]* y="([\d.]+)"/.exec(markup)[1];
   assert.match(markup,new RegExp(`data-part="thm-position" x="125" y="${y}" text-anchor="middle">X 1.0  Y 2.0  Z 3.0<`));
   assert.doesNotMatch(toolheadMapChart({limits:{min:[0,0,0],max:[200,200,200]}}).markup,/thm-position/);
+});
+
+test('while the position is saved the panel says what the toolhead parked for and how far the filament is drawn back', () => {
+  const park = {saved_pos: true, saved_xyz: [120, 80, 12.4]};
+  assert.equal(parkStatus({_MMU_PARK: {...park, saved_pos: false}}, 'toolchange', 2), '');
+  assert.equal(parkStatus({_MMU_PARK: park}, 'toolchange', 2), 'Parked for toolchange · retracted 2 mm');
+  // A recording does not hold the operation
+  assert.equal(parkStatus({_MMU_PARK: park}), 'Parked');
+  assert.equal(keyPositions({_MMU_PARK: park}).find(marker => marker.id === 'saved').label, 'Saved position · Z 12.4');
 });

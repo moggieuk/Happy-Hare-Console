@@ -13,6 +13,7 @@ const LETTER = 2.7, ROW = 5.5, NAME_GAP = 2;
 
 const PARKS = [['park_toolchange', 'Toolchange'], ['park_runout', 'Runout'], ['park_pause', 'Pause'], ['park_cancel', 'Cancel'],
   ['park_complete', 'Complete'], ['pre_unload_position', 'Pre-unload'], ['post_form_tip_position', 'Post tip'], ['pre_load_position', 'Pre-load']];
+const text1 = value => (Math.round(value*10)/10 || 0).toFixed(1);
 const pair = value => Array.isArray(value) && finite(value[0]) && finite(value[1]) ? value : null;
 
 // Where the macros send the toolhead, in gcode coordinates: [{id, label, kind, x, y}] with kind 'park', 'pin',
@@ -57,7 +58,7 @@ export function keyPositions(macros = {}, limits) {
   if (finite(blob.brush_start) && finite(blob.brush_width) && finite(back))
     add({id: 'brush', label: 'Brush', kind: 'span', x: blob.brush_start, x2: blob.brush_start+blob.brush_width, y: back-(blob.brush_y_offset || 0), param: 'macro:_BLOBIFIER_VARS:brush_start'});
   const park = macros._MMU_PARK || {};
-  if (park.saved_pos && pair(park.saved_xyz)) add({id: 'saved', label: 'Saved position', kind: 'saved', x: park.saved_xyz[0], y: park.saved_xyz[1]});
+  if (park.saved_pos && pair(park.saved_xyz)) add({id: 'saved', label: finite(park.saved_xyz[2]) ? `Saved position · Z ${text1(park.saved_xyz[2])}` : 'Saved position', kind: 'saved', x: park.saved_xyz[0], y: park.saved_xyz[1]});
   if (park.next_pos && pair(park.next_xy)) add({id: 'next', label: 'Next position', kind: 'saved', x: park.next_xy[0], y: park.next_xy[1]});
   return markers;
 }
@@ -113,7 +114,7 @@ export function liveToolhead(objects = {}) {
   const macros = Object.fromEntries(Object.entries(objects).filter(([name]) => name.startsWith('gcode_macro '))
     .map(([name, variables]) => [name.slice(12).toUpperCase(), variables]));
   return {limits: {min: toolhead.axis_minimum.slice(0, 3), max: toolhead.axis_maximum.slice(0, 3)}, head: at ? at.slice(0, 3) : null,
-    origin, macros, active: Boolean(mmu?.operation) || Boolean(mmu?.action && mmu.action !== 'Idle')};
+    origin, macros, operation: mmu?.operation || '', active: Boolean(mmu?.operation) || Boolean(mmu?.action && mmu.action !== 'Idle')};
 }
 
 // The trail of sampled positions: kept while an operation is under way and after it, begun again by the next
@@ -132,9 +133,11 @@ export const NO_TRAIL = {active: false, last: null, path: []};
 // A chart in a box too short for its width is drawn as wide as that height allows
 export const FULL_WIDTH = 692, HALF_WIDTH = 460;
 const plateHeight = limits => Math.round(PLATE*Math.min(1.5, Math.max(.5, ((limits.max[1]-limits.min[1]) || 1)/((limits.max[0]-limits.min[0]) || 1))));
-// The room kept right of the height strip, at the usual text size: for the strip's scale and the longest name beside it
+// The room kept right of the height strip, at the usual text size: for the strip's scale and the longest name beside
+// it. The park height comes and goes with each park, so its room is kept whether it is there or not
+const PARK_NAME = 'Park · 000.0mm';
 export function nameRoom(zMarks = []) {
-  const longest = Math.max(0, ...zMarks.map(mark => `${mark.label} · ${text1(mark.z)}mm`.length));
+  const longest = Math.max(PARK_NAME.length, ...zMarks.map(mark => `${mark.label} · ${text1(mark.z)}mm`.length));
   return Math.min(RIGHT, Math.max(3+5*LETTER, longest ? 6+longest*LETTER : 0)+2);
 }
 // `room` is that kept right of the strip
@@ -145,7 +148,6 @@ export function textScale(width, height, limits, room = RIGHT) {
   return full*fixed/(wide-full*room);
 }
 
-const text1 = value => (Math.round(value*10)/10 || 0).toFixed(1);
 export const positionText = at => at ? `X ${text1(at[0])}  Y ${text1(at[1])}  Z ${text1(at[2])}` : '';
 
 // {viewBox, markup}: the chart's contents for an <svg>. `limits` is {min: [x,y,z], max: [x,y,z]} in the toolhead's
@@ -153,6 +155,13 @@ export const positionText = at => at ? `X ${text1(at[0])}  Y ${text1(at[1])}  Z 
 // moves made, [{from, to, origin}], the last being the one in progress; `head` is where the toolhead is, in the
 // toolhead's coordinates. `flipX` and `flipY` put 0,0 at another corner than the front left. `text` is how many times
 // the usual size the names are drawn, which they are given room for
+// What the park macro holds while the toolhead is away from the print: what it parked for and how far the filament
+// is drawn back. `operation` is Happy Hare's, where it is known. Empty when not parked
+export function parkStatus(macros = {}, operation = '', retracted = 0) {
+  if (!macros._MMU_PARK?.saved_pos) return '';
+  return [operation ? `Parked for ${operation}` : 'Parked', retracted > 0 ? `retracted ${Number(retracted.toFixed(1))} mm` : ''].filter(Boolean).join(' · ');
+}
+
 export function toolheadMapChart({limits, origin = [0, 0, 0], markers = [], path = [], head = null, zMarks = [], flipX = false, flipY = false, text = 1}) {
   const letter = LETTER*text, pitch = ROW*text, above = 4.3*text, below = 2*text, baseline = 1.7*text;
   const [minX, minY] = limits.min, [maxX, maxY] = limits.max, spanX = maxX-minX || 1, spanY = maxY-minY || 1;

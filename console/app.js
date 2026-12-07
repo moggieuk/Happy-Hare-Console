@@ -17,7 +17,7 @@ import {createGateMenu} from './gate-menu-view.js';
 import {td1Menu} from './td1-menu.js';
 import {nfcMenu} from './nfc-menu.js';
 import {ttgMapChart, mappedWith} from './ttg-map.js';
-import {keyPositions, heightMarks, toolheadMapChart, textScale, nameRoom, positionText, pathShown, liveToolhead, trailStep, NO_TRAIL} from './toolhead-map.js';
+import {keyPositions, heightMarks, toolheadMapChart, textScale, nameRoom, positionText, parkStatus, pathShown, liveToolhead, trailStep, NO_TRAIL} from './toolhead-map.js';
 import {createTtgEdit} from './ttg-edit.js';
 import {parameterCommand, macroCommand, editorParameters, macroCatalog, editorMacroParameters} from './editor.js';
 import {TelemetryReplay, parseRecords, checkTelemetry} from './telemetry.js';
@@ -917,14 +917,17 @@ new ResizeObserver(()=>draw()).observe($('thm-map'));
 function renderToolheadMovement(view) {
   const source=toolheadSource(view), corner=$('thm-corner').value;
   const zMarks=source ? heightMarks(source.macros) : [];
+  // What it parked for is Happy Hare's to say, and a recording does not hold it
+  const status=source ? parkStatus(source.macros,store.viewMode==='live' ? source.operation : '',Number(view.state?.filament?.retracted_length) || 0) : '';
   const inputs=source && {limits:source.limits,origin:source.origin,markers:keyPositions(source.macros,source.limits),path:source.path,head:source.head,
     zMarks,flipX:corner.endsWith('right'),flipY:corner.startsWith('rear'),text:source ? Number(textScale($('thm-map').clientWidth,$('thm-map').clientHeight,source.limits,nameRoom(zMarks)).toFixed(2)) : 1};
-  const key=JSON.stringify([inputs,source?.note]);
+  const key=JSON.stringify([inputs,source?.note,status]);
   if (key===toolheadShown) return;
   toolheadShown=key;
   $('toolhead-movement').hidden=!source;
   if (!source) return;
   $('thm-readout').textContent=positionText(source.head);
+  $('thm-status').textContent=status;
   $('thm-note').textContent=source.note || '';
   $('thm-note').hidden=!source.note;
   const {viewBox,markup}=toolheadMapChart(inputs);

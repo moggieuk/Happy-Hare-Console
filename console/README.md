@@ -380,6 +380,12 @@ during an MMU command, and beside it a strip showing the height along that path.
   color, with a dot at the current height. Its dashed lines are the plane parking moves in, the lowest
   that plane may be, and Blobifier's tray, purge start, brush and shaker heights; one set by a macro variable
   opens that variable when clicked.
+  The chart keeps room for the park plane's name whether it is drawn or not, so it does not shift when the
+  toolhead parks and returns.
+- **Parked** shows in the panel's heading, open or shut, from when the park macro saves the toolhead's position
+  until it is restored: what it parked for (toolchange, load, unload, runout, pause, cancel or complete) and how
+  far the filament is retracted, as in `Parked for pause · retracted 2 mm`. The saved position is named with the
+  height the toolhead returns to. A recording does not hold what the park was for, so it reads `Parked`.
 
 ## Panel layout
 
