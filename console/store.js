@@ -36,6 +36,13 @@ const derived = {
   socketOpen: {get() { return this.socket?.readyState === 1; }},
   // A loaded recording is shown with the socket still open behind it
   connected: {get() { return !this.offline && this.socketOpen; }},
+  simulator: {get() { return this.setup?.connection_kind === 'simulator'; }},
+  // The source has said what it is: the simulator or a printer
+  identified: {get() { return ['simulator', 'live_machine'].includes(this.setup?.connection_kind); }},
+  // The step shown, as its place among the steps
+  currentIndex: {get() {
+    return this.live ? Math.max(0, this.events.findIndex(e => e.seq === (this.playing?.event.seq || this.played))) : this.cursor;
+  }},
   // Showing the newest state there is, with nothing left to play
   atLatest: {get() {
     return this.viewMode === 'live' || (this.live && !this.paused && !this.playing && this.played >= this.events.at(-1)?.seq);

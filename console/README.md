@@ -11,6 +11,7 @@ the simulator.
 |---|---|
 | `app.js` | Connection, data sources, playback state, the frame loop and the sidebar |
 | `store.js` | Everything the app knows, in one object: its fields, what is worked out from them (`connected`, `atLatest`) and the resets several places share |
+| `view-model.js` | Everything one frame draws from, worked out from the store: the step shown, the mode line, the controls and what the toolhead chart draws |
 | `scene.js` | The main view: `createScene(host, hooks).render(view, settings)` draws one scene state. It reads no sidebar input and writes no control. The render is a sequence of named parts (`measure`, `rack`, `tips`, `sensors`, `gears`, `nozzle` and others) sharing one frame context |
 | `controls.js`, `readout.js` | The playback controls; the macro names and the sensor and device chips |
 | `telemetry-stream.js` | The stream transport: subscribe, acknowledge, and never replay a repeated batch |
