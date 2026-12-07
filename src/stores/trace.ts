@@ -1,0 +1,38 @@
+/* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
+// The Movement trace as it is listed: a row for each step, the marks on its timeline and the step shown.
+import {defineStore} from 'pinia';
+import {ref, shallowRef} from 'vue';
+import {timelineMarkers, orderedSteps} from '../core/steps.js';
+import {traceRowKey, traceRowModel, tickMarks} from '../core/trace-rows.js';
+
+export interface Listed { changes?: [string, string[][]][]; json?: string }
+export interface TraceRow {
+  key: string; seq: number; internal: boolean; lead: string; type: string; tooltip: string;
+  heading?: string; details?: string; toolhead?: string; text?: string; body?: Listed; telemetry?: Listed;
+}
+export interface Tick { left: string; label: string; above: boolean }
+
+export const useTrace = defineStore('trace', () => {
+  const rows = shallowRef<TraceRow[]>([]);
+  const ticks = shallowRef<Tick[]>([]);
+  const selected = ref<number | undefined>();
+  // Every record, the diagnostic ones included
+  const showDetails = ref(false);
+  let kept = new Map<number, TraceRow>();
+  function follow(store: any) { selected.value = store.events[store.currentIndex]?.seq; }
+  // Most steps are unchanged from one batch to the next: their rows are kept, and only new or changed ones made
+  function render(store: any, compressed: boolean) {
+    ticks.value = tickMarks(timelineMarkers(store.events), store.events.length - 1);
+    const details = showDetails.value;
+    const records = new Map(details ? store.sourceRecords.map((record: any) => [record.sequence, record]) : []);
+    const next = new Map<number, TraceRow>();
+    for (const event of details ? orderedSteps(store.rawEvents) : store.events) {
+      const key = traceRowKey(event, details, compressed), row = kept.get(event.seq);
+      next.set(event.seq, row?.key === key ? row : {key, ...traceRowModel(event, {showDetails: details, records, compressed})});
+    }
+    kept = next;
+    rows.value = [...next.values()];
+    follow(store);
+  }
+  return {rows, ticks, selected, showDetails, render, follow};
+});

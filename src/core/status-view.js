@@ -1,13 +1,13 @@
-// The Status capture panel and its timeline: each update the subscription delivers is listed and kept as a step the
-// playback controls can return to.
-import {captureStatus, captureRows, clearStatusCapture, highlightCapture} from './status-capture.js';
-import {StatusLog} from '../core/status-log.js';
-import {liveDuration} from '../core/live-state.js';
-import {timelineTicks} from './dom.js';
+// The status capture: each update the subscription delivers is listed and kept as a step the playback controls can
+// return to.
+import {captureRows} from './trace-rows.js';
+import {StatusLog} from './status-log.js';
+import {liveDuration} from './live-state.js';
 
-// `timeline` is the slider, `ticks` its marks, `list` the panel's rows and `save` the button that saves them;
-// `newReplay()` makes an empty set of steps, `now()` is the animation clock and `redraw()` asks for another frame
-export function createStatusView({timeline, ticks, list, save}, {store, newReplay, now, redraw}) {
+// `page` shows it: `capture(delta, time, initial, seq)` lists an update, `clear()` empties the list, `timeline()` is
+// told when the steps kept have changed and `show(seq, reveal)` which one is on screen. `newReplay()` makes an empty
+// set of steps, `now()` is the animation clock and `redraw()` asks for another frame
+export function createStatusView(page, {store, newReplay, now, redraw}) {
   // The Live view opened on a capture already under way: the printer as last reported, with nothing to animate from
   // Gives back whether there is anything to show yet
   function showLatest() {
@@ -24,12 +24,12 @@ export function createStatusView({timeline, ticks, list, save}, {store, newRepla
     const listed=captureRows(delta).length>0, seq=listed && state ? store.replay.record(state,time).seq : null;
     store.statusLog.add(delta,time,seq,memory);
     if (!listed) return;
-    captureStatus(delta,time,initial,seq);
+    page.capture(delta,time,initial,seq);
     if (store.replay.count) store.statusLog.trim(store.replay.entries[0].seq);
     renderTimeline();
   }
   function clear() {
-    clearStatusCapture();
+    page.clear();
     store.replay=newReplay();
     store.statusLog.clear();
     renderTimeline();
@@ -38,18 +38,11 @@ export function createStatusView({timeline, ticks, list, save}, {store, newRepla
   // A loaded capture is another session's: it must not run on into what the printer reports next
   function dropLoaded() {
     if (!store.offline || store.viewMode!=='live') return;
-    clearStatusCapture();
+    page.clear();
     store.replay=newReplay(); store.statusLog=new StatusLog();
     renderTimeline();
   }
-  function renderTimeline() {
-    const replay=store.replay, last=Math.max(0,replay.count-1), markers=replay.markers();
-    ticks.closest('.timeline-control').classList.toggle('has-labels',markers.some(marker=>marker.label));
-    ticks.replaceChildren(...timelineTicks(markers,last));
-    timeline.max=last;
-    timeline.value=replay.index;
-    save.disabled=!replay.count;
-  }
+  function renderTimeline() { page.timeline(); }
   // Back to the printer. A jump shows it as it is now; a step played off the end carries on from what is on screen
   function follow(carryOn=false) {
     store.replay.follow();
@@ -59,17 +52,10 @@ export function createStatusView({timeline, ticks, list, save}, {store, newRepla
   }
   // A step of the capture shown, from the timeline or from its row in the list
   const seek=index=>{ store.replay.seek(index); if (store.replay.following) follow(); redraw(); };
-  timeline.oninput=()=>seek(Number(timeline.value));
-  list.onclick=event=>{
-    const seq=Number(event.target.closest('.capture-group')?.dataset.seq);
-    const index=store.replay.entries.findIndex(entry=>entry.seq===seq);
-    if (index>=0 && !event.target.closest('summary')) seek(index);
-  };
-  // The step shown, on the slider and in the list
+  // The step shown, on the slider and in the list: marked, and brought into view when it is not simply the latest
   function show() {
     const replay=store.replay;
-    timeline.value=replay.index;
-    highlightCapture(replay.entries[replay.index]?.seq,!replay.following);
+    page.show(replay.entries[replay.index]?.seq,!replay.following);
   }
-  return {showLatest, record, clear, dropLoaded, renderTimeline, follow, show};
+  return {showLatest, record, clear, dropLoaded, renderTimeline, follow, seek, show};
 }

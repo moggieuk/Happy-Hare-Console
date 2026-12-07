@@ -13,6 +13,12 @@ export interface Engine {
   history: {navigate(step: number, typed: string): string};
   toggleSensor(name: string, enable: boolean): void;
   link(event: Event): void;
+  seek(index: number): void;
+  seekStep(seq: number): void;
+  seekStatus(seq: number): void;
+  seekStatusIndex(index: number): void;
+  saveTelemetry(): void;
+  saveStatus(): void;
 }
 let current: Engine | null = null;
 export function setEngine(engine: Engine) { current = engine; }
