@@ -1,0 +1,19 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createStore} from './store.js';
+import {showingLive} from './live-indicator.js';
+
+test('the Live lamp is lit only while the printer as it is now is shown',()=>{
+ const socket={readyState:1}, stream={active:true,ready:true}, events=[{seq:1},{seq:2}];
+ const live=createStore({socket,viewMode:'live',liveTarget:{},replay:{following:true}});
+ assert.equal(showingLive(live,stream),true);
+ live.replay.following=false;
+ assert.equal(showingLive(live,stream),false);   // A step of the capture is shown
+ const telemetry=createStore({socket,viewMode:'playback',live:true,paused:false,events,played:2});
+ assert.equal(showingLive(telemetry,stream),true);
+ assert.equal(showingLive(telemetry,{active:true,ready:false}),false);   // History is still arriving
+ telemetry.played=1;
+ assert.equal(showingLive(telemetry,stream),false);
+ telemetry.played=2;telemetry.offline=true;
+ assert.equal(showingLive(telemetry,stream),false);   // A loaded recording
+});

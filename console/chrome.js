@@ -1,109 +1,124 @@
 /* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
-// Page chrome that needs no console state: the shared tooltip overlay and the light/dark theme toggle.
+// Page chrome that needs no console state: the shared tooltip overlay, the light/dark theme toggle, the Settings
+// menu, the dimming of a pressed button and the panels that open and shut. initChrome starts them all and gives back
+// what stops them; each part takes `on`, which adds a listener that the stopping removes.
 import {$} from './dom.js';
-import {settings} from './settings-store.js';
-// A shared overlay styles HTML and SVG tooltips consistently and avoids clipping.
-const tooltip = document.createElement('div');
-tooltip.id = 'console-tooltip';
-tooltip.setAttribute('role', 'tooltip');
-tooltip.hidden = true;
-document.body.append(tooltip);
-let tooltipTimer, tooltipTarget;
-function hideTooltip() {
-  clearTimeout(tooltipTimer);
+
+function initTooltips(on) {
+  // A shared overlay styles HTML and SVG tooltips consistently and avoids clipping.
+  const tooltip = document.createElement('div');
+  tooltip.id = 'console-tooltip';
+  tooltip.setAttribute('role', 'tooltip');
   tooltip.hidden = true;
-  if (tooltipTarget) {
-    const ids = (tooltipTarget.getAttribute('aria-describedby') || '').split(' ').filter(id => id && id !== tooltip.id);
-    if (ids.length) tooltipTarget.setAttribute('aria-describedby', ids.join(' '));
-    else tooltipTarget.removeAttribute('aria-describedby');
+  document.body.append(tooltip);
+  let tooltipTimer, tooltipTarget;
+  function hideTooltip() {
+    clearTimeout(tooltipTimer);
+    tooltip.hidden = true;
+    if (tooltipTarget) {
+      const ids = (tooltipTarget.getAttribute('aria-describedby') || '').split(' ').filter(id => id && id !== tooltip.id);
+      if (ids.length) tooltipTarget.setAttribute('aria-describedby', ids.join(' '));
+      else tooltipTarget.removeAttribute('aria-describedby');
+    }
+    tooltipTarget = null;
   }
-  tooltipTarget = null;
-}
-// A scene that is animating replaces what is under the pointer on every frame: the element that took the place of
-// the one hovered carries its tooltip on, with the wait already served and its text as it now reads
-const samePlace = (a, b) => a.tagName === b.tagName && a.id === b.id
-  && ['part', 'gate', 'unit'].every(key => a.dataset[key] === b.dataset[key])
-  && (a.dataset.part !== undefined || a.dataset.tooltip === b.dataset.tooltip);
-let pointer = null;
-function replaced() {
-  if (!tooltipTarget || tooltipTarget.isConnected || !pointer) return null;
-  const next = document.elementFromPoint(pointer.x, pointer.y)?.closest('[data-tooltip]');
-  return next && samePlace(tooltipTarget, next) ? next : null;
-}
-function placeTooltip() {
-  const target = tooltipTarget;
-  tooltip.textContent = target.dataset.tooltip;
-  tooltip.hidden = false;
-  const rect = target.getBoundingClientRect();
-  const box = tooltip.getBoundingClientRect();
-  tooltip.style.left = `${Math.max(8, Math.min(rect.left + (rect.width - box.width) / 2, innerWidth - box.width - 8))}px`;
-  tooltip.style.top = `${Math.max(8, rect.bottom + box.height + 6 <= innerHeight ? rect.bottom + 6 : rect.top - box.height - 6)}px`;
-  target.setAttribute('aria-describedby', [target.getAttribute('aria-describedby'), tooltip.id].filter(Boolean).join(' '));
-}
-function showTooltipLater(target) {
-  if (target === tooltipTarget) return;
-  if (target && target === replaced()) {
+  // A scene that is animating replaces what is under the pointer on every frame: the element that took the place of
+  // the one hovered carries its tooltip on, with the wait already served and its text as it now reads
+  const samePlace = (a, b) => a.tagName === b.tagName && a.id === b.id
+    && ['part', 'gate', 'unit'].every(key => a.dataset[key] === b.dataset[key])
+    && (a.dataset.part !== undefined || a.dataset.tooltip === b.dataset.tooltip);
+  let pointer = null;
+  function replaced() {
+    if (!tooltipTarget || tooltipTarget.isConnected || !pointer) return null;
+    const next = document.elementFromPoint(pointer.x, pointer.y)?.closest('[data-tooltip]');
+    return next && samePlace(tooltipTarget, next) ? next : null;
+  }
+  function placeTooltip() {
+    const target = tooltipTarget;
+    tooltip.textContent = target.dataset.tooltip;
+    tooltip.hidden = false;
+    const rect = target.getBoundingClientRect();
+    const box = tooltip.getBoundingClientRect();
+    tooltip.style.left = `${Math.max(8, Math.min(rect.left + (rect.width - box.width) / 2, innerWidth - box.width - 8))}px`;
+    tooltip.style.top = `${Math.max(8, rect.bottom + box.height + 6 <= innerHeight ? rect.bottom + 6 : rect.top - box.height - 6)}px`;
+    target.setAttribute('aria-describedby', [target.getAttribute('aria-describedby'), tooltip.id].filter(Boolean).join(' '));
+  }
+  function showTooltipLater(target) {
+    if (target === tooltipTarget) return;
+    if (target && target === replaced()) {
+      tooltipTarget = target;
+      if (!tooltip.hidden) placeTooltip();
+      return;
+    }
+    hideTooltip();
+    if (!target?.dataset.tooltip) return;
     tooltipTarget = target;
-    if (!tooltip.hidden) placeTooltip();
-    return;
+    tooltipTimer = setTimeout(() => {
+      tooltipTarget = replaced() ?? tooltipTarget;
+      if (!tooltipTarget.isConnected) return hideTooltip();
+      placeTooltip();
+    }, target.closest('#sidebar-playback') ? 1000 : 500);
   }
-  hideTooltip();
-  if (!target?.dataset.tooltip) return;
-  tooltipTarget = target;
-  tooltipTimer = setTimeout(() => {
-    tooltipTarget = replaced() ?? tooltipTarget;
-    if (!tooltipTarget.isConnected) return hideTooltip();
-    placeTooltip();
-  }, target.closest('#sidebar-playback') ? 1000 : 500);
+  on(document, 'pointermove', e => { pointer = {x: e.clientX, y: e.clientY}; }, {passive: true});
+  on(document, 'pointerover', e => showTooltipLater(e.target.closest('[data-tooltip]')));
+  on(document, 'pointerout', e => {
+    // What was hovered has been redrawn: what replaced it under the pointer keeps the tooltip
+    const next = replaced();
+    if (next) tooltipTarget = next;
+    else if (!tooltipTarget?.contains(e.relatedTarget)) hideTooltip();
+  });
+  on(document, 'focusin', e => showTooltipLater(e.target.closest('[data-tooltip]')));
+  on(document, 'focusout', hideTooltip);
+  on(document, 'keydown', e => { if (e.key === 'Escape') hideTooltip(); });
+  on(document, 'scroll', hideTooltip, {capture: true});
+  on(window, 'blur', hideTooltip);
+  return () => { hideTooltip(); tooltip.remove(); };
 }
-document.addEventListener('pointermove', e => { pointer = {x: e.clientX, y: e.clientY}; }, {passive: true});
-document.addEventListener('pointerover', e => showTooltipLater(e.target.closest('[data-tooltip]')));
-document.addEventListener('pointerout', e => {
-  // What was hovered has been redrawn: what replaced it under the pointer keeps the tooltip
-  const next = replaced();
-  if (next) tooltipTarget = next;
-  else if (!tooltipTarget?.contains(e.relatedTarget)) hideTooltip();
-});
-document.addEventListener('focusin', e => showTooltipLater(e.target.closest('[data-tooltip]')));
-document.addEventListener('focusout', hideTooltip);
-document.addEventListener('keydown', e => { if (e.key === 'Escape') hideTooltip(); });
-document.addEventListener('scroll', hideTooltip, true);
-window.addEventListener('blur', hideTooltip);
-function setTheme(theme) {
-  document.documentElement.dataset.theme = theme;
-  $('theme-dark').checked = theme === 'dark';
+
+function initTheme(settings) {
+  function setTheme(theme) {
+    document.documentElement.dataset.theme = theme;
+    $('theme-dark').checked = theme === 'dark';
+  }
+  setTheme(settings.get('theme'));
+  const unwatch = settings.watch(() => setTheme(settings.get('theme')));
+  $('theme-dark').onchange = () => {
+    const theme = $('theme-dark').checked ? 'dark' : 'light';
+    setTheme(theme);
+    settings.set('theme', theme);
+  };
+  return () => { unwatch(); $('theme-dark').onchange = null; };
 }
-setTheme(settings.get('theme'));
-settings.watch(() => setTheme(settings.get('theme')));
-$('theme-dark').onchange = () => {
-  const theme = $('theme-dark').checked ? 'dark' : 'light';
-  setTheme(theme);
-  settings.set('theme', theme);
-};
-// The Settings panel drops down from its button, and closes on Escape or a click anywhere else
-const settingsToggle = $('settings-toggle'), settingsMenu = $('console-settings');
-function showSettings(open) {
-  settingsMenu.hidden = !open;
-  settingsToggle.setAttribute('aria-expanded', String(open));
+
+function initSettingsMenu(on) {
+  // The Settings panel drops down from its button, and closes on Escape or a click anywhere else
+  const settingsToggle = $('settings-toggle'), settingsMenu = $('console-settings');
+  function showSettings(open) {
+    settingsMenu.hidden = !open;
+    settingsToggle.setAttribute('aria-expanded', String(open));
+  }
+  settingsToggle.onclick = () => showSettings(settingsMenu.hidden);
+  on(document, 'pointerdown', e => {
+    if (!settingsMenu.hidden && !settingsMenu.contains(e.target) && !settingsToggle.contains(e.target)) showSettings(false);
+  });
+  on(document, 'keydown', e => { if (e.key === 'Escape' && !settingsMenu.hidden) { showSettings(false); settingsToggle.focus(); } });
+  return () => { settingsToggle.onclick = null; };
 }
-settingsToggle.onclick = () => showSettings(settingsMenu.hidden);
-document.addEventListener('pointerdown', e => {
-  if (!settingsMenu.hidden && !settingsMenu.contains(e.target) && !settingsToggle.contains(e.target)) showSettings(false);
-});
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && !settingsMenu.hidden) { showSettings(false); settingsToggle.focus(); } });
+
+// A filled button dims for a moment when pressed, as one that is busy does: some have no other sign they took the click
+function initPressFeedback(on) {
+  on(document, 'click', e => {
+    const button = e.target.closest?.('button');
+    if (!button || button.closest('#trace, #gate-menu') || button.matches('.sensor-chip, .collapse-toggle')) return;
+    button.classList.add('pressed');
+    setTimeout(() => button.classList.remove('pressed'), 300);
+  });
+}
 
 // Collapsible panels remember their state; one marked data-collapsed starts closed until then
-// A filled button dims for a moment when pressed, as one that is busy does: some have no other sign they took the click
-document.addEventListener('click', e => {
-  const button = e.target.closest?.('button');
-  if (!button || button.closest('#trace, #gate-menu') || button.matches('.sensor-chip, .collapse-toggle')) return;
-  button.classList.add('pressed');
-  setTimeout(() => button.classList.remove('pressed'), 300);
-});
-
-function makeCollapsible(card) {
+function makeCollapsible(card, settings) {
   const title = card.querySelector(':scope > h2, :scope > .heading > h2');
-  if (!title || card.querySelector('.collapse-toggle')) return;
+  if (!title || card.querySelector('.collapse-toggle')) return () => {};
   const name = title.textContent.trim();
   if (title.parentNode === card) {
     const heading = document.createElement('div');
@@ -123,17 +138,26 @@ function makeCollapsible(card) {
   };
   const saved = () => settings.get('collapsed')[name];
   set(saved() ?? 'collapsed' in card.dataset);
-  settings.watch(() => { if (saved() !== undefined && saved() !== card.classList.contains('collapsed')) set(saved()); });
+  const unwatch = settings.watch(() => { if (saved() !== undefined && saved() !== card.classList.contains('collapsed')) set(saved()); });
   toggle.onclick = () => {
     const collapsed = !card.classList.contains('collapsed');
     set(collapsed);
     settings.set('collapsed', {...settings.get('collapsed'), [name]: collapsed});
   };
+  return () => { unwatch(); toggle.onclick = null; };
 }
 export function expandPanel(card) {
   if (card?.classList.contains('collapsed')) card.querySelector('.collapse-toggle')?.click();
 }
-document.querySelectorAll('.left-column > .card, .left-column > aside, .collapsible').forEach(makeCollapsible);
+
+export function initChrome(settings) {
+  const controller = new AbortController();
+  const on = (target, type, handler, options = {}) => target.addEventListener(type, handler, {...options, signal: controller.signal});
+  const stops = [initTooltips(on), initTheme(settings), initSettingsMenu(on),
+    ...[...document.querySelectorAll('.left-column > .card, .left-column > aside, .collapsible')].map(card => makeCollapsible(card, settings))];
+  initPressFeedback(on);
+  return () => { controller.abort(); stops.forEach(stop => stop()); };
+}
 
 // Asks before something is done: `action` runs only if it is confirmed, `cancelled` if it is not, however the dialog
 // is closed

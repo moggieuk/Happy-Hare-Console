@@ -1,6 +1,5 @@
 /* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
 // The mini console: Happy Hare output lines, rendered with a small allowlist of markup (colour spans, bold, line breaks).
-import {$} from './dom.js';
 
 function consoleMarkup(text) {
   const template = document.createElement('template');
@@ -25,37 +24,39 @@ function consoleMarkup(text) {
   for (const node of template.content.childNodes) copy(node, fragment);
   return fragment;
 }
-// True when the newest console row already shows this message (a failed command's error is also echoed as output).
-export function consoleEndsWith(text) {
-  const last = $('mini-console').lastElementChild?.lastChild?.textContent ?? '';
-  const lines = String(text).split('\n');
-  return last.replace(/^!!\s*/, '') === lines[lines.length - 1].replace(/^!!\s*/, '');
-}
-// Brings the newest line into view; later lines then follow, as they do whenever the log is already at its end.
-export function scrollConsoleToEnd() {
-  const log = $('mini-console');
-  log.scrollTop = log.scrollHeight;
-}
-export function consoleLine(text, kind = 'response') {
-  const log = $('mini-console');
-  const follow = log.scrollHeight-log.scrollTop-log.clientHeight < 32;
-  for (const line of String(text).split('\n')) {
-    const row = document.createElement('div');
-    row.className = 'console-' + ((line.startsWith('!!') || line.startsWith('Unknown command:')) ? 'error' : kind);
-    const time = document.createElement('span');
-    time.className = 'console-time';
-    time.textContent = new Date().toLocaleTimeString('en-US', {hour:'numeric', minute:'2-digit'}) + ' ';
-    row.append(time);
-    if (kind === 'command') {
-      const command = document.createElement('span');
-      command.className = 'console-command-text';
-      command.textContent = line;
-      row.append(command);
-    }
-    else row.append(consoleMarkup(line));
-    log.append(row);
+// `log` holds the lines and `clear` is the button that empties it
+export function createConsoleLog(log, clear) {
+  // True when the newest console row already shows this message (a failed command's error is also echoed as output).
+  function endsWith(text) {
+    const last = log.lastElementChild?.lastChild?.textContent ?? '';
+    const lines = String(text).split('\n');
+    return last.replace(/^!!\s*/, '') === lines[lines.length - 1].replace(/^!!\s*/, '');
   }
-  while (log.children.length > 500) log.firstChild.remove();
-  if (follow) log.scrollTop = log.scrollHeight;
+  // Brings the newest line into view; later lines then follow, as they do whenever the log is already at its end.
+  function scrollToEnd() {
+    log.scrollTop = log.scrollHeight;
+  }
+  function line(text, kind = 'response') {
+    const follow = log.scrollHeight-log.scrollTop-log.clientHeight < 32;
+    for (const entry of String(text).split('\n')) {
+      const row = document.createElement('div');
+      row.className = 'console-' + ((entry.startsWith('!!') || entry.startsWith('Unknown command:')) ? 'error' : kind);
+      const time = document.createElement('span');
+      time.className = 'console-time';
+      time.textContent = new Date().toLocaleTimeString('en-US', {hour:'numeric', minute:'2-digit'}) + ' ';
+      row.append(time);
+      if (kind === 'command') {
+        const command = document.createElement('span');
+        command.className = 'console-command-text';
+        command.textContent = entry;
+        row.append(command);
+      }
+      else row.append(consoleMarkup(entry));
+      log.append(row);
+    }
+    while (log.children.length > 500) log.firstChild.remove();
+    if (follow) log.scrollTop = log.scrollHeight;
+  }
+  clear.onclick = () => log.replaceChildren();
+  return {line, endsWith, scrollToEnd};
 }
-$('clear-console').onclick = () => $('mini-console').replaceChildren();

@@ -19,7 +19,8 @@ import {interpolate} from './filament-motion.js';
 import {CommandHistory} from './command-history.js';
 import {spoolSpacingPixels, recordingFile} from './util.js';
 import {$} from './dom.js';
-import {consoleLine, consoleEndsWith, scrollConsoleToEnd} from './console-log.js';
+import {createConsoleLog} from './console-log.js';
+import {createLiveIndicator} from './live-indicator.js';
 import {clearStatusCapture} from './status-capture.js';
 import {StatusReplay} from './status-replay.js';
 import {StatusLog, isStatusCapture, mergeStatus} from './status-log.js';
@@ -28,7 +29,7 @@ import {initSpoolPicker} from './spool-picker.js';
 import {createScene} from './scene.js';
 import {renderControls} from './controls.js';
 import {renderMacros, renderSensors, renderDevices} from './readout.js';
-import {expandPanel, confirmAction} from './chrome.js';
+import {initChrome, expandPanel, confirmAction} from './chrome.js';
 import {settings} from './settings-store.js';
 import {createStore} from './store.js';
 import {viewModel} from './view-model.js';
@@ -42,6 +43,9 @@ import {createTraceView} from './trace-view.js';
 import {createToolheadView} from './toolhead-view.js';
 import {createConnection} from './connection.js';
 import {createSession, motorsFrom} from './session.js';
+// The page's own furniture first: the panels' open and shut state is read by what follows
+initChrome(settings);
+const consoleLog=createConsoleLog($('mini-console'),$('clear-console'));
 const sim = simulatorApi(rpc);
 // Each remembered choice and the control that makes it: `event` is what the control fires when it changes
 // One speed of a pair at a time: the one just ticked is the choice, whatever the other still shows
@@ -180,7 +184,7 @@ async function action(fn, report = true) {
     await fn();
   } catch (e) {
     if (report) message(e.message, true);
-    if (!consoleEndsWith(e.message)) consoleLine(e.message, 'error');
+    if (!consoleLog.endsWith(e.message)) consoleLog.line(e.message, 'error');
   } finally {
     store.busy = false;
     disabled.forEach((b) => (b.disabled = false));
@@ -221,9 +225,9 @@ function notified(method, params) {
   } else if (['notify_active_spool_set','notify_spoolman_status_changed'].includes(method)) {
     libraryView.read();
   } else if (method === "notify_gcode_command") {
-    consoleLine(params[0], "command");
+    consoleLog.line(params[0], "command");
   } else if (method === "notify_gcode_response") {
-    consoleLine(params[0]);
+    consoleLog.line(params[0]);
   }
 
 }
@@ -380,9 +384,9 @@ $('thm-corner').onchange=draw;
 // A command sent from this page is watched; commands from elsewhere never move a paused view
 function sendScript(script) {
   if (store.viewMode==='playback') followLive();
-  scrollConsoleToEnd();
+  consoleLog.scrollToEnd();
   // Not under the busy lock: a second command (a pause, an emergency stop) must go through while the first runs.
-  rpc("printer.gcode.script", { script }).catch((e) => { if (!consoleEndsWith(e.message)) consoleLine(e.message, 'error'); });
+  rpc("printer.gcode.script", { script }).catch((e) => { if (!consoleLog.endsWith(e.message)) consoleLog.line(e.message, 'error'); });
   if (store.socketOpen) commandHistory.add(script);
   draw();
 }
@@ -756,17 +760,7 @@ const telemetryStream=new TelemetryStream(rpc, async data=>{
   setConnection('Telemetry stream unavailable', 'warning');
   message(`${error.message}. On a printer, enable [mmu_telemetry] in moonraker.conf. You can also load a recording.`,true);
 });
-let liveIndicator=null;
-function updateLiveIndicator() {
-  const connected=store.connected;
-  const active=Boolean(connected && (store.viewMode==='live' ? store.liveTarget && store.replay.following
-    : telemetryStream.active && telemetryStream.ready && store.live && !store.paused
-      && (store.playing?.event.seq ?? store.played) >= (store.events.at(-1)?.seq ?? 0)));
-  if (active===liveIndicator) return;
-  liveIndicator=active;
-  $('console-live').classList.toggle('active',active);
-  $('console-live').setAttribute('aria-label',active ? 'Live' : 'Not live');
-}
+const updateLiveIndicator=createLiveIndicator($('console-live'),{store,stream:telemetryStream});
 const session=createSession(store,{rpc, stream:telemetryStream, now:animationNow,
   page:{status:statusArrived, leaving:statusView.dropLoaded, viewChanged, showStreamStatus, showLatest, showStream, identify:identifyConnection}});
 const connection=createConnection(store,transport,{settings,

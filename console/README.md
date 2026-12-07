@@ -55,7 +55,10 @@ the simulator.
 | `settings.js` | What the Console remembers: each setting's usual value and what it may hold |
 | `settings-store.js` | Those settings kept in the browser and in the printer's Moonraker database |
 | `toolhead-map.js` | The toolhead movement chart: the build plate, the macros' positions, the path and its height, as SVG markup |
-| `spool.js`, `buffer-view.js`, `spool-picker.js`, `console-log.js`, `chrome.js`, `simulator.js` | Spool and buffer drawing, side panels, the console, theme and tooltips, simulator calls |
+| `spool.js`, `buffer-view.js`, `spool-picker.js`, `simulator.js` | Spool and buffer drawing, side panels, simulator calls |
+| `chrome.js` | The page's furniture, started by `initChrome` and stopped by what it gives back: tooltips, theme, the Settings menu, pressed buttons and the panels that open and shut |
+| `console-log.js` | The mini console: Happy Hare's output lines, with a small allowlist of markup |
+| `live-indicator.js` | The Live lamp, lit while what is shown is the printer as it is now |
 | `util.js`, `dom.js`, `constants.js` | Shared helpers that are pure, the few that touch the page, and Happy Hare's own values |
 
 Everything outside `app.js`, `scene.js` and the small DOM modules has no DOM access and is covered by the JS tests.

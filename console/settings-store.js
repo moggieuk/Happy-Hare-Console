@@ -34,7 +34,8 @@ export function createSettings(storage, {printer = '', delay = 500, onError = ()
       if (rpc && live() && !timer) timer = setTimeout(upload, delay);
     },
     // Called with no argument whenever the printer's copy replaces the browser's
-    watch: watcher => { watchers.push(watcher); },
+    // Gives back what stops the watching
+    watch: watcher => { watchers.push(watcher); return () => { watchers.splice(watchers.indexOf(watcher), 1); }; },
     // The printer's copy is taken where it has one, else it is given the browser's. `connected` says whether the
     // printer can still be written to
     async connect(call, connected = () => true) {
