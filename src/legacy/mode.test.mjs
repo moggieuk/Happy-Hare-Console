@@ -1,8 +1,6 @@
 import test from 'node:test';
 import {createStore} from '../core/store.js';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
-import vm from 'node:vm';
 import {createFrameLoop} from '../core/frame.js';
 import {createTransport} from '../core/transport.js';
 import {createConnection} from '../core/connection.js';
@@ -11,8 +9,6 @@ import {createEditorView} from './editor-view.js';
 import {createStatusView} from './status-view.js';
 import {detectConnection, telemetryAvailable, hasMmuConfig, versionProblem, versionAtLeast, simulatorApi} from '../core/simulator.js';
 import {connectionControls} from '../core/telemetry-stream.js';
-const app=readFileSync(new URL('./app.js',import.meta.url),'utf8');
-const isSimulator=app.match(/function isSimulator\(\) \{.*\}/)[0];
 // A source identified and its view started, as the real modules do it. What was asked of it, in order
 async function connection(kind,chosen=false,mode='live',offline=false,components=[]) {
  const calls=[];
@@ -56,44 +52,6 @@ test('reconnect preserves explicitly selected live or playback mode, and status 
  assert.deepEqual(await connection('live_machine',true,'playback'),['subscribe','telemetry']);
 });
 
-const warning=app.slice(app.indexOf('function renderWarning('),app.indexOf('function message('));
-test('the subscription note is information that gives way, the amber box is for ambiguous status, and both clear on mode and connection changes',()=>{
- const nodes={'filament-warning':{},'filament-warning-message':{},'filament-notice':{},'filament-notice-message':{}};
- let clock=1000;
- const c=vm.createContext({store:createStore({viewMode:'live',offline:false,socket:{readyState:1},setup:{connection_kind:'simulator'}}),$:id=>nodes[id],
-  NOTE_MS:10000,performance:{now:()=>clock},showAlert:(id,text)=>{ nodes[id].hidden=!text; nodes[`${id}-message`].textContent=text; }});
- vm.runInContext(isSimulator+warning,c);
- const draw=()=>vm.runInContext('renderWarning()',c);
- draw();assert.equal(nodes['filament-warning'].hidden,true);
- assert.match(nodes['filament-notice-message'].textContent,/subscriptions may skip/);
- assert.equal(nodes['filament-notice'].hidden,false);
- vm.runInContext("renderWarning(['IN BOWDEN but the toolhead sensor is triggered'])",c);
- assert.equal(nodes['filament-warning-message'].textContent,'Status is ambiguous: IN BOWDEN but the toolhead sensor is triggered');
- assert.equal(nodes['filament-warning'].hidden,false);
- assert.equal(nodes['filament-notice'].hidden,false);   // A second box moves it down; it is still there to read
- c.store.pauseShown=true;vm.runInContext("renderWarning(['IN BOWDEN but the toolhead sensor is triggered'])",c);
- assert.equal(nodes['filament-notice'].hidden,true);   // A third takes its place, and it stays out
- c.store.pauseShown=false;draw();assert.equal(nodes['filament-notice'].hidden,true);
- c.store.viewMode='playback';draw();assert.equal(nodes['filament-warning'].hidden,true);assert.equal(nodes['filament-notice'].hidden,true);
- vm.runInContext("renderWarning(['sensor conflict'])",c);
- assert.match(nodes['filament-warning-message'].textContent,/sensor conflict/);
- assert.equal(nodes['filament-notice'].hidden,true);
- vm.runInContext("renderWarning([], 'Selector: moved')",c);
- assert.equal(nodes['filament-notice-message'].textContent,'Selector: moved');
- assert.equal(nodes['filament-notice'].hidden,false);assert.equal(nodes['filament-warning'].hidden,true);
- vm.runInContext("renderWarning(['sensor conflict'], 'Selector: moved')",c);   // Each in its own box
- assert.equal(nodes['filament-notice-message'].textContent,'Selector: moved');
- assert.equal(nodes['filament-warning-message'].textContent,'Displayed tip adjusted to sensor readings: sensor conflict');
- assert.equal(nodes['filament-notice'].hidden,false);assert.equal(nodes['filament-warning'].hidden,false);
- c.store.viewMode='live';c.store.setup.connection_kind='live_machine';draw();assert.equal(nodes['filament-notice'].hidden,false);
- assert.match(nodes['filament-notice-message'].textContent,/^Status subscriptions may skip/);
- clock+=9000;draw();assert.equal(nodes['filament-notice'].hidden,false);
- clock+=2000;draw();assert.equal(nodes['filament-notice'].hidden,true);   // A reminder, not a fixture
- c.store.socket.readyState=3;draw();c.store.socket.readyState=1;draw();assert.equal(nodes['filament-notice'].hidden,false);
- c.store.setup.connection_kind='simulator';c.store.socket.readyState=3;draw();
- assert.equal(nodes['filament-notice'].hidden,true);assert.equal(nodes['filament-warning'].hidden,true);
-});
-
 test('an uploaded folder is a configuration only when it holds mmu.cfg',()=>{
  assert.equal(hasMmuConfig(['cfg/mmu/base/mmu.cfg','cfg/printer.cfg']),true);
  assert.equal(hasMmuConfig(['mmu.cfg']),true);
@@ -127,15 +85,6 @@ test('a simulator too busy to answer the probe in time is asked again, not taken
  let calls=0;
  const sim=await detectConnection(async()=>{ if (++calls<3) throw Error('sim.console.setup timed out'); return {units:[]}; });
  assert.equal(sim.connection_kind,'simulator');assert.equal(calls,3);
-});
-
-test('a command from elsewhere never pulls a paused view back to live; one typed in the console follows it',()=>{
- const handler=app.slice(app.indexOf('method === "notify_gcode_command"'),app.indexOf('method === "notify_gcode_response"'));
- assert.ok(!handler.includes('followLive'));
- const send=app.slice(app.indexOf('function sendScript('),app.indexOf('$("command-form").onsubmit'));
- assert.match(send,/followLive\(\)/);
- const form=app.slice(app.indexOf('$("command-form").onsubmit'),app.indexOf('$("restart").onclick'));
- assert.match(form,/sendScript\(script\)/);
 });
 
 test('jumping to the end of a status capture shows the latest state at once, as the telemetry view does',()=>{

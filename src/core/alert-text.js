@@ -1,0 +1,19 @@
+/* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
+// What the notice (blue, "i") and the warning (amber, "!") boxes above the scene say. `now` is in milliseconds.
+const NOTE_MS=10000;
+export function warningBoxes(store, warnings=[], notice=null, now) {
+  const subscribed=store.viewMode==='live' && store.connected;
+  const playback=store.viewMode==='playback';
+  const warning=!warnings.length ? '' : store.viewMode==='live' ? 'Status is ambiguous: '+warnings.join('; ')
+    : playback ? 'Displayed tip adjusted to sensor readings: '+warnings.join('; ') : '';
+  // The subscription note is a reminder on connecting: it goes after a while, or sooner if two other boxes need the space
+  store.alertArguments=[warnings,notice];
+  if (!subscribed) store.noteSince=null;
+  else if (store.noteSince==null) store.noteSince=now;
+  else if (warning && store.pauseShown) store.noteSince=-Infinity;
+  const note=subscribed && now-store.noteSince<NOTE_MS;
+  const info=note ? 'Status subscriptions may skip movement updates. Select Telemetry stream for complete movement animation.'
+    : playback && notice ? notice : '';
+  // A recording is stepped through: its boxes belong to the step shown, so they do not stay behind
+  return {info, warning, linger:subscribed};
+}

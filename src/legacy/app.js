@@ -1,21 +1,17 @@
-import {TelemetryStream, recordControl, connectionControls, historyEnd, historyPending, connectIdle} from '../core/telemetry-stream.js';
-import {LiveState} from '../core/live-state.js';
+import {TelemetryStream, recordControl, connectionControls, historyPending, connectIdle} from '../core/telemetry-stream.js';
 import {lastingWarnings} from '../core/live-tip.js';
 import {BYPASS} from '../core/bypass.js';
 import {pauseStatus} from '../core/pause-status.js';
 import {createAlerts} from './alerts.js';
 import {simulatorApi, hasMmuConfig} from '../core/simulator.js';
-import {overlayAllowed, overlaySnapshot} from '../core/overlay.js';
-import {unitInfo, savedUnits} from '../core/unit-info.js';
+import {idleOverlay, sensorsSwitched} from '../core/overlay.js';
+import {unitInfo} from '../core/unit-info.js';
 import {gateMenu} from '../core/gate-menu.js';
 import {createGateMenu} from './gate-menu-view.js';
 import {td1Menu} from '../core/td1-menu.js';
 import {nfcMenu} from '../core/nfc-menu.js';
-import {TelemetryReplay, parseRecords, checkTelemetry} from '../core/telemetry.js';
-import {visibleSteps, toolchangeIndex} from '../core/steps.js';
 import {selectorNotice} from '../core/trace-text.js';
 import {arrowKeySteps} from '../core/playback-timing.js';
-import {interpolate} from '../core/filament-motion.js';
 import {CommandHistory} from '../core/command-history.js';
 import {spoolSpacingPixels, recordingFile} from '../core/util.js';
 import {$} from './dom.js';
@@ -23,7 +19,7 @@ import {createConsoleLog} from './console-log.js';
 import {createLiveIndicator} from './live-indicator.js';
 import {clearStatusCapture} from './status-capture.js';
 import {StatusReplay} from '../core/status-replay.js';
-import {StatusLog, isStatusCapture, mergeStatus} from '../core/status-log.js';
+import {StatusLog} from '../core/status-log.js';
 import {createLayout} from './layout-view.js';
 import {initSpoolPicker} from './spool-picker.js';
 import {createRemembered} from './remembered.js';
@@ -43,7 +39,12 @@ import {createLibraryView} from './library-view.js';
 import {createTraceView} from './trace-view.js';
 import {createToolheadView} from './toolhead-view.js';
 import {createConnection} from '../core/connection.js';
-import {createSession, motorsFrom} from '../core/session.js';
+import {createSession} from '../core/session.js';
+import {createPlayback} from '../core/playback-control.js';
+import {createCommands} from '../core/commands.js';
+import {createSource} from '../core/source.js';
+import {readRecording, showRecording, RECORDING_LIMIT} from '../core/recording.js';
+import {warningBoxes} from '../core/alert-text.js';
 // The page's own furniture first: the panels' open and shut state is read by what follows
 initChrome(settings);
 const consoleLog=createConsoleLog($('mini-console'),$('clear-console'));
@@ -76,6 +77,9 @@ const store = createStore({replay: newReplay(),
   connectionUrl: settings.printerUrl || (location.protocol === 'file:' ? 'http://localhost:7125' : location.origin)});
 const transport = createTransport(store);
 function rpc(method, params) { return transport.rpc(method, params); }
+const playback=createPlayback(store,{now:()=>animationNow(),
+  page:{draw, follow:()=>traceView.follow(), followStatus:()=>statusView.follow(), resetSpoolArrows:()=>scene.resetSpoolArrows()}});
+const {seek, followLive}=playback;
 /* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
 // The Connection panel's status: a dot coloured by `state` (connected, pending, warning, offline or disconnected) and a label.
 function setConnection(text, state) {
@@ -145,23 +149,10 @@ const showAlert=createAlerts($);
 // The countdowns tick, and the subscription note runs out
 setInterval(()=>{ renderPause(); renderWarning(...(store.alertArguments || [])); },1000);
 
-const NOTE_MS=10000;
 // A notice (blue, "i") and a warning (amber, "!") each have their own box, stacked
 function renderWarning(warnings=[], notice=null) {
-  const subscribed=store.viewMode==='live' && store.connected;
-  const playback=store.viewMode==='playback';
-  const warning=!warnings.length ? '' : store.viewMode==='live' ? 'Status is ambiguous: '+warnings.join('; ')
-    : playback ? 'Displayed tip adjusted to sensor readings: '+warnings.join('; ') : '';
-  // The subscription note is a reminder on connecting: it goes after a while, or sooner if two other boxes need the space
-  store.alertArguments=[warnings,notice];
-  if (!subscribed) store.noteSince=null;
-  else if (store.noteSince==null) store.noteSince=performance.now();
-  else if (warning && store.pauseShown) store.noteSince=-Infinity;
-  const note=subscribed && performance.now()-store.noteSince<NOTE_MS;
-  const info=note ? 'Status subscriptions may skip movement updates. Select Telemetry stream for complete movement animation.'
-    : playback && notice ? notice : '';
-  // A recording is stepped through: its boxes belong to the step shown, so they do not stay behind
-  for (const [id,text] of [['filament-notice',info],['filament-warning',warning]]) showAlert(id,text,{linger:subscribed});
+  const {info, warning, linger}=warningBoxes(store,warnings,notice,performance.now());
+  for (const [id,text] of [['filament-notice',info],['filament-warning',warning]]) showAlert(id,text,{linger});
 }
 
 function message(text, error = false) {
@@ -287,17 +278,6 @@ function showStream() {
   if (store.events.length) followLive();
   traceView.render();
 }
-// The stream opens on the printer as it is now, however many batches its history arrives in
-function skipHistory() {
-  if (store.historyUntil==null) return;
-  const {event,complete}=historyEnd(store.events,store.historyUntil);
-  if (store.viewMode!=='playback') { if (complete) store.historyUntil=null; return; }
-  const following=store.live && !store.paused && !store.replayingHistory;
-  if (complete || !following) store.historyUntil=null;
-  if (!event || !following || event.seq<=store.played) return;
-  store.stopMotion(); store.played=event.seq; store.displayed=event.settled_state || event.state;
-  draw(); traceView.follow();
-}
 // The page cleared for the view chosen, before its source is asked for anything
 function viewChanged(mode,streaming) {
   $('scene').replaceChildren();
@@ -378,16 +358,10 @@ const libraryView=createLibraryView({card:$('spool-library'),wall:$('spool-wall'
 const toolheadView=createToolheadView({panel:$('toolhead-movement'),map:$('thm-map'),readout:$('thm-readout'),status:$('thm-status'),note:$('thm-note')},
   {store,settings,redraw:draw});
 remembered.on('originCorner',draw);
-// A command sent from this page is watched; commands from elsewhere never move a paused view
-function sendScript(script) {
-  if (store.viewMode==='playback') followLive();
-  consoleLog.scrollToEnd();
-  scene.returnRackFor(script);
-  // Not under the busy lock: a second command (a pause, an emergency stop) must go through while the first runs.
-  rpc("printer.gcode.script", { script }).catch((e) => { if (!consoleLog.endsWith(e.message)) consoleLog.line(e.message, 'error'); });
-  if (store.socketOpen) commandHistory.add(script);
-  draw();
-}
+const commands=createCommands(store,{rpc, history:commandHistory, followLive,
+  page:{draw, sending:script=>{ consoleLog.scrollToEnd(); scene.returnRackFor(script); },
+    failed:text=>{ if (!consoleLog.endsWith(text)) consoleLog.line(text, 'error'); }}});
+function sendScript(script) { commands.send(script); }
 $('pause-unlock').onclick=()=>sendScript('MMU_UNLOCK');
 $('pause-resume').onclick=()=>sendScript('RESUME');
 $("command-form").onsubmit = (event) => {
@@ -445,31 +419,8 @@ const clock=createClock(), animationNow=clock.now;
 const scene=createScene($('scene'), {now:animationNow, requestFrame:draw,
   rackHeld:()=>!$('console-tooltip').hidden || gateMenuView.isOpen() || libraryView.dragging(), rackMoved:()=>gateMenuView.close()});
 const traceView=createTraceView({list:$('trace'),ticks:$('toolchange-ticks'),details:$('show-internal')},{store,settings,seek});
-function seek(index) {
-  store.pauseAfterStep = false; store.nextStepAt = 0;
-  scene.resetSpoolArrows();
-  store.cursor = Math.max(0, Math.min(index, store.events.length - 1));
-  if (!store.offline && store.cursor === store.events.length - 1) return followLive();   // The end is the stream
-  store.live = false; store.paused = true; store.replayingHistory = true; store.stopMotion();
-  draw(); traceView.follow();
-}
 // UI, telemetry, and animation changes share the existing frame loop.
 function draw() { store.sceneDirty=true; }
-// What was switched from here holds until the stream's next record, which says how every sensor is
-function sensorsSwitched() {
-  const at=`${store.sourceReplay.session}:${store.sourceReplay.sequence}`;
-  if (store.sensorsSwitched.at!==at) store.sensorsSwitched={at,sensors:{}};
-  return store.sensorsSwitched;
-}
-function idleOverlay() {
-  const last=store.events.at(-1);
-  if (!store.statusSensors || !last || !overlayAllowed({viewMode:store.viewMode,offline:store.offline,live:store.live,paused:store.paused,playing:store.playing,caughtUp:store.played>=last.seq,
-      pendingMoves:store.sourceReplay.pending.size})) return null;
-  const switched=sensorsSwitched();
-  const key=`${switched.at}:${JSON.stringify(store.statusSensors)}:${JSON.stringify(switched.sensors)}`;
-  if (store.overlayCache.key!==key) store.overlayCache={key,state:overlaySnapshot(store.sourceReplay,store.statusSensors,switched.sensors)};
-  return store.overlayCache.state;
-}
 // How the scene is drawn: the remembered choices, the page it is drawn in, and the debug controls
 function sceneSettings() {
   return {spoolSpacing:spoolSpacingPixels(settings.get('spoolSpacing')), spoolAngle:settings.get('spoolAngle'),
@@ -481,7 +432,7 @@ function sceneSettings() {
 // Everything one frame draws from: see view-model.js. What the view finds settled is recorded here
 function currentView() {
   store.cursor = Math.max(0, Math.min(store.cursor, store.events.length - 1));
-  const view=viewModel(store,{overlay:idleOverlay(),spools:libraryView.entries(),now:performance.now()/1000});
+  const view=viewModel(store,{overlay:idleOverlay(store),spools:libraryView.entries(),now:performance.now()/1000});
   if (view.caughtUp) store.replayingHistory = false;
   return view;
 }
@@ -509,21 +460,17 @@ function renderScene() {
   renderSensors(unitSensors, {offline:store.offline, atLatest:view.atLatest, editable:!store.busy && isSimulator(),
     onToggle:(name, enable)=>action(async () => {
       const {enabled}=await sim.sensor(name, enable);
-      sensorsSwitched().sensors[name]=enabled ?? enable;
+      sensorsSwitched(store).sensors[name]=enabled ?? enable;
       draw();
       message(`Sensor ${name} ${enable ? 'enabled' : 'disabled'}.`);
     })});
   renderDevices(view.state);
 }
-$("beginning").onclick = () => seek(0);
-$("previous").onclick = () => seek(store.currentIndex - 1);
-for (const [id, direction] of [['previous-toolchange', -1], ['next-toolchange', 1]]) {
-  $(id).onclick = () => {
-    const index = toolchangeIndex(store.events, store.currentIndex, direction);
-    if (index >= 0) seek(index);
-  };
-}
-$("next").onclick = () => seek(store.currentIndex + 1);
+// The same buttons step through telemetry, or in the Live view through the recorded status updates
+for (const id of playback.controls) $(id).onclick=()=>{
+  if (store.viewMode!=='live' && ['play-previous','play-step'].includes(id) && $(id).disabled) return;
+  playback.press(id);
+};
 document.addEventListener('keydown', event => {
   if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || !['ArrowLeft', 'ArrowRight'].includes(event.key)
       || !arrowKeySteps(store.viewMode==='live' ? store.replay.following : !store.paused && store.live,event.key)) return;
@@ -536,69 +483,6 @@ document.addEventListener('keydown', event => {
     button.click();
   }
 });
-function startPlayback() {
-  store.pauseAfterStep = store.holdAtEnd = false; store.nextStepAt = 0;
-  if (!store.events.length) return;
-  if (!store.live) {
-    const event = store.events[store.cursor];
-    store.played = event.seq; store.displayed = event.settled_state || event.state;
-    store.playing = null;
-  }
-  store.paused = false; store.live = true;
-  draw(); traceView.follow();
-}
-$("play-previous").onclick = () => {
-  if ($("play-previous").disabled) return;
-  const index = store.currentIndex;
-  store.playing = {event:store.events[index], start:animationNow(), reverse:true,
-    targetSeq:store.events[index-1].seq, fraction:1,
-    selectionGrip:(store.live && store.displayed ? store.displayed : store.events[index].settled_state || store.events[index].state).mmu_gripped};
-  store.displayed = interpolate(store.playing.event,1);
-  store.live = true; store.paused = false; store.pauseAfterStep = true; store.replayingHistory = true;
-  store.sensorPulse = null;
-  draw(); traceView.follow();
-};
-$("play-step").onclick = () => {
-  if ($("play-step").disabled) return;
-  startPlayback();
-  store.pauseAfterStep = true;
-  draw();
-};
-$("replay").onclick = () => {
-  if (store.live && !store.paused) {
-    if (store.playing) store.pauseAfterStep = store.holdAtEnd = true;
-    else store.paused = true;
-    draw();
-  } else startPlayback();
-};
-function followLive() {
-  store.pauseAfterStep = false; store.nextStepAt = 0;
-  store.replayingHistory = false;
-  store.live = true; store.paused = store.offline; store.stopMotion();
-  store.played = store.events.at(-1)?.seq || 0;
-  store.displayed = store.events.at(-1)?.settled_state || store.events.at(-1)?.state;
-  draw(); traceView.follow();
-}
-$("live").onclick = followLive;
-// In the live view the same buttons work on the recorded status updates
-for (const [id,act] of Object.entries({
-  beginning:replay=>replay.seek(0),
-  previous:replay=>replay.seek(replay.index-1),
-  next:replay=>replay.seek(replay.index+1),
-  'previous-toolchange':replay=>{ const index=replay.toolchange(-1); if (index>=0) replay.seek(index); },
-  'next-toolchange':replay=>{ const index=replay.toolchange(1); if (index>=0) replay.seek(index); },
-  'play-previous':replay=>replay.play(animationNow(),{reverse:true}),
-  'play-step':replay=>replay.play(animationNow(),{once:true}),
-  replay:replay=>replay.following || (replay.playing && !replay.playing.once) ? replay.pause() : replay.play(animationNow()),
-  live:()=>statusView.follow()})) {
-  const telemetry=$(id).onclick;
-  $(id).onclick=event=>{
-    if (store.viewMode!=='live') return telemetry(event);
-    act(store.replay);   // Each is safe at either end of what has been recorded
-    if (store.replay.following && id!=='live') statusView.follow();   // Played off the end
-    draw();
-  };
-}
 $("timeline").oninput = () => seek(Number($("timeline").value));
 remembered.on('bowdenSpeed',()=>traceView.render());
 const spoolPicker=initSpoolPicker();
@@ -621,30 +505,11 @@ function download(text,name) {
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 function downloadTelemetry() {
-  const records = store.sourceRecords;
-  if (!records.length) return message('No telemetry captured yet', true);
-  const units = records[0].console_units || savedUnits(store.unitObjects.mmu_machine);
-  download(records.map((r,i)=>JSON.stringify(i === 0 && units ? {...r,console_units:units} : r)).join('\n')+'\n','happy-hare-motion.jsonl');
+  if (!store.sourceRecords.length) return message('No telemetry captured yet', true);
+  download(source.saved(),'happy-hare-motion.jsonl');
 }
 $('save-motion').onclick = downloadTelemetry;
 $('save-status').onclick = () => download(store.statusLog.serialize(),'happy-hare-status.jsonl');
-// A saved status capture: the same steps, rebuilt from the updates as a subscription would have
-function loadStatusCapture(log) {
-  const liveState=new LiveState(), objects={};
-  liveState.seed(log.config); liveState.restore(log.start);
-  let previous=null;
-  const steps=log.records.map(({status,eventtime})=>{
-    mergeStatus(objects,status);
-    const state=liveState.accept(status,eventtime);
-    if (state) {
-      state.motors=motorsFrom(previous,state);
-      previous=state;
-    }
-    return {status,eventtime,state,memory:liveState.memory()};
-  });
-  if (!previous) throw Error('This status capture holds no MMU status to show');
-  return {liveState,objects,steps,last:previous,config:log.config,start:log.start};
-}
 // Both panels say how much they keep, which is the window size chosen
 function renderWindowTooltips() {
   const size=historyLimit().toLocaleString('en-US');
@@ -679,18 +544,11 @@ for (const type of ['dragover','drop']) window.addEventListener(type,event=>{ if
 async function loadRecording(file) {
   if (!file) return;
   try {
-    if (file.size > 32*1024*1024) throw Error('Telemetry file exceeds 32 MB');
-    const records = parseRecords(await file.text());
-    const capture = isStatusCapture(records) ? loadStatusCapture(StatusLog.parse(records)) : null;
-    const replay = new TelemetryReplay();
-    if (!capture) replay.accept(checkTelemetry(records)); // Validate completely before replacing the current view.
+    if (file.size > RECORDING_LIMIT) throw Error('Telemetry file exceeds 32 MB');
+    const loaded = readRecording(await file.text()), {capture, replay} = loaded;
     if (store.connected) rpc('printer.objects.subscribe',{objects:{}}).catch(()=>{}); // Not awaited: a long G-code would hold the load up
     await telemetryStream.stop();
-    store.modeChosen=true; store.viewMode=capture ? 'live' : 'playback'; store.offline=true; store.historyPending=false; store.subscriptionGeneration++; store.liveSubscribed=false; store.liveTarget=null; store.liveFrom=null;
-    transport.abandon('Switched to offline recording');
-    store.sourceReplay=replay; store.sourceRecords=capture ? [] : records;
-    store.rawEvents=replay.events; store.events=visibleSteps(store.rawEvents); store.session=capture ? 'subscription' : replay.session;
-    store.live=Boolean(capture); store.paused=!capture; store.cursor=0; store.stopMotion(); store.pauseAfterStep=false; store.displayed=null;
+    showRecording(store,loaded,()=>transport.abandon('Switched to offline recording'));
     if (capture) {
       clearStatusCapture(); scene.clear();
       store.replay=newReplay(); store.statusLog=new StatusLog(capture.config); store.statusLog.start=capture.start;
@@ -707,41 +565,13 @@ async function loadRecording(file) {
   finally { $('telemetry-file').value=''; }
 }
 
-function updateSource(records, reset=false) {
-  const selectedSeq=store.events[store.currentIndex]?.seq;
-  const newSession=reset || records.some(r=>r.event === 'session');
-  if (newSession) { store.sourceReplay=new TelemetryReplay(); store.sourceRecords=[]; }
-  // A session from the printer is given the units the Console knows of it, as a saved recording is
-  const units=store.offline ? null : savedUnits(store.unitObjects.mmu_machine);
-  if (units) records=records.map(r=>r.event === 'session' && !r.console_units ? {...r,console_units:units} : r);
-  store.sourceReplay.accept(records);
-  store.sourceRecords.push(...records);
-  renderConnectionControls();
-  if (!records.length) return;
-  const replay=store.sourceReplay;
-  store.rawEvents=replay.events; store.events=visibleSteps(store.rawEvents);
-  if (store.viewMode!=='playback') return;   // Collected behind the Live view, which draws from the status alone
-  if (newSession) {
-    if (store.session !== replay.session) $('mini-console').replaceChildren();
-    store.session=replay.session; store.live=true; store.paused=false; store.replayingHistory=false; store.pauseAfterStep=false;
-    store.cursor=0; store.stopMotion();
-    store.played=store.events.at(-1)?.seq || 0; store.displayed=store.events.at(-1)?.settled_state || store.events.at(-1)?.state;
-  } else {
-    store.cursor=Math.max(0,store.events.findIndex(e=>e.seq === selectedSeq));
-    if (store.playing) store.playing.event=store.events.find(e=>e.seq === store.playing.event.seq) || store.playing.event;
-    else if (store.live) {
-      const current=store.events.find(e=>e.seq === store.played);
-      if (current) store.displayed=current.settled_state || current.state;
-      else if (store.played > (store.events.at(-1)?.seq ?? 0)) followLive();
-    }
-  }
-  draw(); traceView.render();
-}
+const source=createSource(store,{followLive,
+  page:{changed:renderConnectionControls, sessionChanged:()=>$('mini-console').replaceChildren(), draw, render:()=>traceView.render()}});
 const telemetryStream=new TelemetryStream(rpc, async data=>{
   if (store.offline) return false;
   store.historyPending=historyPending(data,store.historyUntil);
-  updateSource(data.records,data.reset);
-  skipHistory();
+  source.update(data.records,data.reset);
+  playback.skipHistory();
   const latest=store.viewMode==='playback' ? store.rawEvents.at(-1)?.state : null;
   const selectedGate=latest ? `${store.session}:${latest.unit}:${latest.gate}` : null;
   if (latest && selectedGate!==store.parameterGate && isSimulator()) {
