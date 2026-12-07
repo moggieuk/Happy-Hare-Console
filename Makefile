@@ -1,30 +1,52 @@
 # Happy Hare Console
 #
-# make test        run the JavaScript tests and the installer tests
-# make test-browser  run the browser tests (needs Playwright and a Chromium: see console/README.md)
-# make lint        check the Python files with ruff
-# make spellcheck  check US English spelling with CSpell
-# make serve       serve the Console at http://127.0.0.1:8000/ for development
+# make setup         install the Node packages (npm ci)
+# make dev           serve the Console from source at http://127.0.0.1:8000/, rebuilding as files change
+# make build         build the site into dist/
+# make serve         serve the built site at http://127.0.0.1:8000/
+# make test          run the JavaScript tests, the type check and the installer tests
+# make test-browser  build, then run the browser tests (needs a Chromium: make test-browser-setup)
+# make lint          check the Python files with ruff
+# make spellcheck    check US English spelling with CSpell
 
 PYTHON ?= python3
-PORT ?= 8000
-PLAYWRIGHT_VERSION ?= 1.65.2
 CSPELL_VERSION ?= 9.8.0
 
-.PHONY: test test-js test-browser test-browser-setup test-install lint spellcheck serve
+.PHONY: setup dev build serve test test-js test-unit typecheck test-browser test-browser-setup test-install lint spellcheck
 
-test: test-js test-install
+node_modules: package-lock.json
+	npm ci
+	@touch node_modules
 
+setup: node_modules
+
+dev: node_modules
+	npm run dev
+
+build: node_modules
+	npm run build
+
+serve: build
+	npm run preview
+
+test: test-js test-unit typecheck test-install
+
+# The logic modules are plain JavaScript and need no build
 test-js:
-	node --test console/*.test.mjs
+	npm run test:js
 
-# Not part of `make test`: they need a browser
-test-browser:
-	node --test console/*.browser.mjs
+test-unit: node_modules
+	npm run test:unit
 
-# Playwright and its headless Chromium, as CI installs them. node_modules/ is not tracked
-test-browser-setup:
-	npm install --no-save --no-package-lock playwright@$(PLAYWRIGHT_VERSION)
+typecheck: node_modules
+	npm run typecheck
+
+# Not part of `make test`: they need a browser, and run against the built site
+test-browser: build
+	npm run test:browser
+
+# The headless Chromium Playwright drives, as CI installs it
+test-browser-setup: node_modules
 	npx playwright install --with-deps --only-shell chromium
 
 test-install:
@@ -39,6 +61,3 @@ spellcheck:
 	@git ls-files -- '*.py' '*.md' '*.yml' '*.toml' '*.sh' '*.conf' 'Makefile' \
 		':(exclude).cspell.config.yml' | \
 		npx --yes cspell@$(CSPELL_VERSION) lint --no-progress --file-list stdin $(ARGS)
-
-serve:
-	$(PYTHON) -m http.server $(PORT) --bind 127.0.0.1 --directory console
