@@ -4,27 +4,34 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {createFrameLoop} from './frame.js';
+import {createTransport} from './transport.js';
+import {createConnection} from './connection.js';
+import {createSession} from './session.js';
 import {detectConnection, telemetryAvailable, hasMmuConfig, versionProblem, versionAtLeast, simulatorApi} from './simulator.js';
 import {connectionControls} from './telemetry-stream.js';
 const app=readFileSync(new URL('./app.js',import.meta.url),'utf8');
 const isSimulator=app.match(/function isSimulator\(\) \{.*\}/)[0];
-const initialize=app.slice(app.indexOf('async function initializeConnection()'),app.indexOf('async function subscribeStatus()'))
- +app.slice(app.indexOf('async function startView()'),app.indexOf('function advanceLive('));
+// A source identified and its view started, as the real modules do it. What was asked of it, in order
 async function connection(kind,chosen=false,mode='live',offline=false,components=[]) {
  const calls=[];
- const c=vm.createContext({store:createStore({connectionGeneration:1,modeChosen:chosen,viewMode:mode,setup:null,offline,socket:{readyState:1}}),
-   rpc:async method=>{ if (method==='server.info') return {components};
-     if (kind!=='simulator') throw Error(`Method not found: ${method}`); return {units:[]}; },
-   detectConnection,telemetryAvailable,versionProblem:async()=>null,settings:{connect:async()=>{}},$:()=>({value:'0'}),sourceMode:()=>{},setConnection:()=>{},refreshLiveEditor:async()=>{},message:()=>{},
-   refresh:async probed=>{c.store.setup=probed;},
-   startStream:async()=>calls.push('telemetry'),
-   changeView:async mode=>calls.push(mode),subscribeStatus:async()=>calls.push('subscribe')});
- vm.runInContext(isSimulator+initialize,c);await vm.runInContext('initializeConnection()',c);return calls;
+ const store=createStore({connectionGeneration:1,modeChosen:chosen,viewMode:mode,setup:null,offline,socket:{readyState:1}});
+ const rpc=async method=>{
+  if (method==='server.info') return {components};
+  if (method==='printer.objects.list') return {objects:['mmu_machine','mmu']};
+  if (method==='printer.objects.query') return {status:{mmu_machine:{happy_hare_version:'99.0.0'},mmu:{},configfile:{settings:{}},save_variables:{variables:{}}}};
+  if (method==='printer.objects.subscribe') { calls.push('subscribe'); return {status:{},eventtime:0}; }
+  if (kind!=='simulator') throw Error(`Method not found: ${method}`);
+  return {units:[]};
+ };
+ const session=createSession(store,{rpc,now:()=>0,stream:{active:false,start:async()=>calls.push('telemetry'),stop:async()=>{}},
+  page:{status:()=>{},leaving:()=>{},viewChanged:mode=>calls.push(mode),showStreamStatus:()=>{}}});
+ await createConnection(store,{rpc},{settings:{connect:async()=>{}},page:{identified:async probe=>{ store.setup=probe; },start:session.begin}}).identify();
+ return calls;
 }
 test('simulator and a printer with telemetry default to the stream, a printer without it to subscriptions',async()=>{
- assert.deepEqual(await connection('simulator'),['playback']);
+ assert.deepEqual(await connection('simulator'),['playback','subscribe','telemetry']);
  assert.deepEqual(await connection('live_machine'),['subscribe']);
- assert.deepEqual(await connection('live_machine',false,'live',false,['mmu_telemetry']),['playback']);
+ assert.deepEqual(await connection('live_machine',false,'live',false,['mmu_telemetry']),['playback','subscribe','telemetry']);
  assert.deepEqual(await connection('live_machine',true,'live',false,['mmu_telemetry']),['subscribe']);
 });
 test('the connection panel shows what the source in use allows',()=>{
@@ -121,7 +128,7 @@ test('a simulator too busy to answer the probe in time is asked again, not taken
 });
 
 test('a command from elsewhere never pulls a paused view back to live; one typed in the console follows it',()=>{
- const handler=app.slice(app.indexOf('data.method === "notify_gcode_command"'),app.indexOf('data.method === "notify_gcode_response"'));
+ const handler=app.slice(app.indexOf('method === "notify_gcode_command"'),app.indexOf('method === "notify_gcode_response"'));
  assert.ok(!handler.includes('followLive'));
  const send=app.slice(app.indexOf('function sendScript('),app.indexOf('$("command-form").onsubmit'));
  assert.match(send,/followLive\(\)/);
@@ -174,31 +181,28 @@ test('only a source that has no simulator methods is a printer: a simulator that
 const cut=(from,to)=>app.slice(app.indexOf(from),app.indexOf(to));
 test('a reconnect behind a loaded recording leaves what it was loaded with',()=>{
  const sockets=[], objects={mmu_machine:{num_units:1}}, liveState={loaded:true}, target={homing:'gate',espoolers:{0:'rewind'}};
- const c=vm.createContext({store:createStore({connectionGeneration:0,connectionUrl:'http://printer/',offline:true,viewMode:'live',unitObjects:objects,liveState,liveTarget:target,pending:new Map()}),
-  URL,WebSocket:function() { sockets.push(this); },LiveState:class {},$:()=>({}),sourceMode:()=>{},setConnection:()=>{},draw:()=>{},
-  telemetryStream:{stop:()=>{}},setTimeout:()=>0,websocketUrl:url=>url,transport:{abandon:()=>{}}});
- vm.runInContext(cut('function connect()','// An unusable source is dropped'),c);vm.runInContext('connect()',c);
+ const store=createStore({connectionGeneration:0,connectionUrl:'http://printer/',offline:true,viewMode:'live',unitObjects:objects,liveState,liveTarget:target});
+ createConnection(store,createTransport(store),{page:{connecting:()=>{},opened:()=>{},closed:()=>{}},socket:()=>sockets[sockets.push({})-1]}).connect();
  sockets[0].onopen();sockets[0].onclose();
+ clearTimeout(store.reconnectTimer);
+ const c={store};
  assert.equal(c.store.unitObjects,objects);assert.equal(c.store.liveState,liveState);
  assert.deepEqual(target,{homing:'gate',espoolers:{0:'rewind'}});
 });
 test('a change of view overtaken by another while its stream stops changes nothing',async()=>{
  let stopped;
- const c=vm.createContext({store:createStore({viewGeneration:0,subscriptionGeneration:0,offline:false,socket:{readyState:0},events:[]}),
-  streamKept:()=>false,telemetryStream:{active:true,stop:()=>new Promise(resolve=>{ stopped ||= resolve; if (stopped!==resolve) resolve(); })},
-  dropLoadedCapture:()=>{},TelemetryReplay:class {},LiveState:class {},$:()=>({replaceChildren:()=>{}}),isSimulator:()=>false,
-  sourceMode:()=>{},showConnection:()=>{},renderTrace:()=>{}});
- vm.runInContext(cut('async function changeView(mode)',"$('view-mode').onchange"),c);
- const first=vm.runInContext("changeView('playback')",c);
- await vm.runInContext("changeView('live')",c);
+ const store=createStore({viewGeneration:0,subscriptionGeneration:0,offline:false,socket:{readyState:0},events:[]});
+ const session=createSession(store,{stream:{active:true,stop:()=>new Promise(resolve=>{ stopped ||= resolve; if (stopped!==resolve) resolve(); })},
+  page:{leaving:()=>{},viewChanged:()=>{}}});
+ const first=session.changeView('playback');
+ await session.changeView('live');
  stopped();await first;
- assert.equal(c.store.viewMode,'live');
+ assert.equal(store.viewMode,'live');
 });
 test('a status subscription replaced while a reply was awaited asks for nothing more',async()=>{
  const calls=[];
- const c=vm.createContext({store:createStore({subscriptionGeneration:0}),rpc:async method=>{ calls.push(method); c.store.subscriptionGeneration++; return {objects:[]}; }});
- vm.runInContext(cut('async function subscribeStatus()','// The subscription, then the event stream'),c);
- await vm.runInContext('subscribeStatus()',c);
+ const store=createStore({subscriptionGeneration:0});
+ await createSession(store,{rpc:async method=>{ calls.push(method); store.subscriptionGeneration++; return {objects:[]}; }}).subscribe();
  assert.deepEqual(calls,['printer.objects.list']);
 });
 test('only the latest simulator setup reply is used',async()=>{
