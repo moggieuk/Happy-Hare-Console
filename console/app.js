@@ -1,14 +1,14 @@
-import {TelemetryStream, recordControl, connectionControls, historyEnd, historyPending, streamKept, streamLabel, WAITING, connectIdle} from './telemetry-stream.js';
+import {TelemetryStream, recordControl, connectionControls, historyEnd, historyPending, streamKept, connectIdle} from './telemetry-stream.js';
 import {LiveState, liveFrame, liveDuration, liveProgress, liveSteady, liveTransition, gateChanged, liveMmuFields, homedSensor} from './live-state.js';
 import {lastingWarnings} from './live-tip.js';
-import {BYPASS, gateName, realGates} from './bypass.js';
+import {BYPASS, realGates} from './bypass.js';
 import {pauseStatus} from './pause-status.js';
 import {createAlerts} from './alerts.js';
 import {actionMotion, actionProgress, settleMotion, withMotion, motionActive, offcutHeld} from './live-action.js';
 import {liveMachine} from './live-config.js';
 import {simulatorApi, detectConnection, telemetryAvailable, hasMmuConfig, versionProblem} from './simulator.js';
 import {overlayAllowed, overlaySnapshot} from './overlay.js';
-import {unitInfo, unitObjectFields, savedUnits, recordedUnitInfo, extruderTarget} from './unit-info.js';
+import {unitInfo, unitObjectFields, savedUnits} from './unit-info.js';
 import {libraryEntries, spoolLibraryMarkup, spoolGhostMarkup, spoolsQuery, rackLayout, filterEntries, COLOR_NAMES} from './spool-library.js';
 import {dropAction, dragRefusal, spoolmanModeLine, spoolmanModeParts, canAssign} from './spool-drop.js';
 import {createSpoolDrag} from './spool-drag.js';
@@ -17,17 +17,17 @@ import {createGateMenu} from './gate-menu-view.js';
 import {td1Menu} from './td1-menu.js';
 import {nfcMenu} from './nfc-menu.js';
 import {ttgMapChart, mappedWith} from './ttg-map.js';
-import {keyPositions, heightMarks, toolheadMapChart, textScale, nameRoom, positionText, parkStatus, pathShown, liveToolhead, trailStep, NO_TRAIL} from './toolhead-map.js';
+import {keyPositions, heightMarks, toolheadMapChart, textScale, nameRoom, positionText, parkStatus, liveToolhead, trailStep, NO_TRAIL} from './toolhead-map.js';
 import {createTtgEdit} from './ttg-edit.js';
 import {parameterCommand, macroCommand, editorParameters, macroCatalog, editorMacroParameters} from './editor.js';
 import {TelemetryReplay, parseRecords, checkTelemetry} from './telemetry.js';
-import {timelineMarkers, scanMove, orderedSteps, isInternalUpdate, visibleSteps, toolchangeIndex, annotatedStep} from './steps.js';
+import {timelineMarkers, scanMove, orderedSteps, isInternalUpdate, visibleSteps, toolchangeIndex} from './steps.js';
 import {sceneLinksActive} from './parking.js';
-import {selectorNotice, changeRows, stepHeading, traceText, toolheadText, configurationLabel} from './trace-text.js';
+import {selectorNotice, changeRows, traceText, toolheadText, configurationLabel} from './trace-text.js';
 import {homingHold, holdsAfterStep, arrowKeySteps, nozzleArrivalTime, playbackFrame, duration} from './playback-timing.js';
 import {interpolate, homingPulse} from './filament-motion.js';
 import {CommandHistory} from './command-history.js';
-import {spoolSpacingPixels, positionLabel, recordingFile, escape} from './util.js';
+import {spoolSpacingPixels, recordingFile, escape} from './util.js';
 import {$, options, syncChildren} from './dom.js';
 import {consoleLine, consoleEndsWith, scrollConsoleToEnd} from './console-log.js';
 import {captureStatus, captureRows, clearStatusCapture, highlightCapture, statusRow} from './status-capture.js';
@@ -41,6 +41,7 @@ import {renderMacros, renderSensors, renderDevices} from './readout.js';
 import {expandPanel, confirmAction} from './chrome.js';
 import {settings} from './settings-store.js';
 import {createStore} from './store.js';
+import {viewModel, toolheadSource} from './view-model.js';
 const sim = simulatorApi(rpc);
 // Each remembered choice and the control that makes it: `event` is what the control fires when it changes
 // One speed of a pair at a time: the one just ticked is the choice, whatever the other still shows
@@ -165,9 +166,9 @@ function message(text, error = false) {
   $("message").textContent = text;
   $("message").classList.toggle("error", error);
 }
-function isSimulator() { return store.setup?.connection_kind === 'simulator'; }
+function isSimulator() { return store.simulator; }
 // A simulator or a printer, once it is known which
-function isIdentified() { return ['simulator','live_machine'].includes(store.setup?.connection_kind); }
+function isIdentified() { return store.identified; }
 function rpc(method, params = {}) {
   return new Promise((resolve, reject) => {
     if (store.offline) return reject(Error("Select a live source before changing the printer"));
@@ -909,35 +910,11 @@ function sampleToolhead() {
   const status=liveToolhead(store.liveState.objects);
   if (status) toolheadTrail=trailStep(toolheadTrail,status.head,status.active);
 }
-// The macros' variables as a recording's state holds them, by macro
-function recordedMacros(state) {
-  const macros={};
-  for (const [key,value] of Object.entries(state?.configuration?.macros || {})) {
-    const [,name,variable]=key.split(':');
-    (macros[name] ||= {})[variable]=value;
-  }
-  return macros;
-}
-// What the panel draws: the printer as its status has it in the Live view, the recording's moves in the Telemetry view
-function toolheadSource(view) {
-  const status=store.offline ? null : liveToolhead(store.liveState.objects);
-  if (store.viewMode==='live') return status && {...status,path:toolheadTrail.path};
-  const travel=store.sourceReplay?.facts?.printer?.toolhead;
-  // A Happy Hare that records no toolhead moves still has its plate, positions and toolhead from status
-  if (!travel) return status && {...status,path:[],note:'This Happy Hare does not record toolhead moves'};
-  const playing=store.playing?.event===view.event;
-  const shown=pathShown(view.event,store.sourceReplay.moves,playing ? store.playing.fraction ?? 0 : 1);
-  // Caught up with an idle printer, the toolhead is where status has it rather than at the end of the last recorded move
-  const head=view.atLatest && status?.head && !status.active && !store.sourceReplay.pending.size ? status.head : shown.head;
-  return {limits:{min:travel.axis_minimum,max:travel.axis_maximum},origin:shown.path.at(-1)?.origin || status?.origin || [0,0,0],
-    macros:recordedMacros(view.state),path:shown.path,head,
-    note:store.sourceReplay.moves.length ? '' : store.offline ? 'This recording has no toolhead moves' : ''};
-}
 $('thm-corner').onchange=draw;
 // The names keep their size as the chart narrows, so it is drawn again at its new width
 new ResizeObserver(()=>draw()).observe($('thm-map'));
 function renderToolheadMovement(view) {
-  const source=toolheadSource(view), corner=settings.get('originCorner');
+  const source=toolheadSource(store,view,toolheadTrail), corner=settings.get('originCorner');
   const zMarks=source ? heightMarks(source.macros) : [];
   // What it parked for is Happy Hare's to say, and a recording does not hold it
   const status=source ? parkStatus(source.macros,store.viewMode==='live' ? source.operation : '',Number(view.state?.filament?.retracted_length) || 0) : '';
@@ -1029,11 +1006,8 @@ function animationNow() {
 const scene=createScene($('scene'), {now:animationNow, requestFrame:draw,
   rackHeld:()=>!$('console-tooltip').hidden || gateMenuView.isOpen() || spoolDrag.active(), rackMoved:()=>gateMenuView.close()});
 // Gate lanes and spool columns share the same spacing.
-function currentIndex() {
-  return store.live ? Math.max(0, store.events.findIndex(e => e.seq === (store.playing?.event.seq || store.played))) : store.cursor;
-}
 function followTrace() {
-  const view = $("trace"), index = currentIndex();
+  const view = $("trace"), index = store.currentIndex;
   const sequence = store.events[index]?.seq;
   for (const row of view.children) {
     const selected = Number(row.dataset.seq) === sequence;
@@ -1081,51 +1055,12 @@ function sceneSettings() {
     dark:settings.get('theme')==='dark', width:$('scene').clientWidth, reducedMotion:matchMedia('(prefers-reduced-motion: reduce)').matches,
     heatingPreview:$('heating-preview').checked, previewGateCount:Number($('preview-gate-count').value), nozzleDiameter:Number($("nozzle-diameter").value)};
 }
-// Klipper's time for the state drawn, for a countdown to a deadline it carries: now where the printer's present state
-// is shown, else the moment of the recorded step, or of the last update folded into it
-function sceneClock(event) {
-  const connected=store.connected && Number.isFinite(store.liveState.eventtime);
-  return connected && store.atLatest ? {now:store.liveState.eventtime+performance.now()/1000-store.liveReceived,running:true}
-    : {now:(event?.settled_state ? event.settled_time : null) ?? event?.time ?? null,running:false};
-}
-// Everything one frame draws from, derived once: the scene, the controls and the readout all take it.
+// Everything one frame draws from: see view-model.js. What the view finds settled is recorded here
 function currentView() {
   store.cursor = Math.max(0, Math.min(store.cursor, store.events.length - 1));
-  const running = store.viewMode==='playback' && store.live && !store.paused && (store.playing || store.played < store.events.at(-1).seq);
-  const index = currentIndex();
-  const e = store.viewMode==='live' ? {state:store.displayed,seq:0,kind:'state'} : store.live ? (store.playing?.event || store.events.find(e=>e.seq===store.played) || store.events.at(-1)) : store.events[store.cursor];
-  const s = idleOverlay() || (store.live && store.displayed ? store.displayed : (e.settled_state || e.state)),
-    gate = s.gate >= 0 ? s.gate : 0;
-  const eventIndex = store.events.indexOf(e), eventsBehind = store.events.length - 1 - eventIndex;
-  if (store.live && !store.paused && !store.playing && eventsBehind === 0) store.replayingHistory = false;
-  // A move that has started is not drawn until its outcome arrives: say so, and which move it is
-  const awaited = store.viewMode==='live' ? null : [...(store.sourceReplay?.pending.values() || [])].at(-1)?.start;
-  const modeLabel = streamLabel({paused:store.paused, live:store.live, playing:Boolean(store.playing), behind:eventsBehind, offline:store.offline, awaiting:Boolean(awaited)});
-  // Bookkeeping events must not clear the last animated movement's annotation.
-  const annotatedEvent = store.viewMode==='live' ? e : annotatedStep(store.events, e, !store.live || store.paused);
-  const moveReason = stepHeading(modeLabel === WAITING ? awaited : annotatedEvent);
-  const connected = store.socketOpen;
-  return {viewMode:store.viewMode, offline:store.offline, live:store.live, paused:store.paused, playing:store.playing, played:store.played, events:store.viewMode==='live' ? [] : store.events, sensorPulse:store.sensorPulse, event:e, state:s,
-    extruderTarget:store.offline ? null : extruderTarget(store.unitObjects,s.filament?.extruder),
-    clock:sceneClock(e), spools:store.offline ? null : library.entries,
-    unitInfo:store.offline && store.viewMode==='playback' ? recordedUnitInfo(store.sourceRecords[0],s.gate) : unitInfo(store.unitObjects,s.gate),
-    homing:store.viewMode==='live' && !store.replay.following ? s.homing : store.liveTarget?.homing, simulator:isSimulator(), connected:isIdentified(), running, index, count:store.events.length, pauseAfterStep:store.pauseAfterStep,
-    previousToolchange:toolchangeIndex(store.events, index, -1) >= 0, nextToolchange:toolchangeIndex(store.events, index, 1) >= 0,
-    modeText: store.viewMode==='live' ? `Live view · ${connected ? s.action || s.filament_pos_name : 'Disconnected'}`
-      : `Telemetry playback · ${modeLabel} · event ${annotatedEvent.seq}` + (moveReason ? ` · ${moveReason}` : ''),
-    positionText: [gateName(s,gate), s.filament_pos_name || "Unknown state", positionLabel(s)].filter(Boolean).join(' · '),
-    timelineValue: store.live ? eventIndex : store.cursor,
-    atLatest: store.atLatest,
-    ...(store.viewMode==='live' ? statusControls(s,connected) : {})};
-}
-// The same controls replay the status updates the capture panel lists
-function statusControls(s,connected) {
-  const replay=store.replay, what=connected || store.offline ? s.action || s.filament_pos_name : 'Disconnected';
-  const mode=replay.playing ? 'Playing' : replay.following ? 'End of recording ·' : 'Paused at';
-  return {running:Boolean(replay.playing) && !replay.playing.once, stepping:replay.stepping, index:replay.index, count:replay.count, pauseAfterStep:false,
-    previousToolchange:replay.toolchange(-1)>=0, nextToolchange:replay.toolchange(1)>=0, timelineValue:replay.index,
-    modeText:replay.following && !store.offline ? `Live view · ${what}`
-      : `Status playback · ${mode} update ${replay.entries[replay.applying]?.seq ?? 0} of ${replay.entries.at(-1)?.seq ?? 0} · ${what}`};
+  const view=viewModel(store,{overlay:idleOverlay(),spools:library.entries,now:performance.now()/1000});
+  if (view.caughtUp) store.replayingHistory = false;
+  return view;
 }
 function renderScene() {
   if (store.viewMode==='live' ? !store.displayed : !store.events.length || store.historyPending) return;
@@ -1257,14 +1192,14 @@ function renderTrace() {
 }
 $("show-internal").onchange = renderTrace;
 $("beginning").onclick = () => seek(0);
-$("previous").onclick = () => seek(currentIndex() - 1);
+$("previous").onclick = () => seek(store.currentIndex - 1);
 for (const [id, direction] of [['previous-toolchange', -1], ['next-toolchange', 1]]) {
   $(id).onclick = () => {
-    const index = toolchangeIndex(store.events, currentIndex(), direction);
+    const index = toolchangeIndex(store.events, store.currentIndex, direction);
     if (index >= 0) seek(index);
   };
 }
-$("next").onclick = () => seek(currentIndex() + 1);
+$("next").onclick = () => seek(store.currentIndex + 1);
 document.addEventListener('keydown', event => {
   if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || !['ArrowLeft', 'ArrowRight'].includes(event.key)
       || !arrowKeySteps(store.viewMode==='live' ? store.replay.following : !store.paused && store.live,event.key)) return;
@@ -1290,7 +1225,7 @@ function startPlayback() {
 }
 $("play-previous").onclick = () => {
   if ($("play-previous").disabled) return;
-  const index = currentIndex();
+  const index = store.currentIndex;
   store.playing = {event:store.events[index], start:animationNow(), reverse:true,
     targetSeq:store.events[index-1].seq, fraction:1,
     selectionGrip:(store.live && store.displayed ? store.displayed : store.events[index].settled_state || store.events[index].state).mmu_gripped};
@@ -1460,7 +1395,7 @@ async function loadRecording(file) {
 }
 
 function updateSource(records, reset=false) {
-  const selectedSeq=store.events[currentIndex()]?.seq;
+  const selectedSeq=store.events[store.currentIndex]?.seq;
   const newSession=reset || records.some(r=>r.event === 'session');
   if (newSession) { store.sourceReplay=new TelemetryReplay(); store.sourceRecords=[]; }
   // A session from the printer is given the units the Console knows of it, as a saved recording is

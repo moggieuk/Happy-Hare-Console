@@ -1,0 +1,34 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createStore} from './store.js';
+import {viewModel, sceneClock, toolheadSource} from './view-model.js';
+import {StatusReplay} from './status-replay.js';
+
+const state=extra=>({gate:1,filament_pos_name:'IN BOWDEN',...extra});
+const steps=[{seq:1,kind:'state',state:state()},{seq:2,kind:'state',state:state({gate:2})}];
+test('a paused playback shows the step at the cursor, and following the stream shows the last one played',()=>{
+ const store=createStore({viewMode:'playback',events:steps,live:false,paused:true,cursor:0});
+ const paused=viewModel(store,{now:0});
+ assert.deepEqual([paused.event.seq,paused.index,paused.timelineValue,paused.caughtUp,paused.atLatest],[1,0,0,false,false]);
+ assert.match(paused.modeText,/^Telemetry playback · .* event 1$/);
+ Object.assign(store,{live:true,paused:false,played:2});
+ const following=viewModel(store,{now:0});
+ assert.deepEqual([following.event.seq,following.caughtUp,following.atLatest,following.state.gate],[2,true,true,2]);
+});
+test('the Live view says what the printer is doing, or that it is disconnected, and writes nothing to the store',()=>{
+ const store=createStore({viewMode:'live',displayed:state({action:'Loading'}),socket:{readyState:1},replay:new StatusReplay(100)});
+ const fields=()=>JSON.stringify({...store,replay:null});   // The replay keeps a cache of its own
+ const before=fields();
+ assert.equal(viewModel(store,{now:0}).modeText,'Live view · Loading');
+ assert.equal(fields(),before);
+ store.socket=null;
+ assert.equal(viewModel(store,{now:0}).modeText,'Live view · Disconnected');
+});
+test('the clock runs only where the printer\'s present state is shown, and the chart has nothing to draw without a toolhead',()=>{
+ const store=createStore({viewMode:'live',socket:{readyState:1},liveReceived:10});
+ store.liveState.eventtime=100;
+ assert.deepEqual(sceneClock(store,null,12),{now:102,running:true});
+ store.offline=true;
+ assert.deepEqual(sceneClock(store,{time:7},12),{now:7,running:false});
+ assert.equal(toolheadSource(store,{},{path:[]}),null);
+});
