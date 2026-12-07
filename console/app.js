@@ -35,28 +35,14 @@ import {renderControls} from './controls.js';
 import {renderMacros, renderSensors, renderDevices} from './readout.js';
 import {expandPanel, confirmAction} from './chrome.js';
 import {settings} from './settings-store.js';
+import {createStore} from './store.js';
 const sim = simulatorApi(rpc);
-// Everything the app knows: one object, so the views can be handed it (or watch it) instead of sharing module variables
 // The event window: how many status updates, or telemetry records, are kept for replay. The choice in Settings
 function historyLimit() { return Number($('status-history').value); }
 function newReplay() { return new StatusReplay(historyLimit()); }
 $('status-history').value=settings.get('statusHistory');
-const store = {
-  // Connection
-  socket: null, reconnectTimer: null, connectionGeneration: 0, serial: 0, pending: new Map(), busy: false,
-  connectionUrl: settings.printerUrl || (location.protocol === 'file:' ? 'http://localhost:7125' : location.origin),
-  setup: null,                                  // What the simulator offers, or the machine built from a printer's status
-  // Which source is shown
-  viewMode: 'live', modeChosen: false, viewGeneration: 0, offline: false,
-  // Live status subscription
-  liveState: new LiveState(), replay: newReplay(), statusLog: new StatusLog(), liveWarnings: new Map(), liveTarget: null, liveFrom: null, liveStart: 0, subscriptionGeneration: 0,
-  statusSensors: null, statusRecordMode: null, unitObjects: {}, overlayCache: {key: '', state: null}, sensorsSwitched: {at: '', sensors: {}},
-  // Telemetry: the records, their replay and the steps made from them
-  sourceRecords: [], sourceReplay: new TelemetryReplay(), rawEvents: [], events: [], session: null, parameterGate: null,
-  // Playback position and animation
-  live: true, cursor: 0, displayed: null, playing: null, played: 0, paused: false, pauseAfterStep: false,
-  replayingHistory: false, sensorPulse: null, nextStepAt: 0, sceneDirty: false,
-};
+const store = createStore({replay: newReplay(),
+  connectionUrl: settings.printerUrl || (location.protocol === 'file:' ? 'http://localhost:7125' : location.origin)});
 /* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
 // The Connection panel's status: a dot coloured by `state` (connected, pending, warning, offline or disconnected) and a label.
 function setConnection(text, state) {
@@ -66,18 +52,18 @@ function setConnection(text, state) {
 function showConnection() {
   const kind = store.setup?.connection_kind;
   if (store.refused) return setConnection('Connection refused', 'disconnected');
-  if (store.socket?.readyState !== 1) return setConnection('Disconnected · retrying', 'disconnected');
+  if (!store.socketOpen) return setConnection('Disconnected · retrying', 'disconnected');
   setConnection(kind === 'simulator' ? 'Connected to the simulator' : kind === 'live_machine' ? 'Connected to printer' : 'Connected · unknown source', 'connected');
 }
 function renderRecordControl() {
-  const {visible,value}=recordControl({viewMode:store.viewMode,offline:store.offline,simulator:isSimulator(),connected:store.socket?.readyState===1,mode:store.statusRecordMode});
+  const {visible,value}=recordControl({viewMode:store.viewMode,offline:store.offline,simulator:isSimulator(),connected:store.socketOpen,mode:store.statusRecordMode});
   $('record-row').hidden=!visible;
   if (visible) $('record-mode').value=value;
 }
 $('record-mode').onchange=()=>rpc('printer.gcode.script',{script:`MMU_TELEMETRY MODE=${$('record-mode').value}`})
   .catch(error=>{ message(error.message,true); renderRecordControl(); });
 function renderConnectionControls() {
-  const c=connectionControls({kind:store.setup?.connection_kind,offline:store.offline,connected:store.socket?.readyState===1,
+  const c=connectionControls({kind:store.setup?.connection_kind,offline:store.offline,connected:store.socketOpen,
     viewMode:store.viewMode,telemetryAvailable:store.telemetryAvailable,records:store.sourceRecords?.length || 0});
   $('source-row').hidden=!c.sourceRow;
   $('telemetry-option').disabled=!c.telemetryOption;
@@ -85,7 +71,7 @@ function renderConnectionControls() {
   $('save-motion').hidden=!c.save;
   $('save-motion').disabled=!c.saveEnabled;
   $('simulator-controls').hidden=!c.simulator;
-  $('connect-printer').disabled=connectIdle({offline:store.offline,connected:store.socket?.readyState===1,typed:$('printer-url').value,url:store.connectionUrl});
+  $('connect-printer').disabled=connectIdle({offline:store.offline,connected:store.socketOpen,typed:$('printer-url').value,url:store.connectionUrl});
 }
 function sourceMode() {
   renderRecordControl();
@@ -113,7 +99,7 @@ function sourceMode() {
 
 // The red box: an MMU pause, with what it means for the heater and the idle timeout
 function renderPause() {
-  const live=store.viewMode==='live' && !store.offline && store.socket?.readyState===1 && store.liveTarget;
+  const live=store.viewMode==='live' && store.connected && store.liveTarget;
   const now=performance.now()/1000;
   const result=live ? pauseStatus(store.liveState.objects,store.liveTarget.filament?.extruder,store.pauseMemory,now,
     store.liveState.eventtime+now-store.liveReceived) : {memory:null,text:''};
@@ -129,7 +115,7 @@ setInterval(()=>{ renderPause(); renderWarning(...(store.alertArguments || []));
 const NOTE_MS=10000;
 // A notice (blue, "i") and a warning (amber, "!") each have their own box, stacked
 function renderWarning(warnings=[], notice=null) {
-  const subscribed=store.viewMode==='live' && !store.offline && store.socket?.readyState===1;
+  const subscribed=store.viewMode==='live' && store.connected;
   const playback=store.viewMode==='playback';
   const warning=!warnings.length ? '' : store.viewMode==='live' ? 'Status is ambiguous: '+warnings.join('; ')
     : playback ? 'Displayed tip adjusted to sensor readings: '+warnings.join('; ') : '';
@@ -156,7 +142,7 @@ function isIdentified() { return ['simulator','live_machine'].includes(store.set
 function rpc(method, params = {}) {
   return new Promise((resolve, reject) => {
     if (store.offline) return reject(Error("Select a live source before changing the printer"));
-    if (store.socket?.readyState !== 1) return reject(Error("Console disconnected"));
+    if (!store.socketOpen) return reject(Error("Console disconnected"));
     const id = ++store.serial;
     // A lost reply must not hold the console forever; only G-code is allowed to take as long as it takes.
     const timer = method === 'printer.gcode.script' ? null
@@ -196,8 +182,7 @@ function connect() {
     store.liveSubscribed=false;
     sourceMode();
     if (store.offline) return; // A loaded recording keeps what it was loaded with
-    store.liveLatest=null;
-    store.liveState=new LiveState(); store.statusSensors=null; store.statusRecordMode=null; store.unitObjects={};
+    store.resetStatus();
     setConnection("Connected · identifying source…", "pending");
     initializeConnection().catch((e) => message(e.message, true));
     probeLibrary();
@@ -228,9 +213,9 @@ function connect() {
     } else if (['notify_klippy_ready','notify_klippy_shutdown','notify_klippy_disconnected'].includes(data.method)) {
       if (store.offline) return;
       if (data.method==='notify_klippy_ready') { reloadEditor(); clearCapture(); }
-      store.liveState=new LiveState(); store.liveLatest=null; store.statusSensors=null; store.statusRecordMode=null; store.unitObjects={};
+      store.resetStatus();
       telemetryStream.stop(false);
-      if (store.viewMode==='live') { store.liveTarget=null; store.displayed=null; store.playing=null; store.sensorPulse=null; }
+      if (store.viewMode==='live') { store.liveTarget=null; store.displayed=null; store.stopMotion(); }
       if (data.method==='notify_klippy_ready') startView().catch(e=>message(e.message,true));
       else if (store.viewMode==='live') { $('mode').textContent='Live view · Printer unavailable'; $('scene').replaceChildren(); }
     } else if (['notify_active_spool_set','notify_spoolman_status_changed'].includes(data.method)) {
@@ -269,15 +254,15 @@ async function initializeConnection() {
   const generation=store.connectionGeneration;
   editorStatic=null;
   const probe=await detectConnection(rpc,Number($('unit').value || 0));
-  if (generation!==store.connectionGeneration || store.socket?.readyState!==1) return;
+  if (generation!==store.connectionGeneration || !store.socketOpen) return;
   const problem=await versionProblem(rpc);
-  if (generation!==store.connectionGeneration || store.socket?.readyState!==1) return;
+  if (generation!==store.connectionGeneration || !store.socketOpen) return;
   if (problem) return refuseConnection(problem);
   settings.printerUrl=store.connectionUrl;
-  await settings.connect(rpc,()=>!store.offline && store.socket?.readyState===1 && generation===store.connectionGeneration);
-  if (generation!==store.connectionGeneration || store.socket?.readyState!==1) return;
+  await settings.connect(rpc,()=>store.connected && generation===store.connectionGeneration);
+  if (generation!==store.connectionGeneration || !store.socketOpen) return;
   store.telemetryAvailable=await telemetryAvailable(rpc,probe.connection_kind);
-  if (generation!==store.connectionGeneration || store.socket?.readyState!==1) return;
+  if (generation!==store.connectionGeneration || !store.socketOpen) return;
   if (probe.connection_kind==='live_machine') {
     store.setup=probe;
     if ($('command').value==='MMU_LOAD') $('command').value=''; // The simulator's default must not be one Enter away on a printer
@@ -476,28 +461,28 @@ function skipHistory() {
   const following=store.live && !store.paused && !store.replayingHistory;
   if (complete || !following) store.historyUntil=null;
   if (!event || !following || event.seq<=store.played) return;
-  store.playing=null; store.sensorPulse=null; store.played=event.seq; store.displayed=event.settled_state || event.state;
+  store.stopMotion(); store.played=event.seq; store.displayed=event.settled_state || event.state;
   draw(); followTrace();
 }
 async function changeView(mode) {
   const generation=++store.viewGeneration;
   // The status subscription and what it has captured carry over from one view to the other
-  const kept=Boolean(store.liveSubscribed) && !store.offline;
+  const kept=store.liveSubscribed && !store.offline;
   // So does an open event stream and what it has delivered
   const streaming=streamKept({subscribed:kept,active:telemetryStream.active});
   if (!streaming) await telemetryStream.stop();
   if (generation!==store.viewGeneration) return; // A later change of view has taken over
   if (!kept) store.subscriptionGeneration++;
   dropLoadedCapture();
-  store.viewMode=mode; store.offline=false; store.playing=null; store.displayed=null; store.sensorPulse=null;
-  if (!streaming) { store.events=[]; store.rawEvents=[]; store.sourceRecords=[]; store.sourceReplay=new TelemetryReplay(); store.historyPending=false; }
+  store.viewMode=mode; store.offline=false; store.displayed=null; store.stopMotion();
+  if (!streaming) { store.clearTelemetry(); store.historyPending=false; }
   store.liveTarget=null; store.liveFrom=null;
-  if (!kept) { store.liveState=new LiveState(); store.liveLatest=null; store.statusSensors=null; store.statusRecordMode=null; store.unitObjects={}; }
+  if (!kept) store.resetStatus();
   store.live=true; store.paused=false; store.replayingHistory=false;
   $('scene').replaceChildren();
   if (mode==='live' || !streaming || !store.events.length) $('mode').textContent=mode==='live' ? 'Live view · Connecting…' : isSimulator() ? 'Telemetry playback · Waiting for simulator stream' : 'Telemetry playback · Waiting for printer stream';
   sourceMode(); showConnection(); renderTrace();
-  if (store.socket?.readyState!==1 || generation!==store.viewGeneration) return;
+  if (!store.socketOpen || generation!==store.viewGeneration) return;
   // A reconnect while a recording was loaded left the connection unidentified.
   if (!store.setup) return initializeConnection();
   if (!kept) await startView();
@@ -540,7 +525,7 @@ $("profiles").addEventListener("change", profileName);
 async function refresh(probed) {
   if (store.offline) return;
   if (store.setup?.connection_kind==='live_machine') return refreshLiveEditor();
-  const request=store.setupRequest=(store.setupRequest || 0)+1;
+  const request=++store.setupRequest;
   const setup = probed || await sim.setup(Number($("unit").value || 0));
   if (store.offline || request!==store.setupRequest) return; // Only the latest reply is used
   store.setup = setup;
@@ -695,7 +680,7 @@ $('scene').addEventListener('mouseup', event=>{
 // The action menu on a gate's spool or number, while connected to a printer or the simulator
 const gateMenuView=createGateMenu($('scene').parentNode,{
   items:gate=>{
-    const connected=!store.offline && store.socket?.readyState===1;
+    const connected=store.connected;
     if (typeof gate !== 'object') return gateMenu(store.unitObjects,gate,connected);
     return gate.nfc === undefined ? td1Menu(store.unitObjects,gate,connected) : nfcMenu(store.unitObjects,gate.nfc,connected);
   },
@@ -739,7 +724,7 @@ let toolMappingShown='', toolMapLive=[], toolGroupsLive=[], toolMapState=null;
 // Happy Hare sets the groups itself from the gate map where it is told to, and ignores any it is given
 const groupsEditable=()=>!Number(store.setup?.parameters?.find(parameter=>parameter.name==='endless_spool_auto_groups')?.value);
 // The map can be changed while the chart shows the printer as it is now
-const toolMapEditable=()=>!store.offline && store.socket?.readyState===1 && isIdentified() && store.unitObjects.mmu?.enabled !== false
+const toolMapEditable=()=>store.connected && isIdentified() && store.unitObjects.mmu?.enabled !== false
   && (store.viewMode==='live' ? store.replay.following : store.live && !store.paused && !store.playing);
 const ttgEdit=createTtgEdit({svg:$('ttg-map'),panel:$('tool-mapping'),mapOf:()=>toolMapLive,groupsOf:()=>toolGroupsLive,editable:toolMapEditable,
   redraw:()=>renderToolMapping(toolMapState),run:commands=>commands.forEach(sendScript),
@@ -758,7 +743,7 @@ async function probeLibrary() {
   refreshLibrary();
 }
 async function refreshLibrary() {
-  if (!libraryOpen() || library.reading || store.socket?.readyState!==1) return;
+  if (!libraryOpen() || library.reading || !store.socketOpen) return;
   library.reading=true;
   try {
     const status=await rpc('server.spoolman.status');
@@ -838,7 +823,7 @@ placeLibrary();
 // A spool is dragged from the rack to a gate, between gates, or from a gate back to the rack: see spool-drop.js
 const spoolStyle=()=>({style:document.querySelector('input[name=spool-style]:checked')?.value || 'cardboard-windowed',realism:sceneSettings().spoolRealism});
 function draggedSpool(element) {
-  if (store.offline || store.socket?.readyState!==1 || !canAssign(store.unitObjects.mmu?.spoolman_support)) return null;
+  if (!store.connected || !canAssign(store.unitObjects.mmu?.spoolman_support)) return null;
   const state=library.state, map=state?.gate_map || {};
   if (element.classList.contains('library-spool')) {
     const spool=library.entries?.find(entry=>entry.id===Number(element.dataset.spoolId));
@@ -853,7 +838,7 @@ function draggedSpool(element) {
   return {spool:{...spool,place:{here:true,gate}},fromGate:gate};
 }
 function refusedSpool(element) {
-  const context={mode:store.unitObjects.mmu?.spoolman_support,connected:!store.offline && store.socket?.readyState===1};
+  const context={mode:store.unitObjects.mmu?.spoolman_support,connected:store.connected};
   if (element.classList.contains('library-spool')) return dragRefusal({...context,place:library.entries?.find(entry=>entry.id===Number(element.dataset.spoolId))?.place});
   const gate=Number(element.dataset.gate);
   if ('bypass' in element.dataset) return '';
@@ -862,7 +847,7 @@ function refusedSpool(element) {
 const spoolDrag=createSpoolDrag({wall:$('spool-wall'),library:$('spool-library'),aside:$('library-mode'),scene:$('scene'),sourceOf:draggedSpool,refusal:refusedSpool,
   actionFor:(source,target)=>{
     const mmu=store.unitObjects.mmu || {};
-    return dropAction(source,target,{mode:mmu.spoolman_support,connected:!store.offline && store.socket?.readyState===1,enabled:mmu.enabled,
+    return dropAction(source,target,{mode:mmu.spoolman_support,connected:store.connected,enabled:mmu.enabled,
       loadedGate:mmu.filament_pos > 0 ? mmu.gate : -1,gateSpoolIds:mmu.gate_spool_id || library.state?.gate_map?.spool_id || [],gateStatus:mmu.gate_status || []});
   },
   ghost:source=>spoolGhostMarkup(source.spool,spoolStyle()),
@@ -952,7 +937,7 @@ function sendScript(script) {
   scrollConsoleToEnd();
   // Not under the busy lock: a second command (a pause, an emergency stop) must go through while the first runs.
   rpc("printer.gcode.script", { script }).catch((e) => { if (!consoleEndsWith(e.message)) consoleLine(e.message, 'error'); });
-  if (store.socket.readyState === WebSocket.OPEN) commandHistory.add(script);
+  if (store.socketOpen) commandHistory.add(script);
   draw();
 }
 $('pause-unlock').onclick=()=>sendScript('MMU_UNLOCK');
@@ -962,7 +947,7 @@ $("command-form").onsubmit = (event) => {
   const script = $("command").value.trim();
   if (!script) return;
   sendScript(script);
-  if (store.socket.readyState === WebSocket.OPEN) $("command").value = "";
+  if (store.socketOpen) $("command").value = "";
 };
 // Progress and errors from the simulator's own controls show beside them
 function simulatorMessage(text, error = false) {
@@ -1042,7 +1027,7 @@ function seek(index) {
   scene.resetSpoolArrows();
   store.cursor = Math.max(0, Math.min(index, store.events.length - 1));
   if (!store.offline && store.cursor === store.events.length - 1) return followLive();   // The end is the stream
-  store.live = false; store.paused = true; store.replayingHistory = true; store.playing = null; store.sensorPulse = null;
+  store.live = false; store.paused = true; store.replayingHistory = true; store.stopMotion();
   draw(); followTrace();
 }
 // UI, telemetry, and animation changes share the existing frame loop.
@@ -1070,9 +1055,8 @@ function sceneSettings() {
 // Klipper's time for the state drawn, for a countdown to a deadline it carries: now where the printer's present state
 // is shown, else the moment of the recorded step, or of the last update folded into it
 function sceneClock(event) {
-  const connected=!store.offline && store.socket?.readyState===1 && Number.isFinite(store.liveState.eventtime);
-  const latest=store.viewMode==='live' || (store.live && !store.paused && !store.playing && store.played >= store.events.at(-1)?.seq);
-  return connected && latest ? {now:store.liveState.eventtime+performance.now()/1000-store.liveReceived,running:true}
+  const connected=store.connected && Number.isFinite(store.liveState.eventtime);
+  return connected && store.atLatest ? {now:store.liveState.eventtime+performance.now()/1000-store.liveReceived,running:true}
     : {now:(event?.settled_state ? event.settled_time : null) ?? event?.time ?? null,running:false};
 }
 // Everything one frame draws from, derived once: the scene, the controls and the readout all take it.
@@ -1091,7 +1075,7 @@ function currentView() {
   // Bookkeeping events must not clear the last animated movement's annotation.
   const annotatedEvent = store.viewMode==='live' ? e : annotatedStep(store.events, e, !store.live || store.paused);
   const moveReason = stepHeading(modeLabel === WAITING ? awaited : annotatedEvent);
-  const connected = store.socket?.readyState===1;
+  const connected = store.socketOpen;
   return {viewMode:store.viewMode, offline:store.offline, live:store.live, paused:store.paused, playing:store.playing, played:store.played, events:store.viewMode==='live' ? [] : store.events, sensorPulse:store.sensorPulse, event:e, state:s,
     extruderTarget:store.offline ? null : extruderTarget(store.unitObjects,s.filament?.extruder),
     clock:sceneClock(e), spools:store.offline ? null : library.entries,
@@ -1102,7 +1086,7 @@ function currentView() {
       : `Telemetry playback · ${modeLabel} · event ${annotatedEvent.seq}` + (moveReason ? ` · ${moveReason}` : ''),
     positionText: [gateName(s,gate), s.filament_pos_name || "Unknown state", positionLabel(s)].filter(Boolean).join(' · '),
     timelineValue: store.live ? eventIndex : store.cursor,
-    atLatest: store.viewMode==='live' || (store.live && !store.paused && !store.playing && store.played >= store.events.at(-1)?.seq),
+    atLatest: store.atLatest,
     ...(store.viewMode==='live' ? statusControls(s,connected) : {})};
 }
 // The same controls replay the status updates the capture panel lists
@@ -1303,7 +1287,7 @@ $("replay").onclick = () => {
 function followLive() {
   store.pauseAfterStep = false; store.nextStepAt = 0;
   store.replayingHistory = false;
-  store.live = true; store.paused = store.offline; store.playing = null; store.sensorPulse = null;
+  store.live = true; store.paused = store.offline; store.stopMotion();
   store.played = store.events.at(-1)?.seq || 0;
   store.displayed = store.events.at(-1)?.settled_state || store.events.at(-1)?.state;
   draw(); followTrace();
@@ -1424,13 +1408,13 @@ async function loadRecording(file) {
     const capture = isStatusCapture(records) ? loadStatusCapture(StatusLog.parse(records)) : null;
     const replay = new TelemetryReplay();
     if (!capture) replay.accept(checkTelemetry(records)); // Validate completely before replacing the current view.
-    if (!store.offline && store.socket?.readyState===1) rpc('printer.objects.subscribe',{objects:{}}).catch(()=>{}); // Not awaited: a long G-code would hold the load up
+    if (store.connected) rpc('printer.objects.subscribe',{objects:{}}).catch(()=>{}); // Not awaited: a long G-code would hold the load up
     await telemetryStream.stop();
     store.modeChosen=true; store.viewMode=capture ? 'live' : 'playback'; store.offline=true; store.historyPending=false; store.subscriptionGeneration++; store.liveSubscribed=false; store.liveTarget=null; store.liveFrom=null;
     store.pending.forEach(p=>p.reject(Error('Switched to offline recording'))); store.pending.clear();
     store.sourceReplay=replay; store.sourceRecords=capture ? [] : records;
     store.rawEvents=replay.events; store.events=visibleSteps(store.rawEvents); store.session=capture ? 'subscription' : replay.session;
-    store.live=Boolean(capture); store.paused=!capture; store.cursor=0; store.playing=null; store.sensorPulse=null; store.pauseAfterStep=false; store.displayed=null;
+    store.live=Boolean(capture); store.paused=!capture; store.cursor=0; store.stopMotion(); store.pauseAfterStep=false; store.displayed=null;
     if (capture) {
       clearStatusCapture(); scene.clear();
       store.replay=newReplay(); store.statusLog=new StatusLog(capture.config); store.statusLog.start=capture.start;
@@ -1464,7 +1448,7 @@ function updateSource(records, reset=false) {
   if (newSession) {
     if (store.session !== replay.session) $('mini-console').replaceChildren();
     store.session=replay.session; store.live=true; store.paused=false; store.replayingHistory=false; store.pauseAfterStep=false;
-    store.cursor=0; store.playing=null; store.sensorPulse=null;
+    store.cursor=0; store.stopMotion();
     store.played=store.events.at(-1)?.seq || 0; store.displayed=store.events.at(-1)?.settled_state || store.events.at(-1)?.state;
   } else {
     store.cursor=Math.max(0,store.events.findIndex(e=>e.seq === selectedSeq));
@@ -1498,7 +1482,7 @@ const telemetryStream=new TelemetryStream(rpc, async data=>{
 });
 let liveIndicator=null;
 function updateLiveIndicator() {
-  const connected=!store.offline && store.socket?.readyState===1;
+  const connected=store.connected;
   const active=Boolean(connected && (store.viewMode==='live' ? store.liveTarget && store.replay.following
     : telemetryStream.active && telemetryStream.ready && store.live && !store.paused
       && (store.playing?.event.seq ?? store.played) >= (store.events.at(-1)?.seq ?? 0)));
@@ -1655,8 +1639,8 @@ $('connect-printer').onclick=()=>{
     store.socket?.close();
     store.pending.forEach(p=>p.reject(Error('Connection changed'))); store.pending.clear();
     dropLoadedCapture();
-    store.modeChosen=false; store.offline=false; store.viewMode='live'; store.liveTarget=null; store.displayed=null; store.playing=null; store.sensorPulse=null;
-    store.events=[]; store.rawEvents=[]; store.sourceRecords=[]; store.sourceReplay=new TelemetryReplay();
+    store.modeChosen=false; store.offline=false; store.viewMode='live'; store.liveTarget=null; store.displayed=null; store.stopMotion();
+    store.clearTelemetry();
     scene.clear(); $('mode').textContent='Live view · Connecting…';
     connect();
   } catch(error) { message(error.message,true); }

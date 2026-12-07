@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {createStore} from './store.js';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
@@ -10,7 +11,7 @@ const initialize=app.slice(app.indexOf('async function initializeConnection()'),
  +app.slice(app.indexOf('async function startView()'),app.indexOf('function advanceLive('));
 async function connection(kind,chosen=false,mode='live',offline=false,components=[]) {
  const calls=[];
- const c=vm.createContext({store:{connectionGeneration:1,modeChosen:chosen,viewMode:mode,setup:null,offline,socket:{readyState:1}},
+ const c=vm.createContext({store:createStore({connectionGeneration:1,modeChosen:chosen,viewMode:mode,setup:null,offline,socket:{readyState:1}}),
    rpc:async method=>{ if (method==='server.info') return {components};
      if (kind!=='simulator') throw Error(`Method not found: ${method}`); return {units:[]}; },
    detectConnection,telemetryAvailable,versionProblem:async()=>null,settings:{connect:async()=>{}},$:()=>({value:'0'}),sourceMode:()=>{},setConnection:()=>{},refreshLiveEditor:async()=>{},message:()=>{},
@@ -49,7 +50,7 @@ const warning=app.slice(app.indexOf('function renderWarning('),app.indexOf('cons
 test('the subscription note is information that gives way, the amber box is for ambiguous status, and both clear on mode and connection changes',()=>{
  const nodes={'filament-warning':{},'filament-warning-message':{},'filament-notice':{},'filament-notice-message':{}};
  let clock=1000;
- const c=vm.createContext({store:{viewMode:'live',offline:false,socket:{readyState:1},setup:{connection_kind:'simulator'}},$:id=>nodes[id],
+ const c=vm.createContext({store:createStore({viewMode:'live',offline:false,socket:{readyState:1},setup:{connection_kind:'simulator'}}),$:id=>nodes[id],
   NOTE_MS:10000,performance:{now:()=>clock},showAlert:(id,text)=>{ nodes[id].hidden=!text; nodes[`${id}-message`].textContent=text; }});
  vm.runInContext(isSimulator+warning,c);
  const draw=()=>vm.runInContext('renderWarning()',c);
@@ -130,7 +131,7 @@ test('a command from elsewhere never pulls a paused view back to live; one typed
 test('jumping to the end of a status capture shows the latest state at once, as the telemetry view does',()=>{
  const follow=app.slice(app.indexOf('function followStatus('),app.indexOf('// The near-live stream'));
  const shown={tip:1}, latest={tip:9};
- const c=vm.createContext({store:{replay:{follow(){}},displayed:shown,liveTarget:latest},animationNow:()=>0,liveDuration:()=>1,draw:()=>{}});
+ const c=vm.createContext({store:createStore({replay:{follow(){}},displayed:shown,liveTarget:latest}),animationNow:()=>0,liveDuration:()=>1,draw:()=>{}});
  vm.runInContext(follow,c);
  vm.runInContext('followStatus()',c);assert.equal(c.store.liveFrom,latest);
  vm.runInContext('followStatus(true)',c);assert.equal(c.store.liveFrom,shown);   // A step played off the end carries on from it
@@ -140,7 +141,7 @@ test('a status capture played to its end goes back to the printer from its last 
  const frame=app.slice(app.indexOf('  const followed=store.viewMode'),app.indexOf("  } else if (store.viewMode==='live' && store.liveTarget)"))+'}';
  const partway={drop:.9}, last={drop:0}, from=[];
  const c=vm.createContext({now:0,draw:()=>{},withMotion:s=>s,actionPlayed:()=>({}),reportedAt:()=>0,offcutHeld:()=>null,followStatus:()=>from.push(c.store.displayed),
-  store:{viewMode:'live',displayed:partway,replay:{following:false,frame(){ this.following=true; return last; }}}});
+  store:createStore({viewMode:'live',displayed:partway,replay:{following:false,frame(){ this.following=true; return last; }}})});
  vm.runInContext(frame,c);
  assert.deepEqual(from,[last]);
 });
@@ -174,7 +175,7 @@ test('only a source that has no simulator methods is a printer: a simulator that
 const cut=(from,to)=>app.slice(app.indexOf(from),app.indexOf(to));
 test('a reconnect behind a loaded recording leaves what it was loaded with',()=>{
  const sockets=[], objects={mmu_machine:{num_units:1}}, liveState={loaded:true}, target={homing:'gate',espoolers:{0:'rewind'}};
- const c=vm.createContext({store:{connectionGeneration:0,connectionUrl:'http://printer/',offline:true,viewMode:'live',unitObjects:objects,liveState,liveTarget:target,pending:new Map()},
+ const c=vm.createContext({store:createStore({connectionGeneration:0,connectionUrl:'http://printer/',offline:true,viewMode:'live',unitObjects:objects,liveState,liveTarget:target,pending:new Map()}),
   URL,WebSocket:function() { sockets.push(this); },LiveState:class {},$:()=>({}),sourceMode:()=>{},setConnection:()=>{},draw:()=>{},
   telemetryStream:{stop:()=>{}},setTimeout:()=>0});
  vm.runInContext(cut('function connect()','// An unusable source is dropped'),c);vm.runInContext('connect()',c);
@@ -184,7 +185,7 @@ test('a reconnect behind a loaded recording leaves what it was loaded with',()=>
 });
 test('a change of view overtaken by another while its stream stops changes nothing',async()=>{
  let stopped;
- const c=vm.createContext({store:{viewGeneration:0,subscriptionGeneration:0,offline:false,socket:{readyState:0},events:[]},
+ const c=vm.createContext({store:createStore({viewGeneration:0,subscriptionGeneration:0,offline:false,socket:{readyState:0},events:[]}),
   streamKept:()=>false,telemetryStream:{active:true,stop:()=>new Promise(resolve=>{ stopped ||= resolve; if (stopped!==resolve) resolve(); })},
   dropLoadedCapture:()=>{},TelemetryReplay:class {},LiveState:class {},$:()=>({replaceChildren:()=>{}}),isSimulator:()=>false,
   sourceMode:()=>{},showConnection:()=>{},renderTrace:()=>{}});
@@ -196,7 +197,7 @@ test('a change of view overtaken by another while its stream stops changes nothi
 });
 test('a status subscription replaced while a reply was awaited asks for nothing more',async()=>{
  const calls=[];
- const c=vm.createContext({store:{subscriptionGeneration:0},rpc:async method=>{ calls.push(method); c.store.subscriptionGeneration++; return {objects:[]}; }});
+ const c=vm.createContext({store:createStore({subscriptionGeneration:0}),rpc:async method=>{ calls.push(method); c.store.subscriptionGeneration++; return {objects:[]}; }});
  vm.runInContext(cut('async function subscribeStatus()','// The subscription, then the event stream'),c);
  await vm.runInContext('subscribeStatus()',c);
  assert.deepEqual(calls,['printer.objects.list']);
@@ -204,7 +205,7 @@ test('a status subscription replaced while a reply was awaited asks for nothing 
 test('only the latest simulator setup reply is used',async()=>{
  const replies=[];
  const setup=profile=>({profile,units:[],profiles:[],parameters:[]});
- const c=vm.createContext({store:{offline:false,setup:null},sim:{setup:()=>new Promise(resolve=>replies.push(resolve))},Number,
+ const c=vm.createContext({store:createStore({offline:false,setup:null}),sim:{setup:()=>new Promise(resolve=>replies.push(resolve))},Number,
   $:()=>({value:'0'}),options:()=>{},sourceMode:()=>{},showConnection:()=>{},profileName:()=>{},filter:()=>{}});
  vm.runInContext(cut('async function refresh(probed)','function filter()'),c);
  const first=vm.runInContext('refresh()',c), second=vm.runInContext('refresh()',c);
