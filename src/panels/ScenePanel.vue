@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {computed} from 'vue';
 import Panel from '../components/Panel.vue';
+import SceneView from '../components/SceneView.vue';
 import {engine} from '../composables/useEngine';
 import {followParameterLink} from '../composables/useParameterLink';
 import {useFrame} from '../composables/useFrame';
@@ -15,8 +16,8 @@ const linkable = computed(() => !page.offline && page.identified);
 <template>
   <Panel class="card" panel="scene" name="Playback window" :collapsible="false" heading-class="">
     <template #heading>
-      <h2 id="mode" tabindex="0" data-tooltip="Live view animates subscribed printer state. Telemetry playback reconstructs recorded movement." aria-description="Live view animates subscribed printer state. Telemetry playback reconstructs recorded movement.">Live</h2>
-      <span id="position" />
+      <h2 id="mode" tabindex="0" data-tooltip="Live view animates subscribed printer state. Telemetry playback reconstructs recorded movement." aria-description="Live view animates subscribed printer state. Telemetry playback reconstructs recorded movement.">{{ page.modeText }}</h2>
+      <span id="position">{{ page.positionText }}</span>
     </template>
     <div class="scene-container">
       <div class="scene-annotations">
@@ -45,7 +46,7 @@ const linkable = computed(() => !page.offline && page.identified);
           <span id="filament-warning-message">{{ page.alerts.warning.text }}</span>
         </div>
       </div>
-      <svg id="scene" viewBox="0 0 850 710" role="img" aria-label="Filament path from MMU through Bowden to extruder" />
+      <SceneView />
     </div>
   </Panel>
 </template>

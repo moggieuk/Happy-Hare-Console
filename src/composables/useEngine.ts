@@ -3,6 +3,11 @@
 export interface Engine {
   // The engine's own state: read when drawing, never made reactive
   store: any;
+  rpc(method: string, params?: object): Promise<any>;
+  // Asks for another frame
+  redraw(): void;
+  // The animation clock, in milliseconds
+  now(): number;
   toolheadTrail(): unknown;
   connect(url: string): void;
   loadRecording(file: File | null | undefined): Promise<void>;

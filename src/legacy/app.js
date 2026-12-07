@@ -4,27 +4,18 @@
 import {watch} from 'vue';
 import {TelemetryStream, historyPending} from '../core/telemetry-stream.js';
 import {lastingWarnings} from '../core/live-tip.js';
-import {BYPASS} from '../core/bypass.js';
 import {pauseStatus} from '../core/pause-status.js';
 import {createAlerts} from '../core/alerts.js';
 import {simulatorApi, hasMmuConfig} from '../core/simulator.js';
 import {idleOverlay, sensorsSwitched} from '../core/overlay.js';
-import {unitInfo} from '../core/unit-info.js';
-import {gateMenu} from '../core/gate-menu.js';
-import {createGateMenu} from './gate-menu-view.js';
-import {td1Menu} from '../core/td1-menu.js';
-import {nfcMenu} from '../core/nfc-menu.js';
 import {selectorNotice} from '../core/trace-text.js';
 import {arrowKeySteps} from '../core/playback-timing.js';
 import {setEngine} from '../composables/useEngine';
 import {CommandHistory} from '../core/command-history.js';
-import {spoolSpacingPixels} from '../core/util.js';
-import {$} from './dom.js';
+import {sceneView} from '../composables/useScene';
 import {showingLive} from '../core/live-indicator.js';
 import {StatusReplay} from '../core/status-replay.js';
 import {StatusLog} from '../core/status-log.js';
-import {createScene} from '../scene/scene.js';
-import {renderControls} from './controls.js';
 import {settings} from '../core/settings-store.js';
 import {createStore} from '../core/store.js';
 import {viewModel} from '../core/view-model.js';
@@ -32,8 +23,6 @@ import {createClock, createFrameLoop} from '../core/frame.js';
 import {createTransport, printerUrl} from '../core/transport.js';
 import {createStatusView} from '../core/status-view.js';
 import {createEditor} from '../core/editor-control.js';
-import {followParameterLink} from '../composables/useParameterLink';
-import {createLibraryView} from './library-view.js';
 import {liveToolhead, trailStep, NO_TRAIL} from '../core/toolhead-map.js';
 import {createConnection} from '../core/connection.js';
 import {createSession} from '../core/session.js';
@@ -43,7 +32,7 @@ import {createSource} from '../core/source.js';
 import {readRecording, showRecording, RECORDING_LIMIT} from '../core/recording.js';
 import {warningBoxes} from '../core/alert-text.js';
 export function startLegacy(shell) {
-  const consoleLog=shell.consoleLog, page=shell.page;
+  const consoleLog=shell.consoleLog, page=shell.page, libraryView=shell.library, scene=sceneView();
   const sim = simulatorApi(rpc);
   // The event window: how many status updates, or telemetry records, are kept for replay. The choice in Settings
   function historyLimit() { return settings.get('statusHistory'); }
@@ -142,7 +131,7 @@ export function startLegacy(shell) {
       telemetryStream.stop(false);
       if (store.viewMode==='live') { store.liveTarget=null; store.displayed=null; store.stopMotion(); }
       if (method==='notify_klippy_ready') session.startView().catch(e=>message(e.message,true));
-      else if (store.viewMode==='live') { $('mode').textContent='Live view · Printer unavailable'; $('scene').replaceChildren(); }
+      else if (store.viewMode==='live') { page.modeText='Live view · Printer unavailable'; scene.clear(); }
     } else if (['notify_active_spool_set','notify_spoolman_status_changed'].includes(method)) {
       libraryView.read();
     } else if (method === "notify_gcode_command") {
@@ -176,7 +165,7 @@ export function startLegacy(shell) {
     } else await refresh(probe);
   }
   function presentLive(next) {
-    if (!next) { if (!store.liveTarget) $('mode').textContent='Live view · Waiting for MMU configuration'; return; }
+    if (!next) { if (!store.liveTarget) page.modeText='Live view · Waiting for MMU configuration'; return; }
     const previous=session.present(next);
     if (next.live_warnings.length) setTimeout(draw,1050);
     if (isSimulator() && previous?.unit!==next.unit) {
@@ -197,7 +186,7 @@ export function startLegacy(shell) {
     show:(seq,reveal)=>capture.show(store.replay,seq,reveal)},
     {store,newReplay,now:()=>animationNow(),redraw:draw});
   function showLatest() {
-    if (!statusView.showLatest()) $('mode').textContent='Live view · Waiting for MMU configuration';
+    if (!statusView.showLatest()) page.modeText='Live view · Waiting for MMU configuration';
   }
   // The near-live stream shows the printer's event stream; sensor readings are overlaid while it is idle, and the
   // recording mode (a status variable) drives the Record control. Both come from the status subscription.
@@ -215,8 +204,8 @@ export function startLegacy(shell) {
   }
   // The page cleared for the view chosen, before its source is asked for anything
   function viewChanged(mode,streaming) {
-    $('scene').replaceChildren();
-    if (mode==='live' || !streaming || !store.events.length) $('mode').textContent=mode==='live' ? 'Live view · Connecting…' : isSimulator() ? 'Telemetry playback · Waiting for simulator stream' : 'Telemetry playback · Waiting for printer stream';
+    scene.clear();
+    if (mode==='live' || !streaming || !store.events.length) page.modeText=mode==='live' ? 'Live view · Connecting…' : isSimulator() ? 'Telemetry playback · Waiting for simulator stream' : 'Telemetry playback · Waiting for printer stream';
     sourceMode(); showConnection(); traceView.render();
   }
   function changeView(mode) {
@@ -227,54 +216,8 @@ export function startLegacy(shell) {
     {store,rpc,sim,action,message});
   function selectUnit(unit) { editor.selectUnit(unit); }
   function refresh(probed) { return editor.refresh(probed); }
-  // A scene that is animating is redrawn before the button comes up, so no click follows: the link or gate is taken
-  // at the press and followed at the release, where a picker it opens stays open
-  let pressedLink=null, pressedGate=null;
-  // A TD-1 scanner and a unit's shared NFC reader have menus of their own: a scanner in the path is known by its gate,
-  // the off-path one and the reader, both in a unit's footer, by their unit
-  const SCANNERS='[data-part="td1"],[data-part="td1-reader"],[data-part="td1-pending"],[data-part="td1-waiting"],[data-part="nfc-reader"]';
-  const scannerOf=element=>{
-    const scanner=element.closest(SCANNERS);
-    if (!scanner) return null;
-    if (scanner.dataset.part === 'nfc-reader') return {nfc:Number(scanner.dataset.unit)};
-    if (scanner.dataset.part === 'td1') return {gate:Number(scanner.dataset.gate)};
-    // A reading waiting shows on the selected unit, which need not be the scanner's
-    const units=(unitInfo(store.unitObjects,-1) || []).filter(unit=>unit.td1Device), shown=Number(scanner.closest('[data-unit]')?.dataset.unit);
-    const owner=units.find(unit=>unit.index===shown) ?? units[0];
-    return owner ? {offpath:owner.index} : null;
-  };
-  $('scene').addEventListener('mousedown', event=>{
-    const target=event.button === 0 ? event.target.closest('[data-parameter]') : null;
-    pressedLink=target ? {...target.dataset} : null;
-    if (target) event.preventDefault();
-    const gate=event.button === 0 && !target ? event.target.closest('[data-part="espooler"],[data-part="gate-status-pill"]') : null;
-    pressedGate=gate ? ('bypass' in gate.dataset ? BYPASS : Number(gate.dataset.gate)) : event.button === 0 && !target ? scannerOf(event.target) : null;
-  });
-  $('scene').addEventListener('mouseup', event=>{
-    const link=pressedLink, gate=pressedGate;
-    pressedLink=pressedGate=null;
-    // after the click, if one follows: it would close the picker again
-    if (link && event.button === 0) setTimeout(()=>followParameterLink(event,link));
-    if (gate !== null && event.button === 0 && !store.offline) gateMenuView.open(gate,event.clientX,event.clientY);
-  });
-  // The action menu on a gate's spool or number, while connected to a printer or the simulator
-  const gateMenuView=createGateMenu($('scene').parentNode,{
-    items:gate=>{
-      const connected=store.connected;
-      if (typeof gate !== 'object') return gateMenu(store.unitObjects,gate,connected);
-      return gate.nfc === undefined ? td1Menu(store.unitObjects,gate,connected) : nfcMenu(store.unitObjects,gate.nfc,connected);
-    },
-    title:gate=>typeof gate !== 'object' ? (gate === BYPASS ? 'Bypass' : `Gate ${gate}`) : gate.nfc !== undefined ? 'NFC · shared reader'
-      : gate.offpath === undefined ? `TD-1 · Gate ${gate.gate}` : 'TD-1 · off-path',
-    run:script=>sendScript(script)});
-  store.unitObjectsChanged=()=>gateMenuView.refresh();  // What can be sent follows the printer's state
-  $('scene').addEventListener('keydown', followParameterLink);
-  $('library-mode').addEventListener('click', followParameterLink);
-  $('library-mode').addEventListener('keydown', followParameterLink);
+  store.unitObjectsChanged=()=>scene.refreshMenu();  // What can be sent follows the printer's state
   const commandHistory = new CommandHistory();
-  const libraryView=createLibraryView({card:$('spool-library'),wall:$('spool-wall'),rack:$('spool-rack'),available:shown=>{ shell.ui.libraryAvailable=shown; },mode:$('library-mode'),
-    status:$('library-status'),count:$('library-count'),filter:$('library-filter'),color:$('library-color'),refresh:$('library-refresh'),scene:$('scene'),
-    page:document.querySelector('main')},{store,settings,rpc,redraw:draw,send:sendScript});
   // Where the printer says the toolhead is, added to the path it has taken
   let toolheadTrail=NO_TRAIL;
   function sampleToolhead() {
@@ -324,36 +267,25 @@ export function startLegacy(shell) {
     });
   // Temporary visual-debug clock: telemetry and simulator execution keep their original timing.
   const clock=createClock(), animationNow=clock.now;
-  const scene=createScene($('scene'), {now:animationNow, requestFrame:draw,
-    rackHeld:()=>shell.tooltipShown() || gateMenuView.isOpen() || libraryView.dragging(), rackMoved:()=>gateMenuView.close()});
   const trace=shell.trace;
   const traceView={render:()=>trace.render(store,settings.get('bowdenSpeed') > 1), follow:()=>trace.follow(store)};
   watch(()=>trace.showDetails,traceView.render);
   // UI, telemetry, and animation changes share the existing frame loop.
   function draw() { store.sceneDirty=true; }
-  // How the scene is drawn: the remembered choices, the page it is drawn in, and the debug controls
-  function sceneSettings() {
-    return {spoolSpacing:spoolSpacingPixels(settings.get('spoolSpacing')), spoolAngle:settings.get('spoolAngle'),
-      spoolStyle:settings.get('spoolStyle'), spoolRealism:settings.get('spoolRealism'),
-      unitLogos:settings.get('unitLogos'), unitNames:settings.get('unitNames'), toolNumbers:settings.get('toolNumbers'),
-      dark:settings.get('theme')==='dark', width:$('scene').clientWidth, reducedMotion:matchMedia('(prefers-reduced-motion: reduce)').matches,
-      heatingPreview:debug.heatingPreview, previewGateCount:Number(debug.previewGateCount) || 0, nozzleDiameter:debug.nozzleDiameter};
-  }
   // Everything one frame draws from: see view-model.js. What the view finds settled is recorded here
   function currentView() {
     store.cursor = Math.max(0, Math.min(store.cursor, store.events.length - 1));
-    const view=viewModel(store,{overlay:idleOverlay(store),spools:libraryView.entries(),now:performance.now()/1000});
+    const view=viewModel(store,{overlay:idleOverlay(store),spools:libraryView.entries,now:performance.now()/1000});
     if (view.caughtUp) store.replayingHistory = false;
     return view;
   }
   function renderScene() {
     if (store.viewMode==='live' ? !store.displayed : !store.events.length || store.historyPending) return;
     const view=currentView();
-    renderControls(view);
+    page.modeText=view.modeText; page.positionText=view.positionText;
     if (store.viewMode==='live') statusView.show();
-    libraryView.render(view);
-    const {warnings, unitSensors}=scene.render(view, sceneSettings());
-    shell.publish({...view, unitSensors, status:store.viewMode==='live' ? {count:store.replay.count, following:store.replay.following} : null});
+    const {warnings, unitSensors}=scene.render(view);
+    shell.publish({...view, unitSensors, spoolmanSupport:store.unitObjects.mmu?.spoolman_support, status:store.viewMode==='live' ? {count:store.replay.count, following:store.replay.following} : null});
     const live=store.viewMode==='live';
     renderPause();
     // A replayed step carries its own warnings; the printer's current ones are held until they have lasted
@@ -368,12 +300,7 @@ export function startLegacy(shell) {
   });
   const arrowSteps=key=>arrowKeySteps(store.viewMode==='live' ? store.replay.following : !store.paused && store.live,key);
   shell.settings.on('bowdenSpeed',()=>traceView.render());
-  for (const key of ['spoolStyle','spoolRealism','spoolAngle','spoolSpacing','unitLogos','unitNames','toolNumbers']) shell.settings.on(key,draw);
-  shell.settings.on('libraryLayout',libraryView.place);
-  const debug=shell.ui.debug;
-  watch(()=>[debug.previewGateCount,debug.heatingPreview,debug.nozzleDiameter],draw);
-  watch(()=>debug.slowAnimation,slow=>clock.setRate(slow ? .1 : 1));
-  shell.settings.on('showDimensions',shown=>$('scene').classList.toggle('hide-dimensions',!shown),{immediate:true});
+  watch(()=>shell.ui.debug.slowAnimation,slow=>clock.setRate(slow ? .1 : 1));
   function download(text,name) {
     const url = URL.createObjectURL(new Blob([text],{type:'application/x-ndjson'}));
     const link = document.createElement('a');
@@ -454,10 +381,10 @@ export function startLegacy(shell) {
       telemetryStream.stop(false);
       statusView.dropLoaded();
       connection.reconnect(url);
-      scene.clear(); $('mode').textContent='Live view · Connecting…';
+      scene.clear(); page.modeText='Live view · Connecting…';
     } catch(error) { message(error.message,true); }
   }
-  setEngine({store, toolheadTrail:()=>toolheadTrail, connect, loadRecording, changeView, setRecordMode, restartProfile, loadConfig, press:control=>playback.press(control), arrowSteps,
+  setEngine({store, rpc, redraw:draw, now:()=>animationNow(), toolheadTrail:()=>toolheadTrail, connect, loadRecording, changeView, setRecordMode, restartProfile, loadConfig, press:control=>playback.press(control), arrowSteps,
     send:sendScript, history:commandHistory, toggleSensor, selectUnit, chooseUnit:editor.chooseUnit, refreshEditor:refresh, applyParameter:editor.apply,
     seek, seekStep:seq=>seek(store.events.findIndex(event=>event.seq===seq)),
     seekStatus:seq=>{ const index=store.replay.entries.findIndex(entry=>entry.seq===seq); if (index>=0) statusView.seek(index); },

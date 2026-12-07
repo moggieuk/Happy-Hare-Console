@@ -1,7 +1,7 @@
 /* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
 // The page's own state: where its panels go, which are shut, and the choices that are not remembered.
 import {defineStore} from 'pinia';
-import {computed, reactive, ref, watch} from 'vue';
+import {computed, reactive, watch} from 'vue';
 import {normalizeLayout, mainRows} from '../core/layout.js';
 import {useSettings, type PanelLayout} from './settings';
 
@@ -49,9 +49,8 @@ export const useUi = defineStore('ui', () => {
     for (const both of pairs) setCollapsed(both, both.every(collapsed));
   }, {flush: 'post'});
 
-  const libraryAvailable = ref(false);
   const debug = reactive({nozzleDiameter: 0.4, previewGateCount: 0, heatingPreview: false, slowAnimation: false});
 
   return {panels, layout, setLayout, register, onPage, isDrawer, rows, partner, order, half, collapsed, toggle, expand,
-    libraryAvailable, debug};
+    debug};
 });
