@@ -2,6 +2,7 @@
 // The scene's fixed geometry: the Bowden's path, the selector's lanes, the rack of spools and the toolhead's drawing range.
 import {clamp01, short as sensorName} from './util.js';
 import {measurePath} from './path-measure.js';
+import {isBypass} from './bypass.js';
 
 export const SCENE_WIDTH=850, BOWDEN_EXIT_X=270, EXTRUDER_X=680;
 // The buffer sits on the Bowden's horizontal run; everything left of its centre belongs to the MMU side.
@@ -135,6 +136,15 @@ export function bowdenAttachment(detached, reach, offset, spacing, sliding=false
   return {detached:held,reach:held ? Math.min(reach,alignment) : reach};
 }
 
+// Gates sharing one buffer keep it through a gate change. One the new gate lacks (another unit's, or none for the
+// bypass, whichever unit holds its slot) fades out over the first half of the slide, and the new one in over the rest
+export function bufferFade(state, reach = 1) {
+  const bufferOf = gate => isBypass(state, gate) ? null
+    : state.unit_layouts?.find(layout => layout.gates.includes(gate))?.buffer ?? null;
+  if (state.gate_slide === undefined || bufferOf(state.gate_from) === bufferOf(state.gate_to)) return 1;
+  return Math.min(reach, Math.abs(2*state.gate_slide-1));
+}
+
 // How bright the selected gate's path into the Bowden is. During a gate change it fades out over the first part
 // of the slide and back in over the last, the same however far apart the gates are.
 const BRANCH_FADE=.25;
@@ -166,6 +176,8 @@ export function tweenTo(tween, target, now, duration = gripSpacingTime) {
 }
 
 // A rack scrolled by hand returns to the selected gate once the user has been idle this long.
+// A gate selection slides the rack to its gate by itself; anything else acts on the selected gate, which must be in view
+export const rackReturnsFor = script => !/^\s*MMU_SELECT/i.test(script);
 export const rackIdleReturn = (manual, idleMs, limit = 2500) => manual !== 0 && idleMs >= limit;
 
 export function gearAngle(distance, pixelsPerMm, radius = 19) {

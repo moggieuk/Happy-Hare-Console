@@ -2,7 +2,7 @@
 // The main view: draws one scene state into the host <svg>. It reads nothing from the page outside the host and
 // changes nothing outside it; the caller passes what to draw (view) and how (settings).
 import { SpoolRenderer, spoolWindingRadius, espoolerActive, translucent } from './spool.js';
-import {SCENE_WIDTH, BUFFER_CENTER_X, BOWDEN_EXIT_X as EXIT, TD1_TOP, EXTRUDER_X as E, gateSelectionLit, branchFade, parkedTipShown, rackIdleReturn, tweenTo, syncIndicatorSide, rackGrid, bowdenAttachment, sceneLayout, gearAngle} from './scene-geometry.js';
+import {SCENE_WIDTH, BUFFER_CENTER_X, BOWDEN_EXIT_X as EXIT, TD1_TOP, EXTRUDER_X as E, gateSelectionLit, branchFade, parkedTipShown, rackIdleReturn, rackReturnsFor, bufferFade, tweenTo, syncIndicatorSide, rackGrid, bowdenAttachment, sceneLayout, gearAngle} from './scene-geometry.js';
 import {exitReference, mergedDevicePositions, sharedParkReach, SHARED_PARK_ROOM, parkedSpan, clearLabelY, dimensionFollowsTip, filamentAbsent, sceneLinksActive, directFeedDistance, parkedAnchor, parkingDimensions, parkingSpanEnd, encoderParkOffset, separatedPark, sensorParkReach, preloadReach, switchFilamentDistance, encoderFilamentDistance, toolheadReferences, coolingTubeMeasurements, dimensionParameter, lastEncoderReading, encoderReference, gateDevicePositions} from './parking.js';
 import {spoolTooltip, excessFilamentLabel, bowdenLengthLabel, bowdenProgressLabel, retractionLabel} from './trace-text.js';
 import {coneSeat, offcutSpan, pastHomeDistance, bladeDrawnPosition, heldByGateSensors, syncForDisplay, constrainFilament, homingTarget, bladeStroke, fragmentTipShape, movingTip, visualTip, withdrawTip, drawnStart} from './filament-motion.js';
@@ -990,10 +990,7 @@ function devices(c) {
       svg += `<g id="encoder-marker"><g transform="rotate(${angle} ${pt.x} ${pt.y})"><circle cx="${pt.x}" cy="${pt.y}" r="11" fill="#faf4d9" stroke="#9d8e52"/><path d="M${pt.x - 7} ${pt.y} H${pt.x + 7} M${pt.x} ${pt.y - 7} V${pt.y + 7}" stroke="#9d8e52"/><circle cx="${pt.x - 7}" cy="${pt.y}" r="2" fill="#9d8e52"/></g><text id="encoder-label" x="${pt.x - 25}" y="${pt.y}" dominant-baseline="central" text-anchor="end" font-size="10" fill="var(--scene-text, #456078)">Encoder${Number.isFinite(encoderReading) ? ` · ${encoderReading.toFixed(1)}mm` : ''}</text></g>`;
     }
     if (name.endsWith(":buffer")) {
-      // Units sharing one buffer keep it; a different buffer on the new unit fades away (leaving the plain Bowden)
-      // and back with the Bowden
-      const bufferOf=gate=>s.unit_layouts?.find(layout=>layout.gates.includes(gate))?.buffer ?? null;
-      const shown=s.gate_slide!==undefined && bufferOf(s.gate_from)!==bufferOf(s.gate_to) ? c.bowdenReach : 1, gapShade=Math.round(255*(1-shown));
+      const shown=bufferFade(s,c.bowdenReach), gapShade=Math.round(255*(1-shown));
       svg += `<g data-part="buffer-layer" opacity="${shown}">${renderBuffer(s,d,unitSensors.filter(([sensor])=>isBufferSensor(sensor)),sensorFill,{homingRing,pulse:sensorPulse,now:animationNow,gapFill:`rgb(${gapShade},${gapShade},${gapShade})`})}</g>`;
     }
   }
@@ -1201,6 +1198,7 @@ function render(nextView, nextSettings) {
   for (const part of [pathLayout, branchParks, pathSensors, gateScales, selectedTip, rack, tips, syncIndicators, references, sensors, gears, devices, parking, nozzle, purge, cutters]) part(c);
   return finish(c);
 }
-  return {render, advanceSpools, updateSpoolMotion, returnRackWhenIdle,
+  const returnRackFor = script => { if (rackManualShift!==0 && rackReturnsFor(script)) { rackManualShift=0; draw(); } };
+  return {render, advanceSpools, updateSpoolMotion, returnRackWhenIdle, returnRackFor,
     resetSpoolArrows: ()=>spoolArrowVisibility.clear(), clear: ()=>host.replaceChildren()};
 }

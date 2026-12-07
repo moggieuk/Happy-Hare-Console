@@ -382,6 +382,7 @@ remembered.on('originCorner',draw);
 function sendScript(script) {
   if (store.viewMode==='playback') followLive();
   consoleLog.scrollToEnd();
+  scene.returnRackFor(script);
   // Not under the busy lock: a second command (a pause, an emergency stop) must go through while the first runs.
   rpc("printer.gcode.script", { script }).catch((e) => { if (!consoleLog.endsWith(e.message)) consoleLog.line(e.message, 'error'); });
   if (store.socketOpen) commandHistory.add(script);

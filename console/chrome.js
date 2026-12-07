@@ -45,9 +45,10 @@ function initTooltips(on) {
   }
   function showTooltipLater(target) {
     if (target === tooltipTarget) return;
-    if (target && target === replaced()) {
-      tooltipTarget = target;
-      if (!tooltip.hidden) placeTooltip();
+    // The event may be for a frame already redrawn in its turn: any element in the same place carries on
+    if (target && tooltipTarget && !tooltipTarget.isConnected && samePlace(tooltipTarget, target)) {
+      tooltipTarget = replaced() ?? target;
+      if (!tooltip.hidden && tooltipTarget.isConnected) placeTooltip();
       return;
     }
     hideTooltip();
@@ -70,7 +71,11 @@ function initTooltips(on) {
   on(document, 'focusin', e => showTooltipLater(e.target.closest('[data-tooltip]')));
   on(document, 'focusout', hideTooltip);
   on(document, 'keydown', e => { if (e.key === 'Escape') hideTooltip(); });
-  on(document, 'scroll', hideTooltip, {capture: true});
+  // Only what scrolls the target away: a list that follows an animation elsewhere on the page leaves the tooltip be
+  on(document, 'scroll', e => {
+    const target = replaced() ?? tooltipTarget;
+    if (target && (e.target === document || e.target.contains?.(target))) hideTooltip();
+  }, {capture: true});
   on(window, 'blur', hideTooltip);
   return () => { hideTooltip(); tooltip.remove(); };
 }
