@@ -24,3 +24,20 @@ export function overlaySnapshot(replay,sensors,switched={}) {
   try { return replay.snapshot(); }
   finally { mmu.sensors=recorded; }
 }
+
+// What was switched from this page holds until the stream's next record, which says how every sensor is
+export function sensorsSwitched(store) {
+  const at=`${store.sourceReplay.session}:${store.sourceReplay.sequence}`;
+  if (store.sensorsSwitched.at!==at) store.sensorsSwitched={at,sensors:{}};
+  return store.sensorsSwitched;
+}
+// The overlay for the frame about to be drawn, or null where the recorded state stands as it is
+export function idleOverlay(store) {
+  const last=store.events.at(-1);
+  if (!store.statusSensors || !last || !overlayAllowed({viewMode:store.viewMode,offline:store.offline,live:store.live,paused:store.paused,playing:store.playing,caughtUp:store.played>=last.seq,
+      pendingMoves:store.sourceReplay.pending.size})) return null;
+  const switched=sensorsSwitched(store);
+  const key=`${switched.at}:${JSON.stringify(store.statusSensors)}:${JSON.stringify(switched.sensors)}`;
+  if (store.overlayCache.key!==key) store.overlayCache={key,state:overlaySnapshot(store.sourceReplay,store.statusSensors,switched.sensors)};
+  return store.overlayCache.state;
+}
