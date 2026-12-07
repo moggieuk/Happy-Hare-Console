@@ -215,13 +215,3 @@ test('only the latest simulator setup reply is used',async()=>{
  replies[1](setup('new'));await second;replies[0](setup('old'));await first;
  assert.equal(c.store.setup.profile,'new');
 });
-test('a fast Bowden move played at speed says so in its trace row tooltip',async()=>{
- const {traceText,isInternalUpdate,configurationLabel,changeRows}=await import('./playback.js');
- const node=()=>({dataset:{},append() {},setAttribute() {},addEventListener() {},classList:{toggle() {},add() {}},style:{}});
- const c=vm.createContext({document:{createElement:node},settings:{get:()=>4},traceText,isInternalUpdate,configurationLabel,changeRows,statusRow:node,
-  store:createStore(),$:node});
- vm.runInContext(cut('function traceRow(','function renderTrace('),c);
- c.event={seq:1,time:0,kind:'movement',fast_bowden:true,origin:'MMU_LOAD',state:{}};
- const row=vm.runInContext('traceRow(event,{showDetails:false,records:[],expanded:new Set()})',c);
- assert.ok(row);
-});

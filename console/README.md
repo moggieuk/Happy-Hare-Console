@@ -10,6 +10,8 @@ the simulator.
 | Module | Holds |
 |---|---|
 | `app.js` | The page: what each stage of a connection and a session shows, data sources, playback state and the sidebar |
+| `trace-view.js` | The Telemetry view's trace panel: a row for each step, kept from one batch to the next, and the step shown kept in sight |
+| `toolhead-view.js` | The Toolhead movement panel: the path sampled from the printer and the chart drawn only when it changes |
 | `connection.js` | The printer's socket opened, kept and retried, and the source behind it identified |
 | `session.js` | The one status subscription, the updates that arrive on it and the change from one view to the other |
 | `transport.js` | JSON-RPC over the printer's websocket: requests, their replies and timeouts, and the addresses they go to |
