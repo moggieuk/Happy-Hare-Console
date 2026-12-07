@@ -49,11 +49,9 @@ export const useUi = defineStore('ui', () => {
     for (const both of pairs) setCollapsed(both, both.every(collapsed));
   }, {flush: 'post'});
 
-  // Telemetry playback has settings of its own
-  const viewMode = ref<'live' | 'playback'>('live');
   const libraryAvailable = ref(false);
   const debug = reactive({nozzleDiameter: 0.4, previewGateCount: 0, heatingPreview: false, slowAnimation: false});
 
   return {panels, layout, setLayout, register, onPage, isDrawer, rows, partner, order, half, collapsed, toggle, expand,
-    viewMode, libraryAvailable, debug};
+    libraryAvailable, debug};
 });

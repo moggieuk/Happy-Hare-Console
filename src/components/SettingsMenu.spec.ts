@@ -3,7 +3,7 @@ import {mount} from '@vue/test-utils';
 import {createPinia} from 'pinia';
 import SettingsMenu from './SettingsMenu.vue';
 import {useSettings} from '../stores/settings';
-import {useUi} from '../stores/ui';
+import {usePage} from '../stores/page';
 
 test('the menu opens from its button, and one speed of a pair is chosen at a time', async () => {
   const pinia = createPinia();
@@ -13,7 +13,7 @@ test('the menu opens from its button, and one speed of a pair is chosen at a tim
   await wrapper.get('#settings-toggle').trigger('click');
   expect(wrapper.get('#console-settings').isVisible()).toBe(true);
   expect(wrapper.find('#compress-bowden').exists()).toBe(false);   // Live status is always real time
-  useUi(pinia).viewMode = 'playback';
+  usePage(pinia).viewMode = 'playback';
   await wrapper.vm.$nextTick();
   await wrapper.get('#compress-bowden').setValue(true);
   expect(settings.values.bowdenSpeed).toBe(4);

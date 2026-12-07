@@ -5,7 +5,7 @@ import {options} from './dom.js';
 
 // `shown()` is called when the simulator's setup has been read; `expand(panel)` opens a shut panel;
 // `action(fn)` runs a command with the page's controls held
-export function createEditorView({panel, unit:unitSelect, parameter, filter:filterBox, value:valueBox, apply, profiles, profileName:profileLabel, profile:running},
+export function createEditorView({panel, unit:unitSelect, parameter, filter:filterBox, value:valueBox, apply},
     {store, rpc, sim, action, message, shown, expand}) {
   // A printer has no simulator RPC: the editor lists come from configfile, mmu.config_changes and the
   // macro objects, and edits are sent as G-code like the command console does.
@@ -32,9 +32,6 @@ export function createEditorView({panel, unit:unitSelect, parameter, filter:filt
     selectUnit(unit<names.length ? unit : 0);
     list();
   }
-  // Closed, the profile list shows only the chosen profile's name, laid over the browser's own text
-  const nameProfile = () => { profileLabel.textContent = profiles.value || "Choose…"; };
-  profiles.addEventListener("change", nameProfile);
   async function refresh(probed) {
     if (store.offline) return;
     if (store.setup?.connection_kind==='live_machine') return refreshLive();
@@ -45,15 +42,6 @@ export function createEditorView({panel, unit:unitSelect, parameter, filter:filt
     shown();
     options(unitSelect, store.setup.units.map((name, i) => [i, name]));
     selectUnit(store.unit < store.setup.units.length ? store.unit : 0);
-    options(
-      profiles,
-      store.setup.profiles.map((p) => [p.name, p.name + " · " + p.description]),
-    );
-    if (store.setup.profiles.some((p) => p.name === store.setup.profile))
-      profiles.value = store.setup.profile;
-    else profiles.selectedIndex = -1; // An uploaded configuration is none of the listed profiles
-    running.textContent = "Simulator: Running " + store.setup.profile.split("/").at(-1);
-    nameProfile();
     list();
   }
   function list() {
