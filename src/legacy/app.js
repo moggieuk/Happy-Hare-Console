@@ -33,9 +33,8 @@ import {createTransport, printerUrl} from '../core/transport.js';
 import {createStatusView} from '../core/status-view.js';
 import {createEditor} from '../core/editor-control.js';
 import {followParameterLink} from '../composables/useParameterLink';
-import {createToolMappingView} from './tool-mapping-view.js';
 import {createLibraryView} from './library-view.js';
-import {createToolheadView} from './toolhead-view.js';
+import {liveToolhead, trailStep, NO_TRAIL} from '../core/toolhead-map.js';
 import {createConnection} from '../core/connection.js';
 import {createSession} from '../core/session.js';
 import {createPlayback} from '../core/playback-control.js';
@@ -128,7 +127,7 @@ export function startLegacy(shell) {
       session.acceptUnitObjects(params[0]);
       // Status is captured in either view; only the Live view shows it
       const state=session.advance(params[0],params[1]);
-      toolheadView.sample();
+      sampleToolhead();
       if (store.viewMode==='live') presentLive(state);
       if (store.liveSubscribed) statusView.record(params[0],params[1],state);
       if (store.viewMode!=='live') {
@@ -270,19 +269,18 @@ export function startLegacy(shell) {
     run:script=>sendScript(script)});
   store.unitObjectsChanged=()=>gateMenuView.refresh();  // What can be sent follows the printer's state
   $('scene').addEventListener('keydown', followParameterLink);
-  $('thm-map').addEventListener('click', followParameterLink);
-  $('thm-map').addEventListener('keydown', followParameterLink);
   $('library-mode').addEventListener('click', followParameterLink);
   $('library-mode').addEventListener('keydown', followParameterLink);
   const commandHistory = new CommandHistory();
-  const toolMappingView=createToolMappingView({panel:$('tool-mapping'),svg:$('ttg-map'),editing:$('ttg-editing'),undo:$('ttg-undo'),reset:$('ttg-reset')},
-    {store,send:sendScript,confirm:shell.confirm});
   const libraryView=createLibraryView({card:$('spool-library'),wall:$('spool-wall'),rack:$('spool-rack'),available:shown=>{ shell.ui.libraryAvailable=shown; },mode:$('library-mode'),
     status:$('library-status'),count:$('library-count'),filter:$('library-filter'),color:$('library-color'),refresh:$('library-refresh'),scene:$('scene'),
     page:document.querySelector('main')},{store,settings,rpc,redraw:draw,send:sendScript});
-  const toolheadView=createToolheadView({panel:$('toolhead-movement'),map:$('thm-map'),readout:$('thm-readout'),status:$('thm-status'),note:$('thm-note')},
-    {store,settings,redraw:draw});
-  shell.settings.on('originCorner',draw);
+  // Where the printer says the toolhead is, added to the path it has taken
+  let toolheadTrail=NO_TRAIL;
+  function sampleToolhead() {
+    const status=liveToolhead(store.liveState.objects);
+    if (status) toolheadTrail=trailStep(toolheadTrail,status.head,status.active);
+  }
   const commands=createCommands(store,{rpc, history:commandHistory, followLive,
     page:{draw, sending:script=>{ consoleLog.scrollToEnd(); scene.returnRackFor(script); },
       failed:text=>{ if (!consoleLog.endsWith(text)) consoleLog.line(text, 'error'); }}});
@@ -353,8 +351,6 @@ export function startLegacy(shell) {
     const view=currentView();
     renderControls(view);
     if (store.viewMode==='live') statusView.show();
-    toolMappingView.render(view.state);
-    toolheadView.render(view);
     libraryView.render(view);
     const {warnings, unitSensors}=scene.render(view, sceneSettings());
     shell.publish({...view, unitSensors, status:store.viewMode==='live' ? {count:store.replay.count, following:store.replay.following} : null});
@@ -461,7 +457,7 @@ export function startLegacy(shell) {
       scene.clear(); $('mode').textContent='Live view · Connecting…';
     } catch(error) { message(error.message,true); }
   }
-  setEngine({connect, loadRecording, changeView, setRecordMode, restartProfile, loadConfig, press:control=>playback.press(control), arrowSteps,
+  setEngine({store, toolheadTrail:()=>toolheadTrail, connect, loadRecording, changeView, setRecordMode, restartProfile, loadConfig, press:control=>playback.press(control), arrowSteps,
     send:sendScript, history:commandHistory, toggleSensor, selectUnit, chooseUnit:editor.chooseUnit, refreshEditor:refresh, applyParameter:editor.apply,
     seek, seekStep:seq=>seek(store.events.findIndex(event=>event.seq===seq)),
     seekStatus:seq=>{ const index=store.replay.entries.findIndex(entry=>entry.seq===seq); if (index>=0) statusView.seek(index); },
