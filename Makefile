@@ -4,6 +4,7 @@
 # make dev           serve the Console from source at http://127.0.0.1:8000/, rebuilding as files change
 # make build         build the site into dist/
 # make serve         serve the built site at http://127.0.0.1:8000/
+# make zip           build the release zip Moonraker's update manager installs (VERSION=v1.2.3)
 # make test          run the JavaScript tests, the type check and the installer tests
 # make test-browser  build, then run the browser tests (needs a Chromium: make test-browser-setup)
 # make lint          check the Python files with ruff
@@ -11,8 +12,10 @@
 
 PYTHON ?= python3
 CSPELL_VERSION ?= 9.8.0
+VERSION ?= $(shell git describe --tags --always)
+ZIP = happy-hare-console.zip
 
-.PHONY: setup dev build serve test test-js test-unit typecheck test-browser test-browser-setup test-install lint spellcheck
+.PHONY: setup dev build serve zip test test-js test-unit typecheck test-browser test-browser-setup test-install lint spellcheck
 
 node_modules: package-lock.json
 	npm ci
@@ -28,6 +31,12 @@ build: node_modules
 
 serve: build
 	npm run preview
+
+# The asset is named after the update manager section, and release_info.json says which release it is
+zip: build
+	printf '{"project_name": "Happy-Hare-Console", "project_owner": "moggieuk", "version": "%s"}\n' "$(VERSION)" > dist/release_info.json
+	rm -f $(ZIP)
+	cd dist && zip -qr ../$(ZIP) .
 
 test: test-js test-unit typecheck test-install
 

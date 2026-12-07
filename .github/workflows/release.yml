@@ -1,0 +1,37 @@
+# Builds the site for a version tag and attaches it to a draft release as happy-hare-console.zip, the asset
+# Moonraker's update manager installs. Publishing the draft is what makes it the version printers update to.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install Node packages
+        run: npm ci
+
+      - name: Build the release zip
+        run: make zip VERSION="${GITHUB_REF_NAME}"
+
+      - name: Attach it to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
+            gh release upload "${GITHUB_REF_NAME}" happy-hare-console.zip --clobber
+          else
+            gh release create "${GITHUB_REF_NAME}" happy-hare-console.zip --draft --verify-tag --generate-notes --title "${GITHUB_REF_NAME}"
+          fi
