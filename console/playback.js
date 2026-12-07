@@ -1,4 +1,4 @@
-import {short as sensorName, DEFAULT_COLOR, round1, clamp, clamp01} from './util.js';
+import {short as sensorName, DEFAULT_COLOR, round1, clamp, clamp01, channels} from './util.js';
 
 // The drawing's vertical axes: the MMU side (Bowden exit, gears, sensors) on the left, the extruder column on the right.
 import {isBypass} from './bypass.js';
@@ -1067,8 +1067,8 @@ export function purgeColor(state, deposited) {
     ? Math.max(0, Math.min(1, (deposited-plan.start_mm-plan.retained_mm+plan.mix_mm)/plan.mix_mm))
     : Number(deposited >= plan.start_mm+plan.retained_mm);
   fraction = fraction*fraction*(3-2*fraction);
-  return [0,2,4].map(i=>Math.round(parseInt(plan.old_color.slice(i,i+2),16)*(1-fraction)
-    +parseInt(plan.new_color.slice(i,i+2),16)*fraction).toString(16).padStart(2,'0')).join('');
+  const to=channels(plan.new_color);
+  return channels(plan.old_color).map((from,i)=>Math.round(from*(1-fraction)+to[i]*fraction).toString(16).padStart(2,'0')).join('');
 }
 
 // How far a cone tip is carried forward as it comes through the melt, 0 to 1. The cone is drawn about the tip, and

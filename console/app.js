@@ -23,7 +23,8 @@ import {parameterCommand, macroCommand, editorParameters, macroCatalog, editorMa
 import {TelemetryReplay, parseRecords, checkTelemetry} from './telemetry.js';
 import {timelineMarkers, scanMove, sceneLinksActive} from './playback.js';
 import {selectorNotice, orderedSteps, homingHold, holdsAfterStep, arrowKeySteps, nozzleArrivalTime, playbackFrame, isInternalUpdate, changeRows, visibleSteps, toolchangeIndex, annotatedStep, stepHeading, interpolate, duration, CommandHistory, traceText, toolheadText, homingPulse, configurationLabel} from './playback.js';
-import {$, options, syncChildren, spoolSpacingPixels, positionLabel, recordingFile, escape} from './util.js';
+import {spoolSpacingPixels, positionLabel, recordingFile, escape} from './util.js';
+import {$, options, syncChildren} from './dom.js';
 import {consoleLine, consoleEndsWith, scrollConsoleToEnd} from './console-log.js';
 import {captureStatus, captureRows, clearStatusCapture, highlightCapture, statusRow} from './status-capture.js';
 import {StatusReplay} from './status-replay.js';

@@ -1,6 +1,7 @@
 /* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
 // What sits around the scene: the macro names, and the sensor and device chips beneath it.
-import {$, escape, short as sensorName, statusText} from './util.js';
+import {escape, short as sensorName, statusText} from './util.js';
+import {$} from './dom.js';
 
 export function renderMacros(state, linkable) {
   const macroUnit=state.units?.indexOf(state.unit) ?? 0;

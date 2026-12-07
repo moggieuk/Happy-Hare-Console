@@ -1,6 +1,6 @@
 /* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
 // Page chrome that needs no console state: the shared tooltip overlay and the light/dark theme toggle.
-import {$} from './util.js';
+import {$} from './dom.js';
 import {settings} from './settings-store.js';
 // A shared overlay styles HTML and SVG tooltips consistently and avoids clipping.
 const tooltip = document.createElement('div');

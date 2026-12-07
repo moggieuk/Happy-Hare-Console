@@ -1,6 +1,6 @@
 /* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
 // Spool style picker, realism toggle and view angle/spacing sliders. Drawing the scene stays with the caller.
-import {$} from './util.js';
+import {$} from './dom.js';
 import {renderSpool} from './spool.js';
 
 export function initSpoolPicker(draw) {

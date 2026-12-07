@@ -1,7 +1,7 @@
 /* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
 // The Spoolman library: every spool Spoolman knows, in id order, and where each one is. Pure; the caller fetches the
 // spools through Moonraker and puts the markup in the page.
-import {DEFAULT_COLOR, DEFAULT_ALPHA, escape} from './util.js';
+import {DEFAULT_COLOR, DEFAULT_ALPHA, escape, channels} from './util.js';
 import {spoolPercentage} from './scene-state.js';
 import {renderSpool, translucent} from './spool.js';
 
@@ -66,7 +66,6 @@ const SHADES={
 };
 export const COLOR_NAMES=Object.keys(SHADES);
 const NEAR=40**2;
-const channels=value=>[0,2,4].map(at=>parseInt(value.slice(at,at+2),16));
 export function colorIsNear(color, name) {
   if (!name) return true;
   const rgb=channels(color);

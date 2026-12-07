@@ -1,6 +1,5 @@
 /* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
-// Small helpers shared by the console modules.
-export const $ = id => document.getElementById(id);
+// Small helpers shared by the console modules. None touches the page: those are in dom.js
 export const DEFAULT_COLOR = '808182';
 // A filament whose colour is not known is drawn in that grey, slightly see-through: Happy Hare's #808182E3
 export const DEFAULT_ALPHA = 'e3';
@@ -9,12 +8,14 @@ export const number = (value, fallback=0) => finite(value) ? value : fallback;
 export const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 export const clamp01 = v => clamp(v, 0, 1);
 export const round1 = value => Number(value.toFixed(1));
+// The red, green and blue of a six-digit hex colour, 0 to 255 each
+export const channels = hex => [0, 2, 4].map(at => parseInt(hex.slice(at, at+2), 16));
 // Relative luminance of a hex colour (WCAG): 0 is black, 1 is white. Anything unreadable counts as black.
 export function brightness(color) {
   const hex = /^#?([0-9a-f]{6})/i.exec(color || '')?.[1];
   if (!hex) return 0;
-  const [r, g, b] = [0, 2, 4].map(i => {
-    const channel = parseInt(hex.slice(i, i+2), 16)/255;
+  const [r, g, b] = channels(hex).map(value => {
+    const channel = value/255;
     return channel <= .04045 ? channel/12.92 : ((channel+.055)/1.055)**2.4;
   });
   return .2126*r + .7152*g + .0722*b;
@@ -45,26 +46,6 @@ export const escape = (s) =>
         c
       ],
   );
-
-export function options(node, items) {
-  node.replaceChildren(
-    ...items.map(([value, label]) => {
-      const o = document.createElement("option");
-      o.value = value;
-      o.textContent = label;
-      return o;
-    }),
-  );
-}
-
-// Make `parent` hold exactly `nodes`, in order, touching only what differs: nodes already in place stay where they are
-export function syncChildren(parent, nodes) {
-  const wanted=new Set(nodes);
-  for (const child of [...parent.children]) if (!wanted.has(child)) child.remove();
-  nodes.forEach((node, index)=>{
-    if (parent.children[index]!==node) parent.insertBefore(node, parent.children[index] || null);
-  });
-}
 
 // A vertical dimension line from y1 to y2 with arrowheads whose wings reach `wing` back along the line (outward if negative).
 export const dimensionArrow=(x,y1,y2,wing=4)=>{

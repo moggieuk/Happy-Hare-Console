@@ -2,8 +2,7 @@
 // The action menu on a gate's spool or number: which commands it offers and when each can be sent.
 // The rules are Mainsail Happy Hare Edition's, from its gate menu and its MMU control buttons.
 import {BYPASS} from './bypass.js';
-
-const FILAMENT_POS_UNLOADED = 0, FILAMENT_POS_LOADED = 10, GATE_EMPTY = 0;
+import {FILAMENT_POS_UNLOADED, FILAMENT_POS_LOADED, GATE_EMPTY} from './constants.js';
 
 // Material Design Icons (Apache 2.0), 24x24
 const ICONS = {

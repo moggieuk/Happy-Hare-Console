@@ -1,6 +1,6 @@
 /* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
 // Status capture: every change the status subscription reports for Happy Hare's own objects, as it arrives.
-import {$} from './util.js';
+import {$} from './dom.js';
 
 const MAX_ROWS=500;
 // One row per Happy Hare object in an update: [object, [[field, value as JSON], ...]]
