@@ -11,6 +11,9 @@ const props = withDefaults(defineProps<{
   collapsible?: boolean;
   startCollapsed?: boolean;
   headingClass?: string;
+  hidden?: boolean;
+  // Held in another panel, so with no place of its own in the layout
+  drawer?: boolean;
 }>(), {tag: 'div', collapsible: true, startCollapsed: false, headingClass: 'panel-heading'});
 
 const ui = useUi();
@@ -18,28 +21,18 @@ const root = ref<HTMLElement | null>(null);
 const {entry, remove} = ui.register({panel: props.panel, name: props.name, startCollapsed: props.startCollapsed, present: true, drawer: false});
 const collapsed = computed(() => props.collapsible && ui.collapsed(entry));
 
-// Panels not yet components of their own are hidden, and the library made a drawer, by code that reaches for the
-// element: its classes are set one at a time so that theirs are left alone, and what they do to it is watched
-let watcher: MutationObserver | null = null;
-function look() {
-  entry.present = !root.value!.hidden;
-  entry.drawer = root.value!.classList.contains('library-drawer');
-}
-onMounted(() => {
-  look();
-  watcher = new MutationObserver(look);
-  watcher.observe(root.value!, {attributes: true, attributeFilter: ['hidden', 'class']});
-  watchEffect(() => {
-    root.value?.classList.toggle('collapsed', collapsed.value);
-    root.value?.classList.toggle('half', ui.half(props.panel));
-  });
-});
-onBeforeUnmount(() => { watcher?.disconnect(); remove(); });
+watchEffect(() => { entry.present = !props.hidden; entry.drawer = props.drawer; });
+// The classes are set one at a time: a spool being dragged gives the library's element one of its own
+onMounted(() => watchEffect(() => {
+  root.value?.classList.toggle('collapsed', collapsed.value);
+  root.value?.classList.toggle('half', ui.half(props.panel));
+}));
+onBeforeUnmount(remove);
 defineExpose({expand: () => ui.expand(entry), toggle: () => ui.toggle(entry), collapsed});
 </script>
 
 <template>
-  <component :is="tag" ref="root" v-bind="$attrs" :data-panel="panel" :style="{order: ui.order(panel)}">
+  <component :is="tag" ref="root" v-bind="$attrs" :hidden="hidden" :data-panel="panel" :style="{order: ui.order(panel)}">
     <div class="heading" :class="headingClass">
       <button v-if="collapsible" type="button" class="collapse-toggle" :aria-expanded="!collapsed"
         :aria-label="(collapsed ? 'Expand ' : 'Collapse ') + name" @click="ui.toggle(entry)">

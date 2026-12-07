@@ -1,14 +1,14 @@
 import test from 'node:test';
-import {createStore} from '../core/store.js';
+import {createStore} from './store.js';
 import assert from 'node:assert/strict';
-import {createFrameLoop} from '../core/frame.js';
-import {createTransport} from '../core/transport.js';
-import {createConnection} from '../core/connection.js';
-import {createSession} from '../core/session.js';
-import {createEditor} from '../core/editor-control.js';
-import {createStatusView} from '../core/status-view.js';
-import {detectConnection, telemetryAvailable, hasMmuConfig, versionProblem, versionAtLeast, simulatorApi} from '../core/simulator.js';
-import {connectionControls} from '../core/telemetry-stream.js';
+import {createFrameLoop} from './frame.js';
+import {createTransport} from './transport.js';
+import {createConnection} from './connection.js';
+import {createSession} from './session.js';
+import {createEditor} from './editor-control.js';
+import {createStatusView} from './status-view.js';
+import {detectConnection, telemetryAvailable, hasMmuConfig, versionProblem, versionAtLeast, simulatorApi} from './simulator.js';
+import {connectionControls} from './telemetry-stream.js';
 // A source identified and its view started, as the real modules do it. What was asked of it, in order
 async function connection(kind,chosen=false,mode='live',offline=false,components=[]) {
  const calls=[];
