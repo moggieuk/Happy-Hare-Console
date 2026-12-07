@@ -65,3 +65,6 @@ test('motion eases out once its action ends rather than snapping',()=>{
  assert.ok(Math.abs(motion.toolhead-.3)<1e-9);assert.ok(motionActive(motion));
  assert.equal(motionActive(settleMotion(motion,{},125)),false);
 });
+test('a status that names no action begins a memory as any other does',()=>{
+ assert.equal(actionProgress(null,undefined,5,100).position,5);
+});
