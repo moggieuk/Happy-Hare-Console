@@ -22,6 +22,7 @@ import { useUi } from '../stores/ui'
 import LayoutEditor from './LayoutEditor.vue'
 import SpoolStylePicker from './SpoolStylePicker.vue'
 import { t } from '../composables/useI18n'
+import { LOCALES } from '../core/i18n.ts'
 
 const EVENT_WINDOWS = [500, 1000, 2500, 5000, 10000],
   NOZZLES = [0.2, 0.4, 0.6, 0.8]
@@ -50,7 +51,8 @@ const unitLogos = setting('unitLogos'),
   unitNames = setting('unitNames'),
   toolNumbers = setting('toolNumbers')
 const showDimensions = setting('showDimensions'),
-  statusHistory = setting('statusHistory')
+  statusHistory = setting('statusHistory'),
+  language = setting('language')
 // One speed of a pair at a time: unticking the one chosen gives the usual speed
 const speed = (key: 'bowdenSpeed' | 'purgeSpeed', rate: number) =>
   computed({ get: () => settings.values[key] === rate, set: (on) => settings.set(key, on ? rate : 1) })
@@ -144,6 +146,13 @@ onBeforeUnmount(() => {
     <label v-show="library.available" class="playback-option"
       ><input id="library-layout" v-model="drawer" type="checkbox" />{{ t('Settings.LibraryDrawer') }}</label
     >
+    <label class="nozzle-control setting-select" for="language"
+      >{{ t('Settings.Language') }}
+      <select id="language" v-model="language" :aria-label="t('Settings.LanguageLabel')">
+        <option value="">{{ t('Settings.LanguageBrowser') }}</option>
+        <option v-for="(entry, code) in LOCALES" :key="code" :value="code">{{ entry.name }}</option>
+      </select>
+    </label>
     <label class="nozzle-control setting-select" for="status-history"
       >{{ t('Settings.EventWindow') }}
       <select id="status-history" v-model.number="statusHistory" :aria-label="t('Settings.EventWindowLabel')">

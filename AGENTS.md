@@ -89,7 +89,11 @@ are then drawn again when the language changes.
   Trace.Kinds`, so that `make lint` knows the group is used.
 - `make lint` fails on a key English lacks, a message nothing asks for, and a language whose messages do not
   match English's.
-- A new language is a copy of `en.json` under its code, and an entry in `LOCALES` in `src/core/i18n.ts`.
+- A new language is a copy of `en.json` under its code, and an entry in `LOCALES` in `src/core/i18n.ts`:
+  `de: { name: 'Deutsch', load: () => import('../locales/de.json') }`. It is then offered in Settings, and used
+  where it is the browser's language.
+- Text a store holds (the connection and mode lines, a message already shown) keeps the language it was written
+  in until it is next written.
 
 ## TypeScript in `src/core/`
 

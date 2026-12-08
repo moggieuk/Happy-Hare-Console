@@ -46,6 +46,7 @@ export function onLocale(listener: () => void) {
   return () => listeners.delete(listener)
 }
 export function setLocale(next: string, its: Messages = en) {
+  if (next === code && its === messages) return
   code = next
   messages = its
   for (const listener of listeners) listener()
