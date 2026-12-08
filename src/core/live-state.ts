@@ -348,6 +348,8 @@ export class LiveState {
             old_color: this.purge.outletOld,
             start_mm: Math.min(hotend.plan.start_mm, (this.purge.outletAt ?? NaN) - hotend.plan.retained_mm),
           })
+        // Purged through with all of the old melt pushed out, the outlet is the new colour too
+        if (this.purge.flushed && this.purge.loaded !== null && hotend.extruded >= reached) hotend.outlet = incoming
       }
     } else {
       this.tip = null

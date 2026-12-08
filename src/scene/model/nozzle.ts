@@ -155,7 +155,7 @@ export function nozzle(c: Context) {
               bottom: nozzleZero + Math.max(0.001, fillHeight),
               height: fillHeight,
               from: incomingShade(s),
-              to: meltShade(s, purgeOutletColor(s, s.extruded_mm || 0)),
+              to: meltShade(s, s.nozzle_outlet_color || purgeOutletColor(s, s.extruded_mm || 0)),
             }
           : null,
       tipOpacity: shapedTipOpacity,
