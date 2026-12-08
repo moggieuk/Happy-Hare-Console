@@ -109,6 +109,15 @@ export function nozzle(c: Context) {
     spoolFill(s, gate) > 0 && (s.tip_shapes?.[gate] === 'cone' || meltingTip || (s.cone_edge_opacity as number) > 0)
       ? shapedTip(tip, incomingShade(s), 'attached-tip')
       : null
+  // Where the incoming filament's body has got to in the melt, and a square-ended fragment in it: the melt is drawn
+  // only below them, as a translucent colour over it would be seen twice
+  const front =
+    residual > 0 && tip > end - residual
+      ? tube.getPointAtLength(
+          Math.max(progress(end - residual) * length, progress(tip) * length - coneOffset + c.bodyLead),
+        ).y
+      : residualTop
+  const covered = Math.max(front, retained && !retained.tip ? retained.bottom : residualTop)
   return {
     nozzleDrawing: {
       excess,
@@ -116,7 +125,7 @@ export function nozzle(c: Context) {
       residual:
         residual > 0
           ? {
-              top: residualTop,
+              top: Math.min(nozzleZero, covered),
               color: retainedColor,
               link: dimensionLink('residual', t('Scene.Dimensions.Residual')),
               mm: residual,
@@ -125,17 +134,6 @@ export function nozzle(c: Context) {
       retraction: retractionLabel(s),
       nozzleZero,
       retained,
-      // Show the incoming front inside the residual instead of hiding it under a uniform color.
-      incoming:
-        residual > 0 && tip > end - residual
-          ? {
-              top: residualTop,
-              front: tube.getPointAtLength(
-                Math.max(progress(end - residual) * length, progress(tip) * length - coneOffset + c.bodyLead),
-              ).y,
-              color: incomingShade(s),
-            }
-          : null,
       joint,
       // Below the nozzle only the MMU column may show filament, so a tip never draws across the toolhead.
       // A tip in the nozzle stays there as the fade comes down over it: taking it away first would show what it had covered

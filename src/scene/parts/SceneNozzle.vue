@@ -99,14 +99,6 @@ const MUTED = 'var(--scene-muted, #6e8190)'
     </template>
   </template>
   <path
-    v-if="drawing.incoming"
-    id="residual-incoming"
-    :d="`M${E} ${drawing.incoming.top} L${E} ${drawing.incoming.front}`"
-    fill="none"
-    :stroke="`#${drawing.incoming.color}`"
-    stroke-width="7"
-  />
-  <path
     v-if="drawing.joint"
     id="cut-joint-gap"
     :d="`M${E - 3.5} ${drawing.joint.y} H${E + 3.5}`"
@@ -152,6 +144,12 @@ const MUTED = 'var(--scene-muted, #6e8190)'
   <template v-if="drawing.attached">
     <TipClip id="tip-nozzle-clip" :zero="drawing.nozzleZero" v-bind="drawing.clip" />
     <g :opacity="drawing.tipOpacity" mask="url(#bowden-end-fade)" clip-path="url(#tip-nozzle-clip)">
+      <!-- The tip is in front of the melt, not mixed with it: what is behind a translucent one is taken away first -->
+      <path
+        id="tip-ground"
+        :d="`${drawing.attached.hair ?? ''}${drawing.attached.cone}`"
+        fill="var(--scene-tube, #edf4f8)"
+      />
       <ShapedTip :tip="drawing.attached" />
     </g>
     <template v-if="drawing.edge">
