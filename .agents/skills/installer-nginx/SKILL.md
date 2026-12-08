@@ -17,7 +17,8 @@ removes all three.
    skipping every `listen` port in `nginx.conf`, `conf.d/*.conf` and `sites-enabled/*`. `-p` starts
    the search from another port and replaces the one in use.
 3. Asks before using `sudo` (`-y` skips the question).
-4. Downloads `happy-hare-console.zip` from the latest release and unpacks it into
+4. Downloads `happy-hare-console.zip` from the latest stable release (with `-b`, from the newest
+   release of any kind, found through GitHub's releases API) and unpacks it into
    `~/happy-hare-console`, unless a release is already there (`index.html` and `release_info.json`).
 5. Renders `nginx/happy-hare-console.conf` (`%ROOT%`, `%PORT%`, `%UPSTREAM%`) into
    `sites-available/happy-hare-console` and links it into `sites-enabled`.
@@ -35,8 +36,13 @@ removes all three.
   printer gets it as a release asset. Moonraker names the asset after the section
   (`happy-hare-console.zip`), needs `release_info.json` at the zip's root (`make zip` writes it, with
   the tag as its version) and refuses a path inside a git repository, which is why the folder is
-  outside the checkout. The Release workflow builds the zip on a `v` tag and attaches it to a draft
-  release; a release with no such asset cannot be installed or updated to.
+  outside the checkout. A release with no such asset cannot be installed or updated to.
+- **Releases are made by two workflows, never by hand.** `prerelease.yml` runs on a merge to `main`
+  that changes the site and publishes `v<next patch>-beta.<n>` as a pre-release, keeping the newest
+  five. `promote.yml`, run from the Actions tab, builds the newest pre-release's commit again as the
+  next stable version (the version in `release_info.json` must match the tag, so the zip cannot be
+  reused). `.github/scripts/next-version.sh` chooses both versions from the tags, and
+  `test/test_release.py` tests it. The installer's `-b` writes `channel: beta`.
 - **An installed release is left alone.** Running the installer again does not download it again:
   updating is the update manager's job.
 - **Uninstall removes the folder only when it holds `release_info.json`,** so a folder that is not a

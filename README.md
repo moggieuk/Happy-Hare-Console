@@ -47,6 +47,7 @@ nginx rejects it. Running it again keeps the same port.
 | `-p <port>` | First port to try for the Console (default 8090) |
 | `-m <port>` | Moonraker's port (default 7125) |
 | `-c <dir>` | Klipper config directory holding `moonraker.conf` (default `~/printer_data/config`) |
+| `-b` | Install the newest release, pre-releases included, and follow the beta channel |
 | `-y` | Answer yes to the prompt |
 | `-u` | Uninstall |
 
@@ -66,6 +67,9 @@ channel: stable
 repo: moggieuk/Happy-Hare-Console
 path: ~/happy-hare-console
 ```
+
+Every change merged is published as a pre-release first. To follow those, install with `-b`, or set
+`channel: beta` in that entry and restart Moonraker.
 
 ### Moving from an install that served the checkout
 
@@ -121,8 +125,14 @@ make spellcheck   # CSpell
 These need Node.js 22 or later and Python 3; `make setup` installs the Node packages. The same checks
 run on every pull request. The Happy Hare simulator serves `dist/` from a checkout beside it.
 
-A release is made by pushing a `v` tag: the Release workflow builds `happy-hare-console.zip` and
-attaches it to a draft release, and publishing the draft makes it the version printers update to.
+Releases need no tag or zip made by hand:
+
+- **Pre-release.** Each merge to `main` that changes the site is built and published as a pre-release
+  (`v1.0.4-beta.1`, `v1.0.4-beta.2`, …), which printers on the beta channel update to. The newest five
+  are kept.
+- **Stable.** Run the **Promote** workflow from the Actions tab (or `gh workflow run promote.yml`).
+  It builds the newest pre-release's commit again as the next stable version and publishes it.
+  Its one input raises the patch (the default), minor or major number: `-f bump=minor`.
 Pull request titles follow conventional commits (`feat`, `fix`, `chore` or `docs`).
 
 [docs/README.md](docs/README.md) describes the modules, the data sources, how telemetry is drawn

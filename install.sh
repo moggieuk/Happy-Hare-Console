@@ -24,6 +24,7 @@ UPSTREAM_PORT=7125
 FIRST_PORT=8090
 PORT_GIVEN=
 ACTION=install
+CHANNEL=stable
 NAME=happy-hare-console
 SITE="${NGINX_DIR}/sites-available/${NAME}"
 LINK="${NGINX_DIR}/sites-enabled/${NAME}"
@@ -39,6 +40,7 @@ fail() { echo "$*" >&2; exit 1; }
 usage() {
     echo "Usage: $0 [options]"
     echo "  (no options) download the Console, serve it from this printer and register it for updates"
+    echo "  -b install the newest release, pre-releases included, and follow the beta channel"
     echo "  -u uninstall: remove the nginx site, the update manager entry and the downloaded Console"
     echo "  -p <port> first port to try for the Console (default ${FIRST_PORT})"
     echo "  -m <port> Moonraker's port (default ${UPSTREAM_PORT})"
@@ -105,6 +107,19 @@ confirm() {
 
 # The built Console is a release zip, as Moonraker's update manager expects of a web client: the folder it is
 # unpacked into holds release_info.json, which is how an install of ours is known
+download() { # <url> <file>
+    if command -v curl >/dev/null 2>&1; then curl -fsSL -o "$2" "$1"; else wget -q -O "$2" "$1"; fi
+}
+
+# The latest stable release, or with -b the newest of any kind, which GitHub lists first
+release_url() {
+    [ "${CHANNEL}" = stable ] && { echo "${RELEASE_URL}"; return; }
+    list=$(mktemp) || return 1
+    download "https://api.github.com/repos/${REPO}/releases?per_page=1" "${list}" &&
+        sed -n "s/.*\"browser_download_url\": *\"\([^\"]*\/${NAME}\.zip\)\".*/\1/p" "${list}" | head -n 1
+    rm -f "${list}"
+}
+
 fetch_console() { # <console_dir>
     [ -f "$1/index.html" ] && [ -f "$1/release_info.json" ] && return 0
     zip=${CONSOLE_ZIP:-}
@@ -112,9 +127,9 @@ fetch_console() { # <console_dir>
     if [ -z "${zip}" ]; then
         zip=$(mktemp) || fail "Cannot create a temporary file"
         downloaded=${zip}
-        say "Downloading ${RELEASE_URL}"
-        if command -v curl >/dev/null 2>&1; then curl -fsSL -o "${zip}" "${RELEASE_URL}"; else wget -q -O "${zip}" "${RELEASE_URL}"; fi ||
-            { rm -f "${zip}"; fail "Unable to download the Console"; }
+        url=$(release_url)
+        say "Downloading ${url:-the Console}"
+        [ -n "${url}" ] && download "${url}" "${zip}" || { rm -f "${zip}"; fail "Unable to download the Console"; }
     fi
     mkdir -p "$1" || fail "Cannot create $1"
     if command -v unzip >/dev/null 2>&1; then unzip -qo "${zip}" -d "$1"; else python3 -m zipfile -e "${zip}" "$1"; fi
@@ -126,7 +141,7 @@ fetch_console() { # <console_dir>
 update_entry() {
     echo "${SECTION}"
     echo "type: web"
-    echo "channel: stable"
+    echo "channel: ${CHANNEL}"
     echo "repo: ${REPO}"
     echo "path: ${CONSOLE_DIR}"
 }
@@ -203,8 +218,9 @@ do_remove() {
     fi
 }
 
-while getopts "uyhp:m:c:" arg; do
+while getopts "buyhp:m:c:" arg; do
     case ${arg} in
+    b) CHANNEL=beta ;;
     u) ACTION=remove ;;
     y) F_YES=y ;;
     p) FIRST_PORT=${OPTARG} PORT_GIVEN=y ;;
