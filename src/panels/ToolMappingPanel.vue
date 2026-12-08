@@ -1,59 +1,141 @@
 <script setup lang="ts">
 // The tool to gate chart and the endless spool groups, and the edits made on it.
-import {onMounted, reactive, ref, watch} from 'vue';
-import Panel from '../components/Panel.vue';
-import {confirmAction} from '../composables/useConfirm';
-import {engine} from '../composables/useEngine';
-import {useFrame} from '../composables/useFrame';
-import {createTtgEdit} from '../composables/ttg-edit.js';
-import {realGates} from '../core/bypass.js';
-import {ttgMapChart, mappedWith} from '../core/ttg-map.js';
+import { onMounted, reactive, ref, watch } from 'vue'
+import Panel from '../components/Panel.vue'
+import { confirmAction } from '../composables/useConfirm'
+import { engine } from '../composables/useEngine'
+import { useFrame } from '../composables/useFrame'
+import { createTtgEdit } from '../composables/ttg-edit.js'
+import { realGates } from '../core/bypass.js'
+import { ttgMapChart, mappedWith } from '../core/ttg-map.js'
 
-const frame = useFrame();
-const panel = ref<InstanceType<typeof Panel> | null>(null), svg = ref<SVGSVGElement | null>(null);
-const shown = reactive({present: false, editing: false, edited: false, interactive: false});
-let drawn = '', state: any = null, map: number[] = [], groups: number[] = [];
-let edit: ReturnType<typeof createTtgEdit> | null = null;
+const frame = useFrame()
+const panel = ref<InstanceType<typeof Panel> | null>(null),
+  svg = ref<SVGSVGElement | null>(null)
+const shown = reactive({ present: false, editing: false, edited: false, interactive: false })
+let drawn = '',
+  state: any = null,
+  map: number[] = [],
+  groups: number[] = []
+let edit: ReturnType<typeof createTtgEdit> | null = null
 
 // Happy Hare sets the groups itself from the gate map where it is told to, and ignores any it is given
-const groupsEditable = () => !Number(engine().store.setup?.parameters?.find((parameter: any) => parameter.name === 'endless_spool_auto_groups')?.value);
+const groupsEditable = () =>
+  !Number(
+    engine().store.setup?.parameters?.find((parameter: any) => parameter.name === 'endless_spool_auto_groups')?.value,
+  )
 // The map can be changed while the chart shows the printer as it is now
 function editable() {
-  const store = engine().store;
-  return Boolean(store.connected && store.identified && store.unitObjects.mmu?.enabled !== false
-    && (store.viewMode === 'live' ? store.replay.following : store.live && !store.paused && !store.playing));
+  const store = engine().store
+  return Boolean(
+    store.connected &&
+    store.identified &&
+    store.unitObjects.mmu?.enabled !== false &&
+    (store.viewMode === 'live' ? store.replay.following : store.live && !store.paused && !store.playing),
+  )
 }
 // Drawn at once, and only when what it shows changes: an edit marks what is under the pointer as soon as it is drawn
 function render(next: any) {
-  if (!edit || !svg.value) return;
-  const gateMap = next?.gate_map, numGates = realGates(next);
-  state = next; map = gateMap?.ttg_map || []; groups = gateMap?.endless_spool_groups || [];
-  const editing = edit.state();
-  const inputs = {numGates, ttgMap: mappedWith(map, editing.edits), groups: mappedWith(groups, editing.groupEdits), gateStatus: next?.gate_status || [],
-    tool: next?.tool ?? -1, gate: next?.gate ?? -1, editing: editing.editing, selection: editing.selection, interactive: editable(),
-    groupsEditable: groupsEditable(), edited: editing.edited};
-  const key = JSON.stringify(inputs);
-  if (key === drawn) return;
-  drawn = key;
-  Object.assign(shown, {present: Boolean(numGates), editing: editing.editing, edited: editing.edited, interactive: inputs.interactive});
-  svg.value.classList.toggle('editable', inputs.interactive);
-  if (!numGates) return;
-  const {viewBox, markup} = ttgMapChart(inputs);
-  svg.value.setAttribute('viewBox', viewBox);
-  svg.value.innerHTML = markup;
+  if (!edit || !svg.value) return
+  const gateMap = next?.gate_map,
+    numGates = realGates(next)
+  state = next
+  map = gateMap?.ttg_map || []
+  groups = gateMap?.endless_spool_groups || []
+  const editing = edit.state()
+  const inputs = {
+    numGates,
+    ttgMap: mappedWith(map, editing.edits),
+    groups: mappedWith(groups, editing.groupEdits),
+    gateStatus: next?.gate_status || [],
+    tool: next?.tool ?? -1,
+    gate: next?.gate ?? -1,
+    editing: editing.editing,
+    selection: editing.selection,
+    interactive: editable(),
+    groupsEditable: groupsEditable(),
+    edited: editing.edited,
+  }
+  const key = JSON.stringify(inputs)
+  if (key === drawn) return
+  drawn = key
+  Object.assign(shown, {
+    present: Boolean(numGates),
+    editing: editing.editing,
+    edited: editing.edited,
+    interactive: inputs.interactive,
+  })
+  svg.value.classList.toggle('editable', inputs.interactive)
+  if (!numGates) return
+  const { viewBox, markup } = ttgMapChart(inputs)
+  svg.value.setAttribute('viewBox', viewBox)
+  svg.value.innerHTML = markup
 }
 onMounted(() => {
-  edit = createTtgEdit({svg: svg.value, panel: panel.value!.$el, mapOf: () => map, groupsOf: () => groups, editable,
-    redraw: () => render(state), run: (commands: string[]) => commands.forEach(command => engine().send(command)),
-    ask: (apply: () => void, keep: () => void) => confirmAction('Apply the changes to the tool map and endless spool groups?', 'Apply', apply, {cancel: 'Keep editing', cancelled: keep})});
-});
-watch(frame, view => render(view?.state));
-const reset = () => confirmAction('Reset the tool to gate map and the endless spool groups to their configured defaults?', 'Reset', () => edit?.reset());
+  edit = createTtgEdit({
+    svg: svg.value,
+    panel: panel.value!.$el,
+    mapOf: () => map,
+    groupsOf: () => groups,
+    editable,
+    redraw: () => render(state),
+    run: (commands: string[]) => commands.forEach((command) => engine().send(command)),
+    ask: (apply: () => void, keep: () => void) =>
+      confirmAction('Apply the changes to the tool map and endless spool groups?', 'Apply', apply, {
+        cancel: 'Keep editing',
+        cancelled: keep,
+      }),
+  })
+})
+watch(frame, (view) => render(view?.state))
+const reset = () =>
+  confirmAction('Reset the tool to gate map and the endless spool groups to their configured defaults?', 'Reset', () =>
+    edit?.reset(),
+  )
 </script>
 
 <template>
-  <Panel id="tool-mapping" ref="panel" tag="section" class="card" panel="tool-mapping" name="Tool mapping" heading-class="" aria-label="Tool mapping" :hidden="!shown.present">
-    <template #heading><h2>Tool mapping</h2><span class="ttg-tools"><button id="ttg-undo" type="button" data-tooltip="Undo the last change" :hidden="!shown.edited" @click="edit?.undo()">Undo</button><span id="ttg-editing" class="console-live editing" role="status" :hidden="!shown.editing"><span aria-hidden="true" />Edit</span><button id="ttg-reset" type="button" data-tooltip="Reset the map and the endless spool groups to their configured defaults" :hidden="shown.editing" :disabled="!shown.interactive" @click="reset">Reset</button></span></template>
-    <svg id="ttg-map" ref="svg" role="img" aria-label="Tools and the gates they are mapped to, with endless spool groups" />
+  <Panel
+    id="tool-mapping"
+    ref="panel"
+    tag="section"
+    class="card"
+    panel="tool-mapping"
+    name="Tool mapping"
+    heading-class=""
+    aria-label="Tool mapping"
+    :hidden="!shown.present"
+  >
+    <template #heading
+      ><h2>Tool mapping</h2>
+      <span class="ttg-tools"
+        ><button
+          id="ttg-undo"
+          type="button"
+          data-tooltip="Undo the last change"
+          :hidden="!shown.edited"
+          @click="edit?.undo()"
+        >
+          Undo</button
+        ><span id="ttg-editing" class="console-live editing" role="status" :hidden="!shown.editing"
+          ><span aria-hidden="true" />Edit</span
+        ><button
+          id="ttg-reset"
+          type="button"
+          data-tooltip="Reset the map and the endless spool groups to their configured defaults"
+          :hidden="shown.editing"
+          :disabled="!shown.interactive"
+          @click="reset"
+        >
+          Reset
+        </button></span
+      ></template
+    >
+    <svg
+      id="ttg-map"
+      ref="svg"
+      role="img"
+      aria-label="Tools and the gates they are mapped to, with endless spool groups"
+    />
   </Panel>
 </template>

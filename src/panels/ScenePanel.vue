@@ -1,22 +1,30 @@
 <script setup lang="ts">
-import {computed} from 'vue';
-import Panel from '../components/Panel.vue';
-import SceneView from '../components/SceneView.vue';
-import {engine} from '../composables/useEngine';
-import {followParameterLink} from '../composables/useParameterLink';
-import {useFrame} from '../composables/useFrame';
-import {macroEntries} from '../core/readout.js';
-import {usePage} from '../stores/page';
+import { computed } from 'vue'
+import Panel from '../components/Panel.vue'
+import SceneView from '../components/SceneView.vue'
+import { engine } from '../composables/useEngine'
+import { followParameterLink } from '../composables/useParameterLink'
+import { useFrame } from '../composables/useFrame'
+import { macroEntries } from '../core/readout.js'
+import { usePage } from '../stores/page'
 
-const page = usePage(), frame = useFrame();
-const macros = computed(() => frame.value ? macroEntries(frame.value.state) : []);
-const linkable = computed(() => !page.offline && page.identified);
+const page = usePage(),
+  frame = useFrame()
+const macros = computed(() => (frame.value ? macroEntries(frame.value.state) : []))
+const linkable = computed(() => !page.offline && page.identified)
 </script>
 
 <template>
   <Panel class="card" panel="scene" name="Playback window" :collapsible="false" heading-class="">
     <template #heading>
-      <h2 id="mode" tabindex="0" data-tooltip="Live view animates subscribed printer state. Telemetry playback reconstructs recorded movement." aria-description="Live view animates subscribed printer state. Telemetry playback reconstructs recorded movement.">{{ page.modeText }}</h2>
+      <h2
+        id="mode"
+        tabindex="0"
+        data-tooltip="Live view animates subscribed printer state. Telemetry playback reconstructs recorded movement."
+        aria-description="Live view animates subscribed printer state. Telemetry playback reconstructs recorded movement."
+      >
+        {{ page.modeText }}
+      </h2>
       <span id="position">{{ page.positionText }}</span>
     </template>
     <div class="scene-container">
@@ -24,24 +32,58 @@ const linkable = computed(() => !page.offline && page.identified);
         <div id="scene-macros" @click="followParameterLink" @keydown="followParameterLink">
           <div v-for="macro in macros" :key="macro.key" class="macro-entry">
             <div class="macro-label">{{ macro.label }}</div>
-            <span v-if="linkable" class="macro-name" role="button" tabindex="0" :data-parameter="macro.key" :data-macro="macro.macro"
-              :data-unit="macro.unit" :aria-label="`Browse ${macro.label} variables`">{{ macro.text }}</span>
+            <span
+              v-if="linkable"
+              class="macro-name"
+              role="button"
+              tabindex="0"
+              :data-parameter="macro.key"
+              :data-macro="macro.macro"
+              :data-unit="macro.unit"
+              :aria-label="`Browse ${macro.label} variables`"
+              >{{ macro.text }}</span
+            >
             <span v-else class="macro-name">{{ macro.text }}</span>
           </div>
         </div>
-        <div id="filament-error" class="scene-alert" :class="{leaving: page.alerts.error.leaving}" data-kind="error" role="alert"
-          :hidden="page.alerts.error.hidden" :style="{order: page.alerts.error.order}">
+        <div
+          id="filament-error"
+          class="scene-alert"
+          :class="{ leaving: page.alerts.error.leaving }"
+          data-kind="error"
+          role="alert"
+          :hidden="page.alerts.error.hidden"
+          :style="{ order: page.alerts.error.order }"
+        >
           <span class="warning-bang" aria-hidden="true">!</span>
           <span id="filament-error-message">{{ page.alerts.error.text }}</span>
-          <div class="alert-actions"><button id="pause-unlock" type="button" :hidden="!page.pauseLocked" @click="engine().send('MMU_UNLOCK')">Unlock</button><button id="pause-resume" type="button" @click="engine().send('RESUME')">Resume</button></div>
+          <div class="alert-actions">
+            <button id="pause-unlock" type="button" :hidden="!page.pauseLocked" @click="engine().send('MMU_UNLOCK')">
+              Unlock</button
+            ><button id="pause-resume" type="button" @click="engine().send('RESUME')">Resume</button>
+          </div>
         </div>
-        <div id="filament-notice" class="scene-alert" :class="{leaving: page.alerts.notice.leaving}" data-kind="notice" role="status"
-          :hidden="page.alerts.notice.hidden" :style="{order: page.alerts.notice.order}">
+        <div
+          id="filament-notice"
+          class="scene-alert"
+          :class="{ leaving: page.alerts.notice.leaving }"
+          data-kind="notice"
+          role="status"
+          :hidden="page.alerts.notice.hidden"
+          :style="{ order: page.alerts.notice.order }"
+        >
           <span class="warning-bang" aria-hidden="true">i</span>
           <span id="filament-notice-message">{{ page.alerts.notice.text }}</span>
         </div>
-        <div id="filament-warning" class="scene-alert" :class="{leaving: page.alerts.warning.leaving}" data-kind="warning" role="status"
-          :hidden="page.alerts.warning.hidden" :style="{order: page.alerts.warning.order}">
+        <div
+          id="filament-warning"
+          class="scene-alert"
+          :class="{ leaving: page.alerts.warning.leaving }"
+          data-kind="warning"
+          role="status"
+          :hidden="page.alerts.warning.hidden"
+          :style="{ order: page.alerts.warning.order }"
+        >
           <span class="warning-bang" aria-hidden="true">!</span>
           <span id="filament-warning-message">{{ page.alerts.warning.text }}</span>
         </div>

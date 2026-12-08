@@ -3,99 +3,141 @@
 // goes back to following the stream. `page.draw()` asks for a frame, `page.follow()` marks the step shown in the
 // trace, `page.followStatus()` returns the status capture to the printer and `page.resetSpoolArrows()` forgets
 // which way the spools were last turning.
-import {interpolate} from './filament-motion.js';
-import {toolchangeIndex} from './steps.js';
-import {historyEnd} from './telemetry-stream.js';
+import { interpolate } from './filament-motion.js'
+import { toolchangeIndex } from './steps.js'
+import { historyEnd } from './telemetry-stream.js'
 
-export function createPlayback(store, {now, page}) {
-  const shown=()=>{ page.draw(); page.follow(); };
-  const settled=event=>event?.settled_state || event?.state;
+export function createPlayback(store, { now, page }) {
+  const shown = () => {
+    page.draw()
+    page.follow()
+  }
+  const settled = (event) => event?.settled_state || event?.state
 
   function followLive() {
-    store.pauseAfterStep = false; store.nextStepAt = 0;
-    store.replayingHistory = false;
-    store.live = true; store.paused = store.offline; store.stopMotion();
-    store.played = store.events.at(-1)?.seq || 0;
-    store.displayed = settled(store.events.at(-1));
-    shown();
+    store.pauseAfterStep = false
+    store.nextStepAt = 0
+    store.replayingHistory = false
+    store.live = true
+    store.paused = store.offline
+    store.stopMotion()
+    store.played = store.events.at(-1)?.seq || 0
+    store.displayed = settled(store.events.at(-1))
+    shown()
   }
   function seek(index) {
-    store.pauseAfterStep = false; store.nextStepAt = 0;
-    page.resetSpoolArrows();
-    store.cursor = Math.max(0, Math.min(index, store.events.length - 1));
-    if (!store.offline && store.cursor === store.events.length - 1) return followLive();   // The end is the stream
-    store.live = false; store.paused = true; store.replayingHistory = true; store.stopMotion();
-    shown();
+    store.pauseAfterStep = false
+    store.nextStepAt = 0
+    page.resetSpoolArrows()
+    store.cursor = Math.max(0, Math.min(index, store.events.length - 1))
+    if (!store.offline && store.cursor === store.events.length - 1) return followLive() // The end is the stream
+    store.live = false
+    store.paused = true
+    store.replayingHistory = true
+    store.stopMotion()
+    shown()
   }
   function toolchange(direction) {
-    const index = toolchangeIndex(store.events, store.currentIndex, direction);
-    if (index >= 0) seek(index);
+    const index = toolchangeIndex(store.events, store.currentIndex, direction)
+    if (index >= 0) seek(index)
   }
   function start() {
-    store.pauseAfterStep = store.holdAtEnd = false; store.nextStepAt = 0;
-    if (!store.events.length) return;
+    store.pauseAfterStep = store.holdAtEnd = false
+    store.nextStepAt = 0
+    if (!store.events.length) return
     if (!store.live) {
-      const event = store.events[store.cursor];
-      store.played = event.seq; store.displayed = settled(event);
-      store.playing = null;
+      const event = store.events[store.cursor]
+      store.played = event.seq
+      store.displayed = settled(event)
+      store.playing = null
     }
-    store.paused = false; store.live = true;
-    shown();
+    store.paused = false
+    store.live = true
+    shown()
   }
   function playPrevious() {
-    const index = store.currentIndex;
-    store.playing = {event:store.events[index], start:now(), reverse:true,
-      targetSeq:store.events[index-1].seq, fraction:1,
-      selectionGrip:(store.live && store.displayed ? store.displayed : settled(store.events[index])).mmu_gripped};
-    store.displayed = interpolate(store.playing.event,1);
-    store.live = true; store.paused = false; store.pauseAfterStep = true; store.replayingHistory = true;
-    store.sensorPulse = null;
-    shown();
+    const index = store.currentIndex
+    store.playing = {
+      event: store.events[index],
+      start: now(),
+      reverse: true,
+      targetSeq: store.events[index - 1].seq,
+      fraction: 1,
+      selectionGrip: (store.live && store.displayed ? store.displayed : settled(store.events[index])).mmu_gripped,
+    }
+    store.displayed = interpolate(store.playing.event, 1)
+    store.live = true
+    store.paused = false
+    store.pauseAfterStep = true
+    store.replayingHistory = true
+    store.sensorPulse = null
+    shown()
   }
   function playStep() {
-    start();
-    store.pauseAfterStep = true;
-    page.draw();
+    start()
+    store.pauseAfterStep = true
+    page.draw()
   }
   // Play, or pause: a step under way is finished first
   function toggle() {
     if (store.live && !store.paused) {
-      if (store.playing) store.pauseAfterStep = store.holdAtEnd = true;
-      else store.paused = true;
-      page.draw();
-    } else start();
+      if (store.playing) store.pauseAfterStep = store.holdAtEnd = true
+      else store.paused = true
+      page.draw()
+    } else start()
   }
   // The stream opens on the printer as it is now, however many batches its history arrives in
   function skipHistory() {
-    if (store.historyUntil==null) return;
-    const {event,complete}=historyEnd(store.events,store.historyUntil);
-    if (store.viewMode!=='playback') { if (complete) store.historyUntil=null; return; }
-    const following=store.live && !store.paused && !store.replayingHistory;
-    if (complete || !following) store.historyUntil=null;
-    if (!event || !following || event.seq<=store.played) return;
-    store.stopMotion(); store.played=event.seq; store.displayed=settled(event);
-    shown();
+    if (store.historyUntil == null) return
+    const { event, complete } = historyEnd(store.events, store.historyUntil)
+    if (store.viewMode !== 'playback') {
+      if (complete) store.historyUntil = null
+      return
+    }
+    const following = store.live && !store.paused && !store.replayingHistory
+    if (complete || !following) store.historyUntil = null
+    if (!event || !following || event.seq <= store.played) return
+    store.stopMotion()
+    store.played = event.seq
+    store.displayed = settled(event)
+    shown()
   }
   // In the Live view the same controls work on the recorded status updates. Each is safe at either end of them
-  const STATUS={
-    beginning:replay=>replay.seek(0),
-    previous:replay=>replay.seek(replay.index-1),
-    next:replay=>replay.seek(replay.index+1),
-    'previous-toolchange':replay=>{ const index=replay.toolchange(-1); if (index>=0) replay.seek(index); },
-    'next-toolchange':replay=>{ const index=replay.toolchange(1); if (index>=0) replay.seek(index); },
-    'play-previous':replay=>replay.play(now(),{reverse:true}),
-    'play-step':replay=>replay.play(now(),{once:true}),
-    replay:replay=>replay.following || (replay.playing && !replay.playing.once) ? replay.pause() : replay.play(now()),
-    live:()=>page.followStatus()};
+  const STATUS = {
+    beginning: (replay) => replay.seek(0),
+    previous: (replay) => replay.seek(replay.index - 1),
+    next: (replay) => replay.seek(replay.index + 1),
+    'previous-toolchange': (replay) => {
+      const index = replay.toolchange(-1)
+      if (index >= 0) replay.seek(index)
+    },
+    'next-toolchange': (replay) => {
+      const index = replay.toolchange(1)
+      if (index >= 0) replay.seek(index)
+    },
+    'play-previous': (replay) => replay.play(now(), { reverse: true }),
+    'play-step': (replay) => replay.play(now(), { once: true }),
+    replay: (replay) =>
+      replay.following || (replay.playing && !replay.playing.once) ? replay.pause() : replay.play(now()),
+    live: () => page.followStatus(),
+  }
   function status(control) {
-    STATUS[control](store.replay);
-    if (store.replay.following && control!=='live') page.followStatus();   // Played off the end
-    page.draw();
+    STATUS[control](store.replay)
+    if (store.replay.following && control !== 'live') page.followStatus() // Played off the end
+    page.draw()
   }
   // What each control does in the Telemetry view
-  const TELEMETRY={beginning:()=>seek(0), previous:()=>seek(store.currentIndex-1), next:()=>seek(store.currentIndex+1),
-    'previous-toolchange':()=>toolchange(-1), 'next-toolchange':()=>toolchange(1),
-    'play-previous':playPrevious, 'play-step':playStep, replay:toggle, live:followLive};
-  const press=control=>store.viewMode==='live' ? status(control) : TELEMETRY[control]();
-  return {seek, followLive, start, skipHistory, press, controls:Object.keys(TELEMETRY)};
+  const TELEMETRY = {
+    beginning: () => seek(0),
+    previous: () => seek(store.currentIndex - 1),
+    next: () => seek(store.currentIndex + 1),
+    'previous-toolchange': () => toolchange(-1),
+    'next-toolchange': () => toolchange(1),
+    'play-previous': playPrevious,
+    'play-step': playStep,
+    replay: toggle,
+    live: followLive,
+  }
+  const press = (control) => (store.viewMode === 'live' ? status(control) : TELEMETRY[control]())
+  return { seek, followLive, start, skipHistory, press, controls: Object.keys(TELEMETRY) }
 }

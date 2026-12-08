@@ -1,393 +1,645 @@
 /* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
 // The session behind the page: the connection, its source, playback and the frame loop, wired to the stores the
 // panels are drawn from. `shell` is those stores, and `publish(frame)` for what each frame is drawn from.
-import {watch} from 'vue';
-import {TelemetryStream, historyPending} from './core/telemetry-stream.js';
-import {lastingWarnings} from './core/live-tip.js';
-import {pauseStatus} from './core/pause-status.js';
-import {createAlerts} from './core/alerts.js';
-import {simulatorApi, hasMmuConfig} from './core/simulator.js';
-import {idleOverlay, sensorsSwitched} from './core/overlay.js';
-import {selectorNotice} from './core/trace-text.js';
-import {arrowKeySteps} from './core/playback-timing.js';
-import {setEngine} from './composables/useEngine';
-import {CommandHistory} from './core/command-history.js';
-import {sceneView} from './composables/useScene';
-import {showingLive} from './core/live-indicator.js';
-import {StatusReplay} from './core/status-replay.js';
-import {StatusLog} from './core/status-log.js';
-import {settings} from './core/settings-store.js';
-import {createStore} from './core/store.js';
-import {viewModel} from './core/view-model.js';
-import {createClock, createFrameLoop} from './core/frame.js';
-import {createTransport, printerUrl} from './core/transport.js';
-import {createStatusView} from './core/status-view.js';
-import {createEditor} from './core/editor-control.js';
-import {liveToolhead, trailStep, NO_TRAIL} from './core/toolhead-map.js';
-import {createConnection} from './core/connection.js';
-import {createSession} from './core/session.js';
-import {createPlayback} from './core/playback-control.js';
-import {createCommands} from './core/commands.js';
-import {createSource} from './core/source.js';
-import {readRecording, showRecording, RECORDING_LIMIT} from './core/recording.js';
-import {warningBoxes} from './core/alert-text.js';
+import { watch } from 'vue'
+import { TelemetryStream, historyPending } from './core/telemetry-stream.js'
+import { lastingWarnings } from './core/live-tip.js'
+import { pauseStatus } from './core/pause-status.js'
+import { createAlerts } from './core/alerts.js'
+import { simulatorApi, hasMmuConfig } from './core/simulator.js'
+import { idleOverlay, sensorsSwitched } from './core/overlay.js'
+import { selectorNotice } from './core/trace-text.js'
+import { arrowKeySteps } from './core/playback-timing.js'
+import { setEngine } from './composables/useEngine'
+import { CommandHistory } from './core/command-history.js'
+import { sceneView } from './composables/useScene'
+import { showingLive } from './core/live-indicator.js'
+import { StatusReplay } from './core/status-replay.js'
+import { StatusLog } from './core/status-log.js'
+import { settings } from './core/settings-store.js'
+import { createStore } from './core/store.js'
+import { viewModel } from './core/view-model.js'
+import { createClock, createFrameLoop } from './core/frame.js'
+import { createTransport, printerUrl } from './core/transport.js'
+import { createStatusView } from './core/status-view.js'
+import { createEditor } from './core/editor-control.js'
+import { liveToolhead, trailStep, NO_TRAIL } from './core/toolhead-map.js'
+import { createConnection } from './core/connection.js'
+import { createSession } from './core/session.js'
+import { createPlayback } from './core/playback-control.js'
+import { createCommands } from './core/commands.js'
+import { createSource } from './core/source.js'
+import { readRecording, showRecording, RECORDING_LIMIT } from './core/recording.js'
+import { warningBoxes } from './core/alert-text.js'
 export function startEngine(shell) {
-  const consoleLog=shell.consoleLog, page=shell.page, libraryView=shell.library, scene=sceneView();
-  const sim = simulatorApi(rpc);
+  const consoleLog = shell.consoleLog,
+    page = shell.page,
+    libraryView = shell.library,
+    scene = sceneView()
+  const sim = simulatorApi(rpc)
   // The event window: how many status updates, or telemetry records, are kept for replay. The choice in Settings
-  function historyLimit() { return settings.get('statusHistory'); }
-  function newReplay() { return new StatusReplay(historyLimit()); }
-  const store = createStore({replay: newReplay(),
-    connectionUrl: settings.printerUrl || location.origin});
-  const transport = createTransport(store);
-  function rpc(method, params) { return transport.rpc(method, params); }
-  const playback=createPlayback(store,{now:()=>animationNow(),
-    page:{draw, follow:()=>traceView.follow(), followStatus:()=>statusView.follow(), resetSpoolArrows:()=>scene.resetSpoolArrows()}});
-  const {seek, followLive}=playback;
-  const setConnection=(text, state)=>shell.connection.setStatus(text, state);
+  function historyLimit() {
+    return settings.get('statusHistory')
+  }
+  function newReplay() {
+    return new StatusReplay(historyLimit())
+  }
+  const store = createStore({ replay: newReplay(), connectionUrl: settings.printerUrl || location.origin })
+  const transport = createTransport(store)
+  function rpc(method, params) {
+    return transport.rpc(method, params)
+  }
+  const playback = createPlayback(store, {
+    now: () => animationNow(),
+    page: {
+      draw,
+      follow: () => traceView.follow(),
+      followStatus: () => statusView.follow(),
+      resetSpoolArrows: () => scene.resetSpoolArrows(),
+    },
+  })
+  const { seek, followLive } = playback
+  const setConnection = (text, state) => shell.connection.setStatus(text, state)
   function showConnection() {
-    const kind = store.setup?.connection_kind;
-    if (store.refused) return setConnection('Connection refused', 'disconnected');
-    if (!store.socketOpen) return setConnection('Disconnected · retrying', 'disconnected');
-    setConnection(kind === 'simulator' ? 'Connected to the simulator' : kind === 'live_machine' ? 'Connected to printer' : 'Connected · unknown source', 'connected');
+    const kind = store.setup?.connection_kind
+    if (store.refused) return setConnection('Connection refused', 'disconnected')
+    if (!store.socketOpen) return setConnection('Disconnected · retrying', 'disconnected')
+    setConnection(
+      kind === 'simulator'
+        ? 'Connected to the simulator'
+        : kind === 'live_machine'
+          ? 'Connected to printer'
+          : 'Connected · unknown source',
+      'connected',
+    )
   }
   // The record control, the source row and the like follow the store through the page's copy of it
-  function renderRecordControl() { page.sync(store); }
-  function setRecordMode(mode) {
-    return rpc('printer.gcode.script',{script:`MMU_TELEMETRY MODE=${mode}`}).then(()=>true,error=>{ message(error.message,true); return false; });
+  function renderRecordControl() {
+    page.sync(store)
   }
-  function renderConnectionControls() { page.sync(store); }
+  function setRecordMode(mode) {
+    return rpc('printer.gcode.script', { script: `MMU_TELEMETRY MODE=${mode}` }).then(
+      () => true,
+      (error) => {
+        message(error.message, true)
+        return false
+      },
+    )
+  }
+  function renderConnectionControls() {
+    page.sync(store)
+  }
   function sourceMode() {
-    renderConnectionControls();
-    renderWarning();
+    renderConnectionControls()
+    renderWarning()
   }
 
   // The red box: an MMU pause, with what it means for the heater and the idle timeout
   function renderPause() {
-    const live=store.viewMode==='live' && store.connected && store.liveTarget;
-    const now=performance.now()/1000;
-    const result=live ? pauseStatus(store.liveState.objects,store.liveTarget.filament?.extruder,store.pauseMemory,now,
-      store.liveState.eventtime+now-store.liveReceived) : {memory:null,text:''};
-    store.pauseMemory=result.memory;
-    store.pauseShown=Boolean(result.text);
-    showAlert('error',result.text,{linger:false});   // Dealt with: it must not go on saying the MMU is paused
-    if (result.text) page.pauseLocked=Boolean(result.locked);   // RESUME unlocks too, so it is always offered
+    const live = store.viewMode === 'live' && store.connected && store.liveTarget
+    const now = performance.now() / 1000
+    const result = live
+      ? pauseStatus(
+          store.liveState.objects,
+          store.liveTarget.filament?.extruder,
+          store.pauseMemory,
+          now,
+          store.liveState.eventtime + now - store.liveReceived,
+        )
+      : { memory: null, text: '' }
+    store.pauseMemory = result.memory
+    store.pauseShown = Boolean(result.text)
+    showAlert('error', result.text, { linger: false }) // Dealt with: it must not go on saying the MMU is paused
+    if (result.text) page.pauseLocked = Boolean(result.locked) // RESUME unlocks too, so it is always offered
   }
-  const showAlert=createAlerts(id=>page.alerts[id]);
+  const showAlert = createAlerts((id) => page.alerts[id])
   // The countdowns tick, and the subscription note runs out
-  setInterval(()=>{ renderPause(); renderWarning(...(store.alertArguments || [])); },1000);
+  setInterval(() => {
+    renderPause()
+    renderWarning(...(store.alertArguments || []))
+  }, 1000)
 
   // A notice (blue, "i") and a warning (amber, "!") each have their own box, stacked
-  function renderWarning(warnings=[], notice=null) {
-    const {info, warning, linger}=warningBoxes(store,warnings,notice,performance.now());
-    for (const [id,text] of [['notice',info],['warning',warning]]) showAlert(id,text,{linger});
+  function renderWarning(warnings = [], notice = null) {
+    const { info, warning, linger } = warningBoxes(store, warnings, notice, performance.now())
+    for (const [id, text] of [
+      ['notice', info],
+      ['warning', warning],
+    ])
+      showAlert(id, text, { linger })
   }
 
-  function message(text, error = false) { page.message={text, error}; }
-  function isSimulator() { return store.simulator; }
+  function message(text, error = false) {
+    page.message = { text, error }
+  }
+  function isSimulator() {
+    return store.simulator
+  }
   // `report` shows a failure in the status line too; the command box leaves that to the console, which already has it.
   async function action(fn, report = true) {
-    if (store.busy) return;
-    store.busy = page.busy = true;
+    if (store.busy) return
+    store.busy = page.busy = true
     try {
-      await fn();
+      await fn()
     } catch (e) {
-      if (report) message(e.message, true);
-      if (!consoleLog.endsWith(e.message)) consoleLog.line(e.message, 'error');
+      if (report) message(e.message, true)
+      if (!consoleLog.endsWith(e.message)) consoleLog.line(e.message, 'error')
     } finally {
-      store.busy = page.busy = false;
-      if (store.offline) sourceMode();
+      store.busy = page.busy = false
+      if (store.offline) sourceMode()
     }
   }
   // What the page does at each stage of a connection: see connection.js
   function socketOpened() {
-    sourceMode();
-    if (store.offline) return;
-    setConnection("Connected · identifying source…", "pending");
-    identifyConnection().catch((e) => message(e.message, true));
-    libraryView.probe();
+    sourceMode()
+    if (store.offline) return
+    setConnection('Connected · identifying source…', 'pending')
+    identifyConnection().catch((e) => message(e.message, true))
+    libraryView.probe()
   }
   function notified(method, params) {
     if (method === 'notify_mmu_telemetry') {
-      telemetryStream.receive(params[0]);
+      telemetryStream.receive(params[0])
     } else if (method === 'notify_status_update') {
-      session.acceptUnitObjects(params[0]);
+      session.acceptUnitObjects(params[0])
       // Status is captured in either view; only the Live view shows it
-      const state=session.advance(params[0],params[1]);
-      sampleToolhead();
-      if (store.viewMode==='live') presentLive(state);
-      if (store.liveSubscribed) statusView.record(params[0],params[1],state);
-      if (store.viewMode!=='live') {
-        const mmu=params[0].mmu;
-        if (mmu?.sensors) store.statusSensors=mmu.sensors;
-        draw();
-        if (mmu && 'telemetry_mode' in mmu) { store.statusRecordMode=mmu.telemetry_mode; renderRecordControl(); }
+      const state = session.advance(params[0], params[1])
+      sampleToolhead()
+      if (store.viewMode === 'live') presentLive(state)
+      if (store.liveSubscribed) statusView.record(params[0], params[1], state)
+      if (store.viewMode !== 'live') {
+        const mmu = params[0].mmu
+        if (mmu?.sensors) store.statusSensors = mmu.sensors
+        draw()
+        if (mmu && 'telemetry_mode' in mmu) {
+          store.statusRecordMode = mmu.telemetry_mode
+          renderRecordControl()
+        }
       }
-    } else if (['notify_klippy_ready','notify_klippy_shutdown','notify_klippy_disconnected'].includes(method)) {
-      if (method==='notify_klippy_ready') { editor.reload(); statusView.clear(); }
-      store.resetStatus();
-      telemetryStream.stop(false);
-      if (store.viewMode==='live') { store.liveTarget=null; store.displayed=null; store.stopMotion(); }
-      if (method==='notify_klippy_ready') session.startView().catch(e=>message(e.message,true));
-      else if (store.viewMode==='live') { page.modeText='Live view · Printer unavailable'; scene.clear(); }
-    } else if (['notify_active_spool_set','notify_spoolman_status_changed'].includes(method)) {
-      libraryView.read();
-    } else if (method === "notify_gcode_command") {
-      consoleLog.line(params[0], "command");
-    } else if (method === "notify_gcode_response") {
-      consoleLog.line(params[0]);
+    } else if (['notify_klippy_ready', 'notify_klippy_shutdown', 'notify_klippy_disconnected'].includes(method)) {
+      if (method === 'notify_klippy_ready') {
+        editor.reload()
+        statusView.clear()
+      }
+      store.resetStatus()
+      telemetryStream.stop(false)
+      if (store.viewMode === 'live') {
+        store.liveTarget = null
+        store.displayed = null
+        store.stopMotion()
+      }
+      if (method === 'notify_klippy_ready') session.startView().catch((e) => message(e.message, true))
+      else if (store.viewMode === 'live') {
+        page.modeText = 'Live view · Printer unavailable'
+        scene.clear()
+      }
+    } else if (['notify_active_spool_set', 'notify_spoolman_status_changed'].includes(method)) {
+      libraryView.read()
+    } else if (method === 'notify_gcode_command') {
+      consoleLog.line(params[0], 'command')
+    } else if (method === 'notify_gcode_response') {
+      consoleLog.line(params[0])
     }
-
   }
   function socketClosed() {
-    telemetryStream.stop(false);
-    draw();
-    sourceMode();
-    if (!store.offline && !store.refused) setConnection("Disconnected · retrying", "disconnected");
+    telemetryStream.stop(false)
+    draw()
+    sourceMode()
+    if (!store.offline && !store.refused) setConnection('Disconnected · retrying', 'disconnected')
   }
   function connectionRefused(problem) {
-    page.connectionError=problem;
-    setConnection('Connection refused', 'disconnected');
+    page.connectionError = problem
+    setConnection('Connection refused', 'disconnected')
   }
   function identifyConnection() {
-    editor.forget();
-    return connection.identify();
+    editor.forget()
+    return connection.identify()
   }
   // The source shown, and its editor filled, before anything is asked of it
   async function sourceIdentified(probe) {
-    if (probe.connection_kind==='live_machine') {
-      store.setup=probe;
-      if (consoleLog.command==='MMU_LOAD') consoleLog.command=''; // The simulator's default must not be one Enter away on a printer
-      setConnection('Connected to printer', 'connected'); sourceMode();
-      await editor.refreshLive().catch(error=>message(error.message,true));
-    } else await refresh(probe);
+    if (probe.connection_kind === 'live_machine') {
+      store.setup = probe
+      if (consoleLog.command === 'MMU_LOAD') consoleLog.command = '' // The simulator's default must not be one Enter away on a printer
+      setConnection('Connected to printer', 'connected')
+      sourceMode()
+      await editor.refreshLive().catch((error) => message(error.message, true))
+    } else await refresh(probe)
   }
   function presentLive(next) {
-    if (!next) { if (!store.liveTarget) page.modeText='Live view · Waiting for MMU configuration'; return; }
-    const previous=session.present(next);
-    if (next.live_warnings.length) setTimeout(draw,1050);
-    if (isSimulator() && previous?.unit!==next.unit) {
-      const unit=next.units.indexOf(next.unit);
-      if (unit>=0 && store.unit!==unit) {
-        selectUnit(unit); refresh().catch(error=>message(error.message,true));
+    if (!next) {
+      if (!store.liveTarget) page.modeText = 'Live view · Waiting for MMU configuration'
+      return
+    }
+    const previous = session.present(next)
+    if (next.live_warnings.length) setTimeout(draw, 1050)
+    if (isSimulator() && previous?.unit !== next.unit) {
+      const unit = next.units.indexOf(next.unit)
+      if (unit >= 0 && store.unit !== unit) {
+        selectUnit(unit)
+        refresh().catch((error) => message(error.message, true))
       }
     }
-    draw();
+    draw()
   }
   // A status update as the page shows it: drawn in the Live view, and listed in the capture in either
-  function statusArrived(delta,time,state,initial) {
-    if (store.viewMode==='live') presentLive(state);
-    statusView.record(delta,time,state,initial);
+  function statusArrived(delta, time, state, initial) {
+    if (store.viewMode === 'live') presentLive(state)
+    statusView.record(delta, time, state, initial)
   }
-  const capture=shell.capture;
-  const statusView=createStatusView({capture:capture.add, clear:capture.clear, timeline:()=>capture.timeline(store.replay),
-    show:(seq,reveal)=>capture.show(store.replay,seq,reveal)},
-    {store,newReplay,now:()=>animationNow(),redraw:draw});
+  const capture = shell.capture
+  const statusView = createStatusView(
+    {
+      capture: capture.add,
+      clear: capture.clear,
+      timeline: () => capture.timeline(store.replay),
+      show: (seq, reveal) => capture.show(store.replay, seq, reveal),
+    },
+    { store, newReplay, now: () => animationNow(), redraw: draw },
+  )
   function showLatest() {
-    if (!statusView.showLatest()) page.modeText='Live view · Waiting for MMU configuration';
+    if (!statusView.showLatest()) page.modeText = 'Live view · Waiting for MMU configuration'
   }
   // The near-live stream shows the printer's event stream; sensor readings are overlaid while it is idle, and the
   // recording mode (a status variable) drives the Record control. Both come from the status subscription.
   function showStreamStatus() {
-    const mmu=store.liveState.objects.mmu;
-    store.statusSensors=mmu?.sensors || null; store.statusRecordMode=mmu?.telemetry_mode ?? null;
-    renderRecordControl();
+    const mmu = store.liveState.objects.mmu
+    store.statusSensors = mmu?.sensors || null
+    store.statusRecordMode = mmu?.telemetry_mode ?? null
+    renderRecordControl()
   }
   // The stream stayed open behind the Live view: show where it has got to
   function showStream() {
-    showStreamStatus();
-    store.session=store.sourceReplay.session;
-    if (store.events.length) followLive();
-    traceView.render();
+    showStreamStatus()
+    store.session = store.sourceReplay.session
+    if (store.events.length) followLive()
+    traceView.render()
   }
   // The page cleared for the view chosen, before its source is asked for anything
-  function viewChanged(mode,streaming) {
-    scene.clear();
-    if (mode==='live' || !streaming || !store.events.length) page.modeText=mode==='live' ? 'Live view · Connecting…' : isSimulator() ? 'Telemetry playback · Waiting for simulator stream' : 'Telemetry playback · Waiting for printer stream';
-    sourceMode(); showConnection(); traceView.render();
+  function viewChanged(mode, streaming) {
+    scene.clear()
+    if (mode === 'live' || !streaming || !store.events.length)
+      page.modeText =
+        mode === 'live'
+          ? 'Live view · Connecting…'
+          : isSimulator()
+            ? 'Telemetry playback · Waiting for simulator stream'
+            : 'Telemetry playback · Waiting for printer stream'
+    sourceMode()
+    showConnection()
+    traceView.render()
   }
   function changeView(mode) {
-    store.modeChosen=true;
-    session.changeView(mode).catch(e=>message(e.message,true));
+    store.modeChosen = true
+    session.changeView(mode).catch((e) => message(e.message, true))
   }
-  const editor=createEditor({shown:()=>{ page.setupRead(store.setup); sourceMode(); showConnection(); }, listed:()=>shell.editor.listed(store)},
-    {store,rpc,sim,action,message});
-  function selectUnit(unit) { editor.selectUnit(unit); }
-  function refresh(probed) { return editor.refresh(probed); }
-  store.unitObjectsChanged=()=>scene.refreshMenu();  // What can be sent follows the printer's state
-  const commandHistory = new CommandHistory();
+  const editor = createEditor(
+    {
+      shown: () => {
+        page.setupRead(store.setup)
+        sourceMode()
+        showConnection()
+      },
+      listed: () => shell.editor.listed(store),
+    },
+    { store, rpc, sim, action, message },
+  )
+  function selectUnit(unit) {
+    editor.selectUnit(unit)
+  }
+  function refresh(probed) {
+    return editor.refresh(probed)
+  }
+  store.unitObjectsChanged = () => scene.refreshMenu() // What can be sent follows the printer's state
+  const commandHistory = new CommandHistory()
   // Where the printer says the toolhead is, added to the path it has taken
-  let toolheadTrail=NO_TRAIL;
+  let toolheadTrail = NO_TRAIL
   function sampleToolhead() {
-    const status=liveToolhead(store.liveState.objects);
-    if (status) toolheadTrail=trailStep(toolheadTrail,status.head,status.active);
+    const status = liveToolhead(store.liveState.objects)
+    if (status) toolheadTrail = trailStep(toolheadTrail, status.head, status.active)
   }
-  const commands=createCommands(store,{rpc, history:commandHistory, followLive,
-    page:{draw, sending:script=>{ consoleLog.scrollToEnd(); scene.returnRackFor(script); },
-      failed:text=>{ if (!consoleLog.endsWith(text)) consoleLog.line(text, 'error'); }}});
-  function sendScript(script) { commands.send(script); }
+  const commands = createCommands(store, {
+    rpc,
+    history: commandHistory,
+    followLive,
+    page: {
+      draw,
+      sending: (script) => {
+        consoleLog.scrollToEnd()
+        scene.returnRackFor(script)
+      },
+      failed: (text) => {
+        if (!consoleLog.endsWith(text)) consoleLog.line(text, 'error')
+      },
+    },
+  })
+  function sendScript(script) {
+    commands.send(script)
+  }
   // Progress and errors from the simulator's own controls show beside them
-  function simulatorMessage(text, error = false) { page.simulatorMessage={text, error}; }
+  function simulatorMessage(text, error = false) {
+    page.simulatorMessage = { text, error }
+  }
   const simulatorAction = (fn) =>
     action(async () => {
       try {
-        await fn();
+        await fn()
       } catch (e) {
-        simulatorMessage(e.message, true);
-        throw e;
+        simulatorMessage(e.message, true)
+        throw e
       }
-    }, false);
-  const restartProfile = profile =>
+    }, false)
+  const restartProfile = (profile) =>
     simulatorAction(async () => {
-      if (!profile) throw Error("Choose a profile first.");
-      simulatorMessage("Restarting simulator…");
-      await sim.restart({ profile });
-      selectUnit(0);
-      await refresh();
-      simulatorMessage("Fresh profile session started.");
-    });
-  const loadConfig = chosenFiles =>
+      if (!profile) throw Error('Choose a profile first.')
+      simulatorMessage('Restarting simulator…')
+      await sim.restart({ profile })
+      selectUnit(0)
+      await refresh()
+      simulatorMessage('Fresh profile session started.')
+    })
+  const loadConfig = (chosenFiles) =>
     simulatorAction(async () => {
-      const chosen = chosenFiles.filter((f) => f.name.endsWith(".cfg"));
+      const chosen = chosenFiles.filter((f) => f.name.endsWith('.cfg'))
       if (!hasMmuConfig(chosen.map((f) => f.webkitRelativePath || f.name)))
-        throw Error("No Happy Hare configuration in that folder. Choose the folder holding printer.cfg, or its mmu folder.");
+        throw Error(
+          'No Happy Hare configuration in that folder. Choose the folder holding printer.cfg, or its mmu folder.',
+        )
       const files = await Promise.all(
         chosen.map(async (f) => ({
           name: f.webkitRelativePath || f.name,
           text: await f.text(),
         })),
-      );
-      simulatorMessage("Loading configuration…");
-      await sim.restart({ files });
-      selectUnit(0);
-      await refresh();
-      simulatorMessage("Configuration loaded.");
-    });
+      )
+      simulatorMessage('Loading configuration…')
+      await sim.restart({ files })
+      selectUnit(0)
+      await refresh()
+      simulatorMessage('Configuration loaded.')
+    })
   // Temporary visual-debug clock: telemetry and simulator execution keep their original timing.
-  const clock=createClock(), animationNow=clock.now;
-  const trace=shell.trace;
-  const traceView={render:()=>trace.render(store,settings.get('bowdenSpeed') > 1), follow:()=>trace.follow(store)};
-  watch(()=>trace.showDetails,traceView.render);
+  const clock = createClock(),
+    animationNow = clock.now
+  const trace = shell.trace
+  const traceView = {
+    render: () => trace.render(store, settings.get('bowdenSpeed') > 1),
+    follow: () => trace.follow(store),
+  }
+  watch(() => trace.showDetails, traceView.render)
   // UI, telemetry, and animation changes share the existing frame loop.
-  function draw() { store.sceneDirty=true; }
+  function draw() {
+    store.sceneDirty = true
+  }
   // Everything one frame draws from: see view-model.js. What the view finds settled is recorded here
   function currentView() {
-    store.cursor = Math.max(0, Math.min(store.cursor, store.events.length - 1));
-    const view=viewModel(store,{overlay:idleOverlay(store),spools:libraryView.entries,now:performance.now()/1000});
-    if (view.caughtUp) store.replayingHistory = false;
-    return view;
+    store.cursor = Math.max(0, Math.min(store.cursor, store.events.length - 1))
+    const view = viewModel(store, {
+      overlay: idleOverlay(store),
+      spools: libraryView.entries,
+      now: performance.now() / 1000,
+    })
+    if (view.caughtUp) store.replayingHistory = false
+    return view
   }
   function renderScene() {
-    if (store.viewMode==='live' ? !store.displayed : !store.events.length || store.historyPending) return;
-    const view=currentView();
-    page.modeText=view.modeText; page.positionText=view.positionText;
-    if (store.viewMode==='live') statusView.show();
-    const {warnings, unitSensors}=scene.render(view);
-    shell.publish({...view, unitSensors, spoolmanSupport:store.unitObjects.mmu?.spoolman_support, status:store.viewMode==='live' ? {count:store.replay.count, following:store.replay.following} : null});
-    const live=store.viewMode==='live';
-    renderPause();
+    if (store.viewMode === 'live' ? !store.displayed : !store.events.length || store.historyPending) return
+    const view = currentView()
+    page.modeText = view.modeText
+    page.positionText = view.positionText
+    if (store.viewMode === 'live') statusView.show()
+    const { warnings, unitSensors } = scene.render(view)
+    shell.publish({
+      ...view,
+      unitSensors,
+      spoolmanSupport: store.unitObjects.mmu?.spoolman_support,
+      status: store.viewMode === 'live' ? { count: store.replay.count, following: store.replay.following } : null,
+    })
+    const live = store.viewMode === 'live'
+    renderPause()
     // A replayed step carries its own warnings; the printer's current ones are held until they have lasted
-    renderWarning(live && !store.replay.following ? view.state.live_warnings || []
-      : live ? lastingWarnings(store.liveWarnings,store.liveTarget?.live_warnings || [],performance.now(),view.state.action==='Idle') : warnings, store.viewMode==='playback' ? selectorNotice(store.events, view.event, Boolean(store.playing), store.live && !store.paused) : null);
+    renderWarning(
+      live && !store.replay.following
+        ? view.state.live_warnings || []
+        : live
+          ? lastingWarnings(
+              store.liveWarnings,
+              store.liveTarget?.live_warnings || [],
+              performance.now(),
+              view.state.action === 'Idle',
+            )
+          : warnings,
+      store.viewMode === 'playback'
+        ? selectorNotice(store.events, view.event, Boolean(store.playing), store.live && !store.paused)
+        : null,
+    )
   }
-  const toggleSensor=(name, enable)=>action(async () => {
-    const {enabled}=await sim.sensor(name, enable);
-    sensorsSwitched(store).sensors[name]=enabled ?? enable;
-    draw();
-    message(`Sensor ${name} ${enable ? 'enabled' : 'disabled'}.`);
-  });
-  const arrowSteps=key=>arrowKeySteps(store.viewMode==='live' ? store.replay.following : !store.paused && store.live,key);
-  shell.settings.on('bowdenSpeed',()=>traceView.render());
-  watch(()=>shell.ui.debug.slowAnimation,slow=>clock.setRate(slow ? .1 : 1));
-  function download(text,name) {
-    const url = URL.createObjectURL(new Blob([text],{type:'application/x-ndjson'}));
-    const link = document.createElement('a');
-    link.href=url; link.download=name; link.click();
-    setTimeout(()=>URL.revokeObjectURL(url),1000);
+  const toggleSensor = (name, enable) =>
+    action(async () => {
+      const { enabled } = await sim.sensor(name, enable)
+      sensorsSwitched(store).sensors[name] = enabled ?? enable
+      draw()
+      message(`Sensor ${name} ${enable ? 'enabled' : 'disabled'}.`)
+    })
+  const arrowSteps = (key) =>
+    arrowKeySteps(store.viewMode === 'live' ? store.replay.following : !store.paused && store.live, key)
+  shell.settings.on('bowdenSpeed', () => traceView.render())
+  watch(
+    () => shell.ui.debug.slowAnimation,
+    (slow) => clock.setRate(slow ? 0.1 : 1),
+  )
+  function download(text, name) {
+    const url = URL.createObjectURL(new Blob([text], { type: 'application/x-ndjson' }))
+    const link = document.createElement('a')
+    link.href = url
+    link.download = name
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
   function downloadTelemetry() {
-    if (!store.sourceRecords.length) return message('No telemetry captured yet', true);
-    download(source.saved(),'happy-hare-motion.jsonl');
+    if (!store.sourceRecords.length) return message('No telemetry captured yet', true)
+    download(source.saved(), 'happy-hare-motion.jsonl')
   }
-  const saveStatus = () => download(store.statusLog.serialize(),'happy-hare-status.jsonl');
-  shell.settings.on('statusHistory',()=>{
-    store.replay.resize(historyLimit());
-    if (store.replay.count) store.statusLog.trim(store.replay.entries[0].seq);
-    statusView.renderTimeline();
-    draw();
-  });
+  const saveStatus = () => download(store.statusLog.serialize(), 'happy-hare-status.jsonl')
+  shell.settings.on('statusHistory', () => {
+    store.replay.resize(historyLimit())
+    if (store.replay.count) store.statusLog.trim(store.replay.entries[0].seq)
+    statusView.renderTimeline()
+    draw()
+  })
   // One dropped beside the Connection panel must not make the browser leave the page to open it
-  const fileDragged = event => [...(event.dataTransfer?.types || [])].includes('Files');
-  for (const type of ['dragover','drop']) window.addEventListener(type,event=>{ if (fileDragged(event)) event.preventDefault(); });
+  const fileDragged = (event) => [...(event.dataTransfer?.types || [])].includes('Files')
+  for (const type of ['dragover', 'drop'])
+    window.addEventListener(type, (event) => {
+      if (fileDragged(event)) event.preventDefault()
+    })
   async function loadRecording(file) {
-    if (!file) return;
+    if (!file) return
     try {
-      if (file.size > RECORDING_LIMIT) throw Error('Telemetry file exceeds 32 MB');
-      const loaded = readRecording(await file.text()), {capture, replay} = loaded;
-      if (store.connected) rpc('printer.objects.subscribe',{objects:{}}).catch(()=>{}); // Not awaited: a long G-code would hold the load up
-      await telemetryStream.stop();
-      showRecording(store,loaded,()=>transport.abandon('Switched to offline recording'));
+      if (file.size > RECORDING_LIMIT) throw Error('Telemetry file exceeds 32 MB')
+      const loaded = readRecording(await file.text()),
+        { capture, replay } = loaded
+      if (store.connected) rpc('printer.objects.subscribe', { objects: {} }).catch(() => {}) // Not awaited: a long G-code would hold the load up
+      await telemetryStream.stop()
+      showRecording(store, loaded, () => transport.abandon('Switched to offline recording'))
       if (capture) {
-        capture.clear(); scene.clear();
-        store.replay=newReplay(); store.statusLog=new StatusLog(capture.config); store.statusLog.start=capture.start;
-        store.liveState=capture.liveState; store.unitObjects=capture.objects; store.unitObjectsChanged?.();
-        capture.steps.forEach(({status,eventtime,state,memory},i)=>statusView.record(status,eventtime,state,i===0,memory));
-        store.liveTarget=store.liveFrom=capture.last; store.liveStart=animationNow(); store.liveDuration=1; store.liveSettled=true;
-        store.replay.seek(0); store.displayed=store.replay.frame(0);
+        capture.clear()
+        scene.clear()
+        store.replay = newReplay()
+        store.statusLog = new StatusLog(capture.config)
+        store.statusLog.start = capture.start
+        store.liveState = capture.liveState
+        store.unitObjects = capture.objects
+        store.unitObjectsChanged?.()
+        capture.steps.forEach(({ status, eventtime, state, memory }, i) =>
+          statusView.record(status, eventtime, state, i === 0, memory),
+        )
+        store.liveTarget = store.liveFrom = capture.last
+        store.liveStart = animationNow()
+        store.liveDuration = 1
+        store.liveSettled = true
+        store.replay.seek(0)
+        store.displayed = store.replay.frame(0)
       }
-      page.recordingName='Loaded: '+file.name;
-      setConnection('Offline recording · not connected', 'offline');
-      sourceMode(); draw(); traceView.render();
-      if (replay.checkpoint) message('Loaded checkpoint: earlier motion and inferred geometry are unavailable.');
-    } catch(error) { message(error.message,true); }
+      page.recordingName = 'Loaded: ' + file.name
+      setConnection('Offline recording · not connected', 'offline')
+      sourceMode()
+      draw()
+      traceView.render()
+      if (replay.checkpoint) message('Loaded checkpoint: earlier motion and inferred geometry are unavailable.')
+    } catch (error) {
+      message(error.message, true)
+    }
   }
 
-  const source=createSource(store,{followLive,
-    page:{changed:renderConnectionControls, sessionChanged:()=>consoleLog.clear(), draw, render:()=>traceView.render()}});
-  const telemetryStream=new TelemetryStream(rpc, async data=>{
-    if (store.offline) return false;
-    store.historyPending=historyPending(data,store.historyUntil);
-    source.update(data.records,data.reset);
-    playback.skipHistory();
-    const latest=store.viewMode==='playback' ? store.rawEvents.at(-1)?.state : null;
-    const selectedGate=latest ? `${store.session}:${latest.unit}:${latest.gate}` : null;
-    if (latest && selectedGate!==store.parameterGate && isSimulator()) {
-      store.parameterGate=selectedGate;
-      const unit=latest.units?.indexOf(latest.unit) ?? -1;
-      if (unit>=0 && store.unit!==unit) {
-        selectUnit(unit); refresh().catch(error=>message(error.message,true));  // Not awaited: the batch must be acknowledged promptly
+  const source = createSource(store, {
+    followLive,
+    page: {
+      changed: renderConnectionControls,
+      sessionChanged: () => consoleLog.clear(),
+      draw,
+      render: () => traceView.render(),
+    },
+  })
+  const telemetryStream = new TelemetryStream(
+    rpc,
+    async (data) => {
+      if (store.offline) return false
+      store.historyPending = historyPending(data, store.historyUntil)
+      source.update(data.records, data.reset)
+      playback.skipHistory()
+      const latest = store.viewMode === 'playback' ? store.rawEvents.at(-1)?.state : null
+      const selectedGate = latest ? `${store.session}:${latest.unit}:${latest.gate}` : null
+      if (latest && selectedGate !== store.parameterGate && isSimulator()) {
+        store.parameterGate = selectedGate
+        const unit = latest.units?.indexOf(latest.unit) ?? -1
+        if (unit >= 0 && store.unit !== unit) {
+          selectUnit(unit)
+          refresh().catch((error) => message(error.message, true)) // Not awaited: the batch must be acknowledged promptly
+        }
       }
-    }
-    return store.sourceRecords.length>historyLimit();   // Past the window the stream starts again from a checkpoint
-  }, error=>{
-    setConnection('Telemetry stream unavailable', 'warning');
-    message(`${error.message}. On a printer, enable [mmu_telemetry] in moonraker.conf. You can also load a recording.`,true);
-  });
-  const updateLiveIndicator=()=>{ const live=showingLive(store,telemetryStream); if (page.live!==live) page.live=live; };
-  const session=createSession(store,{rpc, stream:telemetryStream, now:animationNow,
-    page:{status:statusArrived, leaving:statusView.dropLoaded, viewChanged, showStreamStatus, showLatest, showStream, identify:identifyConnection}});
-  const connection=createConnection(store,transport,{settings,
-    page:{connecting:()=>{ page.connectionError=''; }, opened:socketOpened, notified, closed:socketClosed, refused:connectionRefused,
-      identified:sourceIdentified, start:session.begin}});
-  const frameLoop=createFrameLoop(store,{now:animationNow, scene, settings, indicate:updateLiveIndicator, followStatus:statusView.follow, followTrace:()=>traceView.follow(), seek,
-    render:renderScene, report:text=>message(text,true), schedule:callback=>requestAnimationFrame(callback)});
+      return store.sourceRecords.length > historyLimit() // Past the window the stream starts again from a checkpoint
+    },
+    (error) => {
+      setConnection('Telemetry stream unavailable', 'warning')
+      message(
+        `${error.message}. On a printer, enable [mmu_telemetry] in moonraker.conf. You can also load a recording.`,
+        true,
+      )
+    },
+  )
+  const updateLiveIndicator = () => {
+    const live = showingLive(store, telemetryStream)
+    if (page.live !== live) page.live = live
+  }
+  const session = createSession(store, {
+    rpc,
+    stream: telemetryStream,
+    now: animationNow,
+    page: {
+      status: statusArrived,
+      leaving: statusView.dropLoaded,
+      viewChanged,
+      showStreamStatus,
+      showLatest,
+      showStream,
+      identify: identifyConnection,
+    },
+  })
+  const connection = createConnection(store, transport, {
+    settings,
+    page: {
+      connecting: () => {
+        page.connectionError = ''
+      },
+      opened: socketOpened,
+      notified,
+      closed: socketClosed,
+      refused: connectionRefused,
+      identified: sourceIdentified,
+      start: session.begin,
+    },
+  })
+  const frameLoop = createFrameLoop(store, {
+    now: animationNow,
+    scene,
+    settings,
+    indicate: updateLiveIndicator,
+    followStatus: statusView.follow,
+    followTrace: () => traceView.follow(),
+    seek,
+    render: renderScene,
+    report: (text) => message(text, true),
+    schedule: (callback) => requestAnimationFrame(callback),
+  })
 
-  settings.errors(text=>message(text,true));
+  settings.errors((text) => message(text, true))
   function connect(typed) {
     try {
-      const url=printerUrl(typed);
-      telemetryStream.stop(false);
-      statusView.dropLoaded();
-      connection.reconnect(url);
-      scene.clear(); page.modeText='Live view · Connecting…';
-    } catch(error) { message(error.message,true); }
+      const url = printerUrl(typed)
+      telemetryStream.stop(false)
+      statusView.dropLoaded()
+      connection.reconnect(url)
+      scene.clear()
+      page.modeText = 'Live view · Connecting…'
+    } catch (error) {
+      message(error.message, true)
+    }
   }
-  setEngine({store, rpc, redraw:draw, now:()=>animationNow(), toolheadTrail:()=>toolheadTrail, connect, loadRecording, changeView, setRecordMode, restartProfile, loadConfig, press:control=>playback.press(control), arrowSteps,
-    send:sendScript, history:commandHistory, toggleSensor, selectUnit, chooseUnit:editor.chooseUnit, refreshEditor:refresh, applyParameter:editor.apply,
-    seek, seekStep:seq=>seek(store.events.findIndex(event=>event.seq===seq)),
-    seekStatus:seq=>{ const index=store.replay.entries.findIndex(entry=>entry.seq===seq); if (index>=0) statusView.seek(index); },
-    seekStatusIndex:statusView.seek, saveTelemetry:downloadTelemetry, saveStatus});
-  page.sync(store);
-  try { connection.connect(); } catch (error) { message(error.message, true); }
-  requestAnimationFrame(frameLoop.animate);
+  setEngine({
+    store,
+    rpc,
+    redraw: draw,
+    now: () => animationNow(),
+    toolheadTrail: () => toolheadTrail,
+    connect,
+    loadRecording,
+    changeView,
+    setRecordMode,
+    restartProfile,
+    loadConfig,
+    press: (control) => playback.press(control),
+    arrowSteps,
+    send: sendScript,
+    history: commandHistory,
+    toggleSensor,
+    selectUnit,
+    chooseUnit: editor.chooseUnit,
+    refreshEditor: refresh,
+    applyParameter: editor.apply,
+    seek,
+    seekStep: (seq) => seek(store.events.findIndex((event) => event.seq === seq)),
+    seekStatus: (seq) => {
+      const index = store.replay.entries.findIndex((entry) => entry.seq === seq)
+      if (index >= 0) statusView.seek(index)
+    },
+    seekStatusIndex: statusView.seek,
+    saveTelemetry: downloadTelemetry,
+    saveStatus,
+  })
+  page.sync(store)
+  try {
+    connection.connect()
+  } catch (error) {
+    message(error.message, true)
+  }
+  requestAnimationFrame(frameLoop.animate)
 }

@@ -1,30 +1,30 @@
-import {expect, test} from 'vitest';
-import {mount} from '@vue/test-utils';
-import {createPinia} from 'pinia';
-import SettingsMenu from './SettingsMenu.vue';
-import {useSettings} from '../stores/settings';
-import {usePage} from '../stores/page';
+import { expect, test } from 'vitest'
+import { mount } from '@vue/test-utils'
+import { createPinia } from 'pinia'
+import SettingsMenu from './SettingsMenu.vue'
+import { useSettings } from '../stores/settings'
+import { usePage } from '../stores/page'
 
 test('the menu opens from its button, and one speed of a pair is chosen at a time', async () => {
-  const pinia = createPinia();
-  const wrapper = mount(SettingsMenu, {attachTo: document.body, global: {plugins: [pinia]}});
-  const settings = useSettings(pinia);
-  expect(wrapper.get('#console-settings').isVisible()).toBe(false);
-  await wrapper.get('#settings-toggle').trigger('click');
-  expect(wrapper.get('#console-settings').isVisible()).toBe(true);
-  expect(wrapper.get('#console-settings > :last-child').text()).toBe('Development build');
-  expect(wrapper.find('#compress-bowden').exists()).toBe(false);   // Live status is always real time
-  usePage(pinia).viewMode = 'playback';
-  await wrapper.vm.$nextTick();
-  await wrapper.get('#compress-bowden').setValue(true);
-  expect(settings.values.bowdenSpeed).toBe(4);
-  await wrapper.get('#compress-bowden-2').setValue(true);
-  expect(settings.values.bowdenSpeed).toBe(2);
-  expect((wrapper.get('#compress-bowden').element as HTMLInputElement).checked).toBe(false);
-  await wrapper.get('#compress-bowden-2').setValue(false);
-  expect(settings.values.bowdenSpeed).toBe(1);
-  document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape'}));
-  await wrapper.vm.$nextTick();
-  expect(wrapper.get('#console-settings').isVisible()).toBe(false);
-  wrapper.unmount();
-});
+  const pinia = createPinia()
+  const wrapper = mount(SettingsMenu, { attachTo: document.body, global: { plugins: [pinia] } })
+  const settings = useSettings(pinia)
+  expect(wrapper.get('#console-settings').isVisible()).toBe(false)
+  await wrapper.get('#settings-toggle').trigger('click')
+  expect(wrapper.get('#console-settings').isVisible()).toBe(true)
+  expect(wrapper.get('#console-settings > :last-child').text()).toBe('Development build')
+  expect(wrapper.find('#compress-bowden').exists()).toBe(false) // Live status is always real time
+  usePage(pinia).viewMode = 'playback'
+  await wrapper.vm.$nextTick()
+  await wrapper.get('#compress-bowden').setValue(true)
+  expect(settings.values.bowdenSpeed).toBe(4)
+  await wrapper.get('#compress-bowden-2').setValue(true)
+  expect(settings.values.bowdenSpeed).toBe(2)
+  expect((wrapper.get('#compress-bowden').element as HTMLInputElement).checked).toBe(false)
+  await wrapper.get('#compress-bowden-2').setValue(false)
+  expect(settings.values.bowdenSpeed).toBe(1)
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+  await wrapper.vm.$nextTick()
+  expect(wrapper.get('#console-settings').isVisible()).toBe(false)
+  wrapper.unmount()
+})

@@ -1,70 +1,85 @@
 /* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
 // The only place that knows the simulator's sim.console.* RPCs. A printer does not provide them,
 // so the console probes on connect and treats a probe refused as unknown as a live machine.
-const liveMachineSetup = () => ({connection_kind: 'live_machine', units: [], parameters: [], profiles: []});
+const liveMachineSetup = () => ({ connection_kind: 'live_machine', units: [], parameters: [], profiles: [] })
 
-export const simulatorApi = rpc => ({
-  setup: unit => rpc('sim.console.setup', {unit}),
-  restart: options => rpc('sim.console.restart', options),
-  sensor: (name, enabled) => rpc('sim.console.sensor', {name, enabled}),
-});
+export const simulatorApi = (rpc) => ({
+  setup: (unit) => rpc('sim.console.setup', { unit }),
+  restart: (options) => rpc('sim.console.restart', options),
+  sensor: (name, enabled) => rpc('sim.console.sensor', { name, enabled }),
+})
 
 // An uploaded folder is a configuration only if it holds mmu.cfg, at any depth
-export const hasMmuConfig = names => names.some(name => /(^|\/)mmu\.cfg$/.test(name));
+export const hasMmuConfig = (names) => names.some((name) => /(^|\/)mmu\.cfg$/.test(name))
 
-const PROBE_TRIES = 5, PROBE_PAUSE_MS = 1000;
-export async function detectConnection(rpc, unit = 0, pause = () => new Promise(resolve => setTimeout(resolve, PROBE_PAUSE_MS))) {
-  for (let failures = 0;;) {
+const PROBE_TRIES = 5,
+  PROBE_PAUSE_MS = 1000
+export async function detectConnection(
+  rpc,
+  unit = 0,
+  pause = () => new Promise((resolve) => setTimeout(resolve, PROBE_PAUSE_MS)),
+) {
+  for (let failures = 0; ;) {
     try {
-      const setup = await simulatorApi(rpc).setup(unit);
-      return {...setup, connection_kind: setup.connection_kind || 'simulator'}; // Older responses are simulator-only
+      const setup = await simulatorApi(rpc).setup(unit)
+      return { ...setup, connection_kind: setup.connection_kind || 'simulator' } // Older responses are simulator-only
     } catch (error) {
-      const said = error?.message || '';
+      const said = error?.message || ''
       // A printer answers that it has no such method, and a connection that has gone answers nothing more
-      if (/method not found|disconnected|connection changed|offline recording|live source/i.test(said)) return liveMachineSetup();
+      if (/method not found|disconnected|connection changed|offline recording|live source/i.test(said))
+        return liveMachineSetup()
       // No answer in time says nothing: a simulator in the middle of a command or a restart is busy, so ask again
-      if (/timed out/.test(said)) continue;
+      if (/timed out/.test(said)) continue
       // A unit left selected from another profile: every simulator has a first
-      if (/Unknown MMU unit/.test(said) && unit !== 0) { unit = 0; continue; }
+      if (/Unknown MMU unit/.test(said) && unit !== 0) {
+        unit = 0
+        continue
+      }
       // Anything else is a simulator that failed, which may be for a moment
-      if (++failures >= PROBE_TRIES) return liveMachineSetup();
-      await pause();
+      if (++failures >= PROBE_TRIES) return liveMachineSetup()
+      await pause()
     }
   }
 }
 
 // Moonraker lists the components it loaded; the simulator always streams.
 export async function telemetryAvailable(rpc, kind) {
-  if (kind === 'simulator') return true;
+  if (kind === 'simulator') return true
   try {
-    return ((await rpc('server.info')).components || []).includes('mmu_telemetry');
+    return ((await rpc('server.info')).components || []).includes('mmu_telemetry')
   } catch {
-    return false;
+    return false
   }
 }
 
 // The oldest Happy Hare this Console works with
-const REQUIRED_VERSION = '4.3.0';
+const REQUIRED_VERSION = '4.3.0'
 export function versionAtLeast(found, needed) {
-  const parts = text => String(text).split('.').map(part => parseInt(part, 10) || 0);
-  const a = parts(found), b = parts(needed);
+  const parts = (text) =>
+    String(text)
+      .split('.')
+      .map((part) => parseInt(part, 10) || 0)
+  const a = parts(found),
+    b = parts(needed)
   for (let i = 0; i < Math.max(a.length, b.length); i++)
-    if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) > (b[i] || 0);
-  return true;
+    if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) > (b[i] || 0)
+  return true
 }
 // Why this printer or simulator cannot be used, or null. A printer that cannot list its objects
 // (Klipper starting or stopped) is left to connect as it always has.
 export async function versionProblem(rpc) {
-  let objects;
+  let objects
   try {
-    objects = (await rpc('printer.objects.list')).objects || [];
+    objects = (await rpc('printer.objects.list')).objects || []
   } catch {
-    return null;
+    return null
   }
   const found = objects.includes('mmu_machine')
-    ? (await rpc('printer.objects.query', {objects: {mmu_machine: ['happy_hare_version']}})).status?.mmu_machine?.happy_hare_version
-    : null;
-  if (!found) return `Happy Hare was not found here. The Console needs Happy Hare ${REQUIRED_VERSION} or later.`;
-  return versionAtLeast(found, REQUIRED_VERSION) ? null
-    : `This is Happy Hare ${found}. The Console needs ${REQUIRED_VERSION} or later.`;
+    ? (await rpc('printer.objects.query', { objects: { mmu_machine: ['happy_hare_version'] } })).status?.mmu_machine
+        ?.happy_hare_version
+    : null
+  if (!found) return `Happy Hare was not found here. The Console needs Happy Hare ${REQUIRED_VERSION} or later.`
+  return versionAtLeast(found, REQUIRED_VERSION)
+    ? null
+    : `This is Happy Hare ${found}. The Console needs ${REQUIRED_VERSION} or later.`
 }

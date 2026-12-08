@@ -1,466 +1,669 @@
-import {SceneModel, preloadEndstop, noteFilamentPos} from './scene-state.js';
+import { SceneModel, preloadEndstop, noteFilamentPos } from './scene-state.js'
 /* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
-import {purgeColor} from './purge.js';
-import {shortenedHair} from './filament-motion.js';
-import {finite, number, short, positions} from './util.js';
-import {BYPASS, gateChange} from './bypass.js';
+import { purgeColor } from './purge.js'
+import { shortenedHair } from './filament-motion.js'
+import { finite, number, short, positions } from './util.js'
+import { BYPASS, gateChange } from './bypass.js'
 
-const copy = value => structuredClone(value);
-const forbidden = new Set(['__proto__', 'prototype', 'constructor']);
+const copy = (value) => structuredClone(value)
+const forbidden = new Set(['__proto__', 'prototype', 'constructor'])
 
 function validateFacts(facts) {
-  const machine=facts?.printer?.mmu_machine, mmu=facts?.printer?.mmu;
-  if (!machine?.units || !mmu || !Number.isInteger(machine.num_gates) || machine.num_gates < 1 || machine.num_gates > 1000 ||
-      !Object.hasOwn(machine.units,mmu.unit) || !Number.isInteger(mmu.gate) || mmu.gate < -2 || mmu.gate >= machine.num_gates ||
-      !Array.isArray(mmu.gate_color) || !Array.isArray(mmu.active_sensors) || !mmu.sensors ||
-      !Array.isArray(mmu.drive_motors?.gear) || !Array.isArray(mmu.drive_motors?.extruder))
-    throw Error('Telemetry is missing valid MMU/machine configuration');
+  const machine = facts?.printer?.mmu_machine,
+    mmu = facts?.printer?.mmu
+  if (
+    !machine?.units ||
+    !mmu ||
+    !Number.isInteger(machine.num_gates) ||
+    machine.num_gates < 1 ||
+    machine.num_gates > 1000 ||
+    !Object.hasOwn(machine.units, mmu.unit) ||
+    !Number.isInteger(mmu.gate) ||
+    mmu.gate < -2 ||
+    mmu.gate >= machine.num_gates ||
+    !Array.isArray(mmu.gate_color) ||
+    !Array.isArray(mmu.active_sensors) ||
+    !mmu.sensors ||
+    !Array.isArray(mmu.drive_motors?.gear) ||
+    !Array.isArray(mmu.drive_motors?.extruder)
+  )
+    throw Error('Telemetry is missing valid MMU/machine configuration')
   for (const unit of Object.values(machine.units)) {
     // Gate numbers are drawn into attributes and ids, so only integers are acceptable.
-    if (!Array.isArray(unit.gates) || !unit.gates.every(Number.isInteger) || !Array.isArray(unit.sensors) || !unit.parameters ||
-        !unit.toolhead?.parameters || !unit.extruder || !unit.bowden_lengths)
-      throw Error('Telemetry is missing unit configuration');
+    if (
+      !Array.isArray(unit.gates) ||
+      !unit.gates.every(Number.isInteger) ||
+      !Array.isArray(unit.sensors) ||
+      !unit.parameters ||
+      !unit.toolhead?.parameters ||
+      !unit.extruder ||
+      !unit.bowden_lengths
+    )
+      throw Error('Telemetry is missing unit configuration')
   }
-  for (const name of mmu.active_sensors) if (!mmu.sensors[name]) throw Error('Telemetry is missing an active sensor');
+  for (const name of mmu.active_sensors) if (!mmu.sensors[name]) throw Error('Telemetry is missing an active sensor')
 }
 
 export function applyDelta(state, changes) {
-  if (!Array.isArray(changes)) throw Error('Invalid telemetry state delta');
+  if (!Array.isArray(changes)) throw Error('Invalid telemetry state delta')
   for (const change of changes) {
-    const path = change.path;
-    if (!Array.isArray(path) || !path.length || path.some(k => typeof k !== 'string' || forbidden.has(k)))
-      throw Error('Invalid telemetry state path');
-    let target = state;
-    for (const key of path.slice(0,-1)) {
-      if (!Object.hasOwn(target,key)) target[key] = {};
-      target = target[key];
-      if (!target || typeof target !== 'object' || Array.isArray(target)) throw Error('Invalid telemetry state path');
+    const path = change.path
+    if (!Array.isArray(path) || !path.length || path.some((k) => typeof k !== 'string' || forbidden.has(k)))
+      throw Error('Invalid telemetry state path')
+    let target = state
+    for (const key of path.slice(0, -1)) {
+      if (!Object.hasOwn(target, key)) target[key] = {}
+      target = target[key]
+      if (!target || typeof target !== 'object' || Array.isArray(target)) throw Error('Invalid telemetry state path')
     }
-    const key = path.at(-1);
-    if (change.remove === true) delete target[key];
-    else target[key] = copy(change.value);
+    const key = path.at(-1)
+    if (change.remove === true) delete target[key]
+    else target[key] = copy(change.value)
   }
 }
 
 // A recording file as its records: one JSON document, or one per line
 export function parseRecords(text) {
-  if (text.length > 32*1024*1024) throw Error('Telemetry file exceeds 32 MB');
-  let records;
+  if (text.length > 32 * 1024 * 1024) throw Error('Telemetry file exceeds 32 MB')
+  let records
   try {
-    const value = JSON.parse(text);
-    records = Array.isArray(value) ? value : value?.records || value?.result?.records || (value?.event ? [value] : null);
+    const value = JSON.parse(text)
+    records = Array.isArray(value) ? value : value?.records || value?.result?.records || (value?.event ? [value] : null)
   } catch {
-    records = text.split(/\r?\n/).filter(line=>line.trim()).map((line,i)=>{
-      try { return JSON.parse(line); } catch { throw Error(`Invalid JSON on line ${i+1}`); }
-    });
+    records = text
+      .split(/\r?\n/)
+      .filter((line) => line.trim())
+      .map((line, i) => {
+        try {
+          return JSON.parse(line)
+        } catch {
+          throw Error(`Invalid JSON on line ${i + 1}`)
+        }
+      })
   }
   if (!Array.isArray(records) || !records.length || records.length > 20000)
-    throw Error('Expected a telemetry JSONL file or an array of telemetry records');
-  return records;
+    throw Error('Expected a telemetry JSONL file or an array of telemetry records')
+  return records
 }
 export function checkTelemetry(records) {
-  if (records[0]?.event !== 'session') throw Error('This recording has no session snapshot. Save a new telemetry capture.');
-  if (records.slice(1).some(r=>r.event === 'session')) throw Error('Load one telemetry session at a time');
-  return records;
+  if (records[0]?.event !== 'session')
+    throw Error('This recording has no session snapshot. Save a new telemetry capture.')
+  if (records.slice(1).some((r) => r.event === 'session')) throw Error('Load one telemetry session at a time')
+  return records
 }
-export const parseTelemetry=text=>checkTelemetry(parseRecords(text));
+export const parseTelemetry = (text) => checkTelemetry(parseRecords(text))
 
 // This reducer has no printer connection or simulator imports. All durable input
 // is the session baseline, state deltas and ordered Happy Hare source records.
 export class TelemetryReplay extends SceneModel {
   constructor() {
-    super();
-    this.encoderTurns={};
-    this.session = null;
-    this.sequence = -1;
-    this.facts = null;
-    this.events = [];
-    this.pending = new Map();
-    this.pendingSelectors = new Map();
-    this.selectionBefore = null;
+    super()
+    this.encoderTurns = {}
+    this.session = null
+    this.sequence = -1
+    this.facts = null
+    this.events = []
+    this.pending = new Map()
+    this.pendingSelectors = new Map()
+    this.selectionBefore = null
     // Every toolhead move of the session; a step shows those from pathStart, the command it belongs to
-    this.moves = [];
-    this.pathStart = 0;
+    this.moves = []
+    this.pathStart = 0
   }
 
-  accept(records) { for (const record of records) this.feed(record); return this.events; }
+  accept(records) {
+    for (const record of records) this.feed(record)
+    return this.events
+  }
 
   feed(record) {
     if (!record || !Number.isSafeInteger(record.sequence) || record.sequence < 0 || !finite(record.timestamp))
-      throw Error('Invalid telemetry sequence or timestamp');
+      throw Error('Invalid telemetry sequence or timestamp')
     if (record.event === 'session') {
-      if (record.schema !== 'happy_hare.motion' || record.version !== 1 || typeof record.session_id !== 'string' || !record.session_id)
-        throw Error('Unsupported telemetry format; expected happy_hare.motion version 1');
-      const f = record.state, machine = f?.printer?.mmu_machine, mmu = f?.printer?.mmu;
-      validateFacts(f);
-      Object.assign(this, new TelemetryReplay());
-      this.session = record.session_id;
-      this.sequence = record.sequence;
-      this.checkpoint = Boolean(record.checkpoint);
-      this.facts = copy(f);
+      if (
+        record.schema !== 'happy_hare.motion' ||
+        record.version !== 1 ||
+        typeof record.session_id !== 'string' ||
+        !record.session_id
+      )
+        throw Error('Unsupported telemetry format; expected happy_hare.motion version 1')
+      const f = record.state,
+        machine = f?.printer?.mmu_machine,
+        mmu = f?.printer?.mmu
+      validateFacts(f)
+      Object.assign(this, new TelemetryReplay())
+      this.session = record.session_id
+      this.sequence = record.sequence
+      this.checkpoint = Boolean(record.checkpoint)
+      this.facts = copy(f)
       // What the printer reports of its units but telemetry does not carry: the Console adds it to the session
       for (const unit of Object.values(record.console_units || {})) {
-        const known = this.facts.printer.mmu_machine.units[unit?.name];
-        if (known && typeof unit.require_bowden_move === 'boolean') known.require_bowden_move ??= unit.require_bowden_move;
+        const known = this.facts.printer.mmu_machine.units[unit?.name]
+        if (known && typeof unit.require_bowden_move === 'boolean')
+          known.require_bowden_move ??= unit.require_bowden_move
       }
-      this.tips = Array(machine.num_gates).fill(-20);
-      this.hairLengths = Array(machine.num_gates).fill(15);
+      this.tips = Array(machine.num_gates).fill(-20)
+      this.hairLengths = Array(machine.num_gates).fill(15)
       // A unit with a cutter leaves every filament cut square, until a tip is formed on it
-      this.shapes = Array(machine.num_gates).fill(machine.mmu_cutter || machine.form_tip_macro?.toLowerCase().includes('cut') ? 'square' : 'cone');
-      const state = this.snapshot();
+      this.shapes = Array(machine.num_gates).fill(
+        machine.mmu_cutter || machine.form_tip_macro?.toLowerCase().includes('cut') ? 'square' : 'cone',
+      )
+      const state = this.snapshot()
       // The unit's other gates hold their filament parked, as the Live view places them
-      for (const g of state.unit_gates || []) this.tips[g]=this.logicalTip({...state,gate:g},0,true);
-      this.tips[machine.num_gates]=-20;
-      if (this.slot(mmu.gate) >= 0) this.tips[this.slot(mmu.gate)] = this.logicalTip(state, mmu.filament_pos, true);
-      noteFilamentPos(this,mmu.gate,undefined,mmu.filament_pos);
-      this.emit(record, 'session', this.checkpoint ? 'Recording checkpoint · earlier motion unavailable' : 'Session ready');
-      return;
+      for (const g of state.unit_gates || []) this.tips[g] = this.logicalTip({ ...state, gate: g }, 0, true)
+      this.tips[machine.num_gates] = -20
+      if (this.slot(mmu.gate) >= 0) this.tips[this.slot(mmu.gate)] = this.logicalTip(state, mmu.filament_pos, true)
+      noteFilamentPos(this, mmu.gate, undefined, mmu.filament_pos)
+      this.emit(
+        record,
+        'session',
+        this.checkpoint ? 'Recording checkpoint · earlier motion unavailable' : 'Session ready',
+      )
+      return
     }
-    if (!this.facts) throw Error('Telemetry must begin with a session snapshot');
-    if (record.sequence !== this.sequence+1) throw Error('Telemetry has a sequence gap; reload a complete capture');
-    this.sequence = record.sequence;
+    if (!this.facts) throw Error('Telemetry must begin with a session snapshot')
+    if (record.sequence !== this.sequence + 1) throw Error('Telemetry has a sequence gap; reload a complete capture')
+    this.sequence = record.sequence
     if (record.event === 'state_delta') {
-      const before = this.snapshot();
-      if (record.changes.some(c=>c.path.join('.') === 'printer.mmu.gate')) this.selectionBefore=before;
-      applyDelta(this.facts, record.changes);
-      validateFacts(this.facts);
-      const unloaded=this.facts.printer.mmu;
-      noteFilamentPos(this,unloaded.gate,before.filament_pos,unloaded.filament_pos);
+      const before = this.snapshot()
+      if (record.changes.some((c) => c.path.join('.') === 'printer.mmu.gate')) this.selectionBefore = before
+      applyDelta(this.facts, record.changes)
+      validateFacts(this.facts)
+      const unloaded = this.facts.printer.mmu
+      noteFilamentPos(this, unloaded.gate, before.filament_pos, unloaded.filament_pos)
       // Positive reports refine the cut length; zero during loading does not erase an unpurged fragment.
-      for (const {path,value} of record.changes) {
-        if (path.length !== 6 || path.slice(0,3).join('.') !== 'printer.mmu_machine.units' ||
-            path[4] !== 'extruder' || !['filament_cut_fragment','filament_remaining'].includes(path[5]) || !finite(value) || value <= 0) continue;
-        const extruder=this.facts.printer.mmu_machine.units[path[3]]?.extruder;
-        const fragment=this.fragments[extruder?.name];
-        if (fragment) fragment.end=fragment.start+value;
+      for (const { path, value } of record.changes) {
+        if (
+          path.length !== 6 ||
+          path.slice(0, 3).join('.') !== 'printer.mmu_machine.units' ||
+          path[4] !== 'extruder' ||
+          !['filament_cut_fragment', 'filament_remaining'].includes(path[5]) ||
+          !finite(value) ||
+          value <= 0
+        )
+          continue
+        const extruder = this.facts.printer.mmu_machine.units[path[3]]?.extruder
+        const fragment = this.fragments[extruder?.name]
+        if (fragment) fragment.end = fragment.start + value
       }
-      const configuration = record.changes.filter(({path}) => path[0] === 'macros' ||
-        path.includes('parameters') || path.includes('bowden_lengths') || path.includes('form_tip_macro') || path.includes('purge_macro') ||
-        path.at(-1) === 'enabled' || /^(buffer_range|buffer_maxrange|buffer_spring_state)$/.test(path.at(-1)));
+      const configuration = record.changes.filter(
+        ({ path }) =>
+          path[0] === 'macros' ||
+          path.includes('parameters') ||
+          path.includes('bowden_lengths') ||
+          path.includes('form_tip_macro') ||
+          path.includes('purge_macro') ||
+          path.at(-1) === 'enabled' ||
+          /^(buffer_range|buffer_maxrange|buffer_spring_state)$/.test(path.at(-1)),
+      )
       // Explicit espooler callbacks own activity transitions, not preceding status deltas.
-      const state=this.snapshot();
-      state.espoolers=before.espoolers;
+      const state = this.snapshot()
+      state.espoolers = before.espoolers
       // Keep in-move bookkeeping separate from the preceding visible step.
-      if (configuration.length) this.emit(record, 'config', 'Configuration changed', {before,
-        changes:configuration.map(c=>({name:c.path.join('.'),after:c.remove ? null : c.value}))},state);
-      else this.emit(record, 'state', 'State changed', {internal:true, during_move:this.pending.size > 0, telemetry:record},state);
-      return;
+      if (configuration.length)
+        this.emit(
+          record,
+          'config',
+          'Configuration changed',
+          { before, changes: configuration.map((c) => ({ name: c.path.join('.'), after: c.remove ? null : c.value })) },
+          state,
+        )
+      else
+        this.emit(
+          record,
+          'state',
+          'State changed',
+          { internal: true, during_move: this.pending.size > 0, telemetry: record },
+          state,
+        )
+      return
     }
     if (record.event === 'selector_movement_start') {
-      this.pendingSelectors.set(record.move_id, {start:copy(record), before:this.snapshot()});
-      this.emit(record,'selector',record.label || 'Selector movement',{internal:true,telemetry:record});
-      return;
+      this.pendingSelectors.set(record.move_id, { start: copy(record), before: this.snapshot() })
+      this.emit(record, 'selector', record.label || 'Selector movement', { internal: true, telemetry: record })
+      return
     }
     if (record.event === 'selector_movement_outcome') {
-      const pair = this.pendingSelectors.get(record.move_id);
-      this.pendingSelectors.delete(record.move_id);
-      if (!pair) { // A rolling capture may begin inside a selector move
-        this.emit(record,'selector','Selector movement result',{internal:true,telemetry:record});
-        return;
+      const pair = this.pendingSelectors.get(record.move_id)
+      this.pendingSelectors.delete(record.move_id)
+      if (!pair) {
+        // A rolling capture may begin inside a selector move
+        this.emit(record, 'selector', 'Selector movement result', { internal: true, telemetry: record })
+        return
       }
       // Inside a filament move the pair stays bookkeeping, so that move's animation is not interrupted
-      const inMove = this.pending.size > 0;
-      this.emit(record,'selector_move',pair.start.label || 'Selector movement',
-        {before:pair.before,actuator:pair.start.actuator,internal:inMove,during_move:inMove,
-         telemetry:{start:pair.start,outcome:copy(record)}});
-      return;
+      const inMove = this.pending.size > 0
+      this.emit(record, 'selector_move', pair.start.label || 'Selector movement', {
+        before: pair.before,
+        actuator: pair.start.actuator,
+        internal: inMove,
+        during_move: inMove,
+        telemetry: { start: pair.start, outcome: copy(record) },
+      })
+      return
     }
     if (record.event === 'movement_start') {
-      this.drivePosition(record,record);
+      this.drivePosition(record, record)
       // A bypass load starts with the filament already pushed in by hand as far as the extruder gears
       if (record.gate === BYPASS && number(record.requested_mm) > 0 && (record.motor_mode || '').includes('extruder')) {
-        const slot=this.slot(BYPASS), gears=this.snapshot().layout.extruder_gears;
-        if (this.tips[slot] < gears) this.tips[slot]=gears;
+        const slot = this.slot(BYPASS),
+          gears = this.snapshot().layout.extruder_gears
+        if (this.tips[slot] < gears) this.tips[slot] = gears
       }
-      this.pending.set(record.move_id, {start:copy(record), before:this.snapshot()});
-      this.emit(record,'pending_move',record.label || 'Movement',{internal:true,telemetry:record});
-      return;
+      this.pending.set(record.move_id, { start: copy(record), before: this.snapshot() })
+      this.emit(record, 'pending_move', record.label || 'Movement', { internal: true, telemetry: record })
+      return
     }
     if (record.event === 'movement_outcome') {
-      const pair = this.pending.get(record.move_id);
+      const pair = this.pending.get(record.move_id)
       if (!pair) {
-        if (this.checkpoint) return; // A rolling capture may begin inside a move.
-        throw Error(`Movement ${record.move_id} has no start record`);
+        if (this.checkpoint) return // A rolling capture may begin inside a move.
+        throw Error(`Movement ${record.move_id} has no start record`)
       }
-      this.pending.delete(record.move_id);
-      this.drivePosition(pair.start,record);
-      this.move(record, pair);
-      return;
+      this.pending.delete(record.move_id)
+      this.drivePosition(pair.start, record)
+      this.move(record, pair)
+      return
     }
-    const before = this.snapshot(), mmu = this.facts.printer.mmu;
+    const before = this.snapshot(),
+      mmu = this.facts.printer.mmu
     if (record.event === 'filament_pos_changed') {
-      mmu.filament_pos = record.filament_pos;
-      if (finite(record.homing_overshoot_mm)) this.overshoot[mmu.gate] = record.homing_overshoot_mm;
-      else if (record.filament_pos === 0) delete this.overshoot[mmu.gate];
-      noteFilamentPos(this,mmu.gate,before.filament_pos,record.filament_pos);
-      const state = this.snapshot();
-      if (this.slot(mmu.gate) >= 0 && (record.filament_pos === 0 || !this.fragments[state.filament.extruder] || record.source === '_MMU_TEST'))
-        this.tips[this.slot(mmu.gate)] = this.logicalTip(state, record.filament_pos, record.source === '_MMU_TEST');
-      this.emit(record, 'state', record.filament_pos_name || positions[record.filament_pos] || 'UNKNOWN', {before,telemetry:record});
+      mmu.filament_pos = record.filament_pos
+      if (finite(record.homing_overshoot_mm)) this.overshoot[mmu.gate] = record.homing_overshoot_mm
+      else if (record.filament_pos === 0) delete this.overshoot[mmu.gate]
+      noteFilamentPos(this, mmu.gate, before.filament_pos, record.filament_pos)
+      const state = this.snapshot()
+      if (
+        this.slot(mmu.gate) >= 0 &&
+        (record.filament_pos === 0 || !this.fragments[state.filament.extruder] || record.source === '_MMU_TEST')
+      )
+        this.tips[this.slot(mmu.gate)] = this.logicalTip(state, record.filament_pos, record.source === '_MMU_TEST')
+      this.emit(record, 'state', record.filament_pos_name || positions[record.filament_pos] || 'UNKNOWN', {
+        before,
+        telemetry: record,
+      })
     } else if (record.event === 'gate_changed') {
       // The delta precedes this event, so recover the old selection for animation.
-      Object.assign(before,this.selectionBefore || {});
-      this.selectionBefore=null;
-      before.gate = record.previous_gate === BYPASS ? before.bypass_gate : record.previous_gate;
-      before.rack_unit = before.unit_layouts?.find(layout=>layout.gates.includes(before.gate))?.name ?? before.unit;
-      mmu.gate = record.gate;
-      if (record.unit) mmu.unit = record.unit;
+      Object.assign(before, this.selectionBefore || {})
+      this.selectionBefore = null
+      before.gate = record.previous_gate === BYPASS ? before.bypass_gate : record.previous_gate
+      before.rack_unit = before.unit_layouts?.find((layout) => layout.gates.includes(before.gate))?.name ?? before.unit
+      mmu.gate = record.gate
+      if (record.unit) mmu.unit = record.unit
       // An unloaded selection uses this gate's configured home and parking distance,
       // not the generic initial position of an unvisited filament.
       // Whatever was left in the bypass goes with it
-      this.tips[this.facts.printer.mmu_machine.num_gates]=-20;
+      this.tips[this.facts.printer.mmu_machine.num_gates] = -20
       if (mmu.gate >= 0 && mmu.filament_pos === 0) {
-        delete this.overshoot[mmu.gate];
-        this.tips[mmu.gate]=this.logicalTip(this.snapshot(),0);
+        delete this.overshoot[mmu.gate]
+        this.tips[mmu.gate] = this.logicalTip(this.snapshot(), 0)
       }
-      this.emit(record, 'gate_changed', gateChange(record.previous_gate,record.gate), {before,telemetry:record});
+      this.emit(record, 'gate_changed', gateChange(record.previous_gate, record.gate), { before, telemetry: record })
     } else if (record.event === 'espooler_started' || record.event === 'espooler_stopped') {
-      const unit=this.facts.printer.mmu_machine.units[record.unit];
+      const unit = this.facts.printer.mmu_machine.units[record.unit]
       if (unit) {
-        unit.espooler ??= {operations:{}};
-        unit.espooler.operations[String(record.gate)]={direction:record.direction,output_power:record.output_power};
+        unit.espooler ??= { operations: {} }
+        unit.espooler.operations[String(record.gate)] = {
+          direction: record.direction,
+          output_power: record.output_power,
+        }
       }
-      const pending=this.pending.get(record.move_id);
-      const state=this.snapshot();
+      const pending = this.pending.get(record.move_id)
+      const state = this.snapshot()
       // Mid-move espooler callbacks must not reveal the outcome's sensor readings early.
       if (pending) {
-        state.sensors=copy(pending.before.sensors);
-        before.sensors=copy(pending.before.sensors);
+        state.sensors = copy(pending.before.sensors)
+        before.sensors = copy(pending.before.sensors)
       }
-      this.emit(record,'espooler',`Gate ${record.gate} · ${record.direction}`,{before,telemetry:record,internal:Boolean(pending),during_move:Boolean(pending)},state);
-} else if (record.event === 'toolchange') {
-      this.pathStart = this.moves.length;
+      this.emit(
+        record,
+        'espooler',
+        `Gate ${record.gate} · ${record.direction}`,
+        { before, telemetry: record, internal: Boolean(pending), during_move: Boolean(pending) },
+        state,
+      )
+    } else if (record.event === 'toolchange') {
+      this.pathStart = this.moves.length
       // MMU_LOAD on the bypass only loads the extruder: the filament is taken as offered up to its gears by hand
       if (mmu.gate === BYPASS && /^MMU_LOAD\b/.test(record.command || record.label || '')) {
-        const slot=this.slot(BYPASS);
-        if (this.tips[slot] < before.layout.extruder_gears) this.tips[slot]=before.layout.extruder_gears;
+        const slot = this.slot(BYPASS)
+        if (this.tips[slot] < before.layout.extruder_gears) this.tips[slot] = before.layout.extruder_gears
       }
-      this.emit(record, 'toolchange', record.label || record.command, {before,telemetry:record});
+      this.emit(record, 'toolchange', record.label || record.command, { before, telemetry: record })
     } else if (record.event === 'toolhead_move') {
-      const move=this.toolheadMove(record,record.context);
-      this.emit(record,'toolhead',record.commandline || 'Toolhead move',{telemetry:record,move,toolhead:record,
-        command:record.command || 'G1',duration:record.estimated_duration_s});
+      const move = this.toolheadMove(record, record.context)
+      this.emit(record, 'toolhead', record.commandline || 'Toolhead move', {
+        telemetry: record,
+        move,
+        toolhead: record,
+        command: record.command || 'G1',
+        duration: record.estimated_duration_s,
+      })
     } else if (record.event === 'toolchange_end') {
-      this.emit(record, 'state', 'Toolchange ended', {internal:true, telemetry:record});
+      this.emit(record, 'state', 'Toolchange ended', { internal: true, telemetry: record })
     } else if (record.event === 'record_mode') {
-      this.emit(record, 'state', 'Recording '+record.mode, {internal:true, telemetry:record});
+      this.emit(record, 'state', 'Recording ' + record.mode, { internal: true, telemetry: record })
     } else if (record.event === 'cut' && record.cutter === 'mmu') {
       // The offcut stays in the bowden, slid aside with it, until the release drops it
-      const gate = mmu.gate, blade = before.cutters.find(c=>c.kind === 'mmu')?.blade;
-      this.mmuCutter = true;
-      this.mmuOffcut = gate >= 0 && finite(blade) && this.tips[gate] > blade
-        ? {gate,tip_shape:this.shapes[gate],hair_length:this.hairLengths[gate],color:before.gate_colors[gate],length:this.tips[gate]-blade} : null;
-      this.emit(record,'cut','MMU filament cut',{before,cutter:'mmu',telemetry:record});
+      const gate = mmu.gate,
+        blade = before.cutters.find((c) => c.kind === 'mmu')?.blade
+      this.mmuCutter = true
+      this.mmuOffcut =
+        gate >= 0 && finite(blade) && this.tips[gate] > blade
+          ? {
+              gate,
+              tip_shape: this.shapes[gate],
+              hair_length: this.hairLengths[gate],
+              color: before.gate_colors[gate],
+              length: this.tips[gate] - blade,
+            }
+          : null
+      this.emit(record, 'cut', 'MMU filament cut', { before, cutter: 'mmu', telemetry: record })
     } else if (record.event === 'release' && record.cutter === 'mmu') {
-      const gate = this.mmuOffcut?.gate, blade = before.cutters.find(c=>c.kind === 'mmu')?.blade;
+      const gate = this.mmuOffcut?.gate,
+        blade = before.cutters.find((c) => c.kind === 'mmu')?.blade
       if (gate !== undefined && finite(blade)) {
-        this.tips[gate] = blade;
-        this.shapes[gate] = 'square';
+        this.tips[gate] = blade
+        this.shapes[gate] = 'square'
       }
-      this.mmuCutter = false;
-      this.mmuOffcut = null;
-      this.emit(record,'release','MMU cutter release',{before,cutter:'mmu',telemetry:record});
+      this.mmuCutter = false
+      this.mmuOffcut = null
+      this.emit(record, 'release', 'MMU cutter release', { before, cutter: 'mmu', telemetry: record })
     } else if (record.event === 'cut' || record.event === 'filament_cut') {
-      const gate = this.slot(mmu.gate), nozzle = before.layout.nozzle;
-      const blade = finite(record.blade_pos) ? nozzle-record.blade_pos : before.cutters.find(c=>c.kind === 'toolhead')?.position;
-      this.cutter = record.phase === 'CUT';
-      if (gate >= 0 && finite(blade) && this.tips[gate] > blade+.001) {
-        this.fragments[before.filament.extruder] = {start:blade,end:this.tips[gate],
-          tip_shape:this.shapes[gate],hair_length:this.hairLengths[gate],color:before.filament.incoming_color,alpha:before.filament.incoming_alpha};
-        this.tips[gate] = blade;
-        this.shapes[gate] = 'square';
+      const gate = this.slot(mmu.gate),
+        nozzle = before.layout.nozzle
+      const blade = finite(record.blade_pos)
+        ? nozzle - record.blade_pos
+        : before.cutters.find((c) => c.kind === 'toolhead')?.position
+      this.cutter = record.phase === 'CUT'
+      if (gate >= 0 && finite(blade) && this.tips[gate] > blade + 0.001) {
+        this.fragments[before.filament.extruder] = {
+          start: blade,
+          end: this.tips[gate],
+          tip_shape: this.shapes[gate],
+          hair_length: this.hairLengths[gate],
+          color: before.filament.incoming_color,
+          alpha: before.filament.incoming_alpha,
+        }
+        this.tips[gate] = blade
+        this.shapes[gate] = 'square'
       }
-      this.emit(record,'cut','Toolhead filament cut',{before,cutter:record.cutter || 'toolhead',telemetry:record});
+      this.emit(record, 'cut', 'Toolhead filament cut', {
+        before,
+        cutter: record.cutter || 'toolhead',
+        telemetry: record,
+      })
     } else if (record.event === 'release') {
-      this.cutter = false;
-      this.emit(record,'release','Toolhead cutter release',{before,cutter:record.cutter || 'toolhead',telemetry:record});
+      this.cutter = false
+      this.emit(record, 'release', 'Toolhead cutter release', {
+        before,
+        cutter: record.cutter || 'toolhead',
+        telemetry: record,
+      })
     } else {
       // Retain diagnostics without folding in-move observations into the prior step.
-      this.emit(record,'state','State changed',{internal:true,during_move:this.pending.size > 0,telemetry:record});
+      this.emit(record, 'state', 'State changed', {
+        internal: true,
+        during_move: this.pending.size > 0,
+        telemetry: record,
+      })
     }
   }
 
-
   // Recordings made before the state carried filament_position still give it at each end of a move
-  drivePosition(start,record) {
+  drivePosition(start, record) {
     if (start.position_reference === 'filament_drive' && finite(record.position_mm))
-      this.facts.printer.mmu.filament_position=record.position_mm;
+      this.facts.printer.mmu.filament_position = record.position_mm
   }
-  move(outcome,{start,before}) {
-    const state=this.snapshot(), gate=this.slot(start.gate), bypass=gate === state.bypass_gate, d=number(outcome.actual_mm);
-    for (const [name,value] of Object.entries(outcome.sensors || {})) if (state.sensors[name]) state.sensors[name].state=value;
-    const mode=start.motor_mode || 'gear';
-    const extruding=mode.includes('extruder') || mode === 'synced';
-    const gearing=mode.includes('gear') || mode === 'synced' || (start.source === 'mmu_gcode' && before.synced);
-    const motors=new Set(start.motors || []);
-    if (gearing) for (const name of before.drive_motors.gear) motors.add(name);
-    if (extruding) for (const name of before.drive_motors.extruder) motors.add(name);
-    for (const name of motors) this.motors[name]=number(this.motors[name])+d;
+  move(outcome, { start, before }) {
+    const state = this.snapshot(),
+      gate = this.slot(start.gate),
+      bypass = gate === state.bypass_gate,
+      d = number(outcome.actual_mm)
+    for (const [name, value] of Object.entries(outcome.sensors || {}))
+      if (state.sensors[name]) state.sensors[name].state = value
+    const mode = start.motor_mode || 'gear'
+    const extruding = mode.includes('extruder') || mode === 'synced'
+    const gearing = mode.includes('gear') || mode === 'synced' || (start.source === 'mmu_gcode' && before.synced)
+    const motors = new Set(start.motors || [])
+    if (gearing) for (const name of before.drive_motors.gear) motors.add(name)
+    if (extruding) for (const name of before.drive_motors.extruder) motors.add(name)
+    for (const name of motors) this.motors[name] = number(this.motors[name]) + d
     // The encoder only counts, so the direction of its wheel comes from the move
-    const counted=state.devices[`${state.unit}:encoder`]?.encoder_pos-before.devices[`${state.unit}:encoder`]?.encoder_pos;
-    if (counted > 0) this.encoderTurns[state.unit]=(this.encoderTurns[state.unit] || 0)+Math.sign(d)*counted;
-    const details={before,telemetry:{start:{...start,motor_mode:start.source === 'mmu_gcode' && before.synced ? 'synced' : mode},outcome},source:start.source,requested:start.requested_mm,distance:outcome.actual_mm,
-      duration:outcome.elapsed_s,speed:outcome.extrusion_speed_mm_s ?? start.speed_mm_s,acceleration:start.acceleration_mm_s2,
-      homing:start.homing,endstop:start.endstop,homed:outcome.homed,error:outcome.error,outcome:outcome.status,
-      motors:Object.fromEntries([...motors].map(n=>[n,d])),fast_bowden:/Fast (loading|unloading) move through bowden/.test(start.label)};
+    const counted =
+      state.devices[`${state.unit}:encoder`]?.encoder_pos - before.devices[`${state.unit}:encoder`]?.encoder_pos
+    if (counted > 0) this.encoderTurns[state.unit] = (this.encoderTurns[state.unit] || 0) + Math.sign(d) * counted
+    const details = {
+      before,
+      telemetry: {
+        start: { ...start, motor_mode: start.source === 'mmu_gcode' && before.synced ? 'synced' : mode },
+        outcome,
+      },
+      source: start.source,
+      requested: start.requested_mm,
+      distance: outcome.actual_mm,
+      duration: outcome.elapsed_s,
+      speed: outcome.extrusion_speed_mm_s ?? start.speed_mm_s,
+      acceleration: start.acceleration_mm_s2,
+      homing: start.homing,
+      endstop: start.endstop,
+      homed: outcome.homed,
+      error: outcome.error,
+      outcome: outcome.status,
+      motors: Object.fromEntries([...motors].map((n) => [n, d])),
+      fast_bowden: /Fast (loading|unloading) move through bowden/.test(start.label),
+    }
     if (gate >= 0 && gate < this.tips.length) {
-      const gears=state.layout.extruder_gears,nozzle=state.layout.nozzle;
+      const gears = state.layout.extruder_gears,
+        nozzle = state.layout.nozzle
       // Nothing at the MMU holds the bypass's filament
-      if (bypass) before={...before,mmu_gripped:false};
-      const tip=this.tips[gate];
-      const gripped=tip > gears+.001;
-      const engaging=extruding && d > 0 && tip >= gears-.001;
-      let travel=extruding ? (gripped || engaging || gearing ? d : 0) : gearing ? d : 0;
+      if (bypass) before = { ...before, mmu_gripped: false }
+      const tip = this.tips[gate]
+      const gripped = tip > gears + 0.001
+      const engaging = extruding && d > 0 && tip >= gears - 0.001
+      let travel = extruding ? (gripped || engaging || gearing ? d : 0) : gearing ? d : 0
       if (gearing && !extruding) {
-        if (gripped) travel=0;
-        else if (d > 0) travel=Math.min(d,Math.max(0,gears-tip));
+        if (gripped) travel = 0
+        else if (d > 0) travel = Math.min(d, Math.max(0, gears - tip))
       }
       // Extruder-only retraction loses traction at the gears; discard further rotation.
       if (extruding && !gearing && d < 0) {
-        travel=Math.max(travel,Math.min(0,gears-tip));
-        details.filament_travel_mm=d;
+        travel = Math.max(travel, Math.min(0, gears - tip))
+        details.filament_travel_mm = d
       }
-      const differential=(gearing ? d : 0)-(extruding && (gripped || engaging) ? travel : 0);
-      const buffered=state.devices[`${state.unit}:buffer`];
+      const differential = (gearing ? d : 0) - (extruding && (gripped || engaging) ? travel : 0)
+      const buffered = state.devices[`${state.unit}:buffer`]
       if (before.mmu_gripped && buffered && gearing && (extruding || !gripped) && d < 0) {
-        const initial=before.devices[`${state.unit}:buffer`] || buffered;
-        const approach=Math.max(0,tip-gears);
-        details.buffer_takeup_mm=Math.min(Math.max(0,-d-approach),Math.max(0,(initial.modeled_displacement ?? initial.displacement)-initial.rest));
-        details.buffer_takeup_after_mm=approach;
-        details.filament_travel_mm=d;
-        travel+=details.buffer_takeup_mm;
+        const initial = before.devices[`${state.unit}:buffer`] || buffered
+        const approach = Math.max(0, tip - gears)
+        details.buffer_takeup_mm = Math.min(
+          Math.max(0, -d - approach),
+          Math.max(0, (initial.modeled_displacement ?? initial.displacement) - initial.rest),
+        )
+        details.buffer_takeup_after_mm = approach
+        details.filament_travel_mm = d
+        travel += details.buffer_takeup_mm
       }
-      if (before.mmu_gripped && buffered && (gripped || tip+travel >= gears)) {
+      if (before.mmu_gripped && buffered && (gripped || tip + travel >= gears)) {
         // Mid-move sensor updates may already constrain the current snapshot.
         // Apply travel once, from the position captured when the move began.
-        const initial=before.devices[`${state.unit}:buffer`] || buffered;
-        this.bufferPositions[gate]=(initial.modeled_displacement ?? initial.displacement)+(gripped ? differential : Math.max(0,d-travel));
+        const initial = before.devices[`${state.unit}:buffer`] || buffered
+        this.bufferPositions[gate] =
+          (initial.modeled_displacement ?? initial.displacement) + (gripped ? differential : Math.max(0, d - travel))
       } else if (before.mmu_gripped && !buffered) {
-        this.excess[gate]=gripped ? number(this.excess[gate])+differential : Math.max(0,d-travel);
-        if (tip+travel < gears) this.excess[gate]=0;
+        this.excess[gate] = gripped ? number(this.excess[gate]) + differential : Math.max(0, d - travel)
+        if (tip + travel < gears) this.excess[gate] = 0
       }
-      let next=tip+travel;
+      let next = tip + travel
       // Encoder reverse-homing is a series of ordinary moves; its shortfall
       // identifies clearance, using Happy Hare's 20% step threshold.
-      if (start.source === 'move_filament' && /^Unloading step #\d+ from encoder$/.test(start.label || '')
-          && state.encoder_reference?.endstop === 'encoder' && d < 0 && finite(outcome.encoder_delta_mm)) {
-        if (outcome.encoder_delta_mm >= Math.abs(d)*.2) {
-          next=state.layout.mmu_encoder-outcome.encoder_delta_mm;
-          details.homing_anchor=true;
-          details.encoder_rehome=true;
-        // The encoder turned for the whole step, so the filament is still in it, wherever the tip was thought to be
-        } else if (tip >= state.layout.mmu_encoder) next=Math.max(next,state.layout.mmu_encoder);
+      if (
+        start.source === 'move_filament' &&
+        /^Unloading step #\d+ from encoder$/.test(start.label || '') &&
+        state.encoder_reference?.endstop === 'encoder' &&
+        d < 0 &&
+        finite(outcome.encoder_delta_mm)
+      ) {
+        if (outcome.encoder_delta_mm >= Math.abs(d) * 0.2) {
+          next = state.layout.mmu_encoder - outcome.encoder_delta_mm
+          details.homing_anchor = true
+          details.encoder_rehome = true
+          // The encoder turned for the whole step, so the filament is still in it, wherever the tip was thought to be
+        } else if (tip >= state.layout.mmu_encoder) next = Math.max(next, state.layout.mmu_encoder)
       }
 
-      const target=state.active_sensors.find(n=>n === start.endstop || short(n) === short(start.endstop || '') || short(n) === `${start.endstop}_${gate}`);
+      const target = state.active_sensors.find(
+        (n) =>
+          n === start.endstop || short(n) === short(start.endstop || '') || short(n) === `${start.endstop}_${gate}`,
+      )
       if (start.homing && outcome.homed && target) {
-        const sensor=state.sensors[target];
-        const forward=start.trigger_state ?? (number(start.requested_mm,d)>0);
+        const sensor = state.sensors[target]
+        const forward = start.trigger_state ?? number(start.requested_mm, d) > 0
         if (!/filament_(compression|tension)|encoder/.test(target) && finite(sensor.position)) {
-          next=preloadEndstop(state,target,sensor.position)-(forward ? 0 : .001);
-          details.homing_anchor=true;
+          next = preloadEndstop(state, target, sensor.position) - (forward ? 0 : 0.001)
+          details.homing_anchor = true
           // Filament that homed forward onto a sensor started that far short of it, wherever it was thought to be
-          if (forward && d > 0 && tip >= next) details.before=before={...before,tips:before.tips.map((t,i)=>i === gate ? next-d : t)};
+          if (forward && d > 0 && tip >= next)
+            details.before = before = { ...before, tips: before.tips.map((t, i) => (i === gate ? next - d : t)) }
         } else if (buffered) {
-          const low=(buffered.maximum-buffered.range)/2,high=(buffered.maximum+buffered.range)/2;
-          this.bufferPositions[gate]=target.endsWith('compression') ? high : low;
+          const low = (buffered.maximum - buffered.range) / 2,
+            high = (buffered.maximum + buffered.range) / 2
+          this.bufferPositions[gate] = target.endsWith('compression') ? high : low
           if (target.endsWith('compression') && forward && gearing && !extruding && d > 0) {
-            details.buffer_contact_fraction=Math.min(1,Math.max(0,gears-tip)/d);
-            details.filament_travel_mm=d;
+            details.buffer_contact_fraction = Math.min(1, Math.max(0, gears - tip) / d)
+            details.filament_travel_mm = d
           }
-          const buffer=this.facts.printer.mmu_machine.units[state.unit].buffer;
-          if (buffer.proportional) buffer.value=target.endsWith('compression') ? 1 : -1;
+          const buffer = this.facts.printer.mmu_machine.units[state.unit].buffer
+          if (buffer.proportional) buffer.value = target.endsWith('compression') ? 1 : -1
         }
         // A homing result is more precise than the last asynchronous status sample.
-        this.facts.printer.mmu.sensors[target].triggered=forward;
-        sensor.state=forward;
+        this.facts.printer.mmu.sensors[target].triggered = forward
+        sensor.state = forward
       }
-      const hotend=this.hotends[state.filament.extruder], held=this.fragments[state.filament.extruder];
+      const hotend = this.hotends[state.filament.extruder],
+        held = this.fragments[state.filament.extruder]
       // A fragment of the same filament, pressed into the melt by it and never purged out, has fused to it by the time
       // it is drawn back
-      const fusing=Boolean(held) && extruding && gripped && travel < 0 && held.color === state.filament.incoming_color
-        && held.end >= nozzle-state.filament.residual_mm-.001 && tip >= held.start-.001;
-      if (fusing) { next+=held.end-tip; delete this.fragments[state.filament.extruder]; }
-      const segment=fusing ? undefined : held, from=fusing ? held.end : tip;
+      const fusing =
+        Boolean(held) &&
+        extruding &&
+        gripped &&
+        travel < 0 &&
+        held.color === state.filament.incoming_color &&
+        held.end >= nozzle - state.filament.residual_mm - 0.001 &&
+        tip >= held.start - 0.001
+      if (fusing) {
+        next += held.end - tip
+        delete this.fragments[state.filament.extruder]
+      }
+      const segment = fusing ? undefined : held,
+        from = fusing ? held.end : tip
       // Presence sensors constrain drawing, never discard recorded tip travel.
 
       if (extruding && gripped && travel < 0) {
         // Detaching from a full nozzle leaves calibrated melt behind once.
         // Further retracts preserve that contact point until the next extrusion.
-        if (!segment && from >= nozzle-.001) {
-          details.residual_separation_mm=state.filament.residual_mm;
-          next-=details.residual_separation_mm;
-          details.filament_travel_mm=(details.filament_travel_mm ?? travel)-details.residual_separation_mm;
-          hotend.front=nozzle-state.filament.residual_mm;
-        } else hotend.front=Math.max(hotend.front,Math.min(nozzle,from));
-        if (from >= nozzle-state.filament.residual_mm-.01) {
-          if (this.shapes[gate] !== 'cone') this.hairLengths[gate]=15;
-          this.shapes[gate]='cone';
+        if (!segment && from >= nozzle - 0.001) {
+          details.residual_separation_mm = state.filament.residual_mm
+          next -= details.residual_separation_mm
+          details.filament_travel_mm = (details.filament_travel_mm ?? travel) - details.residual_separation_mm
+          hotend.front = nozzle - state.filament.residual_mm
+        } else hotend.front = Math.max(hotend.front, Math.min(nozzle, from))
+        if (from >= nozzle - state.filament.residual_mm - 0.01) {
+          if (this.shapes[gate] !== 'cone') this.hairLengths[gate] = 15
+          this.shapes[gate] = 'cone'
         }
-        if (hotend.extruded > hotend.base) hotend.base=hotend.extruded;
+        if (hotend.extruded > hotend.base) hotend.base = hotend.extruded
       }
       if (travel > 0 && next >= gears && this.shapes[gate] === 'cone')
-        this.hairLengths[gate]=shortenedHair(this.hairLengths[gate],next,nozzle-state.filament.residual_mm);
+        this.hairLengths[gate] = shortenedHair(this.hairLengths[gate], next, nozzle - state.filament.residual_mm)
       if (extruding && travel > 0) {
-        let amount=segment ? Math.max(0,next-nozzle)
-          : Math.max(0,next-Math.max(tip,hotend.front));
+        let amount = segment ? Math.max(0, next - nozzle) : Math.max(0, next - Math.max(tip, hotend.front))
         if (segment) {
-          const push=Math.max(0,next-Math.max(tip,segment.start));
-          const melt=nozzle-state.filament.residual_mm;
-          amount+=Math.max(0,Math.min(nozzle,segment.end+push)-Math.max(melt,segment.end));
-          amount+=Math.min(segment.end-segment.start,Math.max(0,segment.end+push-nozzle));
-          if (segment.tip_shape === 'cone') segment.hair_length=shortenedHair(segment.hair_length ?? 15,segment.end+push,melt);
-          segment.start=Math.min(nozzle,segment.start+push); segment.end=Math.min(nozzle,segment.end+push);
-          if (segment.start>=segment.end) delete this.fragments[state.filament.extruder];
+          const push = Math.max(0, next - Math.max(tip, segment.start))
+          const melt = nozzle - state.filament.residual_mm
+          amount += Math.max(0, Math.min(nozzle, segment.end + push) - Math.max(melt, segment.end))
+          amount += Math.min(segment.end - segment.start, Math.max(0, segment.end + push - nozzle))
+          if (segment.tip_shape === 'cone')
+            segment.hair_length = shortenedHair(segment.hair_length ?? 15, segment.end + push, melt)
+          segment.start = Math.min(nozzle, segment.start + push)
+          segment.end = Math.min(nozzle, segment.end + push)
+          if (segment.start >= segment.end) delete this.fragments[state.filament.extruder]
         }
-        details.purge_approach_mm=Math.max(0,travel-amount);
-        hotend.extruded+=amount;
+        details.purge_approach_mm = Math.max(0, travel - amount)
+        hotend.extruded += amount
         if (next >= nozzle && hotend.plan && hotend.plan.nozzle_arrival_mm == null)
-          hotend.plan.nozzle_arrival_mm=hotend.extruded-Math.max(0,next-nozzle);
-        hotend.nozzle=purgeColor({...state,purge_transition:hotend.plan},hotend.extruded);
-        if (hotend.outlet !== state.filament.retained_color && next >= nozzle
-            && hotend.plan && hotend.extruded >= hotend.plan.start_mm+hotend.plan.retained_mm
-            && state.filament.retained_color === state.filament.incoming_color) {
-          hotend.outlet=state.filament.retained_color;
+          hotend.plan.nozzle_arrival_mm = hotend.extruded - Math.max(0, next - nozzle)
+        hotend.nozzle = purgeColor({ ...state, purge_transition: hotend.plan }, hotend.extruded)
+        if (
+          hotend.outlet !== state.filament.retained_color &&
+          next >= nozzle &&
+          hotend.plan &&
+          hotend.extruded >= hotend.plan.start_mm + hotend.plan.retained_mm &&
+          state.filament.retained_color === state.filament.incoming_color
+        ) {
+          hotend.outlet = state.filament.retained_color
         }
-        next=Math.min(next,nozzle);
-        if (next >= nozzle-.001) this.shapes[gate]='square';
+        next = Math.min(next, nozzle)
+        if (next >= nozzle - 0.001) this.shapes[gate] = 'square'
       }
-      if (buffered && d < 0 && (details.buffer_takeup_mm > 0 || next < gears || (!gripped && next <= gears+.001))) {
-        const initial=before.devices[`${state.unit}:buffer`] || buffered;
-        const approach=Math.max(0,tip-gears);
-        const released=Math.max(0,Math.abs(d)-approach);
-        const from=initial.modeled_displacement ?? initial.displacement, to=initial.rest;
-        this.bufferPositions[gate]=from+Math.sign(to-from)*Math.min(Math.abs(to-from),released);
-        details.buffer_release={approach_mm:approach,travel_mm:Math.abs(d),from,to};
+      if (buffered && d < 0 && (details.buffer_takeup_mm > 0 || next < gears || (!gripped && next <= gears + 0.001))) {
+        const initial = before.devices[`${state.unit}:buffer`] || buffered
+        const approach = Math.max(0, tip - gears)
+        const released = Math.max(0, Math.abs(d) - approach)
+        const from = initial.modeled_displacement ?? initial.displacement,
+          to = initial.rest
+        this.bufferPositions[gate] = from + Math.sign(to - from) * Math.min(Math.abs(to - from), released)
+        details.buffer_release = { approach_mm: approach, travel_mm: Math.abs(d), from, to }
       }
-      if (extruding && !gearing && d < 0 && !details.homing_anchor) next=Math.max(next,Math.min(tip,gears));
+      if (extruding && !gearing && d < 0 && !details.homing_anchor) next = Math.max(next, Math.min(tip, gears))
       // Once unloaded from the extruder, the next load contacts the remaining melt,
       // rather than inheriting the old filament's retraction recovery point.
-      if (tip > gears && next <= gears) hotend.front=nozzle-state.filament.residual_mm;
-      this.tips[gate]=next;
-      const rawBefore=copy(before), rawState=copy(state);
-      rawState.tips[gate]=tip+travel-(details.residual_separation_mm || 0);
-      details.raw_before=rawBefore; details.raw_state=rawState;
+      if (tip > gears && next <= gears) hotend.front = nozzle - state.filament.residual_mm
+      this.tips[gate] = next
+      const rawBefore = copy(before),
+        rawState = copy(state)
+      rawState.tips[gate] = tip + travel - (details.residual_separation_mm || 0)
+      details.raw_before = rawBefore
+      details.raw_state = rawState
     }
     // A move that also took the toolhead somewhere extends the path, as a toolhead move does
-    if (outcome.toolhead) Object.assign(details,{move:this.toolheadMove(outcome.toolhead,start.context),toolhead:outcome.toolhead});
-    const after=this.snapshot();
+    if (outcome.toolhead)
+      Object.assign(details, { move: this.toolheadMove(outcome.toolhead, start.context), toolhead: outcome.toolhead })
+    const after = this.snapshot()
     // Outcome readings belong at the end of the animation, never its start.
-    for (const [name,value] of Object.entries(outcome.sensors || {})) if (after.sensors[name] && !(start.homing && outcome.homed && name === start.endstop)) after.sensors[name].state=value;
-    this.emit(outcome,'movement',start.label || start.commandline || 'Movement',details,after);
+    for (const [name, value] of Object.entries(outcome.sensors || {}))
+      if (after.sensors[name] && !(start.homing && outcome.homed && name === start.endstop))
+        after.sensors[name].state = value
+    this.emit(outcome, 'movement', start.label || start.commandline || 'Movement', details, after)
   }
 
   // Adds a move to the session's path and returns its index
-  toolheadMove(path,context) {
+  toolheadMove(path, context) {
     // A command of its own, outside a load, unload or toolchange, begins a path of its own
-    if (context?.[0] !== this.moves.at(-1)?.context?.[0]) this.pathStart = this.moves.length;
-    this.moves.push({from:path.from,to:path.to,origin:path.origin,context,speed:path.speed_mm_s,acceleration:path.acceleration_mm_s2});
-    return this.moves.length-1;
+    if (context?.[0] !== this.moves.at(-1)?.context?.[0]) this.pathStart = this.moves.length
+    this.moves.push({
+      from: path.from,
+      to: path.to,
+      origin: path.origin,
+      context,
+      speed: path.speed_mm_s,
+      acceleration: path.acceleration_mm_s2,
+    })
+    return this.moves.length - 1
   }
 
-  emit(record,kind,label,details={},state=this.snapshot()) {
-    this.events.push({version:2,session:this.session,seq:record.sequence,time:record.timestamp,kind,label,state,
-      path:[this.pathStart,this.moves.length],...details});
+  emit(record, kind, label, details = {}, state = this.snapshot()) {
+    this.events.push({
+      version: 2,
+      session: this.session,
+      seq: record.sequence,
+      time: record.timestamp,
+      kind,
+      label,
+      state,
+      path: [this.pathStart, this.moves.length],
+      ...details,
+    })
   }
 }

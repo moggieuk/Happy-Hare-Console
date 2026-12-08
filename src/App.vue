@@ -1,48 +1,65 @@
 <script setup lang="ts">
-import {onBeforeUnmount, onMounted, watchEffect} from 'vue';
-import ConfirmDialog from './components/ConfirmDialog.vue';
-import SettingsMenu from './components/SettingsMenu.vue';
-import ConnectionPanel from './panels/ConnectionPanel.vue';
-import ConsolePanel from './panels/ConsolePanel.vue';
-import LibraryPanel from './panels/LibraryPanel.vue';
-import ParametersPanel from './panels/ParametersPanel.vue';
-import PlaybackPanel from './panels/PlaybackPanel.vue';
-import ScenePanel from './panels/ScenePanel.vue';
-import SensorsPanel from './panels/SensorsPanel.vue';
-import StatusCapturePanel from './panels/StatusCapturePanel.vue';
-import ToolMappingPanel from './panels/ToolMappingPanel.vue';
-import ToolheadPanel from './panels/ToolheadPanel.vue';
-import TracePanel from './panels/TracePanel.vue';
-import {publishFrame} from './composables/useFrame';
-import {installPressFeedback} from './composables/usePressFeedback';
-import {installTooltip} from './composables/useTooltip';
-import {startEngine} from './engine.js';
-import {useConnection} from './stores/connection';
-import {useSettings} from './stores/settings';
-import {useCapture} from './stores/capture';
-import {useConsoleLog} from './stores/consoleLog';
-import {useEditor} from './stores/editor';
-import {useLibrary} from './stores/library';
-import {usePage} from './stores/page';
-import {useTrace} from './stores/trace';
-import {useUi} from './stores/ui';
+import { onBeforeUnmount, onMounted, watchEffect } from 'vue'
+import ConfirmDialog from './components/ConfirmDialog.vue'
+import SettingsMenu from './components/SettingsMenu.vue'
+import ConnectionPanel from './panels/ConnectionPanel.vue'
+import ConsolePanel from './panels/ConsolePanel.vue'
+import LibraryPanel from './panels/LibraryPanel.vue'
+import ParametersPanel from './panels/ParametersPanel.vue'
+import PlaybackPanel from './panels/PlaybackPanel.vue'
+import ScenePanel from './panels/ScenePanel.vue'
+import SensorsPanel from './panels/SensorsPanel.vue'
+import StatusCapturePanel from './panels/StatusCapturePanel.vue'
+import ToolMappingPanel from './panels/ToolMappingPanel.vue'
+import ToolheadPanel from './panels/ToolheadPanel.vue'
+import TracePanel from './panels/TracePanel.vue'
+import { publishFrame } from './composables/useFrame'
+import { installPressFeedback } from './composables/usePressFeedback'
+import { installTooltip } from './composables/useTooltip'
+import { startEngine } from './engine.js'
+import { useConnection } from './stores/connection'
+import { useSettings } from './stores/settings'
+import { useCapture } from './stores/capture'
+import { useConsoleLog } from './stores/consoleLog'
+import { useEditor } from './stores/editor'
+import { useLibrary } from './stores/library'
+import { usePage } from './stores/page'
+import { useTrace } from './stores/trace'
+import { useUi } from './stores/ui'
 
-const settings = useSettings(), connection = useConnection(), ui = useUi();
-watchEffect(() => { document.documentElement.dataset.theme = settings.values.theme; });
+const settings = useSettings(),
+  connection = useConnection(),
+  ui = useUi()
+watchEffect(() => {
+  document.documentElement.dataset.theme = settings.values.theme
+})
 
-const stops: Array<() => void> = [];
+const stops: Array<() => void> = []
 onMounted(() => {
-  stops.push(installTooltip(), installPressFeedback());
-  startEngine({settings, connection, ui, publish: publishFrame, page: usePage(), consoleLog: useConsoleLog(), trace: useTrace(), capture: useCapture(), editor: useEditor(), library: useLibrary()});
-});
-onBeforeUnmount(() => stops.forEach(stop => stop()));
+  stops.push(installTooltip(), installPressFeedback())
+  startEngine({
+    settings,
+    connection,
+    ui,
+    publish: publishFrame,
+    page: usePage(),
+    consoleLog: useConsoleLog(),
+    trace: useTrace(),
+    capture: useCapture(),
+    editor: useEditor(),
+    library: useLibrary(),
+  })
+})
+onBeforeUnmount(() => stops.forEach((stop) => stop()))
 </script>
 
 <template>
   <header>
     <h1>Happy Hare Console <span class="beta">Beta</span></h1>
     <div class="header-actions">
-      <span id="connection" class="connection-status" role="status" :data-state="connection.state">{{ connection.text }}</span>
+      <span id="connection" class="connection-status" role="status" :data-state="connection.state">{{
+        connection.text
+      }}</span>
       <SettingsMenu />
     </div>
   </header>

@@ -1,11 +1,14 @@
 /* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
 // What the Console remembers: the choices in its settings menu, where its panels go and which are shut. One object,
 // kept by the browser and, once connected, by the printer's Moonraker database.
-import {DEFAULT_LAYOUT, normalizeLayout} from './layout.js';
+import { DEFAULT_LAYOUT, normalizeLayout } from './layout.js'
 
-const oneOf = (...values) => value => values.includes(value);
-const flag = value => typeof value === 'boolean';
-const within = (min, max) => value => Number.isInteger(value) && value >= min && value <= max;
+const oneOf =
+  (...values) =>
+  (value) =>
+    values.includes(value)
+const flag = (value) => typeof value === 'boolean'
+const within = (min, max) => (value) => Number.isInteger(value) && value >= min && value <= max
 
 // Each setting's usual value and what it may hold
 const SETTINGS = {
@@ -23,22 +26,30 @@ const SETTINGS = {
   bowdenSpeed: [1, oneOf(1, 2, 4)],
   purgeSpeed: [1, oneOf(1, 4, 8)],
   originCorner: ['front-left', oneOf('front-left', 'front-right', 'rear-left', 'rear-right')],
-};
-const MAX_PANELS = 64;
+}
+const MAX_PANELS = 64
 
 // Which panels are shut, by title; one never opened or shut is not listed
 function normalizeCollapsed(saved) {
-  if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return {};
-  return Object.fromEntries(Object.entries(saved).filter(([, shut]) => flag(shut)).slice(0, MAX_PANELS));
+  if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return {}
+  return Object.fromEntries(
+    Object.entries(saved)
+      .filter(([, shut]) => flag(shut))
+      .slice(0, MAX_PANELS),
+  )
 }
 
-export const DEFAULTS = {...Object.fromEntries(Object.entries(SETTINGS).map(([key, [usual]]) => [key, usual])),
-  layout: DEFAULT_LAYOUT, collapsed: {}};
+export const DEFAULTS = {
+  ...Object.fromEntries(Object.entries(SETTINGS).map(([key, [usual]]) => [key, usual])),
+  layout: DEFAULT_LAYOUT,
+  collapsed: {},
+}
 
 // Saved settings made whole: a value that cannot be is replaced by the usual one, and anything unknown is dropped
 export function normalizeSettings(saved) {
-  const from = saved && typeof saved === 'object' ? saved : {};
-  const settings = Object.fromEntries(Object.entries(SETTINGS)
-    .map(([key, [usual, valid]]) => [key, valid(from[key]) ? from[key] : usual]));
-  return {...settings, layout: normalizeLayout(from.layout), collapsed: normalizeCollapsed(from.collapsed)};
+  const from = saved && typeof saved === 'object' ? saved : {}
+  const settings = Object.fromEntries(
+    Object.entries(SETTINGS).map(([key, [usual, valid]]) => [key, valid(from[key]) ? from[key] : usual]),
+  )
+  return { ...settings, layout: normalizeLayout(from.layout), collapsed: normalizeCollapsed(from.collapsed) }
 }

@@ -3,17 +3,21 @@
 
 // Session-local command history preserves the unfinished input when returning to the end.
 export class CommandHistory {
-  constructor() { this.entries = []; this.index = 0; this.draft = ''; }
+  constructor() {
+    this.entries = []
+    this.index = 0
+    this.draft = ''
+  }
   add(command) {
-    if (command && this.entries.at(-1) !== command) this.entries.push(command);
-    if (this.entries.length > 200) this.entries.shift();
-    this.index = this.entries.length;
-    this.draft = '';
+    if (command && this.entries.at(-1) !== command) this.entries.push(command)
+    if (this.entries.length > 200) this.entries.shift()
+    this.index = this.entries.length
+    this.draft = ''
   }
   navigate(direction, input) {
-    if (!this.entries.length) return input;
-    if (this.index === this.entries.length) this.draft = input;
-    this.index = Math.max(0, Math.min(this.entries.length, this.index + direction));
-    return this.index === this.entries.length ? this.draft : this.entries[this.index];
+    if (!this.entries.length) return input
+    if (this.index === this.entries.length) this.draft = input
+    this.index = Math.max(0, Math.min(this.entries.length, this.index + direction))
+    return this.index === this.entries.length ? this.draft : this.entries[this.index]
   }
 }
