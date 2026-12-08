@@ -103,7 +103,9 @@ export function nozzle(c: Context) {
       ? incomingShade(s)
       : meltShade(s, s.nozzle_outlet_color || purgeOutletColor(s, s.extruded_mm || 0))
   const plan = s.purge_transition
-  const meltingTip = tip >= end - 0.001 && plan && s.extruded_mm < plan.start_mm + plan.retained_mm + plan.mix_mm
+  // The tip is seen in the melt until all of the old melt has been pushed out: it has then become the melt, which is
+  // drawn as the fade to what the outlet still holds
+  const meltingTip = tip >= end - 0.001 && plan && s.extruded_mm < plan.start_mm + plan.retained_mm - 1e-6
   const fillHeight = (nozzleExit - nozzleZero) * (s.nozzle_fill_fraction ?? 1)
   const attached =
     spoolFill(s, gate) > 0 && (s.tip_shapes?.[gate] === 'cone' || meltingTip || (s.cone_edge_opacity as number) > 0)

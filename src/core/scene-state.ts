@@ -345,8 +345,7 @@ export class SceneModel implements GateMemory {
       }
     }
     // Happy Hare names the loaded filament as what remains once it has purged it through: the melt is then that
-    // colour, however small the purge. The outlet is too where all of the old melt was pushed out; after a smaller
-    // purge it keeps the fade that left, which Happy Hare does not model
+    // colour, however small the purge. The outlet keeps the fade the purge left, which Happy Hare does not model
     if (
       m.filament_pos === 10 &&
       hotend.seenPos === 10 &&
@@ -355,8 +354,6 @@ export class SceneModel implements GateMemory {
       filament.retained_color === filament.incoming_color
     ) {
       hotend.nozzle = filament.retained_color
-      if (hotend.extruded >= hotend.plan.start_mm + hotend.plan.retained_mm - 1e-6)
-        hotend.outlet = filament.retained_color
     }
     hotend.seenPos = m.filament_pos
     hotend.seenRemaining = filament.retained_color

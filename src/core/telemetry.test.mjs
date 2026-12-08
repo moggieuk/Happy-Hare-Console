@@ -414,15 +414,15 @@ test('G1 purge changes residual from old to new colour without a release event',
   move(r, 2, { source: 'mmu_gcode' })
   assert.equal(r.events.at(-1).state.extruded_mm, before)
 })
-test("the melt and the outlet are the loaded filament's colour once Happy Hare names it as what remains after a purge of all the old melt", () => {
+test("the melt is the loaded filament's colour once Happy Hare names it as what remains after a purge, and the outlet keeps its fade", () => {
   const r = stream()
   r.tips[0] = r.snapshot().layout.nozzle - 2
   const purge = move(r, 2, { source: 'mmu_gcode' })
-  assert.notEqual(purge.state.nozzle_outlet_color, 'ff0000') // The outlet fades over what is pushed out next
+  assert.notEqual(purge.state.nozzle_outlet_color, 'ff0000') // Too short a purge to clear the outlet by itself
   r.facts.printer.mmu_machine.units[r.facts.printer.mmu.unit].extruder.filament_remaining_color = 'ff0000'
   const after = r.snapshot()
   assert.equal(after.nozzle_color, 'ff0000')
-  assert.equal(after.nozzle_outlet_color, 'ff0000')
+  assert.equal(after.nozzle_outlet_color, purge.state.nozzle_outlet_color)
 })
 test('free gear motion cannot create excess bowden compression', () => {
   const r = stream(3)
