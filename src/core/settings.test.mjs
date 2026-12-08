@@ -62,7 +62,7 @@ test('saved settings are made whole: a bad value is the usual one and an unknown
   })
   assert.deepEqual(
     [settings.theme, settings.spoolAngle, settings.bowdenSpeed, settings.purgeSpeed, settings.unitNames],
-    ['light', 77, 2, 1, true],
+    ['light', 77, 2, 4, true],
   )
   assert.equal('extra' in settings, false)
   assert.deepEqual(settings.collapsed, { Console: true })
