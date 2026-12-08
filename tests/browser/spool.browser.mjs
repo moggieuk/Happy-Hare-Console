@@ -52,7 +52,7 @@ test('retained spool updates match fresh SVG without replacing geometry',async()
               if (observer.takeRecords().length) throw Error('Identical props mutated the SVG');
               observer.disconnect();
             }
-            // Simulate the legacy console rebuilding the surrounding scene.
+            // The scene rebuilds what surrounds a spool: its host is replaced and the renderer mounted again
             const replacement=spool.host.cloneNode(false), geometry=spool.host.firstChild;
             spool.host.replaceWith(replacement);renderer.mount(replacement);spool.host=replacement;
             if (replacement.firstChild!==geometry) throw Error('Remount replaced geometry');

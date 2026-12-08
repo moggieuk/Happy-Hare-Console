@@ -9,7 +9,7 @@ import {motorsFrom} from './session.js';
 export const RECORDING_LIMIT=32*1024*1024;
 
 // A saved status capture: the same steps, rebuilt from the updates as a subscription would have
-export function statusCapture(log) {
+function statusCapture(log) {
   const liveState=new LiveState(), objects={};
   liveState.seed(log.config); liveState.restore(log.start);
   let previous=null;

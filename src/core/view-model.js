@@ -47,7 +47,7 @@ export function viewModel(store, {overlay = null, spools = null, now}) {
     ...(store.viewMode==='live' ? statusControls(store,s,connected) : {})};
 }
 // The same controls replay the status updates the capture panel lists
-export function statusControls(store, s, connected) {
+function statusControls(store, s, connected) {
   const replay=store.replay, what=connected || store.offline ? s.action || s.filament_pos_name : 'Disconnected';
   const mode=replay.playing ? 'Playing' : replay.following ? 'End of recording ·' : 'Paused at';
   return {running:Boolean(replay.playing) && !replay.playing.once, stepping:replay.stepping, index:replay.index, count:replay.count, pauseAfterStep:false,
@@ -56,7 +56,7 @@ export function statusControls(store, s, connected) {
       : `Status playback · ${mode} update ${replay.entries[replay.applying]?.seq ?? 0} of ${replay.entries.at(-1)?.seq ?? 0} · ${what}`};
 }
 // The macros' variables as a recording's state holds them, by macro
-export function recordedMacros(state) {
+function recordedMacros(state) {
   const macros={};
   for (const [key,value] of Object.entries(state?.configuration?.macros || {})) {
     const [,name,variable]=key.split(':');
