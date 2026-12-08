@@ -1372,6 +1372,12 @@ select option:disabled,
   flex: 1;
   border-top: 1px solid var(--scene-border, #96abba);
 }
+.settings-rule {
+  border: 0;
+  border-top: 1px solid var(--scene-border, #96abba);
+  opacity: 0.6;
+  margin: 14px 0 0;
+}
 .virtual-gate-sensor > circle {
   opacity: calc(0.55 + 0.45 * var(--sensor-lit, 0));
 }

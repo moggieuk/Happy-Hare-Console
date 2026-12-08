@@ -196,6 +196,7 @@ onBeforeUnmount(() => {
         >
       </div>
     </template>
+    <hr class="settings-rule" />
     <p id="console-version" class="note">{{ version ? `Version ${version}` : 'Development build' }}</p>
   </section>
 </template>
