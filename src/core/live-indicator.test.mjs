@@ -17,7 +17,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createStore } from '../core/store.ts'
-import { operating, showingLive } from './live-indicator.ts'
+import { operating, pausedView, showingLive } from './live-indicator.ts'
 
 test('the Live lamp is lit only while the printer as it is now is shown', () => {
   const socket = { readyState: 1 },
@@ -35,6 +35,21 @@ test('the Live lamp is lit only while the printer as it is now is shown', () => 
   telemetry.played = 2
   telemetry.offline = true
   assert.equal(showingLive(telemetry, stream), false) // A loaded recording
+})
+
+test('a view paused on a connected printer can still send commands, a playing one and a loaded recording cannot', () => {
+  const socket = { readyState: 1 },
+    stream = { active: true, ready: true }
+  const telemetry = createStore({ socket, viewMode: 'playback', live: false, paused: true, playing: null })
+  assert.equal(pausedView(telemetry, stream), true)
+  telemetry.paused = false
+  assert.equal(pausedView(telemetry, stream), false)
+  telemetry.paused = telemetry.offline = true
+  assert.equal(pausedView(telemetry, stream), false)
+  const live = createStore({ socket, viewMode: 'live', liveTarget: {}, replay: { following: false, stepping: false } })
+  assert.equal(pausedView(live, stream), true)
+  live.replay.stepping = true
+  assert.equal(pausedView(live, stream), false)
 })
 
 test('the printer is operating from the start of an MMU action until it is idle again', () => {

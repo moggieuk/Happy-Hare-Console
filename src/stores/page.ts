@@ -38,6 +38,8 @@ export const usePage = defineStore('page', {
     identified: false,
     busy: false,
     live: false,
+    // The view is paused on a moment of the connected printer
+    paused: false,
     // The printer is in the middle of an MMU action
     operating: false,
     kind: null as string | null,
@@ -59,8 +61,8 @@ export const usePage = defineStore('page', {
     alerts: { error: box(), notice: box(), warning: box() } as Record<string, AlertBox>,
   }),
   getters: {
-    // An MMU command can be sent: the page shows the printer as it is now, and it is idle
-    commandable: (state) => state.live && !state.operating,
+    // An MMU command can be sent: the page shows the printer as it is now or is paused, and the printer is idle
+    commandable: (state) => (state.live || state.paused) && !state.operating,
   },
   actions: {
     sync(store: Store) {

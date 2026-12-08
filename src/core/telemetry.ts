@@ -141,6 +141,8 @@ export class TelemetryReplay extends SceneModel {
   // Every toolhead move of the session; a step shows those from pathStart, the command it belongs to
   moves: SessionMove[] = []
   pathStart = 0
+  // The toolchange step of the command in progress
+  operation?: ReplayEvent
 
   accept(records: TelemetryRecord[]) {
     for (const record of records) this.feed(record)
@@ -364,6 +366,7 @@ export class TelemetryReplay extends SceneModel {
         if ((this.tips[slot] ?? NaN) < before.layout.extruder_gears) this.tips[slot] = before.layout.extruder_gears
       }
       this.emit(record, 'toolchange', record.label || record.command, { before, telemetry: record })
+      this.operation = this.events.at(-1)
     } else if (record.event === 'toolhead_move') {
       // The record is its own path
       const path = record as TelemetryRecord & ToolheadPath
@@ -376,6 +379,8 @@ export class TelemetryReplay extends SceneModel {
         duration: record.estimated_duration_s,
       })
     } else if (record.event === 'toolchange_end') {
+      if (this.operation) this.operation.tool = record.tool
+      this.operation = undefined
       this.emit(record, 'state', t('Trace.Steps.ToolchangeEnded'), { internal: true, telemetry: record })
     } else if (record.event === 'record_mode') {
       this.emit(record, 'state', t('Trace.Steps.Recording', { mode: String(record.mode) }), {

@@ -75,9 +75,12 @@ export function timelineMarkers(events: ReplayEvent[]) {
     const record = event.telemetry || {},
       command = String(record.command || event.label || '').toUpperCase()
     const requested = String(record.label || event.label || '').match(/\bTOOL\s*=\s*["']?(\d+)/i)
-    let tool = requested ? Number(requested[1]) : (record.tool ?? event.state?.tool)
-    if (command.startsWith('MMU_CHANGE_TOOL') && !requested)
-      tool = events[(markers[i + 1]?.index ?? events.length) - 1]?.state?.tool ?? tool
+    let tool: number | undefined = requested ? Number(requested[1]) : (record.tool ?? event.state?.tool)
+    // Only the command's end, or a tool other than the one it began on, says which tool a gate was changed for
+    if (command.startsWith('MMU_CHANGE_TOOL') && !requested) {
+      const latest = events[(markers[i + 1]?.index ?? events.length) - 1]?.state?.tool
+      tool = event.tool ?? (latest !== record.tool && Number(latest) >= 0 ? latest : undefined)
+    }
     const label = command.startsWith('MMU_UNLOAD')
       ? t('Trace.Marks.Unload')
       : tool !== undefined && Number.isInteger(tool) && tool >= 0

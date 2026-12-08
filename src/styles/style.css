@@ -1549,7 +1549,12 @@ select option:disabled,
 }
 #console-version {
   margin-bottom: 0;
-  text-align: center;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+#console-version a {
+  color: inherit;
 }
 
 /* Layout rules must not override mode-specific visibility. */

@@ -27,7 +27,7 @@ const START_X = 8,
   MAP_SPACE = 48,
   LEADER = 10
 // How far a line's square stands off the tool's badge, and its arrowhead off the gate's
-const BADGE_GAP = 6
+const BADGE_GAP = 4
 const GATE_X = START_X + LEADER + MAP_SPACE + LEADER + 34 + 2 * BADGE_GAP,
   GROUP_X = GATE_X + 15
 // Room is kept for a bracket for every pair of gates, and no fewer than this many, so that a new group resizes nothing

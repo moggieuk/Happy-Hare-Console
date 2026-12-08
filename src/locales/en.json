@@ -202,7 +202,8 @@
       "SlowAnimation": "Slow animation 10× (debug)"
     },
     "Version": "Version {version}",
-    "DevelopmentBuild": "Development build"
+    "DevelopmentBuild": "Development build",
+    "Documentation": "Documentation"
   },
   "Layout": {
     "TileDrawer": "{name} · shown as a drawer",

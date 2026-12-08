@@ -82,7 +82,7 @@ watch(
 // A gate's spool or number has the gate's menu. A TD-1 scanner and a unit's shared NFC reader have menus of their
 // own: a scanner in the path is known by its gate, the off-path one and the reader, both in a unit's footer, by their unit
 const page = usePage()
-// Nothing in a menu can be sent while the page is in playback or the printer is in the middle of an action
+// Nothing in a menu can be sent while the page is playing or the printer is in the middle of an action
 function menuItems(subject: MenuSubject) {
   const { unitObjects } = engine().store,
     connected = engine().store.connected && page.commandable
