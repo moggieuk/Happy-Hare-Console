@@ -18,6 +18,7 @@ import { computed, onBeforeUnmount, onMounted } from 'vue'
 import Panel from '../components/Panel.vue'
 import { engine } from '../composables/useEngine'
 import { useFrame } from '../composables/useFrame'
+import { ARROWS, ARROWS_BACK } from '../core/playback-timing.ts'
 import { usePage } from '../stores/page'
 
 const page = usePage(),
@@ -50,13 +51,14 @@ const playLabel = computed(() =>
 )
 const endLabel = computed(() => (page.offline ? 'End of recording' : 'End, follow stream'))
 
+// An arrow key steps, with Shift it plays the step, and with Ctrl it goes to the next toolchange that way
 function arrows(event: KeyboardEvent) {
   if (
     event.defaultPrevented ||
     event.altKey ||
-    event.ctrlKey ||
     event.metaKey ||
-    !['ArrowLeft', 'ArrowRight'].includes(event.key) ||
+    (event.ctrlKey && event.shiftKey) ||
+    !ARROWS.includes(event.key) ||
     !engine().arrowSteps(event.key)
   )
     return
@@ -66,8 +68,18 @@ function arrows(event: KeyboardEvent) {
     )
   )
     return
-  const back = event.key === 'ArrowLeft'
-  const control = event.shiftKey ? (back ? 'play-previous' : 'play-step') : back ? 'previous' : 'next'
+  const back = ARROWS_BACK.includes(event.key)
+  const control = event.ctrlKey
+    ? back
+      ? 'previous-toolchange'
+      : 'next-toolchange'
+    : event.shiftKey
+      ? back
+        ? 'play-previous'
+        : 'play-step'
+      : back
+        ? 'previous'
+        : 'next'
   if (off.value[control]) return
   event.preventDefault()
   engine().press(control)
@@ -103,8 +115,8 @@ onBeforeUnmount(() => document.removeEventListener('keydown', arrows))
       </button>
       <button
         id="previous-toolchange"
-        data-tooltip="Previous toolchange"
-        aria-label="Previous toolchange"
+        data-tooltip="Previous toolchange (Ctrl+Left or Up)"
+        aria-label="Previous toolchange (Ctrl+Left or Up)"
         :disabled="off['previous-toolchange']"
         @click="engine().press('previous-toolchange')"
       >
@@ -125,8 +137,8 @@ onBeforeUnmount(() => document.removeEventListener('keydown', arrows))
       </button>
       <button
         id="next-toolchange"
-        data-tooltip="Next toolchange"
-        aria-label="Next toolchange"
+        data-tooltip="Next toolchange (Ctrl+Right or Down)"
+        aria-label="Next toolchange (Ctrl+Right or Down)"
         :disabled="off['next-toolchange']"
         @click="engine().press('next-toolchange')"
       >
@@ -149,8 +161,8 @@ onBeforeUnmount(() => document.removeEventListener('keydown', arrows))
     <div class="playback-row">
       <button
         id="previous"
-        data-tooltip="Previous step (Left Arrow)"
-        aria-label="Previous step (Left Arrow)"
+        data-tooltip="Previous step (Left or Up Arrow)"
+        aria-label="Previous step (Left or Up Arrow)"
         :disabled="off.previous"
         @click="engine().press('previous')"
       >
@@ -160,7 +172,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', arrows))
       </button>
       <button
         id="play-previous"
-        data-tooltip="Play previous step in reverse (Shift+Left)"
+        data-tooltip="Play previous step in reverse (Shift+Left or Up)"
         aria-label="Play previous step in reverse"
         :disabled="off['play-previous']"
         @click="engine().press('play-previous')"
@@ -182,7 +194,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', arrows))
       </button>
       <button
         id="play-step"
-        data-tooltip="Play one step (Shift+Right)"
+        data-tooltip="Play one step (Shift+Right or Down)"
         aria-label="Play one step"
         :disabled="off['play-step']"
         @click="engine().press('play-step')"
@@ -204,8 +216,8 @@ onBeforeUnmount(() => document.removeEventListener('keydown', arrows))
       </button>
       <button
         id="next"
-        data-tooltip="Next step (Right Arrow)"
-        aria-label="Next step (Right Arrow)"
+        data-tooltip="Next step (Right or Down Arrow)"
+        aria-label="Next step (Right or Down Arrow)"
         :disabled="off.next"
         @click="engine().press('next')"
       >

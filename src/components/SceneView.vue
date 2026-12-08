@@ -33,6 +33,7 @@ import SceneDrawing from '../scene/parts/SceneDrawing.vue'
 import { SCENE_MENU } from '../scene/parts/keys.ts'
 import type { MenuSubject } from '../scene/parts/keys.ts'
 import { useLibrary } from '../stores/library'
+import { usePage } from '../stores/page'
 import { useSettings } from '../stores/settings'
 import { useUi } from '../stores/ui'
 
@@ -79,8 +80,11 @@ watch(
 
 // A gate's spool or number has the gate's menu. A TD-1 scanner and a unit's shared NFC reader have menus of their
 // own: a scanner in the path is known by its gate, the off-path one and the reader, both in a unit's footer, by their unit
+const page = usePage()
+// Nothing in a menu can be sent while the page is in playback or the printer is in the middle of an action
 function menuItems(subject: MenuSubject) {
-  const { unitObjects, connected } = engine().store
+  const { unitObjects } = engine().store,
+    connected = engine().store.connected && page.commandable
   if (typeof subject !== 'object') return gateMenu(unitObjects, subject, connected)
   return 'nfc' in subject ? nfcMenu(unitObjects, subject.nfc, connected) : td1Menu(unitObjects, subject, connected)
 }
@@ -156,7 +160,7 @@ onBeforeUnmount(() => {
   <svg
     id="scene"
     ref="svg"
-    :class="{ 'hide-dimensions': !settings.values.showDimensions }"
+    :class="{ 'hide-dimensions': !settings.values.showDimensions, offline: page.offline }"
     :viewBox="drawing?.viewBox ?? '0 0 850 710'"
     role="img"
     aria-label="Filament path from MMU through Bowden to extruder"

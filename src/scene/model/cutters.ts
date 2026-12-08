@@ -95,7 +95,13 @@ export function cutters(c: Context) {
               tip:
                 offcut.tip_shape === 'square'
                   ? null
-                  : shapedTip(span, offcut.color || DEFAULT_COLOR, 'mmu-offcut-tip', offcut.hair_length ?? 15, held),
+                  : shapedTip(
+                      span,
+                      translucent(offcut.color || DEFAULT_COLOR, offcut.alpha),
+                      'mmu-offcut-tip',
+                      offcut.hair_length ?? 15,
+                      held,
+                    ),
             }
           : null,
       }

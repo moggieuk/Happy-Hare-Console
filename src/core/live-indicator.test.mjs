@@ -17,7 +17,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createStore } from '../core/store.ts'
-import { showingLive } from './live-indicator.ts'
+import { operating, showingLive } from './live-indicator.ts'
 
 test('the Live lamp is lit only while the printer as it is now is shown', () => {
   const socket = { readyState: 1 },
@@ -35,4 +35,11 @@ test('the Live lamp is lit only while the printer as it is now is shown', () => 
   telemetry.played = 2
   telemetry.offline = true
   assert.equal(showingLive(telemetry, stream), false) // A loaded recording
+})
+
+test('the printer is operating from the start of an MMU action until it is idle again', () => {
+  assert.equal(operating({ action: 'Loading' }), true)
+  assert.equal(operating({ action: 'Idle' }), false)
+  assert.equal(operating({}), false)
+  assert.equal(operating(null), false)
 })

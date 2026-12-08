@@ -39,10 +39,11 @@ export const useConsoleLog = defineStore('consoleLog', () => {
     const added = String(text)
       .split('\n')
       .map((entry): ConsoleLine => {
+        // Klipper marks an error with '!!': the row's color says so here
         const shown = entry.startsWith('!!') || entry.startsWith('Unknown command:') ? 'error' : kind
         return kind === 'command'
           ? { id: next++, kind: shown, time, command: entry, tail: entry }
-          : { id: next++, kind: shown, time, ...consoleMarkup(entry) }
+          : { id: next++, kind: shown, time, ...consoleMarkup(entry.replace(/^!!\s*/, '')) }
       })
     lines.value = [...lines.value, ...added].slice(-LIMIT)
   }

@@ -377,6 +377,11 @@ main > section > .half:not(.collapsed) > #thm-map {
   flex-basis: 330px;
   max-height: none;
 }
+/* Across the whole width the toolhead's map has half as much height again */
+main > section > :not(.half) > #thm-map {
+  max-width: 1038px;
+  max-height: 495px;
+}
 /* The library as a panel, and the trace, are as tall as the toolhead's: what they list takes what is left and scrolls */
 main > section > :is(#spool-library, [data-panel='trace']):not(.collapsed, [hidden]) {
   min-height: 384px;
@@ -601,6 +606,10 @@ body.dragging-layout .layout-tile {
 
 .heading h2 {
   margin-bottom: 0;
+}
+/* Every panel that opens and shuts has its title at one height, whatever else its heading holds */
+.heading:has(> .collapse-toggle) {
+  min-height: 24px;
 }
 #sensor-readout #sensors,
 #sensor-readout #devices {
@@ -1191,7 +1200,6 @@ select option:disabled,
 
 .trace-heading {
   margin-bottom: 10px;
-  min-height: 34px;
 }
 .trace-footer {
   display: flex;
@@ -1607,13 +1615,16 @@ select option:disabled,
 }
 
 /* Gate action menu */
-#scene [data-part='espooler'],
-#scene [data-part='gate-status-pill'],
-#scene [data-part='td1'],
-#scene [data-part='td1-reader'],
-#scene [data-part='td1-pending'],
-#scene [data-part='td1-waiting'],
-#scene [data-part='nfc-reader'] {
+#scene:not(.offline)
+  :is(
+    [data-part='espooler'],
+    [data-part='gate-status-pill'],
+    [data-part='td1'],
+    [data-part='td1-reader'],
+    [data-part='td1-pending'],
+    [data-part='td1-waiting'],
+    [data-part='nfc-reader']
+  ) {
   cursor: context-menu;
 }
 #gate-menu {
@@ -1707,13 +1718,12 @@ select option:disabled,
 #ttg-map.editable {
   cursor: pointer;
 }
-/* The heading keeps one height whichever of its buttons shows, so the chart stays put between modes */
 #tool-mapping:not(.collapsed) > .heading {
-  min-height: 24px;
   margin-bottom: 14px;
 }
 #ttg-reset,
-#ttg-undo {
+#ttg-undo,
+#clear-console {
   width: auto;
   height: auto;
   margin: 0;
@@ -1968,7 +1978,6 @@ button.collapse-toggle,
 }
 .collapsed > .heading {
   margin-bottom: 0;
-  min-height: 0;
 }
 
 /* The Spoolman library: open shelving, each row of spools standing on a board in front of a back wall */

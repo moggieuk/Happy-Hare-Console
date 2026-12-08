@@ -73,9 +73,17 @@ const linkable = computed(() => !page.offline && page.identified)
           <span class="warning-bang" aria-hidden="true">!</span>
           <span id="filament-error-message">{{ page.alerts.error.text }}</span>
           <div class="alert-actions">
-            <button id="pause-unlock" type="button" :hidden="!page.pauseLocked" @click="engine().send('MMU_UNLOCK')">
+            <button
+              id="pause-unlock"
+              type="button"
+              :hidden="!page.pauseLocked"
+              :disabled="!page.live"
+              @click="engine().send('MMU_UNLOCK')"
+            >
               Unlock</button
-            ><button id="pause-resume" type="button" @click="engine().send('RESUME')">Resume</button>
+            ><button id="pause-resume" type="button" :disabled="!page.live" @click="engine().send('RESUME')">
+              Resume
+            </button>
           </div>
         </div>
         <div

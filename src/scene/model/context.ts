@@ -20,7 +20,7 @@ import type { Tween } from '../../core/scene-geometry.ts'
 import type { withdrawTip } from '../../core/filament-motion.ts'
 import { translucent } from '../spool.ts'
 import type { SpoolRenderer } from '../spool.ts'
-import { DEFAULT_COLOR } from '../../core/util.ts'
+import { DEFAULT_COLOR, channels } from '../../core/util.ts'
 
 export type View = ReturnType<typeof viewModel>
 export type State = View['state']
@@ -120,3 +120,30 @@ export const gateShade = (s: Pick<State, 'gate_colors' | 'gate_color_alpha'>, ga
   translucent(s.gate_colors[gate] || DEFAULT_COLOR, s.gate_color_alpha?.[gate])
 export const incomingShade = (s: Pick<State, 'filament'>) =>
   translucent(s.filament?.incoming_color || DEFAULT_COLOR, s.filament?.incoming_alpha)
+
+// The melt and the purge carry no alpha of their own: each takes that of the filament it came from, and a blend of
+// two its share of each
+export function meltShade(
+  s: Pick<State, 'filament' | 'gate_colors' | 'gate_color_alpha' | 'purge_transition'>,
+  color: string,
+) {
+  const opacity = (shade: string) => {
+    const alpha =
+      shade === s.filament?.incoming_color
+        ? s.filament.incoming_alpha
+        : s.gate_color_alpha?.[s.gate_colors?.indexOf(shade) ?? -1]
+    return alpha && /^[0-9a-f]{2}$/i.test(alpha) ? parseInt(alpha, 16) : 255
+  }
+  const plan = s.purge_transition
+  let value = opacity(color)
+  if (plan && color !== plan.old_color && color !== plan.new_color) {
+    const from = channels(plan.old_color),
+      to = channels(plan.new_color),
+      at = channels(color)
+    const span = to.reduce((sum, channel, i) => sum + (channel - from[i]) ** 2, 0)
+    const share = span ? at.reduce((sum, channel, i) => sum + (channel - from[i]) * (to[i] - from[i]), 0) / span : 1
+    value =
+      opacity(plan.old_color) + (opacity(plan.new_color) - opacity(plan.old_color)) * Math.max(0, Math.min(1, share))
+  }
+  return translucent(color, Math.round(value).toString(16).padStart(2, '0'))
+}
