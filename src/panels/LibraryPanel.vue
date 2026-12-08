@@ -56,7 +56,7 @@ watchEffect(() => {
   library.opened = !panel.value?.collapsed
 })
 // Where nothing can be dragged, nothing offers to be
-watchEffect(() => document.body.classList.toggle('spools-fixed', !canAssign(library.mode)))
+watchEffect(() => document.body.classList.toggle('spools-fixed', page.offline || !canAssign(library.mode)))
 
 // The spools are sized to the wall: see rackLayout. What the wall would be on a page at its full width is the wall as
 // it is and the width the page has lost, while the page still has its two columns
