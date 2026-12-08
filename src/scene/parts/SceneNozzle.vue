@@ -114,9 +114,19 @@ const MUTED = 'var(--scene-muted, #6e8190)'
     stroke-width="0.75"
     :opacity="drawing.joint.opacity"
   />
-  <path v-if="drawing.funnel" id="nozzle-funnel" :d="drawing.clip.funnel" :fill="drawing.funnel" />
+  <!-- The fade is drawn in place of the funnel where it has come down, not over it: a translucent melt is drawn once -->
+  <path
+    v-if="drawing.funnel"
+    id="nozzle-funnel"
+    :d="drawing.clip.funnel"
+    :fill="drawing.funnel"
+    :clip-path="drawing.fill ? 'url(#nozzle-funnel-clip)' : undefined"
+  />
   <template v-if="drawing.fill">
     <defs>
+      <clipPath id="nozzle-funnel-clip">
+        <rect :x="E - 10" :y="drawing.nozzleZero + drawing.fill.height" width="20" height="100" />
+      </clipPath>
       <linearGradient
         id="nozzle-fill-gradient"
         gradientUnits="userSpaceOnUse"
