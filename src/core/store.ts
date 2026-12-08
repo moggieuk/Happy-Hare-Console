@@ -110,7 +110,7 @@ interface Fields {
   rawEvents: ReplayEvent[]
   events: ReplayEvent[]
   session: string | null
-  parameterGate: number | null
+  parameterGate: string | null
   historyUntil: number | null
   historyPending: boolean
   // Playback position and animation

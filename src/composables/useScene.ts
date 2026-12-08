@@ -5,7 +5,7 @@
  * Copyright (C) 2022-2026  moggieuk#6538 (discord)
  *                          moggieuk@hotmail.com
  *
- * Goal: The drawn scene, as the frame loop uses it: SceneView makes it, around scene.js
+ * Goal: The drawn scene, as the frame loop uses it: SceneView makes it, around the scene's model
  *
  * (\_/)
  * ( *,*)
@@ -17,7 +17,10 @@
 import type { UnitSensors } from './useFrame'
 
 export interface SceneApi {
-  render(view: object): { warnings: unknown[]; unitSensors: UnitSensors }
+  render(view: object): { warnings: string[]; unitSensors: UnitSensors }
+  advanceSpools(now: number, playing: object): boolean
+  updateSpoolMotion(): void
+  returnRackWhenIdle(): void
   clear(): void
   refreshMenu(): void
   resetSpoolArrows(): void

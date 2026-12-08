@@ -64,6 +64,11 @@ test('live subscriptions remain isolated from file playback', async () => {
     // The playback controls replay the status updates here
     assert.equal(await page.locator('#playback-title').textContent(), 'Status playback')
     assert.equal(await page.locator('#simulator-controls').isVisible(), false)
+    // A gate's spool that is clicked opens the gate's menu
+    await page.locator('#scene [data-part="espooler"]:not([data-bypass])').first().click()
+    assert.match(await page.locator('#gate-menu .gate-menu-title').textContent(), /^Gate \d+$/)
+    await page.keyboard.press('Escape')
+    assert.equal(await page.locator('#gate-menu').isVisible(), false)
     const notify = (delta) => socket.send(JSON.stringify({ method: 'notify_status_update', params: [delta, ++time] }))
     notify({
       mmu: { bowden_progress: 60, sensors: { mmu_entry: true, encoder: false, extruder: false, toolhead: false } },
@@ -87,6 +92,15 @@ test('live subscriptions remain isolated from file playback', async () => {
     await page.locator('#connect-printer').click()
     await page.waitForTimeout(500)
     assert.match(await page.locator('#mode').textContent(), /^Live view/)
+    // A saved status capture loads back
+    const download = page.waitForEvent('download')
+    await page.locator('#save-status').click()
+    const saved = readFileSync(await (await download).path())
+    await page
+      .locator('#telemetry-file')
+      .setInputFiles({ name: 'happy-hare-status.jsonl', mimeType: 'application/x-ndjson', buffer: saved })
+    await page.waitForTimeout(200)
+    assert.equal(await page.locator('#recording-name').textContent(), 'Loaded: happy-hare-status.jsonl')
     assert.deepEqual(errors, [])
     assert.deepEqual(telemetryRequests, [])
   } finally {

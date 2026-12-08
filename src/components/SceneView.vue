@@ -5,7 +5,7 @@
   Copyright (C) 2022-2026  moggieuk#6538 (discord)
                            moggieuk@hotmail.com
 
-  Goal: The filament path, drawn by scene.js into an <svg> that is its alone: nothing here is rendered inside it
+  Goal: The filament path: the scene's model worked out into a drawing, which its components render
 
   (\_/)
   ( *,*)
@@ -14,8 +14,7 @@
   This file may be distributed under the terms of the GNU GPLv3 license.
 -->
 <script setup lang="ts">
-// What is pressed in it is found by the part it is in.
-import { onMounted, ref, watch } from 'vue'
+import { onBeforeUnmount, onMounted, provide, ref, shallowRef, watch } from 'vue'
 import GateMenu from './GateMenu.vue'
 import { engine } from '../composables/useEngine'
 import { followParameterLink } from '../composables/useParameterLink'
@@ -27,7 +26,12 @@ import { nfcMenu } from '../core/nfc-menu.ts'
 import { td1Menu } from '../core/td1-menu.ts'
 import { unitInfo } from '../core/unit-info.ts'
 import { spoolSpacingPixels } from '../core/util.ts'
-import { createScene } from '../scene/scene.js'
+import { createSceneModel } from '../scene/model/scene.ts'
+import type { Drawing, SceneModel } from '../scene/model/scene.ts'
+import type { View } from '../scene/model/context.ts'
+import SceneDrawing from '../scene/parts/SceneDrawing.vue'
+import { SCENE_MENU } from '../scene/parts/keys.ts'
+import type { MenuSubject } from '../scene/parts/keys.ts'
 import { useLibrary } from '../stores/library'
 import { useSettings } from '../stores/settings'
 import { useUi } from '../stores/ui'
@@ -75,80 +79,76 @@ watch(
 
 // A gate's spool or number has the gate's menu. A TD-1 scanner and a unit's shared NFC reader have menus of their
 // own: a scanner in the path is known by its gate, the off-path one and the reader, both in a unit's footer, by their unit
-type Subject = number | { gate?: number; offpath?: number; nfc?: number }
-const SCANNERS =
-  '[data-part="td1"],[data-part="td1-reader"],[data-part="td1-pending"],[data-part="td1-waiting"],[data-part="nfc-reader"]'
-function scannerOf(element: Element): Subject | null {
-  const scanner = element.closest<HTMLElement>(SCANNERS)
-  if (!scanner) return null
-  if (scanner.dataset.part === 'nfc-reader') return { nfc: Number(scanner.dataset.unit) }
-  if (scanner.dataset.part === 'td1') return { gate: Number(scanner.dataset.gate) }
-  // A reading waiting shows on the selected unit, which need not be the scanner's
-  const units = (unitInfo(engine().store.unitObjects, -1) || []).filter((unit) => unit.td1Device)
-  const shown = Number(scanner.closest<HTMLElement>('[data-unit]')?.dataset.unit)
-  const owner = units.find((unit) => unit.index === shown) ?? units[0]
-  return owner ? { offpath: owner.index } : null
-}
-function menuItems(subject: Subject) {
+function menuItems(subject: MenuSubject) {
   const { unitObjects, connected } = engine().store
   if (typeof subject !== 'object') return gateMenu(unitObjects, subject, connected)
-  return subject.nfc === undefined
-    ? td1Menu(unitObjects, subject, connected)
-    : nfcMenu(unitObjects, subject.nfc, connected)
+  return 'nfc' in subject ? nfcMenu(unitObjects, subject.nfc, connected) : td1Menu(unitObjects, subject, connected)
 }
-const menuTitle = (subject: Subject) =>
+const menuTitle = (subject: MenuSubject) =>
   typeof subject !== 'object'
     ? subject === BYPASS
       ? 'Bypass'
       : `Gate ${subject}`
-    : subject.nfc !== undefined
+    : 'nfc' in subject
       ? 'NFC · shared reader'
-      : subject.offpath === undefined
+      : 'gate' in subject
         ? `TD-1 · Gate ${subject.gate}`
         : 'TD-1 · off-path'
 
-// A scene that is animating is redrawn before the button comes up, so no click follows: the link or gate is taken
-// at the press and followed at the release, where a picker it opens stays open
-let pressedLink: DOMStringMap | null = null,
-  pressedSubject: Subject | null = null
-function pressed(event: MouseEvent) {
-  const part = event.target as Element,
-    primary = event.button === 0
-  const link = primary ? part.closest<HTMLElement>('[data-parameter]') : null
-  pressedLink = link ? { ...link.dataset } : null
-  if (link) event.preventDefault()
-  const gate =
-    primary && !link ? part.closest<HTMLElement>('[data-part="espooler"],[data-part="gate-status-pill"]') : null
-  pressedSubject = gate
-    ? 'bypass' in gate.dataset
-      ? BYPASS
-      : Number(gate.dataset.gate)
-    : primary && !link
-      ? scannerOf(part)
-      : null
+// A part that is clicked opens its menu there
+provide(SCENE_MENU, (subject, event) => {
+  const { store } = engine()
+  if (store.offline) return
+  if (typeof subject === 'object' && 'offpath' in subject) {
+    // A reading waiting shows on the selected unit, which need not be the scanner's
+    const shown = subject.offpath
+    const units = (unitInfo(store.unitObjects, -1) || []).filter((unit) => unit.td1Device)
+    const owner = units.find((unit) => unit.index === shown) ?? units[0]
+    if (!owner) return
+    subject = { offpath: owner.index }
+  }
+  menu.value?.open(subject, event.clientX, event.clientY)
+})
+
+const hooks = {
+  now: () => engine().now(),
+  requestFrame: () => engine().redraw(),
+  rackHeld: () => tooltipShown() || Boolean(menu.value?.isOpen()) || library.dragging(),
+  rackMoved: () => menu.value?.close(),
 }
-function released(event: MouseEvent) {
-  const link = pressedLink,
-    subject = pressedSubject
-  pressedLink = pressedSubject = null
-  // after the click, if one follows: it would close the picker again
-  if (link && event.button === 0) setTimeout(() => followParameterLink(event, link))
-  if (subject !== null && event.button === 0 && !engine().store.offline)
-    menu.value?.open(subject, event.clientX, event.clientY)
+// The model works each frame out into a drawing, which the components render
+const model = createSceneModel(hooks),
+  drawing = shallowRef<Drawing | null>(null)
+function render(view: object) {
+  const drawn = (drawing.value = model.render(view as View, sceneSettings()))
+  return { warnings: drawn.warnings, unitSensors: drawn.unitSensors }
 }
+// A label that is clicked opens its parameter in the editor. A click on the background brings the rack straight
+// back to the selected gate, as the idle timer would
+function clicked(event: MouseEvent) {
+  followParameterLink(event)
+  if (!(event.target as Element).closest('[role="button"],[data-sensor],[data-part="espooler"],[data-tooltip]'))
+    model.resetRack()
+}
+// Any pointer, key or tooltip use counts as activity: a rack left scrolled by hand is brought back only once idle
+const ACTIVITY = ['pointermove', 'pointerdown', 'keydown', 'wheel', 'focusin']
+const active = () => model.active()
 
 onMounted(() => {
-  const scene = createScene(svg.value, {
-    now: () => engine().now(),
-    requestFrame: () => engine().redraw(),
-    rackHeld: () => tooltipShown() || Boolean(menu.value?.isOpen()) || library.dragging(),
-    rackMoved: () => menu.value?.close(),
-  })
+  for (const type of ACTIVITY) document.addEventListener(type, active, { passive: true, capture: true })
   setScene({
-    ...scene,
-    render: (view: object) => scene.render(view, sceneSettings()),
+    render,
+    advanceSpools: (now, playing) => model.advanceSpools(now, playing as Parameters<SceneModel['advanceSpools']>[1]),
+    updateSpoolMotion: model.updateSpoolMotion,
+    returnRackWhenIdle: model.returnRackWhenIdle,
+    returnRackFor: model.returnRackFor,
+    resetSpoolArrows: model.resetSpoolArrows,
+    clear: () => (drawing.value = null),
     refreshMenu: () => menu.value?.refresh(),
   })
+})
+onBeforeUnmount(() => {
+  for (const type of ACTIVITY) document.removeEventListener(type, active, { capture: true })
 })
 </script>
 
@@ -157,12 +157,13 @@ onMounted(() => {
     id="scene"
     ref="svg"
     :class="{ 'hide-dimensions': !settings.values.showDimensions }"
-    viewBox="0 0 850 710"
+    :viewBox="drawing?.viewBox ?? '0 0 850 710'"
     role="img"
     aria-label="Filament path from MMU through Bowden to extruder"
-    @mousedown="pressed"
-    @mouseup="released"
+    @click="clicked"
     @keydown="followParameterLink"
-  />
+  >
+    <SceneDrawing v-if="drawing" :drawing="drawing" :renderers="model.spoolRenderers" @scroll="model.scrollRack" />
+  </svg>
   <GateMenu ref="menu" :items="menuItems" :title="menuTitle" @run="engine().send($event)" />
 </template>

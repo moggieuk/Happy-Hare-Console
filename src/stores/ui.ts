@@ -87,7 +87,12 @@ export const useUi = defineStore('ui', () => {
     { flush: 'post' },
   )
 
-  const debug = reactive({ nozzleDiameter: 0.4, previewGateCount: 0, heatingPreview: false, slowAnimation: false })
+  const debug = reactive({
+    nozzleDiameter: 0.4,
+    previewGateCount: 0,
+    heatingPreview: false,
+    slowAnimation: false,
+  })
 
   return {
     panels,

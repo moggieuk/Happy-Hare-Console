@@ -17,7 +17,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import { td1Scanner, td1Tooltip, td1Markup } from './td1.ts'
+import { td1Scanner, td1Tooltip, td1Opacity } from './td1.ts'
 import { gateDevicePositions, mergedDevicePositions } from '../core/parking.ts'
 import { TelemetryReplay } from '../core/telemetry.ts'
 import { liveMachine } from '../core/live-config.ts'
@@ -51,13 +51,7 @@ test('a serial that another gate of the unit names is one scanner in the shared 
   assert.equal(td1Scanner({}, 0), null)
 })
 
-test('the scanner shows the color measured for its gate in its lens, and says when there is none', () => {
-  const read = td1Markup({ x: 100, y: 200, scanner: td1Scanner(state(), 0) })
-  assert.match(read, /data-part="td1" data-gate="0" data-shared="true"/)
-  assert.match(read, /data-part="td1-lens"[^>]*fill="#ff8800"/)
-  assert.doesNotMatch(read, /td1-swatch/)
-  // The gate's TD is in small type centered under the name, where there is one
-  assert.match(read, />TD-1<[^]*data-part="td1-td" x="68.5" y="210"[^>]*text-anchor="middle"[^>]*>1\.50</)
+test('the scanner says what it measured for its gate, and is dimmed where it is disabled or its gate is not selected', () => {
   assert.deepEqual(td1Tooltip(td1Scanner(state(), 0)).split('\n'), [
     'TD-1 scanner A',
     'Shared Bowden · Gate 0',
@@ -65,18 +59,10 @@ test('the scanner shows the color measured for its gate in its lens, and says wh
     'TD: 1.5',
     'Scans on every load',
   ])
-  const none = td1Markup({ x: 100, y: 200, scanner: td1Scanner(state(), 1) })
-  assert.match(
-    none,
-    /data-part="td1-lens" data-empty="true"[^>]*><path data-part="td1-none" d="M98 198 L102 202 M98 202 L102 198"/,
-  )
-  assert.doesNotMatch(none, /td1-td/)
   assert.match(td1Tooltip(td1Scanner(state(), 1)), /^TD-1 scanner B\nGate 1\nNo reading/)
-  // A gate's branch has no room beside it: the lens alone, dimmed with the branch while another gate is selected
-  const branch = td1Markup({ x: 100, y: 200, scanner: td1Scanner(state(), 1), label: false, lit: 0 })
-  assert.doesNotMatch(branch, /<text/)
-  assert.match(branch, /opacity="0.55"/)
-  assert.match(td1Markup({ x: 100, y: 200, scanner: td1Scanner(state(), 3) }), /opacity="0.45"/)
+  assert.equal(td1Opacity(td1Scanner(state(), 1)), '1.00')
+  assert.equal(td1Opacity(td1Scanner(state(), 1), 0), '0.55')
+  assert.equal(td1Opacity(td1Scanner(state(), 3)), '0.45')
 })
 
 test("a scanner takes no place among a linear selector's sensors, and a merged selector's shared one is at the top", () => {

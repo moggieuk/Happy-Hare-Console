@@ -1,0 +1,94 @@
+/*
+ * Happy Hare Console
+ * Scene model: the path
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: The filament path's layout, the links to the editor, and what the fixed toolhead and Bowden are drawn from
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
+import { branchFade, gateSelectionLit, sceneLayout } from '../../core/scene-geometry.ts'
+import { dimensionParameter, sceneLinksActive } from '../../core/parking.ts'
+import { bowdenLengthLabel, bowdenProgressLabel } from '../../core/trace-text.ts'
+import { BYPASS_UNIT } from '../../core/bypass.ts'
+import { finite } from '../../core/util.ts'
+import { incomingShade } from './context.ts'
+import type { Frame, Link, Memory } from './context.ts'
+import type { SpoolOptions } from '../spool.ts'
+
+export function pathLayout(m: Memory, f: Frame) {
+  const { offline, s, view } = f
+  const spoolRequests = new Map<number, SpoolOptions>()
+  m.renderedSpoolState = s
+  const layout = sceneLayout(s, m.settings)
+  const { bodyTop, bowdenPath, mmuOffset, nozzleBody, nozzleEntrance, nozzleFunnel, path, virtual } = layout
+  const nozzleDiameter = m.settings.nozzleDiameter
+  const linked = sceneLinksActive({ offline, connected: view.connected, running: Boolean(view.running) })
+  const dimensionLink = (label: string): Link => {
+    const id = dimensionParameter(s, label)
+    return id && linked
+      ? {
+          class: 'editable-dimension',
+          role: 'button',
+          tabindex: 0,
+          'data-parameter': id,
+          'data-unit': s.units?.indexOf(s.unit) ?? 0,
+          'aria-label': `Edit ${label}`,
+        }
+      : {}
+  }
+  // Opens a macro's variables in the editor, as the macro names beside the scene do
+  const macroLink = (macro: unknown, label: string): Link =>
+    macro && linked
+      ? {
+          class: 'scene-link',
+          role: 'button',
+          tabindex: 0,
+          'data-parameter': 'macro',
+          'data-macro': String(macro),
+          'aria-label': `Browse ${label} variables`,
+        }
+      : {}
+  // A bypass of its own has no cover for the Bowden to end at: the tube fades out above the spool
+  const open = s.rack_unit === BYPASS_UNIT
+  const branchOpacity = virtual ? branchFade(s) : 1
+  // Only the gate being left and the gate being reached change brightness; gates passed over stay dim.
+  const selectionLit = (branchGate: number) => gateSelectionLit(s, branchGate)
+  const label = bowdenLengthLabel(s)
+  const extruderTarget = s.extruder_target_temperature ?? view.extruderTarget
+  const pathDrawing = {
+    // The other gates' branches dim below where they join: null on a selector with one lane
+    branchMask: virtual ? { joined: virtual.joined, shade: Math.round(branchOpacity * 255) } : null,
+    bodyTop,
+    nozzleBody,
+    nozzleFunnel,
+    nozzleEntrance,
+    path,
+    bowdenPath,
+    openEnd: open ? { top: 420 + mmuOffset, bottom: 470 + mmuOffset } : null,
+    buffered: Boolean(s.devices[`${s.unit}:buffer`]),
+    filamentColor: incomingShade(s),
+    bowdenLink: dimensionLink('Bowden'),
+    // An uncalibrated Bowden's label takes two lines
+    bowdenLabel: /Uncalibrated|No fast/.test(label) ? ['Bowden', label.split(' · ')[1]] : [label],
+    bowdenProgress: bowdenProgressLabel(s),
+    extruderTarget: finite(extruderTarget) ? extruderTarget : null,
+  }
+  return {
+    ...layout,
+    spoolRequests,
+    dimensionLink,
+    macroLink,
+    nozzleDiameter,
+    branchOpacity,
+    selectionLit,
+    pathDrawing,
+  }
+}

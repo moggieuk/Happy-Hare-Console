@@ -1,0 +1,348 @@
+/*
+ * Happy Hare Console
+ * Scene drawing test
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: The scene's Vue components draw every step of the recorded fixtures as they did: the same nodes, with the
+ *       same attributes and text, in the same order. A part that is pressed opens its menu
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
+import { expect, test } from 'vitest'
+import { createApp, h, nextTick, shallowRef } from 'vue'
+import SceneDrawing from './SceneDrawing.vue'
+import { SCENE_MENU } from './keys.ts'
+import type { MenuSubject } from './keys.ts'
+import { createSceneModel } from '../model/scene.ts'
+import type { Drawing } from '../model/scene.ts'
+import type { Settings, View } from '../model/context.ts'
+import { SETTINGS } from '../scene-fixture.mjs'
+import { BYPASS } from '../../core/bypass.ts'
+import { createStore } from '../../core/store.ts'
+import { TelemetryReplay } from '../../core/telemetry.ts'
+import type { TelemetryRecord } from '../../core/types.ts'
+import { visibleSteps } from '../../core/steps.ts'
+import { viewModel } from '../../core/view-model.ts'
+import { playbackFrame, duration } from '../../core/playback-timing.ts'
+
+const FIXTURES = ['emu', 'ercf-vvd', 'boxturtle-eject', 'ercf-eject']
+const VARIATIONS: Record<string, Partial<Settings>> = {
+  bare: { unitLogos: false, unitNames: false, toolNumbers: false },
+  narrow: { width: 500, spoolSpacing: 40, spoolAngle: 70 },
+  heating: { heatingPreview: true },
+  gates: { previewGateCount: 12 },
+  nozzle: { nozzleDiameter: 0.8 },
+}
+const HOOKS = { now: () => 0, requestFrame() {}, rackHeld: () => false, rackMoved() {} }
+
+// jsdom lays nothing out: every label measures the same
+Object.assign(SVGElement.prototype, {
+  getBBox: () => ({ x: 600, y: 40, width: 120, height: 12 }),
+  getComputedTextLength: () => 64,
+})
+globalThis.matchMedia = (() => ({ matches: false })) as unknown as typeof matchMedia
+
+// One line a node, in document order: comments and the space between nodes are not part of the drawing
+const number = (text: string) => text.replace(/-?\d+\.\d{4,}/g, (digits) => String(Number(Number(digits).toFixed(3))))
+function lines(node: Element, depth = 0, out: string[] = []) {
+  const attributes = [...node.attributes]
+    .map(({ name, value }) => `${name}="${number(name === 'style' ? value.replace(/[\s;]/g, '') : value)}"`)
+    .sort()
+  // jsdom's parser does not know every SVG element's capitals
+  out.push(`${' '.repeat(depth)}<${node.tagName.toLowerCase()} ${attributes.join(' ')}>`)
+  for (const child of node.childNodes) {
+    if (child.nodeType === Node.ELEMENT_NODE) lines(child as Element, depth + 1, out)
+    else if (child.nodeType === Node.TEXT_NODE && child.textContent?.trim())
+      out.push(`${' '.repeat(depth + 1)}${number(child.textContent.trim())}`)
+  }
+  return out
+}
+
+const RECORDINGS = import.meta.glob<{ default: TelemetryRecord[] }>('../../fixtures/*.json')
+async function recordedStore(fixture: string) {
+  const records = (await RECORDINGS[`../../fixtures/${fixture}.json`]()).default
+  const replay = new TelemetryReplay()
+  replay.accept(records)
+  return createStore({
+    viewMode: 'playback',
+    offline: true,
+    live: false,
+    paused: true,
+    sourceReplay: replay,
+    sourceRecords: records,
+    rawEvents: replay.events,
+    events: visibleSteps(replay.events),
+    session: replay.session,
+  })
+}
+type Store = Awaited<ReturnType<typeof recordedStore>>
+function show(store: Store, cursor: number, midway: boolean) {
+  const event = store.events[cursor]
+  if (midway) {
+    const ms = duration(event, 1, 1),
+      frame = playbackFrame(event, ms / 2, ms, event.before?.mmu_gripped)
+    Object.assign(store, {
+      live: true,
+      paused: false,
+      played: store.events[cursor - 1]?.seq ?? 0,
+      displayed: frame.state,
+      playing: { event, start: 0, selectionGrip: event.before?.mmu_gripped, fraction: frame.fraction },
+    })
+  } else Object.assign(store, { live: false, paused: true, playing: null, displayed: null, cursor })
+  return viewModel(store, { now: 0 }) as View
+}
+
+// A change that is meant to alter the drawing rewrites what is held of it: npx vitest run -u
+// The digest of a drawing: what is held of each, in fixtures/scene-golden
+function digest(drawn: unknown) {
+  let high = 0xdeadbeef,
+    low = 0x41c6ce57
+  for (const character of JSON.stringify(drawn)) {
+    const code = character.codePointAt(0)!
+    high = Math.imul(high ^ code, 2654435761)
+    low = Math.imul(low ^ code, 1597334677)
+  }
+  high = Math.imul(high ^ (high >>> 16), 2246822507) ^ Math.imul(low ^ (low >>> 13), 3266489909)
+  low = Math.imul(low ^ (low >>> 16), 2246822507) ^ Math.imul(high ^ (high >>> 13), 3266489909)
+  return (high >>> 0).toString(16).padStart(8, '0') + (low >>> 0).toString(16).padStart(8, '0')
+}
+const held = (fixture: string) => `../../fixtures/scene-golden/${fixture}.json`
+const written = (digests: Record<string, string>) => JSON.stringify(digests, null, 1) + '\n'
+
+// The scene in a page of its own <svg>, kept from one drawing to the next as the page keeps it
+function scene(menu: (subject: MenuSubject, event: MouseEvent) => void = () => {}) {
+  const model = createSceneModel(HOOKS)
+  const drawing = shallowRef<Drawing | null>(null)
+  const app = createApp({
+    render: () =>
+      h(
+        'svg',
+        { viewBox: drawing.value?.viewBox },
+        drawing.value ? [h(SceneDrawing, { drawing: drawing.value, renderers: model.spoolRenderers })] : [],
+      ),
+  })
+  app.provide(SCENE_MENU, menu)
+  const page = document.body.appendChild(document.createElement('div'))
+  app.mount(page)
+  return {
+    page,
+    async draw(view: View, settings: Settings) {
+      const drawn = (drawing.value = model.render(view, settings))
+      // The labels are measured once they are in the page, and placed in the drawing after it
+      await nextTick()
+      await nextTick()
+      return {
+        drawn: lines(page.firstElementChild!),
+        result: { warnings: drawn.warnings, unitSensors: drawn.unitSensors },
+      }
+    },
+    remove() {
+      app.unmount()
+      page.remove()
+    },
+  }
+}
+// One view drawn by a scene that is then taken away
+async function once(view: View, settings: Settings) {
+  const drawer = scene()
+  const drawn = await drawer.draw(view, settings)
+  drawer.remove()
+  return drawn
+}
+
+for (const fixture of FIXTURES)
+  test(`${fixture} is drawn as it was`, { timeout: 600_000 }, async () => {
+    const store = await recordedStore(fixture),
+      count = store.events.length,
+      digests: Record<string, string> = {}
+    for (let step = 0; step < count; step++) {
+      digests[`${step}`] = digest(await once(show(store, step, false), SETTINGS))
+      if (step) digests[`${step} midway`] = digest(await once(show(store, step, true), SETTINGS))
+    }
+    for (const [name, settings] of Object.entries(VARIATIONS))
+      digests[`${count >> 1} ${name}`] = digest(
+        await once(show(store, count >> 1, false), { ...SETTINGS, ...settings }),
+      )
+    // The page keeps one scene and redraws it: forward through every step and the middle of it, then back again
+    const kept = scene()
+    for (let step = 0; step < count; step++) {
+      if (step) digests[`then ${step} midway`] = digest(await kept.draw(show(store, step, true), SETTINGS))
+      digests[`then ${step}`] = digest(await kept.draw(show(store, step, false), SETTINGS))
+    }
+    for (let step = count - 1; step >= 0; step--)
+      digests[`back to ${step}`] = digest(await kept.draw(show(store, step, false), SETTINGS))
+    kept.remove()
+    await expect(written(digests)).toMatchFileSnapshot(held(fixture))
+  })
+
+// What the recordings do not hold, put into one of their steps. Each names what it must bring into the drawing
+type Loose = Record<string, unknown>
+interface Parts {
+  view: Loose
+  s: Loose
+  units: Loose[]
+}
+const TAG = { unit: 0, uid: '04A1B2C3', deep_read: true }
+const EXTRAS: [fixture: string, name: string, change: (parts: Parts) => void, shows: string[], Partial<Settings>?][] = [
+  [
+    'ercf-vvd',
+    'links to the editor',
+    ({ view }) => Object.assign(view, { offline: false, connected: true, running: false }),
+    ['editable-dimension', 'scene-link'],
+  ],
+  [
+    'ercf-vvd',
+    'a scanner in the shared Bowden',
+    ({ s }) => {
+      const td1 = s.td1 as { devices: string[] }
+      Object.assign(td1, { devices: td1.devices.map(() => 'TD1-A'), colors: ['ff0000'], modes: ['auto'] })
+      Object.assign(s.gate_map as Loose, { td: [1.25] })
+    },
+    ['data-part="td1"', 'td1-td'],
+  ],
+  [
+    'boxturtle-eject',
+    'a scanner on every gate',
+    ({ s }) => {
+      const td1 = s.td1 as { devices: string[] }
+      Object.assign(td1, { devices: td1.devices.map((_, gate) => `TD1-${gate}`), modes: ['disabled'] })
+      Object.assign(s.gate_map as Loose, { td: td1.devices.map(() => 1.25) })
+    },
+    ['data-part="td1"', 'td1-none'],
+  ],
+  [
+    'ercf-vvd',
+    'a tag held by the shared reader',
+    ({ view, s, units }) => {
+      units[0].nfcReader = 'nfc0'
+      view.clock = { now: 1018, running: true }
+      s.nfc = {
+        pending: TAG,
+        spool_id: 7,
+        deadline: 1030,
+        timeout: 20,
+        readers: [{ unit: 0, shared: { present: true, uid: TAG.uid } }],
+        td1: { td: 1.5, color: '00ff00' },
+        driver: 'nfc',
+      }
+    },
+    ['nfc-reader-countdown', 'nfc-reader-pulse', 'td1-waiting', 'nfc-reader-detail'],
+  ],
+  ['ercf-vvd', 'an idle shared reader', ({ units }) => (units[0].nfcReader = 'nfc0'), ['data-part="nfc-reader"']],
+  ['ercf-vvd', 'an off-path scanner', ({ units }) => (units[0].td1Device = 'TD1-X'), ['data-part="td1-reader"']],
+  [
+    'ercf-vvd',
+    'a spool waiting for the next gate',
+    ({ view, s }) => {
+      view.clock = { now: 1018, running: true }
+      s.nfc = { spool_id: 5, deadline: 1021, timeout: 20, readers: null, td1: null, driver: null }
+    },
+    ['data-part="next-spool"', 'nfc-reader-time'],
+  ],
+  [
+    'ercf-vvd',
+    'a cutter at the MMU, pressed',
+    ({ s }) => {
+      Object.assign(s, {
+        cutters: [
+          ...(s.cutters as Loose[]).filter((cutter) => cutter.kind !== 'mmu'),
+          { kind: 'mmu', position: 30, blade_pos: 12 },
+        ],
+        mmu_cutter_pressed: true,
+        mmu_offcut: { length: 15, color: 'ff8800', tip_shape: 'cone', hair_length: 5 },
+      })
+    },
+    ['mmu-cut-section', 'mmu-offcut', 'mmu-offcut-tip', 'blade-dimension'],
+  ],
+  [
+    'ercf-vvd',
+    'excess filament and progress along the Bowden',
+    ({ s }) => Object.assign(s, { bowden_unabsorbed_mm: 14.2, bowden_progress: 40 }),
+    ['bowden-excess', 'bowden-progress'],
+  ],
+  [
+    'ercf-vvd',
+    'a sensor changing',
+    ({ view }) => (view.sensorPulse = { sensor: 'default:toolhead', start: -200, reverse: false }),
+    ['sensor-pulse'],
+  ],
+  [
+    'emu',
+    'a buffer sensor changing',
+    ({ view }) => (view.sensorPulse = { sensor: 'unit0:filament_tension', start: -200, reverse: true }),
+    ['sensor-pulse'],
+  ],
+  [
+    'ercf-vvd',
+    'heated gates',
+    ({ s, units }) => {
+      s.has_per_gate_heaters = true
+      Object.assign(units[0], {
+        heating: true,
+        heatingGates: [1, 2],
+        heater: '45°C',
+        heaterIcon: 'heater',
+        temperature: '31°C',
+        humidity: '12%',
+        tooltip: 'Drying',
+      })
+    },
+    ['spool-glass-divider', 'unit-heater', 'heating-glow'],
+  ],
+  [
+    'boxturtle-eject',
+    'a live view',
+    ({ view, s }) => {
+      view.viewMode = 'live'
+      view.homing = { endstops: [Object.keys(s.sensors as Loose)[0]], triggered: false }
+    },
+    ['homing-sensor-ring'],
+  ],
+  ['ercf-vvd', 'reduced motion', () => {}, ['espooler'], { reducedMotion: true }],
+]
+
+test('what the recordings do not hold is drawn as it was', { timeout: 600_000 }, async () => {
+  const digests: Record<string, string> = {},
+    missing: string[] = []
+  for (const [fixture, name, change, shows, changed] of EXTRAS) {
+    const store = await recordedStore(fixture)
+    const view = show(store, store.events.length >> 1, false)
+    change({ view: view as Loose, s: view.state as unknown as Loose, units: (view.unitInfo ?? []) as Loose[] })
+    const drawn = await once(view, { ...SETTINGS, ...changed })
+    const markup = drawn.drawn.join('\n')
+    missing.push(...shows.filter((part) => !markup.includes(part)).map((part) => `${name}: no ${part}`))
+    digests[name] = digest(drawn)
+  }
+  expect(missing).toEqual([])
+  await expect(written(digests)).toMatchFileSnapshot(held('extras'))
+})
+
+test('a gate, a scanner and a reader that is clicked opens its menu', async () => {
+  const opened: MenuSubject[] = []
+  const store = await recordedStore('ercf-vvd')
+  const view = show(store, 0, false)
+  const units = (view.unitInfo ?? []) as Loose[],
+    td1 = (view.state as unknown as Loose).td1 as { devices: string[] }
+  units[0].nfcReader = 'nfc0'
+  td1.devices = td1.devices.map(() => 'TD1-A')
+  const drawer = scene((subject) => opened.push(subject))
+  await drawer.draw(view, SETTINGS)
+  const click = (selector: string) => {
+    const element = drawer.page.querySelector<SVGElement>(selector)!
+    element.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    return Number(element.dataset.gate)
+  }
+  const pill = click('[data-part="gate-status-pill"]:not([data-bypass])')
+  click('[data-part="espooler"][data-bypass]')
+  const scanner = click('[data-part="td1"]')
+  click('[data-part="nfc-reader"]')
+  drawer.remove()
+  expect(opened).toEqual([pill, BYPASS, { gate: scanner }, { nfc: 0 }])
+})

@@ -17,7 +17,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import Panel from '../components/Panel.vue'
 import { engine } from '../composables/useEngine'
-import { onParameterLink, type LinkData } from '../composables/useParameterLink'
+import { onParameterLink } from '../composables/useParameterLink'
 import { parameterGroups, parameterText } from '../core/editor.ts'
 import { useEditor, type Parameter } from '../stores/editor'
 import { usePage } from '../stores/page'
@@ -66,8 +66,8 @@ const chosen = () => {
   show()
 }
 
-async function link(event: Event, pressed: LinkData | null = null) {
-  const target = pressed ? { dataset: pressed } : (event.target as Element).closest<HTMLElement>('[data-parameter]')
+async function link(event: Event) {
+  const target = (event.target as Element).closest<HTMLElement>('[data-parameter]')
   if (!target) return
   if (event.type === 'keydown' && !['Enter', ' '].includes((event as KeyboardEvent).key)) return
   event.preventDefault()

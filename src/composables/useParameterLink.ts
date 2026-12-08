@@ -15,11 +15,9 @@
  * This file may be distributed under the terms of the GNU GPLv3 license.
  */
 
-// `pressed` is a link taken at the press, where the element may have gone by the release.
-export type LinkData = Record<string, string | undefined>
-type Follow = (event: Event, pressed?: LinkData | null) => void
+type Follow = (event: Event) => void
 let follow: Follow | null = null
 export function onParameterLink(handler: Follow | null) {
   follow = handler
 }
-export const followParameterLink: Follow = (event, pressed = null) => follow?.(event, pressed)
+export const followParameterLink: Follow = (event) => follow?.(event)

@@ -16,7 +16,7 @@
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readerStatus, pendingSpool, readerMarkup, readerWidth, readerTooltip } from './nfc-reader.ts'
+import { readerStatus, pendingSpool, readerDrawing, readerWidth, readerTooltip } from './nfc-reader.ts'
 import { unitInfo, savedUnits, recordedUnitInfo } from '../core/unit-info.ts'
 import { visibleSteps } from '../core/steps.ts'
 import { pendingDriver } from '../core/scene-state.ts'
@@ -84,29 +84,32 @@ test('a Happy Hare that publishes no pending tag shows what is on the reader, wi
 })
 
 test('the reader is drawn idle, and with the time left and deep read once it holds a tag, or its uid where there is neither', () => {
-  const idle = readerMarkup({ name: 'unit0_nfc', unit: 0, status: null, right: 120, y: 515 })
-  assert.match(idle, /data-captured="false"/)
-  assert.match(idle, /r="2.2" fill="#c62828"/)
-  assert.match(idle, />NFC</)
-  assert.doesNotMatch(idle, /nfc-reader-(pulse|countdown|time)/)
+  const label = (drawn, part) => drawn.labels.find((label) => label.part === part)?.text
+  const idle = readerDrawing({ name: 'unit0_nfc', unit: 0, status: null, right: 120, y: 515 })
+  assert.equal(idle.captured, false)
+  assert.deepEqual(
+    idle.labels.map((label) => label.text),
+    ['NFC'],
+  )
+  assert.deepEqual([idle.pulse, idle.arc], [null, null])
   const status = readerStatus(held(), 0, 'unit0', 108)
-  const shown = readerMarkup({ name: 'unit0_nfc', unit: 0, status, right: 120, y: 515, phase: 0.25 })
-  assert.doesNotMatch(shown, /nfc-reader-uid/) // the uid is in the tooltip
+  const shown = readerDrawing({ name: 'unit0_nfc', unit: 0, status, right: 120, y: 515, phase: 0.25 })
+  assert.equal(label(shown, 'nfc-reader-uid'), undefined) // the uid is in the tooltip
   assert.match(readerTooltip('unit0_nfc', status), /Tag: 04A1B2C3/)
-  assert.match(shown, /data-part="nfc-reader-time"[^>]*>0:12</)
-  assert.match(shown, />deep read</)
-  assert.match(shown, /nfc-reader-pulse/)
+  assert.equal(label(shown, 'nfc-reader-time'), '0:12')
+  assert.equal(label(shown, 'nfc-reader-detail'), 'deep read')
+  assert.ok(shown.pulse)
   // The target stays where it is when a tag arrives, with the text to its left
-  const target = (markup) => markup.match(/<circle cx="([\d.]+)" cy="515" r="5"/)[1]
-  assert.equal(target(shown), target(idle))
-  assert.ok(Number(idle.match(/<text x="([\d.]+)"/)[1]) < Number(target(idle)))
-  assert.match(shown, /nfc-reader-countdown/)
-  assert.match(readerMarkup({ name: 'r', unit: 0, status: { ...status, spoolId: 7 }, right: 120, y: 515 }), />Spool 7</)
+  assert.equal(shown.target, idle.target)
+  assert.ok(idle.labels[0].x < idle.target)
+  assert.ok(shown.arc)
+  const resolved = readerDrawing({ name: 'r', unit: 0, status: { ...status, spoolId: 7 }, right: 120, y: 515 })
+  assert.equal(label(resolved, 'nfc-reader-detail'), 'Spool 7')
   assert.match(readerTooltip('unit0_nfc', status), /Discarded in 0:12/)
   const older = readerStatus({ readers: [{ unit: 0, shared: { present: true, uid: 'CAFE' } }] }, 0, 'unit0', 50)
-  assert.match(
-    readerMarkup({ name: 'r', unit: 0, status: older, right: 120, y: 515 }),
-    /data-part="nfc-reader-uid"[^>]*>CAFE</,
+  assert.equal(
+    label(readerDrawing({ name: 'r', unit: 0, status: older, right: 120, y: 515 }), 'nfc-reader-uid'),
+    'CAFE',
   )
 })
 
@@ -196,16 +199,21 @@ test('a spool ID waiting with no tag is named beside its countdown ring alone, a
   const status = pendingSpool(nfc, 108)
   assert.equal(status.spoolId, 7)
   assert.equal(status.remaining, 12)
-  const shown = readerMarkup({ name: 'unit0_nfc', unit: 1, status, right: 120, y: 515, phase: 0.4 })
-  assert.match(shown, /data-part="nfc-reader-time"[^>]*>0:12</)
+  const shown = readerDrawing({ name: 'unit0_nfc', unit: 1, status, right: 120, y: 515, phase: 0.4 })
   // The time is level with the ring; the name is under both, ending at the ring's right edge
-  assert.match(shown, /data-part="nfc-reader-time"[^>]*y="515"/)
-  assert.match(shown, /data-part="nfc-reader-detail" x="123" y="532"[^>]*>next spool 7</)
-  assert.match(shown, /data-part="nfc-reader-countdown"/)
-  assert.doesNotMatch(shown, /nfc-reader-pulse|>NFC</)
+  assert.deepEqual(
+    shown.labels.map(({ part, x, y, text }) => [part, x, y, text]),
+    [
+      ['nfc-reader-time', shown.labels[0].x, 515, '0:12'],
+      ['nfc-reader-detail', 123, 532, 'next spool 7'],
+    ],
+  )
+  assert.ok(shown.arc)
+  assert.equal(shown.pulse, null)
   // The ring goes around the unit's reader, and stands alone where it has none
-  assert.match(shown, /r="5" fill="#fff"/)
-  assert.doesNotMatch(readerMarkup({ name: null, unit: 1, status, right: 120, y: 515 }), /fill="#fff"/)
+  assert.equal(shown.part, 'next-spool')
+  assert.equal(shown.target, 114)
+  assert.equal(readerDrawing({ name: null, unit: 1, status, right: 120, y: 515 }).target, null)
   assert.match(readerTooltip(null, status), /^Spool waiting for the next gate loaded\nSpool ID: 7/)
   assert.equal(pendingSpool({ ...nfc, spool_id: -1 }, 108), null)
   assert.equal(pendingSpool({ ...nfc, pending: { unit: 0, uid: 'CAFE' } }, 108), null)
@@ -218,27 +226,35 @@ test('a TD-1 reading waiting shows its lens in the countdown ring, beside the ta
     108,
   )
   assert.deepEqual([alone.td1, alone.driver, alone.remaining], [{ td: 2.4, color: '3366ff' }, 'td1', 12])
-  const shown = readerMarkup({ name: null, scanner: 'BENCH', unit: 0, status: alone, right: 120, y: 515 })
-  assert.match(
-    shown,
-    /data-part="td1-pending"[^]*nfc-reader-countdown"[^]*td1-lens" cx="114"[^>]*fill="#3366ff"[^]*nfc-reader-time"[^]*>TD 2\.4</,
+  const shown = readerDrawing({ name: null, scanner: 'BENCH', unit: 0, status: alone, right: 120, y: 515 })
+  assert.equal(shown.part, 'td1-pending')
+  assert.ok(shown.arc)
+  assert.deepEqual(shown.lens, { x: 114, color: '3366ff', scale: 0.78 })
+  assert.deepEqual(
+    shown.labels.map(({ part, text }) => [part, text]),
+    [
+      ['nfc-reader-time', '0:12'],
+      ['nfc-reader-detail', 'TD 2.4'],
+    ],
   )
-  assert.doesNotMatch(shown, /r="5" fill="#fff"/)
+  assert.equal(shown.target, null)
   assert.match(
     readerTooltip(null, alone, null, 'BENCH'),
     /^TD-1 reading waiting for the next gate loaded\nTD-1: TD 2\.4, color #3366ff\nDiscarded in 0:12/,
   )
   // With a tag: whichever was staged last is in the ring, the other to its left
   const both = (driver) =>
-    readerMarkup({
+    readerDrawing({
       name: 'reader0',
       unit: 0,
       status: readerStatus(held({ td1: reading, driver }), 0, 'unit0', 108),
       right: 120,
       y: 515,
     })
-  assert.match(both('nfc'), /cx="114" cy="515" r="5" fill="#fff"[^]*td1-lens" cx="96"[^]*>deep read · TD 2\.4</)
-  assert.match(both('td1'), /cx="96" cy="515" r="5" fill="#fff"[^]*td1-lens" cx="114"/)
+  const nfc = both('nfc'),
+    td1 = both('td1')
+  assert.deepEqual([nfc.target, nfc.lens.x, nfc.labels.at(-1).text], [114, 96, 'deep read · TD 2.4'])
+  assert.deepEqual([td1.target, td1.lens.x], [96, 114])
   assert.ok(
     readerWidth(readerStatus(held({ td1: reading }), 0, 'unit0', 108), 'reader0') >
       readerWidth(readerStatus(held(), 0, 'unit0', 108), 'reader0'),
@@ -252,7 +268,7 @@ test('a TD-1 reading waiting shows its lens in the countdown ring, beside the ta
   assert.equal(timer.driver, 'td1')
   assert.equal(pendingDriver(timer, { pending_nfc_tag: { uid: 'CAFE', unit: 0 } }).driver, 'nfc')
   // A unit with an off-path scanner and no reader shows its empty lens when idle
-  const idle = readerMarkup({ name: null, scanner: 'BENCH', unit: 0, status: null, right: 120, y: 515 })
-  assert.match(idle, /data-part="td1-reader"[^]*td1-lens" data-empty="true"[^]*>TD-1</)
+  const idle = readerDrawing({ name: null, scanner: 'BENCH', unit: 0, status: null, right: 120, y: 515 })
+  assert.deepEqual([idle.part, idle.lens.color, idle.labels[0].text], ['td1-reader', null, 'TD-1'])
   assert.equal(readerTooltip(null, null, null, 'BENCH'), 'Off-path TD-1 scanner BENCH\nNo reading waiting')
 })

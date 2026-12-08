@@ -10,11 +10,11 @@ on the simulator.
 | Folder | Holds |
 |---|---|
 | `src/core/` | The logic: no DOM access and no Vue, each module with its tests beside it. It is being moved from JavaScript to TypeScript a module at a time |
-| `src/scene/` | The main view, which builds its own SVG: `scene.js`, `spool.ts`, `buffer-view.ts`, `td1.ts`, `nfc-reader.ts` |
-| `src/engine.js` | The session: what each stage of a connection shows, data sources, playback state and the frame loop, wired to the stores |
+| `src/scene/` | The main view: `model/` works a frame out into a drawing and `parts/` are the Vue components that render it; `spool.ts`, `buffer-view.ts`, `td1.ts`, `nfc-reader.ts` |
+| `src/engine.ts` | The session: what each stage of a connection shows, data sources, playback state and the frame loop, wired to the stores |
 | `src/stores/` | Pinia stores, what the panels are drawn from: `settings`, `connection`, `ui` (layout, shut panels), `page` (source, messages, alert boxes, the mode line), `consoleLog`, `trace`, `capture`, `editor`, `library` |
 | `src/composables/` | What components share: the published frame (`useFrame`), the engine and the scene as panels reach them (`useEngine`, `useScene`), the tooltip, the confirm dialog, pressed buttons, parameter links, and the pointer handling of a spool drag and of the tool map's edits |
-| `src/components/` | `Panel` (placed by the layout, opened and shut), `SceneView` (the scene's `<svg>` and what is pressed in it), `GateMenu`, `SettingsMenu`, `LayoutEditor`, `SpoolStylePicker`, `ConfirmDialog` and the trace's rows |
+| `src/components/` | `Panel` (placed by the layout, opened and shut), `SceneView` (the scene's `<svg>` and the menus of what is clicked in it), `GateMenu`, `SettingsMenu`, `LayoutEditor`, `SpoolStylePicker`, `ConfirmDialog` and the trace's rows |
 | `src/panels/` | One component a panel: Connection, Playback, Tool mapping, Sensors, Runtime parameters, the playback window, Toolhead movement, Spoolman library, Movement trace, Status capture and Console |
 | `src/styles/style.css` | The one stylesheet |
 
@@ -37,7 +37,8 @@ The logic modules, in `src/core/` unless a folder is given:
 | `frame.ts` | The frame loop: what is on screen is moved on each frame and drawn again only when asked, and the animation clock |
 | `store.ts` | Everything the app knows, in one object: its fields, what is worked out from them (`connected`, `atLatest`) and the resets several places share |
 | `view-model.ts` | Everything one frame draws from, worked out from the store: the step shown, the mode line, the controls and what the toolhead chart draws |
-| `scene/scene.js` | The main view: `createScene(host, hooks).render(view, settings)` draws one scene state. It reads no sidebar input and writes no control. The render is a sequence of named parts (`measure`, `rack`, `tips`, `sensors`, `gears`, `nozzle` and others) sharing one frame context |
+| `scene/model/scene.ts` | The main view's model: `createSceneModel(hooks).render(view, settings)` works one scene state out into a drawing. It reads no sidebar input and writes no control. The render is a sequence of named parts (`path`, `rack`, `tips`, `sensors`, `devices`, `nozzle` and others, a module each) sharing one frame context |
+| `scene/parts/` | The main view's components, one a part, under `SceneDrawing.vue`: each renders the drawing the model gives it |
 | `readout.ts` | The macro names and the sensor and device chips |
 | `telemetry-stream.ts` | The stream transport: subscribe, acknowledge, and never replay a repeated batch |
 | `telemetry.ts`, `live-state.ts`, `live-config.ts`, `scene-state.ts` | Telemetry replay and live status, both reduced to the same scene state |
@@ -611,11 +612,11 @@ and `emu` console profiles using `MMU_LOAD`, `MMU_UNLOAD`, then `MMU_LOAD`.
 They contain source records only. Tests compare batched live reduction with JSONL
 loading and exercise every interpolated movement endpoint.
 
-`scene-golden.test.mjs` draws every step of those fixtures with the real scene, settled and
-half played, and holds a digest of the markup to `fixtures/scene-golden.json`. A change meant
-to alter the drawing rewrites the file: `UPDATE_SCENE_GOLDEN=1 node --test src/scene/scene-golden.test.mjs`.
-Set `SCENE_GOLDEN_DUMP` to a directory to have each drawing written there, to compare two checkouts.
-The spools themselves are not in that markup: they are retained nodes, covered by the browser test below.
+`scene/parts/SceneDrawing.spec.ts` draws every step of those fixtures with the real model and
+components, settled and half played, fresh and with one scene kept from step to step, and holds a
+digest of each drawing's nodes in `fixtures/scene-golden/`. A change meant to alter the drawing
+rewrites them: `npx vitest run -u src/scene/parts`.
+The spools themselves are not in those drawings: they are retained nodes, covered by the browser test below.
 
 The browser tests run in CI on every pull request. The spool browser regression compares retained SVG updates with fresh
 renders across styles, fill levels, viewing angles, and rotation. With Playwright

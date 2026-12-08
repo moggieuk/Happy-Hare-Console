@@ -1,13 +1,13 @@
 ---
 name: scene-and-frame-loop
-description: Explains how the Happy Hare Console draws — the split between src/engine.js (state, connection, frame loop), the frame it publishes to the Vue panels and scene.js (one render of one scene state), the named render parts, spool rotation and tag-pulse conventions in spool.ts, and the tests that cover them. Use this whenever touching src/engine.js, src/core/frame.ts, src/scene/, SceneView.vue or src/styles/style.css, adding something to the drawing, changing what animates per frame, or making a panel show something new from the frame.
+description: Explains how the Happy Hare Console draws — the split between src/engine.ts (state, connection, frame loop), the frame it publishes to the Vue panels and the scene's model and Vue components (one drawing of one scene state), the named render parts, spool rotation and tag-pulse conventions in spool.ts, and the tests that cover them. Use this whenever touching src/engine.ts, src/core/frame.ts, src/scene/, SceneView.vue or src/styles/style.css, adding something to the drawing, changing what animates per frame, or making a panel show something new from the frame.
 ---
 
 # Scene and frame loop
 
 ## Who owns what
 
-- `src/engine.js` holds one `store` object (`core/store.ts`): connection, data source, playback
+- `src/engine.ts` holds one `store` object (`core/store.ts`): connection, data source, playback
   position, what is playing. It runs the frame loop (`core/frame.ts`) and decides **what** state to
   show. The store is plain, not reactive: it is written many times a frame.
 - Each drawn frame is `viewModel(store, …)` (`core/view-model.ts`). The engine hands it to the scene,
@@ -15,20 +15,23 @@ description: Explains how the Happy Hare Console draws — the split between src
   that needs something new from the engine gets it added to the frame or to a Pinia store
   (`stores/page.ts` for what is not per frame), never by reading the store reactively.
 - Panels act through `engine()` (`composables/useEngine.ts`), which exists once the page is mounted.
-- `components/SceneView.vue` owns the `<svg>`, makes the scene and handles presses in it. Vue renders
-  nothing inside that element.
-- `scene.js` exports `createScene(host, hooks)`. `render(view, settings)` draws exactly one scene
-  state. It reads no sidebar input and writes no control. The hooks (`now`, `requestFrame`,
+- `components/SceneView.vue` owns the `<svg>`, makes the scene's model and opens the menu of a part
+  that is clicked (the parts call it through `SCENE_MENU`, `scene/parts/keys.ts`).
+- `scene/model/scene.ts` exports `createSceneModel(hooks)`. `render(view, settings)` works exactly one
+  scene state out into a drawing: plain data. It reads no sidebar input and writes no control.
+- `scene/parts/` are the components that render that drawing, one a part, under `SceneDrawing.vue`.
+  A template only draws: what is drawn, and where, is decided in the model. A label that must be
+  measured is measured once it is in the page (`onMounted`/`onUpdated`). The hooks (`now`, `requestFrame`,
   `rackHeld`, `rackMoved`) are how it gets a clock, which is also what lets a test advance it one frame at a time.
-- The render is a sequence of named parts (`measure`, `rack`, `tips`, `sensors`, `gears`, `nozzle`
-  and others) sharing one frame context. Add a feature as a part, or inside the part that owns the
+- The render is a sequence of named parts (`path`, `rack`, `tips`, `sensors`, `devices`, `nozzle`
+  and others, a module each in `scene/model/`) sharing one frame context. Add a feature as a part, or inside the part that owns the
   geometry it needs; do not reach across parts through module globals.
 - `src/core/` is pure logic with no DOM access and no Vue.
 - `simulator.ts` is the only module that calls `sim.console.*`. The engine probes for those calls once
   on connect and hides the controls on a printer.
 
-Known and accepted: the scene is rebuilt from one SVG string on every animated frame. Spools are the
-exception; `SpoolRenderer` keeps its nodes and updates only what changed.
+Known and accepted: the whole drawing is worked out again on every animated frame, and Vue patches
+what changed. Spools are the exception; `SpoolRenderer` keeps its nodes and updates only what changed.
 
 ## The bypass
 
@@ -64,9 +67,9 @@ exception; `SpoolRenderer` keeps its nodes and updates only what changed.
   unload and a preload on one side of the same sensor in proportion, on every selector); the shared exit and encoder at `C` (where the
   gates have merged) and `D` (halfway to `T`) in the filament's order when 10mm or more apart, the close pair
   `near0`/`near1` otherwise, one alone at `C`; a shared scanner at `T`. A new device gets a place there, not a
-  constant in `scene.js`.
+  constant in the model.
 - The off-path scanner is not on the path. Its reading waiting (`state.nfc.td1`) shares the pending timer with a
-  tag or spool ID, so `nfc-reader.ts` draws its lens (`td1Lens`) in the footer's countdown ring; `state.nfc.driver`
+  tag or spool ID, so `nfc-reader.ts` puts its lens (`Td1Lens.vue`) in the footer's countdown ring; `state.nfc.driver`
   (`pendingDriver`, `scene-state.ts`) says which of the two was staged last and is in the ring. Idle, a unit with a
   scanner (`unitInfo`'s `td1Device`) and no reader shows the empty lens. The
   shared NFC reader is in the unit's footer, right-justified and centered on the strip's height with its text to its left, so the target
@@ -92,9 +95,10 @@ exception; `SpoolRenderer` keeps its nodes and updates only what changed.
 ## Tests
 
 - `core/frame.test.mjs` drives the real frame loop with a stub scene and clock, one frame at a time.
-- `scene/scene-golden.test.mjs` draws every step of the fixtures with the real scene and holds a
-  digest of the markup; a change meant to alter the drawing rewrites it with `UPDATE_SCENE_GOLDEN=1`.
-- The spools are retained nodes, not in that markup: `tests/browser/spool.browser.mjs` covers them.
+- `scene/parts/SceneDrawing.spec.ts` draws every step of the fixtures with the real model and
+  components and holds a digest of each drawing's nodes (`fixtures/scene-golden/`); a change meant to
+  alter the drawing rewrites them with `npx vitest run -u src/scene/parts`.
+- The spools are retained nodes, not in those drawings: `tests/browser/spool.browser.mjs` covers them.
 - The browser tests run against `dist/`, so build first (`make test-browser` does).
 
 ## Borrowed rules
