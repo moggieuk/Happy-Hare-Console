@@ -87,6 +87,15 @@ test('live subscriptions remain isolated from file playback', async () => {
     await page.locator('#connect-printer').click()
     await page.waitForTimeout(500)
     assert.match(await page.locator('#mode').textContent(), /^Live view/)
+    // A saved status capture loads back
+    const download = page.waitForEvent('download')
+    await page.locator('#save-status').click()
+    const saved = readFileSync(await (await download).path())
+    await page
+      .locator('#telemetry-file')
+      .setInputFiles({ name: 'happy-hare-status.jsonl', mimeType: 'application/x-ndjson', buffer: saved })
+    await page.waitForTimeout(200)
+    assert.equal(await page.locator('#recording-name').textContent(), 'Loaded: happy-hare-status.jsonl')
     assert.deepEqual(errors, [])
     assert.deepEqual(telemetryRequests, [])
   } finally {

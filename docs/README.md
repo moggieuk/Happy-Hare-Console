@@ -11,7 +11,7 @@ on the simulator.
 |---|---|
 | `src/core/` | The logic: no DOM access and no Vue, each module with its tests beside it. It is being moved from JavaScript to TypeScript a module at a time |
 | `src/scene/` | The main view, which builds its own SVG: `scene.js`, `spool.ts`, `buffer-view.ts`, `td1.ts`, `nfc-reader.ts` |
-| `src/engine.js` | The session: what each stage of a connection shows, data sources, playback state and the frame loop, wired to the stores |
+| `src/engine.ts` | The session: what each stage of a connection shows, data sources, playback state and the frame loop, wired to the stores |
 | `src/stores/` | Pinia stores, what the panels are drawn from: `settings`, `connection`, `ui` (layout, shut panels), `page` (source, messages, alert boxes, the mode line), `consoleLog`, `trace`, `capture`, `editor`, `library` |
 | `src/composables/` | What components share: the published frame (`useFrame`), the engine and the scene as panels reach them (`useEngine`, `useScene`), the tooltip, the confirm dialog, pressed buttons, parameter links, and the pointer handling of a spool drag and of the tool map's edits |
 | `src/components/` | `Panel` (placed by the layout, opened and shut), `SceneView` (the scene's `<svg>` and what is pressed in it), `GateMenu`, `SettingsMenu`, `LayoutEditor`, `SpoolStylePicker`, `ConfirmDialog` and the trace's rows |

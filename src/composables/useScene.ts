@@ -17,7 +17,7 @@
 import type { UnitSensors } from './useFrame'
 
 export interface SceneApi {
-  render(view: object): { warnings: unknown[]; unitSensors: UnitSensors }
+  render(view: object): { warnings: string[]; unitSensors: UnitSensors }
   advanceSpools(now: number, playing: object): boolean
   updateSpoolMotion(): void
   returnRackWhenIdle(): void

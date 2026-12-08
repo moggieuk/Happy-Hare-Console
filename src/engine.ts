@@ -46,7 +46,36 @@ import { createCommands } from './core/commands.ts'
 import { createSource } from './core/source.ts'
 import { readRecording, showRecording, RECORDING_LIMIT } from './core/recording.ts'
 import { warningBoxes } from './core/alert-text.ts'
-export function startEngine(shell) {
+import type { Batch } from './core/telemetry-stream.ts'
+import type { Setup } from './core/store.ts'
+import type { LiveScene, PrinterObjects, ReplayEvent } from './core/types.ts'
+import type { publishFrame } from './composables/useFrame'
+import type { useCapture } from './stores/capture'
+import type { useConnection } from './stores/connection'
+import type { useConsoleLog } from './stores/consoleLog'
+import type { useEditor } from './stores/editor'
+import type { useLibrary } from './stores/library'
+import type { usePage } from './stores/page'
+import type { useSettings } from './stores/settings'
+import type { useTrace } from './stores/trace'
+import type { useUi } from './stores/ui'
+
+// The page's stores, and what each frame is published through
+interface Shell {
+  settings: ReturnType<typeof useSettings>
+  connection: ReturnType<typeof useConnection>
+  ui: ReturnType<typeof useUi>
+  publish: typeof publishFrame
+  page: ReturnType<typeof usePage>
+  consoleLog: ReturnType<typeof useConsoleLog>
+  trace: ReturnType<typeof useTrace>
+  capture: ReturnType<typeof useCapture>
+  editor: ReturnType<typeof useEditor>
+  library: ReturnType<typeof useLibrary>
+}
+const failure = (error: unknown) => (error as Error).message
+
+export function startEngine(shell: Shell) {
   const consoleLog = shell.consoleLog,
     page = shell.page,
     libraryView = shell.library,
@@ -61,8 +90,8 @@ export function startEngine(shell) {
   }
   const store = createStore({ replay: newReplay(), connectionUrl: settings.printerUrl || location.origin })
   const transport = createTransport(store)
-  function rpc(method, params) {
-    return transport.rpc(method, params)
+  function rpc<T = unknown>(method: string, params?: object) {
+    return transport.rpc<T>(method, params)
   }
   const playback = createPlayback(store, {
     now: () => animationNow(),
@@ -74,7 +103,7 @@ export function startEngine(shell) {
     },
   })
   const { seek, followLive } = playback
-  const setConnection = (text, state) => shell.connection.setStatus(text, state)
+  const setConnection = (...told: Parameters<Shell['connection']['setStatus']>) => shell.connection.setStatus(...told)
   function showConnection() {
     const kind = store.setup?.connection_kind
     if (store.refused) return setConnection('Connection refused', 'disconnected')
@@ -92,11 +121,11 @@ export function startEngine(shell) {
   function renderRecordControl() {
     page.sync(store)
   }
-  function setRecordMode(mode) {
+  function setRecordMode(mode: string) {
     return rpc('printer.gcode.script', { script: `MMU_TELEMETRY MODE=${mode}` }).then(
       () => true,
       (error) => {
-        message(error.message, true)
+        message(failure(error), true)
         return false
       },
     )
@@ -111,54 +140,55 @@ export function startEngine(shell) {
 
   // The red box: an MMU pause, with what it means for the heater and the idle timeout
   function renderPause() {
-    const live = store.viewMode === 'live' && store.connected && store.liveTarget
+    const target = store.viewMode === 'live' && store.connected ? store.liveTarget : null
     const now = performance.now() / 1000
-    const result = live
+    const result = target
       ? pauseStatus(
           store.liveState.objects,
-          store.liveTarget.filament?.extruder,
+          target.filament?.extruder,
           store.pauseMemory,
           now,
           store.liveState.eventtime + now - store.liveReceived,
         )
-      : { memory: null, text: '' }
-    store.pauseMemory = result.memory
-    store.pauseShown = Boolean(result.text)
-    showAlert('error', result.text, { linger: false }) // Dealt with: it must not go on saying the MMU is paused
-    if (result.text) page.pauseLocked = Boolean(result.locked) // RESUME unlocks too, so it is always offered
+      : null
+    store.pauseMemory = result?.memory ?? null
+    store.pauseShown = Boolean(result?.text)
+    showAlert('error', result?.text ?? '', { linger: false }) // Dealt with: it must not go on saying the MMU is paused
+    if (result?.text) page.pauseLocked = Boolean(result.locked) // RESUME unlocks too, so it is always offered
   }
   const showAlert = createAlerts((id) => page.alerts[id])
   // The countdowns tick, and the subscription note runs out
   setInterval(() => {
     renderPause()
-    renderWarning(...(store.alertArguments || []))
+    const [warnings, notice] = store.alertArguments || []
+    renderWarning(warnings, notice)
   }, 1000)
 
   // A notice (blue, "i") and a warning (amber, "!") each have their own box, stacked
-  function renderWarning(warnings = [], notice = null) {
+  function renderWarning(warnings: string[] = [], notice: string | null = null) {
     const { info, warning, linger } = warningBoxes(store, warnings, notice, performance.now())
     for (const [id, text] of [
       ['notice', info],
       ['warning', warning],
-    ])
+    ] as const)
       showAlert(id, text, { linger })
   }
 
-  function message(text, error = false) {
+  function message(text: string, error = false) {
     page.message = { text, error }
   }
   function isSimulator() {
     return store.simulator
   }
   // `report` shows a failure in the status line too; the command box leaves that to the console, which already has it.
-  async function action(fn, report = true) {
+  async function action(fn: () => unknown, report = true) {
     if (store.busy) return
     store.busy = page.busy = true
     try {
       await fn()
     } catch (e) {
-      if (report) message(e.message, true)
-      if (!consoleLog.endsWith(e.message)) consoleLog.line(e.message, 'error')
+      if (report) message(failure(e), true)
+      if (!consoleLog.endsWith(failure(e))) consoleLog.line(failure(e), 'error')
     } finally {
       store.busy = page.busy = false
       if (store.offline) sourceMode()
@@ -169,25 +199,26 @@ export function startEngine(shell) {
     sourceMode()
     if (store.offline) return
     setConnection('Connected · identifying source…', 'pending')
-    identifyConnection().catch((e) => message(e.message, true))
+    identifyConnection().catch((e) => message(failure(e), true))
     libraryView.probe()
   }
-  function notified(method, params) {
+  function notified(method = '', params: unknown[] = []) {
     if (method === 'notify_mmu_telemetry') {
-      telemetryStream.receive(params[0])
+      telemetryStream.receive(params[0] as Batch)
     } else if (method === 'notify_status_update') {
-      session.acceptUnitObjects(params[0])
+      const [delta, time] = params as [PrinterObjects, number]
+      session.acceptUnitObjects(delta)
       // Status is captured in either view; only the Live view shows it
-      const state = session.advance(params[0], params[1])
+      const state = session.advance(delta, time)
       sampleToolhead()
       if (store.viewMode === 'live') presentLive(state)
-      if (store.liveSubscribed) statusView.record(params[0], params[1], state)
+      if (store.liveSubscribed) statusView.record(delta, time, state ?? null)
       if (store.viewMode !== 'live') {
-        const mmu = params[0].mmu
+        const mmu = delta.mmu
         if (mmu?.sensors) store.statusSensors = mmu.sensors
         draw()
         if (mmu && 'telemetry_mode' in mmu) {
-          store.statusRecordMode = mmu.telemetry_mode
+          store.statusRecordMode = mmu.telemetry_mode ?? null
           renderRecordControl()
         }
       }
@@ -203,7 +234,7 @@ export function startEngine(shell) {
         store.displayed = null
         store.stopMotion()
       }
-      if (method === 'notify_klippy_ready') session.startView().catch((e) => message(e.message, true))
+      if (method === 'notify_klippy_ready') session.startView().catch((e) => message(failure(e), true))
       else if (store.viewMode === 'live') {
         page.modeText = 'Live view · Printer unavailable'
         scene.clear()
@@ -211,9 +242,9 @@ export function startEngine(shell) {
     } else if (['notify_active_spool_set', 'notify_spoolman_status_changed'].includes(method)) {
       libraryView.read()
     } else if (method === 'notify_gcode_command') {
-      consoleLog.line(params[0], 'command')
+      consoleLog.line(params[0] as string, 'command')
     } else if (method === 'notify_gcode_response') {
-      consoleLog.line(params[0])
+      consoleLog.line(params[0] as string)
     }
   }
   function socketClosed() {
@@ -222,7 +253,7 @@ export function startEngine(shell) {
     sourceMode()
     if (!store.offline && !store.refused) setConnection('Disconnected · retrying', 'disconnected')
   }
-  function connectionRefused(problem) {
+  function connectionRefused(problem: string) {
     page.connectionError = problem
     setConnection('Connection refused', 'disconnected')
   }
@@ -231,40 +262,41 @@ export function startEngine(shell) {
     return connection.identify()
   }
   // The source shown, and its editor filled, before anything is asked of it
-  async function sourceIdentified(probe) {
+  async function sourceIdentified(probe: Setup) {
     if (probe.connection_kind === 'live_machine') {
       store.setup = probe
       if (consoleLog.command === 'MMU_LOAD') consoleLog.command = '' // The simulator's default must not be one Enter away on a printer
       setConnection('Connected to printer', 'connected')
       sourceMode()
-      await editor.refreshLive().catch((error) => message(error.message, true))
+      await editor.refreshLive().catch((error) => message(failure(error), true))
     } else await refresh(probe)
   }
-  function presentLive(next) {
+  function presentLive(next: LiveScene | null | undefined) {
     if (!next) {
       if (!store.liveTarget) page.modeText = 'Live view · Waiting for MMU configuration'
       return
     }
     const previous = session.present(next)
-    if (next.live_warnings.length) setTimeout(draw, 1050)
+    if (next.live_warnings?.length) setTimeout(draw, 1050)
     if (isSimulator() && previous?.unit !== next.unit) {
       const unit = next.units.indexOf(next.unit)
       if (unit >= 0 && store.unit !== unit) {
         selectUnit(unit)
-        refresh().catch((error) => message(error.message, true))
+        refresh().catch((error) => message(failure(error), true))
       }
     }
     draw()
   }
   // A status update as the page shows it: drawn in the Live view, and listed in the capture in either
-  function statusArrived(delta, time, state, initial) {
+  function statusArrived(delta: PrinterObjects, time: number, state: LiveScene | undefined, initial: boolean) {
     if (store.viewMode === 'live') presentLive(state)
-    statusView.record(delta, time, state, initial)
+    statusView.record(delta, time, state ?? null, initial)
   }
   const capture = shell.capture
   const statusView = createStatusView(
     {
-      capture: capture.add,
+      capture: (delta, time, initial, seq) =>
+        capture.add(delta as Parameters<typeof capture.add>[0], time, initial, seq),
       clear: capture.clear,
       timeline: () => capture.timeline(store.replay),
       show: (seq, reveal) => capture.show(store.replay, seq, reveal),
@@ -290,7 +322,7 @@ export function startEngine(shell) {
     traceView.render()
   }
   // The page cleared for the view chosen, before its source is asked for anything
-  function viewChanged(mode, streaming) {
+  function viewChanged(mode: string, streaming: boolean) {
     scene.clear()
     if (mode === 'live' || !streaming || !store.events.length)
       page.modeText =
@@ -303,14 +335,14 @@ export function startEngine(shell) {
     showConnection()
     traceView.render()
   }
-  function changeView(mode) {
+  function changeView(mode: string) {
     store.modeChosen = true
-    session.changeView(mode).catch((e) => message(e.message, true))
+    session.changeView(mode as 'live' | 'playback').catch((e) => message(failure(e), true))
   }
   const editor = createEditor(
     {
       shown: () => {
-        page.setupRead(store.setup)
+        if (store.setup) page.setupRead(store.setup)
         sourceMode()
         showConnection()
       },
@@ -318,10 +350,10 @@ export function startEngine(shell) {
     },
     { store, rpc, sim, action, message },
   )
-  function selectUnit(unit) {
+  function selectUnit(unit: number) {
     editor.selectUnit(unit)
   }
-  function refresh(probed) {
+  function refresh(probed?: Setup) {
     return editor.refresh(probed)
   }
   store.unitObjectsChanged = () => scene.refreshMenu() // What can be sent follows the printer's state
@@ -347,23 +379,23 @@ export function startEngine(shell) {
       },
     },
   })
-  function sendScript(script) {
+  function sendScript(script: string) {
     commands.send(script)
   }
   // Progress and errors from the simulator's own controls show beside them
-  function simulatorMessage(text, error = false) {
+  function simulatorMessage(text: string, error = false) {
     page.simulatorMessage = { text, error }
   }
-  const simulatorAction = (fn) =>
+  const simulatorAction = (fn: () => Promise<void>) =>
     action(async () => {
       try {
         await fn()
       } catch (e) {
-        simulatorMessage(e.message, true)
+        simulatorMessage(failure(e), true)
         throw e
       }
     }, false)
-  const restartProfile = (profile) =>
+  const restartProfile = (profile: string) =>
     simulatorAction(async () => {
       if (!profile) throw Error('Choose a profile first.')
       simulatorMessage('Restarting simulator…')
@@ -372,7 +404,7 @@ export function startEngine(shell) {
       await refresh()
       simulatorMessage('Fresh profile session started.')
     })
-  const loadConfig = (chosenFiles) =>
+  const loadConfig = (chosenFiles: File[]) =>
     simulatorAction(async () => {
       const chosen = chosenFiles.filter((f) => f.name.endsWith('.cfg'))
       if (!hasMmuConfig(chosen.map((f) => f.webkitRelativePath || f.name)))
@@ -443,25 +475,25 @@ export function startEngine(shell) {
             )
           : warnings,
       store.viewMode === 'playback'
-        ? selectorNotice(store.events, view.event, Boolean(store.playing), store.live && !store.paused)
+        ? selectorNotice(store.events, view.event as ReplayEvent, Boolean(store.playing), store.live && !store.paused)
         : null,
     )
   }
-  const toggleSensor = (name, enable) =>
+  const toggleSensor = (name: string, enable: boolean) =>
     action(async () => {
-      const { enabled } = await sim.sensor(name, enable)
+      const { enabled } = (await sim.sensor(name, enable)) as { enabled?: boolean }
       sensorsSwitched(store).sensors[name] = enabled ?? enable
       draw()
       message(`Sensor ${name} ${enable ? 'enabled' : 'disabled'}.`)
     })
-  const arrowSteps = (key) =>
+  const arrowSteps = (key: string) =>
     arrowKeySteps(store.viewMode === 'live' ? store.replay.following : !store.paused && store.live, key)
   shell.settings.on('bowdenSpeed', () => traceView.render())
   watch(
     () => shell.ui.debug.slowAnimation,
     (slow) => clock.setRate(slow ? 0.1 : 1),
   )
-  function download(text, name) {
+  function download(text: string, name: string) {
     const url = URL.createObjectURL(new Blob([text], { type: 'application/x-ndjson' }))
     const link = document.createElement('a')
     link.href = url
@@ -481,33 +513,33 @@ export function startEngine(shell) {
     draw()
   })
   // One dropped beside the Connection panel must not make the browser leave the page to open it
-  const fileDragged = (event) => [...(event.dataTransfer?.types || [])].includes('Files')
-  for (const type of ['dragover', 'drop'])
+  const fileDragged = (event: DragEvent) => [...(event.dataTransfer?.types || [])].includes('Files')
+  for (const type of ['dragover', 'drop'] as const)
     window.addEventListener(type, (event) => {
       if (fileDragged(event)) event.preventDefault()
     })
-  async function loadRecording(file) {
+  async function loadRecording(file: File | null | undefined) {
     if (!file) return
     try {
       if (file.size > RECORDING_LIMIT) throw Error('Telemetry file exceeds 32 MB')
       const loaded = readRecording(await file.text()),
-        { capture, replay } = loaded
+        { capture: captured, replay } = loaded
       if (store.connected) rpc('printer.objects.subscribe', { objects: {} }).catch(() => {}) // Not awaited: a long G-code would hold the load up
       await telemetryStream.stop()
       showRecording(store, loaded, () => transport.abandon('Switched to offline recording'))
-      if (capture) {
+      if (captured) {
         capture.clear()
         scene.clear()
         store.replay = newReplay()
-        store.statusLog = new StatusLog(capture.config)
-        store.statusLog.start = capture.start
-        store.liveState = capture.liveState
-        store.unitObjects = capture.objects
+        store.statusLog = new StatusLog(captured.config)
+        store.statusLog.start = captured.start
+        store.liveState = captured.liveState
+        store.unitObjects = captured.objects
         store.unitObjectsChanged?.()
-        capture.steps.forEach(({ status, eventtime, state, memory }, i) =>
+        captured.steps.forEach(({ status, eventtime, state, memory }, i) =>
           statusView.record(status, eventtime, state, i === 0, memory),
         )
-        store.liveTarget = store.liveFrom = capture.last
+        store.liveTarget = store.liveFrom = captured.last
         store.liveStart = animationNow()
         store.liveDuration = 1
         store.liveSettled = true
@@ -521,7 +553,7 @@ export function startEngine(shell) {
       traceView.render()
       if (replay.checkpoint) message('Loaded checkpoint: earlier motion and inferred geometry are unavailable.')
     } catch (error) {
-      message(error.message, true)
+      message(failure(error), true)
     }
   }
 
@@ -539,7 +571,7 @@ export function startEngine(shell) {
     async (data) => {
       if (store.offline) return false
       store.historyPending = historyPending(data, store.historyUntil)
-      source.update(data.records, data.reset)
+      source.update(data.records ?? [])
       playback.skipHistory()
       const latest = store.viewMode === 'playback' ? store.rawEvents.at(-1)?.state : null
       const selectedGate = latest ? `${store.session}:${latest.unit}:${latest.gate}` : null
@@ -548,7 +580,7 @@ export function startEngine(shell) {
         const unit = latest.units?.indexOf(latest.unit) ?? -1
         if (unit >= 0 && store.unit !== unit) {
           selectUnit(unit)
-          refresh().catch((error) => message(error.message, true)) // Not awaited: the batch must be acknowledged promptly
+          refresh().catch((error) => message(failure(error), true)) // Not awaited: the batch must be acknowledged promptly
         }
       }
       return store.sourceRecords.length > historyLimit() // Past the window the stream starts again from a checkpoint
@@ -556,7 +588,7 @@ export function startEngine(shell) {
     (error) => {
       setConnection('Telemetry stream unavailable', 'warning')
       message(
-        `${error.message}. On a printer, enable [mmu_telemetry] in moonraker.conf. You can also load a recording.`,
+        `${failure(error)}. On a printer, enable [mmu_telemetry] in moonraker.conf. You can also load a recording.`,
         true,
       )
     },
@@ -607,7 +639,7 @@ export function startEngine(shell) {
   })
 
   settings.errors((text) => message(text, true))
-  function connect(typed) {
+  function connect(typed: string) {
     try {
       const url = printerUrl(typed)
       telemetryStream.stop(false)
@@ -616,7 +648,7 @@ export function startEngine(shell) {
       scene.clear()
       page.modeText = 'Live view · Connecting…'
     } catch (error) {
-      message(error.message, true)
+      message(failure(error), true)
     }
   }
   setEngine({
@@ -631,14 +663,14 @@ export function startEngine(shell) {
     setRecordMode,
     restartProfile,
     loadConfig,
-    press: (control) => playback.press(control),
+    press: (control) => playback.press(control as Parameters<typeof playback.press>[0]),
     arrowSteps,
     send: sendScript,
     history: commandHistory,
     toggleSensor,
     selectUnit,
     chooseUnit: editor.chooseUnit,
-    refreshEditor: refresh,
+    refreshEditor: () => refresh(),
     applyParameter: editor.apply,
     seek,
     seekStep: (seq) => seek(store.events.findIndex((event) => event.seq === seq)),
@@ -654,7 +686,7 @@ export function startEngine(shell) {
   try {
     connection.connect()
   } catch (error) {
-    message(error.message, true)
+    message(failure(error), true)
   }
   requestAnimationFrame(frameLoop.animate)
 }

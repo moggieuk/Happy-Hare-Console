@@ -1,13 +1,13 @@
 ---
 name: scene-and-frame-loop
-description: Explains how the Happy Hare Console draws — the split between src/engine.js (state, connection, frame loop), the frame it publishes to the Vue panels and scene.js (one render of one scene state), the named render parts, spool rotation and tag-pulse conventions in spool.ts, and the tests that cover them. Use this whenever touching src/engine.js, src/core/frame.ts, src/scene/, SceneView.vue or src/styles/style.css, adding something to the drawing, changing what animates per frame, or making a panel show something new from the frame.
+description: Explains how the Happy Hare Console draws — the split between src/engine.ts (state, connection, frame loop), the frame it publishes to the Vue panels and scene.js (one render of one scene state), the named render parts, spool rotation and tag-pulse conventions in spool.ts, and the tests that cover them. Use this whenever touching src/engine.ts, src/core/frame.ts, src/scene/, SceneView.vue or src/styles/style.css, adding something to the drawing, changing what animates per frame, or making a panel show something new from the frame.
 ---
 
 # Scene and frame loop
 
 ## Who owns what
 
-- `src/engine.js` holds one `store` object (`core/store.ts`): connection, data source, playback
+- `src/engine.ts` holds one `store` object (`core/store.ts`): connection, data source, playback
   position, what is playing. It runs the frame loop (`core/frame.ts`) and decides **what** state to
   show. The store is plain, not reactive: it is written many times a frame.
 - Each drawn frame is `viewModel(store, …)` (`core/view-model.ts`). The engine hands it to the scene,
