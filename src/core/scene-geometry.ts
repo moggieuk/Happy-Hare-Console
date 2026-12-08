@@ -335,7 +335,7 @@ export function gateSelectionLit(state: GateChangeState, gate: number) {
 
 // The MMU gears ease between gripped and released over half a second. Returns the tween advanced to `now`.
 const gripSpacingTime = 500
-interface Tween {
+export interface Tween {
   from: number
   to: number
   start: number

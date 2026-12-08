@@ -24,6 +24,7 @@ import type {
   Facts,
   FilamentSegment,
   MmuStatus,
+  Offcut,
   PathLayout,
   PurgePlan,
   SceneState,
@@ -151,7 +152,7 @@ export class SceneModel implements GateMemory {
   tips: (number | undefined)[] = []
   shapes: (TipShape | undefined)[] = []
   hairLengths: (number | undefined)[] = []
-  motors: Record<string, unknown> = {}
+  motors: Record<string, number> = {}
   fragments: Record<string, FilamentSegment> = {}
   hotends: Record<string, Hotend> = {}
   bufferPositions: Record<number, number> = {}
@@ -159,7 +160,7 @@ export class SceneModel implements GateMemory {
   overshoot: Record<number, number> = {}
   cutter = false
   mmuCutter = false
-  mmuOffcut: unknown = null
+  mmuOffcut: Offcut | null = null
   nozzles: Record<string, number> = {}
   encoderTurns: Record<string, number> | null = null
   unloaded = new Set<number>() // Gates seen being unloaded: at the unloaded park whatever their status says yet

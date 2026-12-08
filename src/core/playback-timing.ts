@@ -21,24 +21,25 @@ import {
   motionProfile,
   motionFraction,
   interpolate,
-  gateTransitionFrame,
+  gateEject,
   PRELOAD_FADE_MS,
   visualTip,
-} from './filament-motion.js'
+} from './filament-motion.ts'
 import { clamp, clamp01 } from './util.ts'
 import { isBypass } from './bypass.ts'
+import type { ReplayEvent, SceneFrame, SceneState } from './types.ts'
 
 const gateTiming = { retract: 200, fade: 340, slide: 900, advance: 200 }
 // Between a virtual selector's own gates nothing retracts or fades, so the selection moves at once. The bypass is
 // not one of them: to it and back the MMU side fades as it does between units
-const gatePhases = (event) =>
+const gatePhases = (event: ReplayEvent) =>
   mergedSelector(event.state?.selector_type) &&
   event.before?.unit === event.state.unit &&
   !isBypass(event.before, event.before.gate) &&
   !isBypass(event.state, event.state.gate)
     ? { ...gateTiming, retract: 0, fade: 0, advance: 0 }
     : gateTiming
-const gateDuration = (event) => {
+const gateDuration = (event: ReplayEvent) => {
   const { retract, fade, slide, advance } = gatePhases(event)
   return retract + 2 * fade + slide + advance
 }
@@ -46,10 +47,11 @@ const TOOLHEAD_MS = [150, 3000]
 // A hop of a millimeter is over in less than a tenth of a second: a move that changes height is given long enough
 // to be seen rising or falling
 const LIFT_MS = 400
-const lifts = (event) => Number.isFinite(event.toolhead?.from?.[2]) && event.toolhead.from[2] !== event.toolhead.to?.[2]
+const lifts = (event: ReplayEvent) =>
+  Number.isFinite(event.toolhead?.from?.[2]) && event.toolhead?.from[2] !== event.toolhead?.to?.[2]
 // How many times faster than its usual pace a fast Bowden move (`bowdenSpeed`: 1, 2 or 4) and a purge (`purgeSpeed`:
 // 1, 4 or 8) are played
-export function duration(event, bowdenSpeed = 1, purgeSpeed = 1) {
+export function duration(event: ReplayEvent, bowdenSpeed = 1, purgeSpeed = 1) {
   if (event.gate_transition) return gateTransitionMs(event.gate_transition)
   if (event.kind === 'gate_changed') return gateDuration(event)
   if (event.kind === 'cut' || event.kind === 'release') return 650
@@ -62,14 +64,14 @@ export function duration(event, bowdenSpeed = 1, purgeSpeed = 1) {
   // Use resolved feed speed, not console pacing or time spent waiting for sensors.
   let seconds =
     motionProfile(event)?.seconds ??
-    (event.speed > 0 && travel > 0 ? travel / event.speed : event.duration || travel / 100)
+    (event.speed !== undefined && event.speed > 0 && travel > 0 ? travel / event.speed : event.duration || travel / 100)
   if (bowdenSpeed > 1 && event.fast_bowden && !event.homing && event.before && travel > 0) {
     // Only travel inside the Bowden runs faster; any end sections keep their pace.
     const a = event.before,
       b = event.state,
       entry = a.layout.extruder_entry ?? 700
-    const start = a.tips[a.gate],
-      end = b.tips[a.gate]
+    const start = a.tips[a.gate] ?? NaN,
+      end = b.tips[a.gate] ?? NaN
     const overlap = Math.max(0, Math.min(entry, Math.max(start, end)) - Math.max(0, Math.min(start, end)))
     seconds *= (travel - Math.min(travel, overlap) * (1 - 1 / bowdenSpeed)) / travel
   }
@@ -82,18 +84,21 @@ export function duration(event, bowdenSpeed = 1, purgeSpeed = 1) {
 }
 
 // A short pause after a homing move that found its sensor, before the next step starts.
-export const homingHold = (event) => (event.kind === 'movement' && event.homing && event.homed === true ? 200 : 0)
+export const homingHold = (event: ReplayEvent) =>
+  event.kind === 'movement' && event.homing && event.homed === true ? 200 : 0
 
 // Time when the true incoming end reaches zero, including acceleration.
-export function nozzleArrivalTime(event, movementMs) {
+export function nozzleArrivalTime(event: ReplayEvent, movementMs: number) {
+  // A tip not recorded arrives nowhere, as its arithmetic gives
+  const tip = (state: SceneState | undefined) => state?.tips[gate] ?? NaN
   const gate = event.state.gate,
-    start = event.before?.tips[gate],
+    start = tip(event.before),
     nozzle = event.state.layout?.nozzle
-  if (event.kind !== 'movement' || !(start < nozzle) || !(event.state.tips[gate] >= nozzle - 0.001)) return null
+  if (event.kind !== 'movement' || !(start < nozzle) || !(tip(event.state) >= nozzle - 0.001)) return null
   const travel =
     event.raw_before && event.raw_state && !event.homing_anchor
-      ? (event.filament_travel_mm ?? event.raw_state.tips[gate] - event.raw_before.tips[gate])
-      : event.state.tips[gate] - start
+      ? (event.filament_travel_mm ?? tip(event.raw_state) - tip(event.raw_before))
+      : tip(event.state) - start
   const arrival = Math.min(1, (nozzle - start) / travel)
   let low = 0,
     high = 1
@@ -106,8 +111,13 @@ export function nozzleArrivalTime(event, movementMs) {
 }
 
 // Fill the schematic nozzle after arrival without adding filament travel.
-export function playbackFrame(event, elapsed, movementMs, selectionGrip = event.before?.mmu_gripped) {
-  let fraction,
+export function playbackFrame(
+  event: ReplayEvent,
+  elapsed: number,
+  movementMs: number,
+  selectionGrip = event.before?.mmu_gripped,
+) {
+  let fraction: number,
     fullOpacity = 1
   if (event.kind === 'gate_changed') {
     const { retract, fade, slide, advance } = gatePhases(event)
@@ -127,17 +137,15 @@ export function playbackFrame(event, elapsed, movementMs, selectionGrip = event.
     } else fraction = advance ? 0.75 + (0.25 * (t - slideEnd - fade)) / advance : 1
     fraction = clamp01(fraction)
   } else fraction = motionFraction(event, movementMs ? Math.min(1, elapsed / movementMs) : 1)
-  let state = interpolate(event, fraction)
+  let state: SceneFrame = interpolate(event, fraction)
   if (event.gate_preloading !== undefined && elapsed < movementMs)
     state = {
       ...state,
-      gate_eject: gateTransitionFrame(
+      gate_eject: gateEject(
         { gate: event.gate_preloading, kind: 'preloaded' },
-        null,
-        null,
         Math.min(1, Math.max(0, elapsed) / PRELOAD_FADE_MS),
         true,
-      ).gate_eject,
+      ),
     } // The spool appears as the filament comes in
   if (event.kind === 'gate_changed' && elapsed < movementMs) {
     // Keep the gears released through retreat, both fades, the slide, and advance.
@@ -147,7 +155,7 @@ export function playbackFrame(event, elapsed, movementMs, selectionGrip = event.
       ...state,
       gate_full_opacity: fullOpacity,
       gate_progress: clamp01(elapsed / (retract + fade + slide)),
-      mmu_gripped: elapsed > 0 && elapsed < movementMs ? false : selectionGrip,
+      mmu_gripped: elapsed > 0 && elapsed < movementMs ? false : Boolean(selectionGrip),
     }
     if (event.before?.unit !== event.state.unit) {
       // Virtual feeds retract into their spools first, and rise again only once the new unit is in place and the Bowden has faded in.
@@ -163,30 +171,32 @@ export function playbackFrame(event, elapsed, movementMs, selectionGrip = event.
     }
   }
   const gate = event.state.gate
-  const arrivalTime = nozzleArrivalTime(event, movementMs)
-  if (arrivalTime !== null) {
+  const arrivalTime = nozzleArrivalTime(event, movementMs),
+    start = event.before
+  if (arrivalTime !== null && start) {
     const flood = clamp01((elapsed - arrivalTime) / 500)
     // The fill comes down over what the outlet holds by then, which a purge under way may already have flushed
     state = {
       ...state,
       nozzle_fill_fraction: flood,
       nozzle_fill_from:
-        event.before.filament?.residual_mm > 0
-          ? state.nozzle_outlet_color || event.before.nozzle_outlet_color || event.before.filament.retained_color
+        start.filament?.residual_mm > 0
+          ? state.nozzle_outlet_color || start.nozzle_outlet_color || start.filament.retained_color
           : null,
     }
-    if (event.before?.tip_shapes?.[gate] === 'cone') state.cone_edge_opacity = 1 - flood
+    if (start.tip_shapes?.[gate] === 'cone') state.cone_edge_opacity = 1 - flood
   }
   if (event.kind === 'movement' && event.before) {
-    const visualEndpoint = (s) => visualTip(s, gate)
+    // A tip not recorded is nowhere, as its arithmetic gives
+    const held = (s: SceneState) => (visualTip(s, gate) ?? NaN) - (s.tips[gate] ?? NaN)
     // Blend display corrections over the same accelerated travel as the move.
     // Recorded/model positions remain untouched for subsequent accounting.
     const before = event.before,
       after = event.settled_state || event.state
-    const from = visualEndpoint(before) - before.tips[gate]
-    const to = visualEndpoint(after) - after.tips[gate]
+    const from = held(before)
+    const to = held(after)
     const tips = [...state.tips]
-    tips[gate] += from + (to - from) * fraction
+    tips[gate] = (tips[gate] ?? NaN) + from + (to - from) * fraction
     state = { ...state, visual_tips: tips }
   }
   return { state, fraction }
@@ -194,6 +204,15 @@ export function playbackFrame(event, elapsed, movementMs, selectionGrip = event.
 // Whether playback stops on the step it has just played. One played alone onto the latest event of a stream
 // carries on following it; only a pause holds it there. A recording has nothing after its end.
 // Following the latest state there is nothing ahead to step to, but the arrow keys still step back from it
-export const arrowKeySteps = (following, key) => !following || key === 'ArrowLeft'
-export const holdsAfterStep = ({ stepping, held, offline, atEnd }) =>
-  offline ? stepping || atEnd : stepping && (held || !atEnd)
+export const arrowKeySteps = (following: boolean, key: string) => !following || key === 'ArrowLeft'
+export const holdsAfterStep = ({
+  stepping,
+  held,
+  offline,
+  atEnd,
+}: {
+  stepping: boolean
+  held: boolean
+  offline: boolean
+  atEnd: boolean
+}) => (offline ? stepping || atEnd : stepping && (held || !atEnd))

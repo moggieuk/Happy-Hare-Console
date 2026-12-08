@@ -18,9 +18,9 @@
 // The store says what is playing; the page's own parts (the scene, the trace, the Live indicator) are handed in.
 import { liveFrame, liveProgress } from './live-state.js'
 import { actionMotion, actionProgress, settleMotion, withMotion, motionActive, offcutHeld } from './live-action.js'
-import { scanMove } from './steps.js'
-import { homingHold, holdsAfterStep, nozzleArrivalTime, playbackFrame, duration } from './playback-timing.js'
-import { homingPulse } from './filament-motion.js'
+import { scanMove } from './steps.ts'
+import { homingHold, holdsAfterStep, nozzleArrivalTime, playbackFrame, duration } from './playback-timing.ts'
+import { homingPulse } from './filament-motion.ts'
 
 // The animation's own time, which can be slowed without touching telemetry or simulator timing
 export function createClock() {

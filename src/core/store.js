@@ -18,7 +18,7 @@
 // No page access, so a view can be handed it (or watch it) instead of sharing module variables.
 import { LiveState } from './live-state.js'
 import { StatusLog } from './status-log.js'
-import { TelemetryReplay } from './telemetry.js'
+import { TelemetryReplay } from './telemetry.ts'
 
 const fields = () => ({
   // Connection

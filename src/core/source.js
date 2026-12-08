@@ -17,8 +17,8 @@
 
 // `page.changed()` is told whenever records arrive, `page.sessionChanged()` when a new capture replaces the one shown,
 // `page.draw()` and `page.render()` when the steps have changed.
-import { TelemetryReplay } from './telemetry.js'
-import { visibleSteps } from './steps.js'
+import { TelemetryReplay } from './telemetry.ts'
+import { visibleSteps } from './steps.ts'
 import { savedUnits } from './unit-info.ts'
 
 export function createSource(store, { followLive, page }) {

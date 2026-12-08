@@ -16,7 +16,7 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { captureRows, captureAdded, traceRowModel, tickMarks } from './trace-rows.js'
+import { captureRows, captureAdded, traceRowModel, tickMarks } from './trace-rows.ts'
 test('a status update is captured as one row per Happy Hare object, with each changed field', () => {
   assert.deepEqual(
     captureRows({

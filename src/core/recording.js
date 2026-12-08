@@ -14,8 +14,8 @@
  * This file may be distributed under the terms of the GNU GPLv3 license.
  */
 
-import { TelemetryReplay, parseRecords, checkTelemetry } from './telemetry.js'
-import { visibleSteps } from './steps.js'
+import { TelemetryReplay, parseRecords, checkTelemetry } from './telemetry.ts'
+import { visibleSteps } from './steps.ts'
 import { LiveState } from './live-state.js'
 import { StatusLog, isStatusCapture, mergeStatus } from './status-log.js'
 import { motorsFrom } from './session.js'

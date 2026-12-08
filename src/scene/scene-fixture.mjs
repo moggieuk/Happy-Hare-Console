@@ -17,10 +17,10 @@
 
 import fs from 'node:fs'
 import { createStore } from '../core/store.js'
-import { TelemetryReplay } from '../core/telemetry.js'
-import { visibleSteps } from '../core/steps.js'
+import { TelemetryReplay } from '../core/telemetry.ts'
+import { visibleSteps } from '../core/steps.ts'
 import { viewModel } from '../core/view-model.js'
-import { playbackFrame, duration } from '../core/playback-timing.js'
+import { playbackFrame, duration } from '../core/playback-timing.ts'
 
 export const SETTINGS = {
   spoolSpacing: 25,

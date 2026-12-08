@@ -15,7 +15,7 @@
  * This file may be distributed under the terms of the GNU GPLv3 license.
  */
 
-import { captureRows } from './trace-rows.js'
+import { captureRows } from './trace-rows.ts'
 import { StatusLog } from './status-log.js'
 import { liveDuration } from './live-state.js'
 

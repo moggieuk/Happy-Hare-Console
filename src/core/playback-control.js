@@ -17,8 +17,8 @@
 
 // `page.draw()` asks for a frame, `page.follow()` marks the step shown in the trace, `page.followStatus()` returns the
 // status capture to the printer and `page.resetSpoolArrows()` forgets which way the spools were last turning.
-import { interpolate } from './filament-motion.js'
-import { toolchangeIndex } from './steps.js'
+import { interpolate } from './filament-motion.ts'
+import { toolchangeIndex } from './steps.ts'
 import { historyEnd } from './telemetry-stream.js'
 
 export function createPlayback(store, { now, page }) {
