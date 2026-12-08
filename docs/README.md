@@ -49,7 +49,6 @@ The logic modules, in `src/core/` unless a folder is given:
 | `filament-motion.js`, `purge.js` | Where the filament is drawn between two states, and the purge's color and pile |
 | `steps.js`, `playback-timing.js` | Telemetry records made into the steps that are played, and how long each plays and what is drawn at each moment of it |
 | `trace-text.js`, `command-history.js` | The words for a step and the scene's labels, and the console's recalled commands |
-| `playback.js` | Those eight modules under one name, for a caller that wants several |
 | `overlay.js`, `editor.js` | Pure helpers: the idle sensor overlay, editor commands |
 | `path-measure.js` | Length and point-at-length of the scene's paths, computed without the page |
 | `unit-info.js` | What the footer under each unit shows, worked out from live printer objects |

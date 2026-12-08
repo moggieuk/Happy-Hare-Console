@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {DEFAULTS, normalizeSettings, migrateLegacy} from './settings.js';
+import {DEFAULTS, normalizeSettings} from './settings.js';
 import {createSettings} from './settings-store.js';
 
 // A browser's storage, and a printer's database that answers as Moonraker does
@@ -30,19 +30,6 @@ test('saved settings are made whole: a bad value is the usual one and an unknown
   assert.equal(settings.layout.side[0], 'sensors');
   assert.deepEqual(settings.layout.main[0], {id: 'console', half: true});
   assert.equal(settings.layout.main.some(tile => tile.id === 'gone'), false);
-});
-
-test('settings an earlier Console kept under a key each are carried over', () => {
-  const browser = storage({'hh-console-theme': 'light', 'hh-console-status-history': '1000', 'hh-console-library-layout': 'panel',
-    'hh-console-origin-corner:http://printer': 'rear-right', 'hh-console-origin-corner:http://other': 'front-right',
-    'hh-console-collapsed-Console': '1', 'hh-console-collapsed-Movement trace': '0',
-    'hh-console-layout': JSON.stringify({side: ['parameters'], main: []})});
-  const settings = migrateLegacy(browser, 'http://printer');
-  assert.deepEqual([settings.theme, settings.statusHistory, settings.libraryLayout, settings.originCorner],
-    ['light', 1000, 'panel', 'rear-right']);
-  assert.deepEqual(settings.collapsed, {Console: true, 'Movement trace': false});
-  assert.equal(settings.layout.side[0], 'parameters');
-  assert.equal(createSettings(browser, {printer: 'http://printer'}).get('theme'), 'light');
 });
 
 test("the printer's copy wins on connect, and a printer with none is given the browser's", async () => {

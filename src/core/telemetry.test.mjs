@@ -5,7 +5,11 @@ import {TelemetryReplay,parseTelemetry,applyDelta} from './telemetry.js';
 import {spoolPercentage} from './scene-state.js';
 import {positionLabel} from './util.js';
 import {pathShown} from './toolhead-map.js';
-import {EJECT_TAIL_MS,EJECT_WITHDRAW_MS,EJECT_FADE_MS,orderedSteps,visibleSteps,interpolate,playbackFrame,purgeOutletColor,constrainFilament,duration,selectorNotice,selectorSummary,traceText,toolheadText,annotatedStep} from './playback.js';
+import {EJECT_TAIL_MS, EJECT_WITHDRAW_MS, EJECT_FADE_MS, interpolate, constrainFilament} from './filament-motion.js';
+import {orderedSteps, visibleSteps, annotatedStep} from './steps.js';
+import {playbackFrame, duration} from './playback-timing.js';
+import {purgeOutletColor} from './purge.js';
+import {selectorNotice, selectorSummary, traceText, toolheadText} from './trace-text.js';
 const fixture=name=>JSON.parse(fs.readFileSync(new URL(`../fixtures/${name}.json`,import.meta.url)));
 const header=()=>structuredClone(fixture('ercf-vvd')[0]);
 test('spool fill uses known weights, including zero, and rejects unknown weights',()=>{

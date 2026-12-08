@@ -2,7 +2,7 @@
 // The socket and what is awaited on it are held in the store; opening it and what its
 // notifications mean belong to the caller.
 
-export const RPC_TIMEOUT_MS = 15000;
+const RPC_TIMEOUT_MS = 15000;
 
 // What was typed in the printer box, as the address to remember
 export function printerUrl(text) {

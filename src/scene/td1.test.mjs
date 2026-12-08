@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {td1Scanner, td1Tooltip, td1Markup} from './td1.js';
-import {gateDevicePositions, mergedDevicePositions} from '../core/playback.js';
+import {gateDevicePositions, mergedDevicePositions} from '../core/parking.js';
 import {TelemetryReplay} from '../core/telemetry.js';
 import {liveMachine} from '../core/live-config.js';
 import {unitInfo, savedUnits, recordedUnitInfo} from '../core/unit-info.js';

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {LiveState,liveFrame,liveMmuFields,purged,liveDuration} from './live-state.js';
 import {liveObjects as status} from './live-fixture.mjs';
 import {qualifySensors} from './live-config.js';
-import {bowdenLengthLabel} from './playback.js';
+import {bowdenLengthLabel} from './trace-text.js';
 test('live status needs no telemetry session or movement records',()=>{
  const r=new LiveState(),s=r.accept(status(),1);
  assert.equal(s.filament_pos,0);assert.equal(s.extruder_target_temperature,210);
@@ -235,7 +235,7 @@ test('a filament purged only through the melt leaves the outlet what it was when
  assert.equal(parked.purge_transition.nozzle_arrival_mm,parked.extruded_mm);   // The outlet's fade is drawn from here
 });
 test('an eject and a preload play in the live view as they do from telemetry, and a gate marked empty just switches',async()=>{
- const {EJECT_TAIL_MS,EJECT_WITHDRAW_MS,PRELOAD_FADE_MS,PRELOAD_FEED_MS}=await import('./playback.js'), {liveSteady}=await import('./live-state.js');
+ const {EJECT_TAIL_MS,EJECT_WITHDRAW_MS,PRELOAD_FADE_MS,PRELOAD_FEED_MS}=await import('./filament-motion.js'), {liveSteady}=await import('./live-state.js');
  const at=(status,percent,homing=null)=>({unit:'u',gate:1,filament_pos:0,tips:[0,0],devices:{},motors:{},homing,gate_status:status,spool_percentages:percent,gate_colors:['aa0000','00bb00']});
  const homing={endstops:['mmu_entry_0'],triggered:false};
  const full=at([1,1],[80,60],homing), ejected=at([0,1],[null,60],homing), marked=at([0,1],[80,60]);
@@ -285,7 +285,7 @@ test('a purge that begins as the tip arrives comes out only once the tip has rea
  assert.ok(Math.abs(liveFrame(at(803.4,2.4),at(804,3),.5).extruded_mm-2.7)<1e-9);
 });
 test('a gate left before its filament was seen to park shows the park finish, then changes gate',async()=>{
- const {duration}=await import('./playback.js');
+ const {duration}=await import('./playback-timing.js');
  const at=(gate,tips)=>({unit:'u',gate,filament_pos:gate ? 0 : 2,tips,devices:{},motors:{},gate_status:[1,1],gate_colors:['aa0000','00bb00']});
  const leaving=at(0,[9,-3]), arrived=at(1,[-3,-3]);
  const change=duration({kind:'gate_changed',before:leaving,state:arrived}), total=change+300;
@@ -297,7 +297,7 @@ test('a gate left before its filament was seen to park shows the park finish, th
  assert.equal(liveDuration(at(0,[-3,-3]),arrived,250),change);
 });
 test('a gate ejected and then left plays the eject in full before the gate changes',async()=>{
- const {EJECT_TAIL_MS,EJECT_WITHDRAW_MS,duration}=await import('./playback.js');
+ const {EJECT_TAIL_MS,EJECT_WITHDRAW_MS}=await import('./filament-motion.js'), {duration}=await import('./playback-timing.js');
  const at=(gate,status,percent)=>({unit:'u',gate,filament_pos:0,tips:[0,0],devices:{},motors:{},homing:{endstops:['mmu_entry_0'],triggered:false},gate_status:status,spool_percentages:percent,gate_colors:['aa0000','00bb00']});
  const full=at(0,[1,1],[80,60]), left=at(1,[0,1],[null,60]);
  const change=duration({kind:'gate_changed',before:full,state:left}), total=change+EJECT_TAIL_MS;
@@ -308,7 +308,7 @@ test('a gate ejected and then left plays the eject in full before the gate chang
  assert.equal(after.gate_eject,undefined);assert.equal(after.gate_status[0],0);
 });
 test('a gate change between units plays in the live view as it does from telemetry',async()=>{
- const {playbackFrame,duration}=await import('./playback.js');
+ const {playbackFrame,duration}=await import('./playback-timing.js');
  const at=(unit,gate)=>({unit,gate,filament_pos:0,tips:[0,0],devices:{},motors:{},gate_status:[1,1],gate_colors:['aa0000','00bb00']});
  const from=at('a',0), to=at('b',1), event={kind:'gate_changed',before:from,state:to}, ms=duration(event);
  assert.equal(liveDuration(from,to,250),ms);

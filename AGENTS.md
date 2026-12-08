@@ -19,8 +19,9 @@ listed at the end.
 - `install.sh` and `nginx/happy-hare-console.conf` install a release on a printer. The Pre-release
   workflow publishes one for every merge that changes the site, and the Promote workflow makes the
   newest of them the stable release; nobody pushes a tag.
-- `test/test_install.py` tests the installer, `src/**/*.spec.ts` are the component tests and
-  `tests/browser/` the browser tests, which run against `dist/`.
+- Tests beside the code: `src/**/*.test.mjs` (logic) and `src/**/*.spec.ts` (components). Tests of the
+  whole: `tests/install/` (the installer and the release version, in Python) and `tests/browser/`
+  (Playwright, against `dist/`).
 
 ## Testing
 
@@ -44,7 +45,7 @@ enough.
   font file, or a second folder, loads from nginx but 404s under the simulator. Artwork is inline
   SVG paths (`unit-icons.js`).
 - **Relative URLs only.** The page is served from a port's root by nginx and from `/sim/console/` by
-  the simulator. `test/test_install.py` fails on a root-absolute `src`, `href`, `import` or `url()`.
+  the simulator. `tests/install/test_install.py` fails on a root-absolute `src`, `href`, `import` or `url()`.
 - **`src/core/` has no DOM access and no Vue.** It is what the JavaScript tests cover, with plain
   `node --test`. What touches the page is a component, a composable or `src/scene/`.
 - **The engine's store is not reactive.** It is written many times a frame. Panels draw from the

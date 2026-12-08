@@ -1,17 +1,17 @@
 /* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
 // The settings in use, kept in the browser so the page is right before it connects, and on the printer so they
 // follow it to another browser. The printer's copy wins when the Console connects.
-import {normalizeSettings, migrateLegacy} from './settings.js';
+import {normalizeSettings} from './settings.js';
 
 const KEY = 'hh-console-settings', URL_KEY = 'hh-console-printer-url';
 const NAMESPACE = 'happy_hare_console', ITEM = 'settings';
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-export function createSettings(storage, {printer = '', delay = 500, onError = () => {}} = {}) {
+export function createSettings(storage, {delay = 500, onError = () => {}} = {}) {
   const read = key => { try { return storage.getItem(key); } catch { return null; } };
   const write = (key, value) => { try { storage.setItem(key, value); } catch { /* not kept */ } };
   let settings, rpc = null, live = () => false, timer = null, report = onError;
-  try { settings = read(KEY) ? normalizeSettings(JSON.parse(read(KEY))) : migrateLegacy(storage, printer); }
+  try { settings = normalizeSettings(JSON.parse(read(KEY))); }
   catch { settings = normalizeSettings(); }
   const watchers = [];
 
@@ -63,5 +63,4 @@ export function createSettings(storage, {printer = '', delay = 500, onError = ()
 const none = {getItem: () => null, setItem() {}, key: () => null, length: 0};
 let browser = none;
 try { browser = globalThis.localStorage || none; } catch { /* storage is off */ }
-const home = globalThis.location ? (location.protocol === 'file:' ? 'http://localhost:7125' : location.origin) : '';
-export const settings = createSettings(browser, {printer: home, onError: message => console.warn(message)});
+export const settings = createSettings(browser, {onError: message => console.warn(message)});

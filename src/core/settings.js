@@ -42,24 +42,3 @@ export function normalizeSettings(saved) {
     .map(([key, [usual, valid]]) => [key, valid(from[key]) ? from[key] : usual]));
   return {...settings, layout: normalizeLayout(from.layout), collapsed: normalizeCollapsed(from.collapsed)};
 }
-
-// The settings an earlier Console kept under a key each. `storage` is the browser's; the origin corner was kept for
-// each printer address, so the one for `printer` is taken
-export function migrateLegacy(storage, printer) {
-  const read = key => { try { return storage.getItem(key); } catch { return null; } };
-  const saved = {};
-  if (read('hh-console-theme')) saved.theme = read('hh-console-theme');
-  if (read('hh-console-status-history')) saved.statusHistory = Number(read('hh-console-status-history'));
-  if (read('hh-console-library-layout')) saved.libraryLayout = read('hh-console-library-layout');
-  if (read(`hh-console-origin-corner:${printer}`)) saved.originCorner = read(`hh-console-origin-corner:${printer}`);
-  try { saved.layout = JSON.parse(read('hh-console-layout')); } catch { /* the usual layout */ }
-  const prefix = 'hh-console-collapsed-';
-  saved.collapsed = {};
-  try {
-    for (let i = 0; i < storage.length; i++) {
-      const key = storage.key(i);
-      if (key?.startsWith(prefix)) saved.collapsed[key.slice(prefix.length)] = read(key) === '1';
-    }
-  } catch { /* none kept */ }
-  return normalizeSettings(saved);
-}

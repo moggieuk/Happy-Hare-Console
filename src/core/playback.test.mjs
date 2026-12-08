@@ -1,6 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parkedTipShown, clearLabelY, syncIndicatorSide, bowdenAttachment, BOWDEN_EXIT_X, EXTRUDER_X, bowdenLane, bowdenLaneOffset, gateSelectionLit, timelineMarkers, homingHold, spoolTooltip, tweenTo, rackGrid, rackIdleReturn, rackReturnsFor, bufferFade, movingTip, drawnStart, withdrawTip, nfcScan, scanMove, pastHomeDistance, bladeDrawnPosition, parkedSpan, dimensionFollowsTip, filamentAbsent, heldByGateSensors, sceneLinksActive, directFeedDistance} from './playback.js';
+import {parkedTipShown, syncIndicatorSide, bowdenAttachment, BOWDEN_EXIT_X, EXTRUDER_X, bowdenLane, bowdenLaneOffset, gateSelectionLit, tweenTo, rackGrid, rackIdleReturn, rackReturnsFor, bufferFade} from './scene-geometry.js';
+import {clearLabelY, parkedSpan, dimensionFollowsTip, filamentAbsent, sceneLinksActive, directFeedDistance} from './parking.js';
+import {timelineMarkers, nfcScan, scanMove} from './steps.js';
+import {homingHold} from './playback-timing.js';
+import {spoolTooltip} from './trace-text.js';
+import {movingTip, drawnStart, withdrawTip, pastHomeDistance, bladeDrawnPosition, heldByGateSensors} from './filament-motion.js';
 
 test('a position past the gate homing endstop is drawn from where that endstop is drawn',()=>{
  const path=mm=>mm*2;
@@ -25,7 +30,14 @@ test('timeline retains ticks but omits labels at thirty operations',()=>{
    assert.ok(markers.every(marker=>marker.label===''));
  }
 });
-import { coneSeat, offcutSpan, parkedAnchor, parkingDimensions, parkingSpanEnd, encoderParkOffset, separatedPark, sensorParkReach, preloadReach, sharedParkReach, changeRows, gateTransition, stepHeading, virtualSelectorLayout, toolheadProgress, toolheadDrawingRange, playbackFrame, motionFraction, switchFilamentDistance, syncForDisplay, encoderFilamentDistance, visibleSteps, toolchangeIndex, annotatedStep, excessFilamentLabel, bufferSpringPath, bufferPiston, interpolate, constrainFilament, duration, gearAngle, CommandHistory, traceText, homingTarget, homingPulse, bladeStroke, bowdenLengthLabel, toolheadReferences, coolingTubeMeasurements, dimensionParameter, lastEncoderReading, encoderReference, gateDevicePositions, mergedDevicePositions, exitReference, branchFade, purgeColor, purgeOutletColor, purgeCoils, purgeStrandLength } from './playback.js';
+import {coneSeat, offcutSpan, gateTransition, motionFraction, syncForDisplay, interpolate, constrainFilament, homingTarget, homingPulse, bladeStroke} from './filament-motion.js';
+import {parkedAnchor, parkingDimensions, parkingSpanEnd, encoderParkOffset, separatedPark, sensorParkReach, preloadReach, sharedParkReach, switchFilamentDistance, encoderFilamentDistance, toolheadReferences, coolingTubeMeasurements, dimensionParameter, lastEncoderReading, encoderReference, gateDevicePositions, mergedDevicePositions, exitReference} from './parking.js';
+import {changeRows, stepHeading, excessFilamentLabel, traceText, bowdenLengthLabel} from './trace-text.js';
+import {virtualSelectorLayout, toolheadProgress, toolheadDrawingRange, bufferSpringPath, bufferPiston, gearAngle, branchFade} from './scene-geometry.js';
+import {playbackFrame, duration} from './playback-timing.js';
+import {visibleSteps, toolchangeIndex, annotatedStep} from './steps.js';
+import {CommandHistory} from './command-history.js';
+import {purgeColor, purgeOutletColor, purgeCoils, purgeStrandLength} from './purge.js';
 const state=(tip,on)=>({gate:0,tips:[tip],tails:[null],motors:{gear:tip},devices:{encoder:{distance:tip}},buffers:{},sensors:{toolhead:{state:on,position:5}}});
 test('sensor crosses at geometric position with exact endpoints',()=>{
  const e={before:state(0,false),state:state(10,true)};
@@ -1173,26 +1185,26 @@ test('the spool turns through the scan and the moves that park the filament stra
 });
 
 test('the encoder wheel turns only while the filament is over the encoder',async()=>{
- const {encoderTurnFraction}=await import('./playback.js');
+ const {encoderTurnFraction}=await import('./filament-motion.js');
  assert.equal(encoderTurnFraction(-3,97,10,20,.13),0);
  assert.equal(encoderTurnFraction(-3,97,58.5,20,.615),.5);
  assert.equal(encoderTurnFraction(43,8,14,20,.8),1);
  assert.equal(encoderTurnFraction(800,800,800,20,.4),.4);
 });
 test('a cut fragment pressed into the melt loses its formed tip',async()=>{
- const {fragmentTipShape}=await import('./playback.js');
+ const {fragmentTipShape}=await import('./filament-motion.js');
  assert.equal(fragmentTipShape({tip_shape:'cone',end:790},803.1),'cone');
  assert.equal(fragmentTipShape({tip_shape:'cone',end:805.1},803.1),'square');
 });
 test('the melt at the nozzle keeps its colour until all of it is pushed out',async()=>{
- const {meltColor}=await import('./playback.js');
+ const {meltColor}=await import('./purge.js');
  const plan={start_mm:0,retained_mm:2,mix_mm:2,old_color:'808182',new_color:'8c42af'};
  assert.equal(meltColor({purge_transition:plan,extruded_mm:1.5,nozzle_color:'8a4ca8'}),'808182');
  assert.equal(meltColor({purge_transition:plan,extruded_mm:2,nozzle_color:'8c42af'}),'8c42af');
  assert.equal(meltColor({nozzle_color:'123456'}),'123456');
 });
 test('the recorded park retraction is labelled only when there is one',async()=>{
- const {retractionLabel}=await import('./playback.js');
+ const {retractionLabel}=await import('./trace-text.js');
  assert.equal(retractionLabel({filament:{retracted_length:2}}),'(Retraction · 2mm)');
  assert.equal(retractionLabel({filament:{retracted_length:0}}),'');
  assert.equal(retractionLabel({filament:{}}),'');
@@ -1263,7 +1275,7 @@ test('an eject and a preload are read from the gate map; other ways a gate empti
  assert.equal(gateTransition(full,gates([2,2,1,0],[70,50,null,null])),null);
 });
 test('a step played alone onto the end of a stream follows it; a pause or a recording holds there',async()=>{
- const {holdsAfterStep}=await import('./playback.js');
+ const {holdsAfterStep}=await import('./playback-timing.js');
  assert.equal(holdsAfterStep({stepping:true,atEnd:true}),false);
  assert.equal(holdsAfterStep({stepping:true,atEnd:false}),true);
  assert.equal(holdsAfterStep({stepping:true,held:true,atEnd:true}),true);
@@ -1271,14 +1283,14 @@ test('a step played alone onto the end of a stream follows it; a pause or a reco
  assert.equal(holdsAfterStep({stepping:false,atEnd:true}),false);
 });
 test('only a linear selector is drawn as a sliding rack: every other kind merges into the Bowden',async()=>{
- const {virtualSelectorLayout,mergedSelector}=await import('./playback.js');
+ const {virtualSelectorLayout,mergedSelector}=await import('./scene-geometry.js');
  const layout=selector_type=>virtualSelectorLayout({selector_type,gate:1,unit_gates:[0,1,2,3],tips:[0,0,0,0]});
  for (const type of ['VirtualSelector','RotarySelector','ServoSelector','IndexedSelector','MacroSelector']) assert.equal(layout(type).active.gate,1,type);
  for (const type of ['LinearSelector','LinearServoSelector','LinearMultiGearSelector','LinearMultiGearServoSelector',null]) assert.equal(layout(type),null,type);
  assert.equal(mergedSelector(undefined),false);
 });
 test('the arrow keys still step back from the end of a playback, where there is nothing ahead to step to',async()=>{
-  const {arrowKeySteps}=await import('./playback.js');
+  const {arrowKeySteps}=await import('./playback-timing.js');
   assert.deepEqual([arrowKeySteps(true,'ArrowLeft'),arrowKeySteps(true,'ArrowRight'),arrowKeySteps(false,'ArrowRight')],[true,false,true]);
 });
 
