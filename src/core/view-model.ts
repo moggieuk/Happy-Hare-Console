@@ -16,7 +16,7 @@
  */
 
 // Nothing here touches the page or writes to the store.
-import { streamLabel, WAITING } from './telemetry-stream.ts'
+import { streamLabel, streamMode } from './telemetry-stream.ts'
 import { annotatedStep, toolchangeIndex } from './steps.ts'
 import { stepHeading } from './trace-text.ts'
 import { unitInfo, recordedUnitInfo, extruderTarget } from './unit-info.ts'
@@ -70,18 +70,19 @@ export function viewModel(
     eventsBehind = store.events.length - 1 - eventIndex
   // A move that has started is not drawn until its outcome arrives: say so, and which move it is
   const awaited = store.viewMode === 'live' ? null : [...(store.sourceReplay?.pending.values() || [])].at(-1)?.start
-  const modeLabel = streamLabel({
+  const stream = {
     paused: store.paused,
     live: store.live,
     playing: Boolean(store.playing),
     behind: eventsBehind,
     offline: store.offline,
     awaiting: Boolean(awaited),
-  })
+  }
+  const modeLabel = streamLabel(stream)
   // Bookkeeping events must not clear the last animated movement's annotation.
   const annotatedEvent =
     store.viewMode === 'live' ? e : annotatedStep(store.events, e as ReplayEvent, !store.live || store.paused)
-  const moveReason = stepHeading(modeLabel === WAITING && awaited ? awaited : annotatedEvent)
+  const moveReason = stepHeading(streamMode(stream) === 'waiting' && awaited ? awaited : annotatedEvent)
   const connected = store.socketOpen
   return {
     viewMode: store.viewMode,

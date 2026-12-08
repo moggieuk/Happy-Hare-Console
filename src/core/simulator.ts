@@ -18,6 +18,7 @@
 // machine.
 import type { Setup } from './store.ts'
 import { RpcError, type Rpc } from './transport.ts'
+import { t } from './i18n.ts'
 
 const liveMachineSetup = (): Setup => ({ connection_kind: 'live_machine', units: [], parameters: [], profiles: [] })
 const said = (error: unknown) => (error as { message?: string } | null)?.message || ''
@@ -98,8 +99,6 @@ export async function versionProblem(rpc: Rpc) {
     ? (await rpc<Version>('printer.objects.query', { objects: { mmu_machine: ['happy_hare_version'] } })).status
         ?.mmu_machine?.happy_hare_version
     : null
-  if (!found) return `Happy Hare was not found here. The Console needs Happy Hare ${REQUIRED_VERSION} or later.`
-  return versionAtLeast(found, REQUIRED_VERSION)
-    ? null
-    : `This is Happy Hare ${found}. The Console needs ${REQUIRED_VERSION} or later.`
+  if (!found) return t('Errors.HappyHareMissing', { needed: REQUIRED_VERSION })
+  return versionAtLeast(found, REQUIRED_VERSION) ? null : t('Errors.HappyHareOld', { found, needed: REQUIRED_VERSION })
 }

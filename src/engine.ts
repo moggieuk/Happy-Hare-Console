@@ -33,6 +33,7 @@ import { StatusReplay } from './core/status-replay.ts'
 import { StatusLog } from './core/status-log.ts'
 import { settings } from './core/settings-store.ts'
 import { createStore } from './core/store.ts'
+import { t } from './core/i18n.ts'
 import { viewModel } from './core/view-model.ts'
 import { createClock, createFrameLoop } from './core/frame.ts'
 import { createTransport, printerUrl } from './core/transport.ts'
@@ -108,14 +109,14 @@ export function startEngine(shell: Shell) {
   const setConnection = (...told: Parameters<Shell['connection']['setStatus']>) => shell.connection.setStatus(...told)
   function showConnection() {
     const kind = store.setup?.connection_kind
-    if (store.refused) return setConnection('Connection refused', 'disconnected')
-    if (!store.socketOpen) return setConnection('Disconnected · retrying', 'disconnected')
+    if (store.refused) return setConnection(t('Status.Connection.Refused'), 'disconnected')
+    if (!store.socketOpen) return setConnection(t('Status.Connection.Retrying'), 'disconnected')
     setConnection(
       kind === 'simulator'
-        ? 'Connected to the simulator'
+        ? t('Status.Connection.Simulator')
         : kind === 'live_machine'
-          ? 'Connected to printer'
-          : 'Connected · unknown source',
+          ? t('Status.Connection.Printer')
+          : t('Status.Connection.UnknownSource'),
       'connected',
     )
   }
@@ -200,7 +201,7 @@ export function startEngine(shell: Shell) {
   function socketOpened() {
     sourceMode()
     if (store.offline) return
-    setConnection('Connected · identifying source…', 'pending')
+    setConnection(t('Status.Connection.Identifying'), 'pending')
     identifyConnection().catch((e) => message(failure(e), true))
     libraryView.probe()
   }
@@ -239,7 +240,7 @@ export function startEngine(shell: Shell) {
       }
       if (method === 'notify_klippy_ready') session.startView().catch((e) => message(failure(e), true))
       else if (store.viewMode === 'live') {
-        page.modeText = 'Live view · Printer unavailable'
+        page.modeText = t('Status.LiveUnavailable')
         scene.clear()
       }
     } else if (['notify_active_spool_set', 'notify_spoolman_status_changed'].includes(method)) {
@@ -258,11 +259,11 @@ export function startEngine(shell: Shell) {
     telemetryStream.stop(false)
     draw()
     sourceMode()
-    if (!store.offline && !store.refused) setConnection('Disconnected · retrying', 'disconnected')
+    if (!store.offline && !store.refused) setConnection(t('Status.Connection.Retrying'), 'disconnected')
   }
   function connectionRefused(problem: string) {
     page.connectionError = problem
-    setConnection('Connection refused', 'disconnected')
+    setConnection(t('Status.Connection.Refused'), 'disconnected')
   }
   function identifyConnection() {
     editor.forget()
@@ -273,14 +274,14 @@ export function startEngine(shell: Shell) {
     if (probe.connection_kind === 'live_machine') {
       store.setup = probe
       if (consoleLog.command === 'MMU_LOAD') consoleLog.command = '' // The simulator's default must not be one Enter away on a printer
-      setConnection('Connected to printer', 'connected')
+      setConnection(t('Status.Connection.Printer'), 'connected')
       sourceMode()
       await editor.refreshLive().catch((error) => message(failure(error), true))
     } else await refresh(probe)
   }
   function presentLive(next: LiveScene | null | undefined) {
     if (!next) {
-      if (!store.liveTarget) page.modeText = 'Live view · Waiting for MMU configuration'
+      if (!store.liveTarget) page.modeText = t('Status.LiveWaiting')
       return
     }
     const previous = session.present(next)
@@ -311,7 +312,7 @@ export function startEngine(shell: Shell) {
     { store, newReplay, now: () => animationNow(), redraw: draw },
   )
   function showLatest() {
-    if (!statusView.showLatest()) page.modeText = 'Live view · Waiting for MMU configuration'
+    if (!statusView.showLatest()) page.modeText = t('Status.LiveWaiting')
   }
   // The near-live stream shows the printer's event stream; sensor readings are overlaid while it is idle, and the
   // recording mode (a status variable) drives the Record control. Both come from the status subscription.
@@ -334,10 +335,10 @@ export function startEngine(shell: Shell) {
     if (mode === 'live' || !streaming || !store.events.length)
       page.modeText =
         mode === 'live'
-          ? 'Live view · Connecting…'
+          ? t('Status.LiveConnecting')
           : isSimulator()
-            ? 'Telemetry playback · Waiting for simulator stream'
-            : 'Telemetry playback · Waiting for printer stream'
+            ? t('Status.WaitingSimulator')
+            : t('Status.WaitingPrinter')
     sourceMode()
     showConnection()
     traceView.render()
@@ -404,31 +405,28 @@ export function startEngine(shell: Shell) {
     }, false)
   const restartProfile = (profile: string) =>
     simulatorAction(async () => {
-      if (!profile) throw Error('Choose a profile first.')
-      simulatorMessage('Restarting simulator…')
+      if (!profile) throw Error(t('Errors.NoProfile'))
+      simulatorMessage(t('Status.Simulator.Restarting'))
       await sim.restart({ profile })
       selectUnit(0)
       await refresh()
-      simulatorMessage('Fresh profile session started.')
+      simulatorMessage(t('Status.Simulator.Restarted'))
     })
   const loadConfig = (chosenFiles: File[]) =>
     simulatorAction(async () => {
       const chosen = chosenFiles.filter((f) => f.name.endsWith('.cfg'))
-      if (!hasMmuConfig(chosen.map((f) => f.webkitRelativePath || f.name)))
-        throw Error(
-          'No Happy Hare configuration in that folder. Choose the folder holding printer.cfg, or its mmu folder.',
-        )
+      if (!hasMmuConfig(chosen.map((f) => f.webkitRelativePath || f.name))) throw Error(t('Errors.NoConfiguration'))
       const files = await Promise.all(
         chosen.map(async (f) => ({
           name: f.webkitRelativePath || f.name,
           text: await f.text(),
         })),
       )
-      simulatorMessage('Loading configuration…')
+      simulatorMessage(t('Status.Simulator.Loading'))
       await sim.restart({ files })
       selectUnit(0)
       await refresh()
-      simulatorMessage('Configuration loaded.')
+      simulatorMessage(t('Status.Simulator.Loaded'))
     })
   // Temporary visual-debug clock: telemetry and simulator execution keep their original timing.
   const clock = createClock(),
@@ -491,7 +489,7 @@ export function startEngine(shell: Shell) {
       const { enabled } = (await sim.sensor(name, enable)) as { enabled?: boolean }
       sensorsSwitched(store).sensors[name] = enabled ?? enable
       draw()
-      message(`Sensor ${name} ${enable ? 'enabled' : 'disabled'}.`)
+      message(enable ? t('Status.SensorEnabled', { name }) : t('Status.SensorDisabled', { name }))
     })
   const arrowSteps = (key: string) =>
     arrowKeySteps(store.viewMode === 'live' ? store.replay.following : !store.paused && store.live, key)
@@ -509,7 +507,7 @@ export function startEngine(shell: Shell) {
     setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
   function downloadTelemetry() {
-    if (!store.sourceRecords.length) return message('No telemetry captured yet', true)
+    if (!store.sourceRecords.length) return message(t('Errors.Telemetry.NoneCaptured'), true)
     download(source.saved(), 'happy-hare-motion.jsonl')
   }
   const saveStatus = () => download(store.statusLog.serialize(), 'happy-hare-status.jsonl')
@@ -528,12 +526,12 @@ export function startEngine(shell: Shell) {
   async function loadRecording(file: File | null | undefined) {
     if (!file) return
     try {
-      if (file.size > RECORDING_LIMIT) throw Error('Telemetry file exceeds 32 MB')
+      if (file.size > RECORDING_LIMIT) throw Error(t('Errors.Telemetry.TooLarge'))
       const loaded = readRecording(await file.text()),
         { capture: captured, replay } = loaded
       if (store.connected) rpc('printer.objects.subscribe', { objects: {} }).catch(() => {}) // Not awaited: a long G-code would hold the load up
       await telemetryStream.stop()
-      showRecording(store, loaded, () => transport.abandon('Switched to offline recording'))
+      showRecording(store, loaded, () => transport.abandon(t('Errors.SwitchedOffline')))
       shell.prompt.clear()
       if (captured) {
         capture.clear()
@@ -554,12 +552,12 @@ export function startEngine(shell: Shell) {
         store.replay.seek(0)
         store.displayed = store.replay.frame(0)
       }
-      page.recordingName = 'Loaded: ' + file.name
-      setConnection('Offline recording · not connected', 'offline')
+      page.recordingName = t('Status.Recording', { name: file.name })
+      setConnection(t('Status.Connection.Offline'), 'offline')
       sourceMode()
       draw()
       traceView.render()
-      if (replay.checkpoint) message('Loaded checkpoint: earlier motion and inferred geometry are unavailable.')
+      if (replay.checkpoint) message(t('Status.Checkpoint'))
     } catch (error) {
       message(failure(error), true)
     }
@@ -594,11 +592,8 @@ export function startEngine(shell: Shell) {
       return store.sourceRecords.length > historyLimit() // Past the window the stream starts again from a checkpoint
     },
     (error) => {
-      setConnection('Telemetry stream unavailable', 'warning')
-      message(
-        `${failure(error)}. On a printer, enable [mmu_telemetry] in moonraker.conf. You can also load a recording.`,
-        true,
-      )
+      setConnection(t('Status.Connection.StreamUnavailable'), 'warning')
+      message(t('Errors.Telemetry.StreamFailed', { message: failure(error) }), true)
     },
   )
   const updateLiveIndicator = () => {
@@ -658,7 +653,7 @@ export function startEngine(shell: Shell) {
       statusView.dropLoaded()
       connection.reconnect(url)
       scene.clear()
-      page.modeText = 'Live view · Connecting…'
+      page.modeText = t('Status.LiveConnecting')
     } catch (error) {
       message(failure(error), true)
     }

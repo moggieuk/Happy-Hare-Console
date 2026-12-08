@@ -32,7 +32,7 @@ export function macroEntries(state: Partial<Pick<SceneState, 'units' | 'unit' | 
       label,
       unit,
       macro: name || '',
-      text: name === undefined ? t('Scene.Macros.NotRecorded') : name || 'None',
+      text: name === undefined ? t('Scene.Macros.NotRecorded') : name || t('Scene.Macros.None'),
     }
   })
 }

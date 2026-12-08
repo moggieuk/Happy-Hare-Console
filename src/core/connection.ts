@@ -23,6 +23,7 @@
 //   identified(probe)    what the source is, to be shown before anything is asked of it
 //   start()              the source is ready for a view
 import { websocketUrl } from './transport.ts'
+import { t } from './i18n.ts'
 import { detectConnection, telemetryAvailable, versionProblem } from './simulator.ts'
 import type { SettingsStore } from './settings-store.ts'
 import type { Setup, Socket, Store } from './store.ts'
@@ -84,7 +85,7 @@ export function createConnection(
         if (store.viewMode === 'live' && store.displayed) store.displayed.espoolers = {}
       }
       page.closed()
-      transport.abandon('Console disconnected')
+      transport.abandon(t('Errors.Disconnected'))
       if (!store.refused) store.reconnectTimer = setTimeout(connect, RETRY_MS)
     }
   }
@@ -103,7 +104,7 @@ export function createConnection(
     store.connectionGeneration++
     store.subscriptionGeneration++
     store.socket?.close()
-    transport.abandon('Connection changed')
+    transport.abandon(t('Errors.ConnectionChanged'))
     store.modeChosen = false
     store.offline = false
     store.viewMode = 'live'

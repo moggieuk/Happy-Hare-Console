@@ -16,6 +16,7 @@
 
 // The socket and what is awaited on it are held in the store; opening it and what its notifications mean belong to the
 // caller.
+import { t } from './i18n.ts'
 import type { Store } from './store.ts'
 
 const RPC_TIMEOUT_MS = 15000
@@ -44,8 +45,7 @@ export class RpcError extends Error {
 export function printerUrl(text: string) {
   const value = text.trim()
   const endpoint = new URL(value.includes('://') ? value : 'http://' + value)
-  if (!['http:', 'https:', 'ws:', 'wss:'].includes(endpoint.protocol))
-    throw Error('Use an HTTP or WebSocket printer URL')
+  if (!['http:', 'https:', 'ws:', 'wss:'].includes(endpoint.protocol)) throw Error(t('Errors.PrinterUrl'))
   return endpoint.href
 }
 
@@ -63,15 +63,15 @@ export function createTransport(store: Store) {
   const rpc: Rpc = <T>(method: string, params: object = {}) =>
     new Promise<T>((resolve, reject) => {
       const socket = store.socket
-      if (store.offline) return reject(new RpcError('Select a live source before changing the printer', 'offline'))
-      if (!socket || !store.socketOpen) return reject(new RpcError('Console disconnected', 'disconnected'))
+      if (store.offline) return reject(new RpcError(t('Errors.Offline'), 'offline'))
+      if (!socket || !store.socketOpen) return reject(new RpcError(t('Errors.Disconnected'), 'disconnected'))
       const id = ++store.serial
       // A lost reply must not hold the console forever; only G-code is allowed to take as long as it takes.
       const timer =
         method === 'printer.gcode.script'
           ? null
           : setTimeout(() => {
-              if (store.pending.delete(id)) reject(new RpcError(`${method} timed out`, 'timeout'))
+              if (store.pending.delete(id)) reject(new RpcError(t('Errors.TimedOut', { method }), 'timeout'))
             }, RPC_TIMEOUT_MS)
       const done =
         <V>(settle: (value: V) => void) =>

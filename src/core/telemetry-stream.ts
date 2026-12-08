@@ -17,6 +17,7 @@
 // Transport only: replay state and rendering belong to the caller.
 // Recording is decided by Klipper (MMU_TELEMETRY) and published as the mmu.telemetry_mode status variable, so the
 // control only shows on a printer's stream and reflects that variable. The simulator and loaded files have none.
+import { key, t } from './i18n.ts'
 import type { Rpc } from './transport.ts'
 import type { ReplayEvent, TelemetryRecord } from './types.ts'
 
@@ -156,10 +157,9 @@ export class TelemetryStream {
   }
 }
 
-// What the Telemetry header says the view is doing. Caught up with a stream whose last move has started but not
-// yet reported its outcome, it is waiting: the move is drawn once that arrives
-export const WAITING = 'WAITING'
-export const streamLabel = ({
+// What the view is doing. Caught up with a stream whose last move has started but not yet reported its outcome,
+// it is waiting: the move is drawn once that arrives
+export const streamMode = ({
   paused,
   live,
   playing,
@@ -175,14 +175,23 @@ export const streamLabel = ({
   awaiting?: boolean
 }) =>
   paused || !live
-    ? 'Paused'
+    ? 'paused'
     : playing || behind > 0
-      ? 'Playing'
+      ? 'playing'
       : offline
-        ? 'End of recording'
+        ? 'ended'
         : awaiting
-          ? WAITING
-          : 'Following stream'
+          ? 'waiting'
+          : 'following'
+const STREAM_LABELS = {
+  paused: key('Status.Stream.Paused'),
+  playing: key('Status.Stream.Playing'),
+  ended: key('Status.Stream.EndOfRecording'),
+  waiting: key('Status.Stream.Waiting'),
+  following: key('Status.Stream.Following'),
+}
+// What the Telemetry header says of it
+export const streamLabel = (stream: Parameters<typeof streamMode>[0]) => t(STREAM_LABELS[streamMode(stream)])
 
 // The address a typed printer URL names, as the connection keeps it; null where it is not one
 function printerAddress(text: unknown) {
