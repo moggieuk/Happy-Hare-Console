@@ -40,16 +40,19 @@ export const useConsoleLog = defineStore('consoleLog', () => {
       .split('\n')
       .map((entry): ConsoleLine => {
         // Klipper marks an error with '!!': the row's color says so here
-        const shown = entry.startsWith('!!') || entry.startsWith('Unknown command:') ? 'error' : kind
+        // and a host action, such as a macro's prompt, is a row the panel draws only when asked
+        const marked = entry.startsWith('!!') || entry.startsWith('Unknown command:') ? 'error' : kind
+        const shown = kind !== 'command' && entry.startsWith('// action:') ? 'action' : marked
         return kind === 'command'
           ? { id: next++, kind: shown, time, command: entry, tail: entry }
           : { id: next++, kind: shown, time, ...consoleMarkup(entry.replace(/^!!\s*/, '')) }
       })
     lines.value = [...lines.value, ...added].slice(-LIMIT)
   }
-  // True when the newest row already shows this message: a failed command's error is also echoed as output
+  // True when the newest row already shows this message: a failed command's error is also echoed as output. Host
+  // actions are passed over
   function endsWith(text: unknown) {
-    const last = lines.value.at(-1)?.tail ?? ''
+    const last = lines.value.findLast(({ kind }) => kind !== 'action')?.tail ?? ''
     return (
       last.replace(/^!!\s*/, '') ===
       String(text)

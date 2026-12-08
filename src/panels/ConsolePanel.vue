@@ -14,28 +14,33 @@
   This file may be distributed under the terms of the GNU GPLv3 license.
 -->
 <script setup lang="ts">
-import { nextTick, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import Panel from '../components/Panel.vue'
 import { engine } from '../composables/useEngine'
 import { useConsoleLog } from '../stores/consoleLog'
 import { usePage } from '../stores/page'
+import { useSettings } from '../stores/settings'
 
 const log = useConsoleLog(),
-  page = usePage()
+  page = usePage(),
+  settings = useSettings()
+const showActions = computed({
+  get: () => settings.values.showActions,
+  set: (show) => settings.set('showActions', show),
+})
+// Host actions stay in the log, and are drawn while they are asked for
+const shown = computed(() => (showActions.value ? log.lines : log.lines.filter(({ kind }) => kind !== 'action')))
 const list = ref<HTMLElement | null>(null)
 const toEnd = () => {
   if (list.value) list.value.scrollTop = list.value.scrollHeight
 }
 // A log already at its end follows the lines added to it
-watch(
-  () => log.lines,
-  async () => {
-    const box = list.value
-    if (!box || box.scrollHeight - box.scrollTop - box.clientHeight >= 32) return
-    await nextTick()
-    toEnd()
-  },
-)
+watch(shown, async () => {
+  const box = list.value
+  if (!box || box.scrollHeight - box.scrollTop - box.clientHeight >= 32) return
+  await nextTick()
+  toEnd()
+})
 watch(() => log.toEnd, toEnd)
 
 function recall(event: KeyboardEvent) {
@@ -64,10 +69,13 @@ function run() {
       >
         Console
       </h2>
+      <label class="console-options"
+        ><input id="show-actions" v-model="showActions" type="checkbox" />Show actions</label
+      >
       <button id="clear-console" type="button" @click="log.clear()">Clear</button></template
     >
     <div id="mini-console" ref="list" role="log" aria-label="Simulator console" aria-live="polite">
-      <div v-for="line in log.lines" :key="line.id" :class="`console-${line.kind}`">
+      <div v-for="line in shown" :key="line.id" :class="`console-${line.kind}`">
         <span class="console-time">{{ line.time }}</span><span
           v-if="line.command !== undefined"
           class="console-command-text"
