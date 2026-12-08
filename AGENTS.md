@@ -72,6 +72,25 @@ from a neighboring file and give it the module's own title and goal:
 A `.vue` file carries the same text in an `<!-- -->` comment above `<script setup>`, and a `.py` or
 `.sh` file in `#` lines.
 
+## Text
+
+The page's own text lives in `src/locales/en.json`, not in the code: groups by where it appears, names in
+PascalCase, `{name}` where a value goes. Code asks for it by key: `t('Panels.Connection.Connect')` from
+`src/core/i18n.ts` in `src/core/` and `src/scene/`, and from `src/composables/useI18n.ts` in components, which
+are then drawn again when the language changes.
+
+- A sentence is one message with its values as placeholders, never words joined in code: another language
+  orders them differently. A message that depends on a count is asked for with `tc` and holds its forms as
+  `one | other`.
+- Text is never an identifier: logic compares ids and kinds, and a label is looked up only to be shown.
+- What the printer says is never translated: G-code, Happy Hare's messages and action names, Klipper's states,
+  sensor and parameter names.
+- Where a key is worked out as the page runs, name its group in a comment, `// i18n: every message of
+  Trace.Kinds`, so that `make lint` knows the group is used.
+- `make lint` fails on a key English lacks, a message nothing asks for, and a language whose messages do not
+  match English's.
+- A new language is a copy of `en.json` under its code, and an entry in `LOCALES` in `src/core/i18n.ts`.
+
 ## TypeScript in `src/core/`
 
 The logic is moving from JavaScript to TypeScript a module at a time, leaves first. A converted

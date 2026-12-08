@@ -37,3 +37,5 @@ jobs:
       - run: npm run format:check
 
       - run: npm run headers
+
+      - run: npm run locale
