@@ -15,15 +15,19 @@
  * This file may be distributed under the terms of the GNU GPLv3 license.
  */
 
+import type { Store } from '../core/store.ts'
+import type { Move } from '../core/toolhead-map.ts'
+import type { Rpc } from '../core/transport.ts'
+
 export interface Engine {
   // The engine's own state: read when drawing, never made reactive
-  store: any
-  rpc(method: string, params?: object): Promise<any>
+  store: Store
+  rpc: Rpc
   // Asks for another frame
   redraw(): void
   // The animation clock, in milliseconds
   now(): number
-  toolheadTrail(): { path: unknown[] }
+  toolheadTrail(): { path: Move[] }
   connect(url: string): void
   loadRecording(file: File | null | undefined): Promise<void>
   changeView(mode: string): void

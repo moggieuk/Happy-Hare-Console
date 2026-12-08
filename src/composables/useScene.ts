@@ -14,13 +14,14 @@
  * This file may be distributed under the terms of the GNU GPLv3 license.
  */
 
+import type { UnitSensors } from './useFrame'
+
 export interface SceneApi {
-  render(view: object): { warnings: unknown[]; unitSensors: unknown }
+  render(view: object): { warnings: unknown[]; unitSensors: UnitSensors }
   clear(): void
   refreshMenu(): void
   resetSpoolArrows(): void
   returnRackFor(script: string): void
-  [part: string]: any
 }
 let current: SceneApi | null = null
 export function setScene(scene: SceneApi) {

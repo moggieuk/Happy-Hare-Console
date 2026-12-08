@@ -41,7 +41,7 @@ function render() {
   const view = frame.value
   if (!view || !map.value) return
   const store = engine().store,
-    source: any = toolheadSource(store, view, engine().toolheadTrail()),
+    source = toolheadSource(store, view, engine().toolheadTrail()),
     corner = settings.values.originCorner
   const zMarks = source ? heightMarks(source.macros) : []
   // What it parked for is Happy Hare's to say, and a recording does not hold it
@@ -52,7 +52,7 @@ function render() {
         Number(view.state?.filament?.retracted_length) || 0,
       )
     : ''
-  const inputs: any = source && {
+  const inputs = source && {
     limits: source.limits,
     origin: source.origin,
     markers: keyPositions(source.macros, source.limits),
@@ -67,7 +67,7 @@ function render() {
   if (key === drawn) return
   drawn = key
   shown.present = Boolean(source)
-  if (!source) return
+  if (!source || !inputs) return
   Object.assign(shown, {
     readout: positionText(source.head),
     status: parked,

@@ -22,7 +22,7 @@ import { finite } from './util.ts'
 // The printer's spoolman_support
 type SpoolmanMode = string | null | undefined
 // A spool of the library, as far as a drop reads it
-interface DroppedSpool {
+export interface DroppedSpool {
   id: number
   name?: string
   material?: string
@@ -107,8 +107,8 @@ export function dropAction(
     connected: boolean
     enabled?: boolean
     loadedGate?: number
-    gateSpoolIds?: number[]
-    gateStatus?: number[]
+    gateSpoolIds?: (number | undefined)[]
+    gateStatus?: (number | undefined)[]
   },
 ) {
   const spool = source?.spool
@@ -129,7 +129,7 @@ export function dropAction(
   }
   const gate = target.gate
   if (gate === undefined || !Number.isInteger(gate) || gate < 0 || gateSpoolIds[gate] === spool.id) return null
-  const replaced = gateSpoolIds[gate] > 0 ? ` · replaces #${gateSpoolIds[gate]}` : ''
+  const replaced = (gateSpoolIds[gate] ?? 0) > 0 ? ` · replaces #${gateSpoolIds[gate]}` : ''
   return {
     kind: from === null ? 'assign' : 'move',
     gate,

@@ -25,11 +25,12 @@ export interface MenuItem {
 }
 const CLOSE_AFTER_MS = 8000
 // `items(subject)` is the menu for what it is opened for, which `title(subject)` names
-const props = defineProps<{ items: (subject: any) => MenuItem[]; title: (subject: any) => string }>()
+// Whatever the menu is opened for is its owner's to say
+const props = defineProps<{ items(subject: unknown): MenuItem[]; title(subject: unknown): string }>()
 const emit = defineEmits<{ run: [command: string] }>()
 
 const menu = ref<HTMLElement | null>(null)
-const subject = shallowRef<any>(null),
+const subject = shallowRef<unknown>(null),
   shown = shallowRef<MenuItem[]>([])
 const place = ref({ left: '0px', top: '0px' })
 let timer: ReturnType<typeof setTimeout> | undefined
@@ -39,7 +40,7 @@ function close() {
   subject.value = null
 }
 // Opens at a point given in page coordinates, kept inside what holds it
-async function open(forSubject: any, clientX: number, clientY: number) {
+async function open(forSubject: unknown, clientX: number, clientY: number) {
   clearTimeout(timer)
   subject.value = forSubject
   shown.value = props.items(forSubject)

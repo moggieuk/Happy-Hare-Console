@@ -56,7 +56,12 @@ export function spoolGroups(groups: number[] | null | undefined) {
 
 // The other gates of `gate`'s group in the order Happy Hare takes them when it runs out: ascending, round past the
 // last gate, leaving out the empty ones (get_next_endless_spool_gate in Happy Hare)
-export function spoolOrder(groups: number[], gate: number, gateStatus: number[] | null | undefined, numGates: number) {
+export function spoolOrder(
+  groups: number[],
+  gate: number,
+  gateStatus: (number | undefined)[] | null | undefined,
+  numGates: number,
+) {
   return Array.from({ length: Math.max(0, numGates - 1) }, (_, i) => (gate + i + 1) % numGates).filter(
     (check) => groups[check] === groups[gate] && gateStatus?.[check] !== GATE_EMPTY,
   )
@@ -86,7 +91,7 @@ export function ttgMapChart({
   numGates: number
   ttgMap?: number[]
   groups?: number[]
-  gateStatus?: number[]
+  gateStatus?: (number | undefined)[]
   tool?: number
   gate?: number
   editing?: boolean

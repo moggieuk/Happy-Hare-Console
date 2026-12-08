@@ -23,6 +23,7 @@ import { unitInfo, recordedUnitInfo, extruderTarget } from './unit-info.ts'
 import { gateName } from './bypass.ts'
 import { positionLabel } from './util.ts'
 import { liveToolhead, pathShown } from './toolhead-map.ts'
+import type { Move } from './toolhead-map.ts'
 import { finite } from './util.ts'
 import type { Store } from './store.ts'
 import type { LiveScene, ReplayEvent, SceneState } from './types.ts'
@@ -98,7 +99,7 @@ export function viewModel(
     unitInfo:
       store.offline && store.viewMode === 'playback'
         ? recordedUnitInfo(store.sourceRecords[0] as Parameters<typeof recordedUnitInfo>[0], s.gate)
-        : unitInfo(store.unitObjects as Parameters<typeof unitInfo>[0], s.gate),
+        : unitInfo(store.unitObjects, s.gate),
     homing: store.viewMode === 'live' && !store.replay.following ? s.homing : store.liveTarget?.homing,
     simulator: store.simulator,
     connected: store.identified,
@@ -151,12 +152,22 @@ function recordedMacros(state: Pick<SceneState, 'configuration'> | null | undefi
   }
   return macros
 }
+interface ToolheadSource {
+  limits: { min: number[]; max: number[] }
+  origin: number[]
+  macros: Record<string, Record<string, unknown>>
+  path: Move[]
+  head: number[] | null
+  operation?: string
+  active?: boolean
+  note?: string
+}
 // What the panel draws: the printer as its status has it in the Live view, the recording's moves in the Telemetry view
 export function toolheadSource(
   store: Pick<Store, 'offline' | 'liveState' | 'viewMode' | 'sourceReplay' | 'playing'>,
   view: { event?: Shown; state?: SceneState; atLatest?: boolean },
-  trail: { path: unknown[] },
-) {
+  trail: { path: Move[] },
+): ToolheadSource | null {
   const status = store.offline ? null : liveToolhead(store.liveState.objects)
   if (store.viewMode === 'live') return status && { ...status, path: trail.path }
   const travel = (store.sourceReplay?.facts?.printer as { toolhead?: Travel } | undefined)?.toolhead

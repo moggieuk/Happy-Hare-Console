@@ -20,6 +20,7 @@ import { LiveState } from './live-state.ts'
 import { StatusLog } from './status-log.ts'
 import { TelemetryReplay } from './telemetry.ts'
 import { StatusReplay } from './status-replay.ts'
+import type { EditorParameter } from './editor.ts'
 import type { ActionProgress, HeldOffcut, Motion } from './live-action.ts'
 import type { PauseMemory } from './pause-status.ts'
 import type { scanMove } from './steps.ts'
@@ -35,6 +36,12 @@ interface Waiting {
 // What the source says it is and offers
 export interface Setup {
   connection_kind?: string
+  units?: string[]
+  parameters?: EditorParameter[]
+  macro_parameters?: EditorParameter[]
+  // The simulator's profiles, and the one it is running
+  profiles?: { name: string; description: string }[]
+  profile?: string
   [field: string]: unknown
 }
 // The step of a recording being played
