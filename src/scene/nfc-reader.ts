@@ -31,7 +31,7 @@ const RING = 9,
 // `nfc` is the scene state's: {pending, spool_id, deadline, timeout, readers, td1, driver}. `unit` is the unit's index and name.
 // Null unless this unit's reader holds a tag. An older Happy Hare publishes no pending tag, only what is on the
 // reader now, so that shows with no countdown.
-interface Nfc {
+export interface Nfc {
   pending?: { unit?: number | string; uid?: unknown; deep_read?: unknown } | null
   spool_id?: number | null
   deadline?: number | null
@@ -55,13 +55,13 @@ type Held = ReaderStatus | null | undefined
 type Name = string | null | undefined
 const spoolId = (nfc: Nfc) => ((nfc.spool_id ?? 0) > 0 ? (nfc.spool_id as number) : null)
 const timeoutOf = (nfc: Nfc) => ((nfc.timeout ?? 0) > 0 ? (nfc.timeout as number) : 20)
-const remainingAt = (nfc: Nfc, now: number | undefined) =>
+const remainingAt = (nfc: Nfc, now: number | null | undefined) =>
   finite(nfc.deadline) && finite(now) ? Math.max(0, nfc.deadline - now) : null
 export function readerStatus(
   nfc: Nfc | null | undefined,
   unit: number,
   name: Name,
-  now: number | undefined,
+  now: number | null | undefined,
 ): ReaderStatus | null {
   if (!nfc) return null
   const shared = (nfc.readers || []).find((reader) => reader.unit === unit || reader.unit === name)?.shared
@@ -103,7 +103,7 @@ const waiting = (nfc: Nfc): Pick<ReaderStatus, 'td1' | 'driver'> => {
 
 // A spool ID (MMU_GATE_MAP NEXT_SPOOLID) or a TD-1 reading waiting for the next gate loaded with no tag behind it:
 // it belongs to no unit, so the selected one shows it. Null where there is neither, or a tag holds the pending
-export function pendingSpool(nfc: Nfc | null | undefined, now: number | undefined): ReaderStatus | null {
+export function pendingSpool(nfc: Nfc | null | undefined, now: number | null | undefined): ReaderStatus | null {
   if (!nfc || nfc.pending || (!spoolId(nfc) && !td1Reading(nfc.td1))) return null
   const timeout = timeoutOf(nfc)
   const remaining = remainingAt(nfc, now)
@@ -261,4 +261,98 @@ export function readerMarkup({
       svg += `<text data-part="nfc-reader-detail" x="${right + detailEnd}" y="${y + DETAIL_DROP}" dominant-baseline="central" font-size="9" fill="${muted}">${escape(detail)}</text>`
   }
   return svg + '</g></g>'
+}
+
+// The same reader as `readerMarkup` draws, as what its template needs
+export function readerDrawing({
+  name,
+  scanner = null,
+  unit,
+  status,
+  spool = null,
+  right,
+  y,
+  phase = null,
+}: {
+  name?: Name
+  scanner?: Name
+  unit: number | string
+  status: Held
+  spool?: LibraryEntry | null
+  right: number
+  y: number
+  phase?: number | null
+}) {
+  const text = 'var(--scene-text, #304c65)',
+    muted = 'var(--scene-muted, #6e8190)',
+    x = right - TARGET_INSET,
+    end = x - textGap(status, name)
+  const tagless = status?.uid === null,
+    byLens = status?.driver === 'td1',
+    next = x - RING - BESIDE + 6
+  let arc = null
+  if (status?.fraction !== null && status?.fraction !== undefined) {
+    // A dark edge under the arc keeps it distinct from the rings pulsing through it
+    arc = {
+      color: status.expiring ? '#e8590c' : '#399b64',
+      dash: `${(CIRCUMFERENCE * status.fraction).toFixed(2)} ${CIRCUMFERENCE.toFixed(2)}`,
+      turn: `rotate(-90 ${x} ${y})`,
+    }
+  }
+  let target: number | null = null,
+    lens: number | null = null
+  if (!status) {
+    if (name) target = x
+    else lens = x
+  } else {
+    if (targeted(status, name)) target = byLens ? next : x
+    if (status.td1) lens = byLens ? x : next
+  }
+  const labels: { part?: string; x: number; y: number; weight?: string; size?: string; fill: string; text: string }[] =
+    []
+  if (!status) labels.push({ x: end, y, fill: muted, text: name ? 'NFC' : 'TD-1' })
+  else if (!timed(status))
+    labels.push({ part: 'nfc-reader-uid', x: end, y, weight: '600', fill: text, text: status.uid ?? '' })
+  else {
+    const detail = detailOf(status)
+    if (status.remaining !== null)
+      labels.push({
+        part: 'nfc-reader-time',
+        x: end,
+        y,
+        weight: '600',
+        fill: status.expiring ? '#e8590c' : text,
+        text: clock(status.remaining ?? 0),
+      })
+    else labels.push({ x: end, y, fill: muted, text: 'NFC' })
+    if (detail)
+      labels.push({
+        part: 'nfc-reader-detail',
+        x: right + detailEnd,
+        y: y + DETAIL_DROP,
+        size: '9',
+        fill: muted,
+        text: detail,
+      })
+  }
+  return {
+    part: !status && !name ? 'td1-reader' : tagless ? (status?.spoolId ? 'next-spool' : 'td1-pending') : 'nfc-reader',
+    unit,
+    captured: Boolean(status),
+    tooltip: readerTooltip(name, status, spool, scanner),
+    x,
+    y,
+    pulse:
+      status && !tagless && !byLens && phase !== null
+        ? PULSE_RINGS.map((color, index) => {
+            const { radius, opacity } = pulseRing(phase, index)
+            return { color, radius: (radius * 1.3).toFixed(2), opacity: opacity.toFixed(2) }
+          })
+        : null,
+    arc,
+    ring: RING,
+    target,
+    lens: lens === null ? null : { x: lens, color: status?.td1?.color ?? null, scale: LENS_SCALE },
+    labels,
+  }
 }

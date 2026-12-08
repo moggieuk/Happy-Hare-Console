@@ -150,7 +150,7 @@ interface RackSlide {
   from: number
   to: number
   t: number
-  start?: number
+  start?: number | null
   hidden?: boolean
   progress?: number
 }

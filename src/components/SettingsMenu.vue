@@ -194,6 +194,10 @@ onBeforeUnmount(() => {
           ><input id="slow-animation" v-model="ui.debug.slowAnimation" type="checkbox" />Slow animation 10×
           (debug)</label
         >
+        <label class="playback-option"
+          ><input id="classic-scene" v-model="ui.debug.classicScene" type="checkbox" />Classic scene renderer
+          (compare)</label
+        >
       </div>
     </template>
     <hr class="settings-rule" />

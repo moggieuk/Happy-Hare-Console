@@ -5,7 +5,8 @@
   Copyright (C) 2022-2026  moggieuk#6538 (discord)
                            moggieuk@hotmail.com
 
-  Goal: The filament path, drawn by scene.js into an <svg> that is its alone: nothing here is rendered inside it
+  Goal: The filament path: the scene's model worked out into a drawing, which its components render. scene.js, which
+        drew it before them, can be switched to from the Debug settings to compare the two
 
   (\_/)
   ( *,*)
@@ -15,7 +16,7 @@
 -->
 <script setup lang="ts">
 // What is pressed in it is found by the part it is in.
-import { onMounted, ref, watch } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import GateMenu from './GateMenu.vue'
 import { engine } from '../composables/useEngine'
 import { followParameterLink } from '../composables/useParameterLink'
@@ -27,6 +28,10 @@ import { nfcMenu } from '../core/nfc-menu.ts'
 import { td1Menu } from '../core/td1-menu.ts'
 import { unitInfo } from '../core/unit-info.ts'
 import { spoolSpacingPixels } from '../core/util.ts'
+import { createSceneModel } from '../scene/model/scene.ts'
+import type { Drawing, SceneModel } from '../scene/model/scene.ts'
+import type { View } from '../scene/model/context.ts'
+import SceneDrawing from '../scene/parts/SceneDrawing.vue'
 import { createScene } from '../scene/scene.js'
 import { useLibrary } from '../stores/library'
 import { useSettings } from '../stores/settings'
@@ -137,24 +142,73 @@ function released(event: MouseEvent) {
     menu.value?.open(subject, event.clientX, event.clientY)
 }
 
+const hooks = {
+  now: () => engine().now(),
+  requestFrame: () => engine().redraw(),
+  rackHeld: () => tooltipShown() || Boolean(menu.value?.isOpen()) || library.dragging(),
+  rackMoved: () => menu.value?.close(),
+}
+// One of the two draws the scene: the model, whose drawing the components render, or scene.js into an <svg> of its own
+const model = shallowRef<SceneModel | null>(null),
+  drawing = shallowRef<Drawing | null>(null)
+let classic: ReturnType<typeof createScene> | null = null
+function build() {
+  drawing.value = null
+  classic = debug.classicScene ? createScene(svg.value, hooks) : null
+  model.value = debug.classicScene ? null : createSceneModel(hooks)
+}
+// The <svg> is another one for each of them, so the page has it before the scene is built
+watch(
+  () => debug.classicScene,
+  async () => {
+    await nextTick()
+    build()
+    engine().redraw()
+  },
+)
+const drawer = () => classic ?? model.value!
+function render(view: object) {
+  if (classic) return classic.render(view, sceneSettings())
+  const drawn = model.value!.render(view as View, sceneSettings())
+  drawing.value = drawn
+  return { warnings: drawn.warnings, unitSensors: drawn.unitSensors }
+}
+// A click on the background brings the rack straight back to the selected gate, as the idle timer would
+function background(event: MouseEvent) {
+  if (!(event.target as Element).closest('[role="button"],[data-sensor],[data-part="espooler"],[data-tooltip]'))
+    model.value?.resetRack()
+}
+// Any pointer, key or tooltip use counts as activity: a rack left scrolled by hand is brought back only once idle
+const ACTIVITY = ['pointermove', 'pointerdown', 'keydown', 'wheel', 'focusin']
+const active = () => model.value?.active()
+
 onMounted(() => {
-  const scene = createScene(svg.value, {
-    now: () => engine().now(),
-    requestFrame: () => engine().redraw(),
-    rackHeld: () => tooltipShown() || Boolean(menu.value?.isOpen()) || library.dragging(),
-    rackMoved: () => menu.value?.close(),
-  })
+  build()
+  for (const type of ACTIVITY) document.addEventListener(type, active, { passive: true, capture: true })
   setScene({
-    ...scene,
-    render: (view: object) => scene.render(view, sceneSettings()),
+    render,
+    advanceSpools: (now, playing) =>
+      classic
+        ? classic.advanceSpools(now, playing as Parameters<typeof classic.advanceSpools>[1])
+        : model.value!.advanceSpools(now, playing as Parameters<SceneModel['advanceSpools']>[1]),
+    updateSpoolMotion: () => drawer().updateSpoolMotion(),
+    returnRackWhenIdle: () => drawer().returnRackWhenIdle(),
+    returnRackFor: (script) => drawer().returnRackFor(script),
+    resetSpoolArrows: () => drawer().resetSpoolArrows(),
+    clear: () => (classic ? classic.clear() : (drawing.value = null)),
     refreshMenu: () => menu.value?.refresh(),
   })
+})
+onBeforeUnmount(() => {
+  for (const type of ACTIVITY) document.removeEventListener(type, active, { capture: true })
 })
 </script>
 
 <template>
   <svg
+    v-if="debug.classicScene"
     id="scene"
+    key="classic"
     ref="svg"
     :class="{ 'hide-dimensions': !settings.values.showDimensions }"
     viewBox="0 0 850 710"
@@ -164,5 +218,26 @@ onMounted(() => {
     @mouseup="released"
     @keydown="followParameterLink"
   />
+  <svg
+    v-else
+    id="scene"
+    key="components"
+    ref="svg"
+    :class="{ 'hide-dimensions': !settings.values.showDimensions }"
+    :viewBox="drawing?.viewBox ?? '0 0 850 710'"
+    role="img"
+    aria-label="Filament path from MMU through Bowden to extruder"
+    @mousedown="pressed"
+    @mouseup="released"
+    @click="background"
+    @keydown="followParameterLink"
+  >
+    <SceneDrawing
+      v-if="drawing && model"
+      :drawing="drawing"
+      :renderers="model.spoolRenderers"
+      @scroll="model.scrollRack($event)"
+    />
+  </svg>
   <GateMenu ref="menu" :items="menuItems" :title="menuTitle" @run="engine().send($event)" />
 </template>

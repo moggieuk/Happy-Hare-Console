@@ -87,7 +87,14 @@ export const useUi = defineStore('ui', () => {
     { flush: 'post' },
   )
 
-  const debug = reactive({ nozzleDiameter: 0.4, previewGateCount: 0, heatingPreview: false, slowAnimation: false })
+  const debug = reactive({
+    nozzleDiameter: 0.4,
+    previewGateCount: 0,
+    heatingPreview: false,
+    slowAnimation: false,
+    // The scene as scene.js drew it, to compare with its Vue components
+    classicScene: false,
+  })
 
   return {
     panels,

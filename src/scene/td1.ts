@@ -71,8 +71,14 @@ export function td1Tooltip(scanner: Scanner) {
 
 // The scanner's inner part: its lens shows the color read, dark with a small x when there is none. The spectrum
 // rings it, clear of it by a band of the housing (`band`) so the color stands apart
-const LENS = 6.4,
+export const LENS = 6.4,
   SEGMENT = (2 * Math.PI * LENS) / SPECTRUM.length
+// The spectrum around a lens, as its template draws it
+export const LENS_RING = SPECTRUM.map((shade, index) => ({ shade, turn: index * 60 }))
+// How strongly a scanner shows: dimmed where it is disabled, and on a gate that is not selected
+export const td1Opacity = (scanner: Scanner, lit = 1) =>
+  ((scanner.mode === 'disabled' ? 0.45 : 1) * (0.55 + 0.45 * lit)).toFixed(2)
+export const TD1_NAME_WIDTH = 23
 export function td1Lens(
   x: number,
   y: number,
