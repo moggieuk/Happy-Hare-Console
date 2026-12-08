@@ -28,7 +28,7 @@ import {
   colorIsNear,
   COLOR_NAMES,
 } from './spool-library.ts'
-import { renderSpool } from '../scene/spool.js'
+import { renderSpool } from '../scene/spool.ts'
 
 const spool = (id, extra = {}, over = {}) => ({
   id,

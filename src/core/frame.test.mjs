@@ -17,7 +17,7 @@
 import test from 'node:test'
 import { createStore } from './store.ts'
 import assert from 'node:assert/strict'
-import { espoolerActive } from '../scene/spool.js'
+import { espoolerActive } from '../scene/spool.ts'
 import { createFrameLoop } from './frame.ts'
 
 // Exercise the actual frame loop without SVG/layout cost or a browser clock.

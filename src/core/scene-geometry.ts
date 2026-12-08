@@ -364,7 +364,7 @@ export function gearAngle(distance: number, pixelsPerMm: number, radius = 19) {
 }
 
 // Sensor readings constrain the illustration; modeled displacement supplies overtravel.
-interface PistonDevice {
+export interface PistonDevice {
   maximum?: number
   range?: number
   rest?: number
@@ -374,7 +374,11 @@ interface PistonDevice {
   value?: number | null
   displacement?: number
 }
-export function bufferPiston(device: PistonDevice, tension = false, compression = false) {
+export function bufferPiston(
+  device: PistonDevice,
+  tension: boolean | null = false,
+  compression: boolean | null = false,
+) {
   const maximum = Math.max(0, device.maximum || 0),
     range = Math.min(maximum, Math.max(0, device.range ?? maximum))
   const center = maximum / 2,

@@ -5,7 +5,7 @@
  * Copyright (C) 2022-2026  moggieuk#6538 (discord)
  *                          moggieuk@hotmail.com
  *
- * Goal: Tests for buffer-view.js
+ * Goal: Tests for buffer-view.ts
  *
  * (\_/)
  * ( *,*)
@@ -16,7 +16,7 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { renderBuffer } from './buffer-view.js'
+import { renderBuffer } from './buffer-view.ts'
 
 test('the buffer carries its range and maximum range as dimensions, with the title beside them', () => {
   const svg = renderBuffer({ buffers: {}, gate: 0 }, { maximum: 20, range: 8, travel: 10 }, [], () => '#fff', {

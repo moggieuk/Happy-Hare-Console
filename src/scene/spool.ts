@@ -20,14 +20,14 @@ const BRIGHT_FILAMENT = 0.5 // Luminance above which white text is lost on the w
 
 // The tag's scan rings, alternately red and white: each grows and fades over one period, evenly spaced
 export const PULSE_RINGS = ['#e53935', '#fff', '#e53935', '#fff']
-export function pulseRing(phase, index) {
+export function pulseRing(phase: number, index: number) {
   const t = (phase + index / PULSE_RINGS.length) % 1
   return { radius: 1.6 + 6 * t, opacity: Math.min(1, 2 * (1 - t)) }
 }
 
 // Annular window, optionally rotated and shifted along the spool axis.
 function windowOutline(rotation = 0, shift = 0) {
-  const windowPoint = (radius, degrees) => {
+  const windowPoint = (radius: number, degrees: number) => {
     const radians = ((degrees + rotation) * Math.PI) / 180
     return `${shift + radius * Math.sin(radians)} ${-radius * Math.cos(radians)}`
   }
@@ -37,7 +37,7 @@ function windowOutline(rotation = 0, shift = 0) {
 }
 
 // Wrap the face marking onto the near half of the cylindrical rim edge.
-function rimMarkPath(rotation, depth) {
+function rimMarkPath(rotation: number, depth: number) {
   const radius = 17
   const halfWidth = Math.asin(2.875 / radius)
   const center = ((((((rotation + 180) % 360) + 540) % 360) - 180) * Math.PI) / 180
@@ -54,12 +54,12 @@ function rimMarkPath(rotation, depth) {
 }
 
 // A filament's colour as it is wound: with its alpha where it is translucent, though never so faint as to vanish
-export function translucent(color, alpha) {
-  const value = /^[0-9a-f]{2}$/i.test(alpha || '') ? parseInt(alpha, 16) : 255
+export function translucent(color: string, alpha?: string | null) {
+  const value = alpha && /^[0-9a-f]{2}$/i.test(alpha) ? parseInt(alpha, 16) : 255
   return value >= 255 ? color : color + Math.max(0x40, value).toString(16).padStart(2, '0')
 }
 
-export function spoolWindingRadius(percent) {
+export function spoolWindingRadius(percent: number) {
   return Math.sqrt(6.4 ** 2 + ((16 ** 2 - 6.4 ** 2) * Math.max(0, Math.min(100, percent))) / 100)
 }
 
@@ -69,7 +69,27 @@ export function spoolWindingRadius(percent) {
  */
 // A spool with no `tag` has no target on its face, and the window the target took the place of is cut instead.
 // `windingOpacity` below 1 fades the filament off the spool: the wound spool is drawn over the empty one
-export function renderSpool(options) {
+type Direction = string
+export interface SpoolMotion {
+  rotation?: number
+  arrowOpacity?: number
+  direction?: Direction
+  glow?: number
+  pulse?: number | null
+}
+export interface SpoolOptions extends SpoolMotion {
+  idPrefix: string
+  style: string
+  color: string
+  fillPercent: number
+  viewAngle: number
+  showFillPercent?: boolean
+  shadowStyle?: string
+  windingLines?: boolean
+  windingOpacity?: number
+  tag?: boolean
+}
+export function renderSpool(options: SpoolOptions) {
   const { windingOpacity = 1 } = options
   if (!(windingOpacity < 1) || !(options.fillPercent > 0)) return spoolMarkup(options)
   return (
@@ -92,7 +112,7 @@ function spoolMarkup({
   shadowStyle = 'blur',
   windingLines = true,
   tag = true,
-}) {
+}: SpoolOptions) {
   const spoolStyle = style,
     percent = fillPercent,
     spoolViewAngle = viewAngle
@@ -131,7 +151,7 @@ function spoolMarkup({
   svg += `<defs><linearGradient id="spool-core-shade-${idPrefix}" x1="0" y1="0" x2="0" y2="1"><stop stop-color="color-mix(in srgb, ${material}, black 25%)"/><stop offset=".4" stop-color="${material}"/><stop offset=".65" stop-color="color-mix(in srgb, ${material}, white 15%)"/><stop offset="1" stop-color="color-mix(in srgb, ${material}, black 35%)"/></linearGradient></defs>`
   // Axial flange thickness stays visible edge-on, unlike the projected disc face.
   const rimDepth = (0.65 * Math.sin(spoolViewAngle)) / spoolFaceScale
-  const rimSidewall = (center) =>
+  const rimSidewall = (center: number) =>
     `<path data-part="spool-rim-sidewall" d="M${center - rimDepth} -17 H${center} A17 17 0 0 1 ${center} 17 H${center - rimDepth} A17 17 0 0 0 ${center - rimDepth} -17 Z" fill="url(#spool-edge-${idPrefix})"/>`
   // Intersect each window with the inverse of its shifted opening. Vector clips
   // avoid a separate raster mask per window; thickness stays on the spool axis.
@@ -202,20 +222,37 @@ function spoolMarkup({
 /** Retained SVG component. Mount in a caller-owned <g>; only this component
  * owns its descendants. No clock or subscriptions: update from props each frame.
  */
+interface Turning {
+  node: Element
+  offset: number
+}
 export class SpoolRenderer {
-  constructor(host) {
+  element: Element
+  geometryKey: string | null
+  motion: SpoolMotion
+  rotating: Turning[] = []
+  windowCuts: (Turning & { depth: number })[] = []
+  rimMark: Element | null = null
+  rimMarkDepth = 0
+  tag = true
+  arrows: HTMLElement[] = []
+  arrowPosition = ''
+  glows: Element[] = []
+  pulses: Element[] = []
+
+  constructor(host: Element) {
     this.element = host
     this.geometryKey = null
     this.motion = {}
   }
 
-  mount(host) {
+  mount(host: Element) {
     if (this.element === host) return
     host.replaceChildren(...this.element.childNodes)
     this.element = host
   }
 
-  update(options) {
+  update(options: SpoolOptions) {
     const {
       idPrefix,
       style,
@@ -243,21 +280,22 @@ export class SpoolRenderer {
     if (key !== this.geometryKey) {
       // Keep invisible arrow/glow nodes mounted so fading never recreates geometry.
       this.element.innerHTML = renderSpool({ ...options, rotation: 0, arrowOpacity: 1, glow: 1 })
-      this.rotating = [...this.element.querySelectorAll('[data-spool-rotation]')].map((node) => ({
+      this.rotating = [...this.element.querySelectorAll<HTMLElement>('[data-spool-rotation]')].map((node) => ({
         node,
         offset: Number(node.dataset.spoolRotation),
       }))
-      this.windowCuts = [...this.element.querySelectorAll('[data-spool-window-cut]')].map((node) => ({
+      this.windowCuts = [...this.element.querySelectorAll<HTMLElement>('[data-spool-window-cut]')].map((node) => ({
         node,
         offset: Number(node.dataset.spoolWindowCut),
         depth: Number(node.dataset.depth),
       }))
-      this.rimMark = this.element.querySelector('[data-part="spool-rim-mark"]')
-      this.rimMarkDepth = Number(this.rimMark.dataset.depth)
+      const rimMark = this.element.querySelector<HTMLElement>('[data-part="spool-rim-mark"]')!
+      this.rimMark = rimMark
+      this.rimMarkDepth = Number(rimMark.dataset.depth)
       this.tag = tag
       // A fading spool is drawn twice, so each of these may be
-      this.arrows = [...this.element.querySelectorAll('[data-part="espooler-direction"]')]
-      this.arrowPosition = this.arrows[0].getAttribute('transform').split(' scale(')[0]
+      this.arrows = [...this.element.querySelectorAll<HTMLElement>('[data-part="espooler-direction"]')]
+      this.arrowPosition = this.arrows[0].getAttribute('transform')!.split(' scale(')[0]
       this.glows = [...this.element.querySelectorAll('[data-part="selected-spool-backlight"]')]
       this.pulses = [...this.element.querySelectorAll('[data-part="spool-tag-pulse"]')]
       this.geometryKey = key
@@ -273,30 +311,30 @@ export class SpoolRenderer {
     direction = this.motion.direction ?? 'assist',
     glow = this.motion.glow ?? 0,
     pulse = this.motion.pulse ?? null,
-  }) {
+  }: SpoolMotion) {
     if (rotation !== this.motion.rotation) {
-      if (this.tag) this.rimMark.setAttribute('d', rimMarkPath(rotation, this.rimMarkDepth))
+      if (this.tag) this.rimMark?.setAttribute('d', rimMarkPath(rotation, this.rimMarkDepth))
       for (const { node, offset } of this.rotating) node.setAttribute('transform', `rotate(${rotation + offset})`)
       for (const { node, offset, depth } of this.windowCuts)
         node.setAttribute('d', `M-18 -18 H18 V18 H-18 Z ${windowOutline(rotation + offset, depth)}`)
     }
     if (arrowOpacity !== this.motion.arrowOpacity)
-      for (const arrow of this.arrows) arrow.setAttribute('opacity', arrowOpacity)
+      for (const arrow of this.arrows) arrow.setAttribute('opacity', String(arrowOpacity))
     if (direction !== this.motion.direction)
       for (const arrow of this.arrows) {
         arrow.dataset.direction = direction
         arrow.setAttribute('transform', `${this.arrowPosition} scale(1 ${direction === 'rewind' ? -1 : 1})`)
       }
-    if (glow !== this.motion.glow) for (const node of this.glows) node.setAttribute('opacity', glow)
+    if (glow !== this.motion.glow) for (const node of this.glows) node.setAttribute('opacity', String(glow))
     if (pulse !== this.motion.pulse)
       for (const node of this.pulses) {
-        node.setAttribute('opacity', pulse === null ? 0 : 1)
+        node.setAttribute('opacity', pulse === null ? '0' : '1')
         if (pulse !== null)
           PULSE_RINGS.forEach((_, i) => {
             const { radius, opacity } = pulseRing(pulse, i),
               ring = node.children[i]
-            ring.setAttribute('r', radius)
-            ring.setAttribute('opacity', opacity)
+            ring.setAttribute('r', String(radius))
+            ring.setAttribute('opacity', String(opacity))
           })
       }
     this.motion = { rotation, arrowOpacity, direction, glow, pulse }
@@ -304,5 +342,5 @@ export class SpoolRenderer {
 }
 
 // An espooler operation that is turning the spool (assist or rewind with power)
-export const espoolerActive = (operation) =>
-  operation?.output_power > 0 && ['assist', 'rewind'].includes(operation.direction)
+export const espoolerActive = (operation: { output_power?: number; direction?: string } | null | undefined) =>
+  (operation?.output_power ?? 0) > 0 && ['assist', 'rewind'].includes(operation?.direction ?? '')

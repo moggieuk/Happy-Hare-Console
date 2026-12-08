@@ -16,7 +16,8 @@
  */
 
 import { clamp01, finite, short as sensorName } from './util.ts'
-import { td1Scanner } from '../scene/td1.js'
+import { td1Scanner } from '../scene/td1.ts'
+import type { ScannerState } from '../scene/td1.ts'
 import type { Cutter, GateReference, Parameters, PathLayout } from './types.ts'
 
 // What these read of a scene state
@@ -492,7 +493,7 @@ export const exitReference = (state: References) =>
 // shared exit and the encoder take C then D in the order the filament meets them where they are known to be `APART`
 // or more; closer, or how far not known, they are the `near` pair; one alone is at C. A shared scanner is at T.
 type GateState = Configured & References & { gate: number; unit: string; devices?: Record<string, unknown> }
-export function mergedDevicePositions(state: GateState, sensors: Sensors) {
+export function mergedDevicePositions(state: GateState & ScannerState, sensors: Sensors) {
   const has = (names: string[]) => sensors.some(([name, d]) => finite(d.position) && names.includes(sensorName(name)))
   const places: Partial<Record<'exit' | 'sharedExit' | 'encoder' | 'td1', string>> = {}
   if (has(['mmu_exit', `mmu_exit_${state.gate}`])) places.exit = exitReference(state)

@@ -10,7 +10,7 @@ listed at the end.
 - The application is Vue 3 with Pinia, built by Vite into `dist/` (not committed). New code is
   TypeScript and `<script setup>` components; the logic that predates the build is plain JavaScript.
   - `src/core/`: the logic, with no DOM access, and its tests (`*.test.mjs`).
-  - `src/scene/`: the drawn scene (`scene.js`, `spool.js`), which builds its own SVG.
+  - `src/scene/`: the drawn scene (`scene.js`, `spool.ts`), which builds its own SVG.
   - `src/engine.js`: the session: connection, source, playback and the frame loop, wired to the stores.
   - `src/stores/`, `src/composables/`, `src/components/`, `src/panels/`: the page, one component a panel.
   - `src/styles/style.css`: the one stylesheet.
