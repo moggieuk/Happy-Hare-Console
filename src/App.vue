@@ -16,6 +16,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, watchEffect } from 'vue'
 import ConfirmDialog from './components/ConfirmDialog.vue'
+import ActionPrompt from './components/ActionPrompt.vue'
 import SettingsMenu from './components/SettingsMenu.vue'
 import ConnectionPanel from './panels/ConnectionPanel.vue'
 import ConsolePanel from './panels/ConsolePanel.vue'
@@ -36,6 +37,7 @@ import { useConnection } from './stores/connection'
 import { useSettings } from './stores/settings'
 import { useCapture } from './stores/capture'
 import { useConsoleLog } from './stores/consoleLog'
+import { usePrompt } from './stores/prompt'
 import { useEditor } from './stores/editor'
 import { useLibrary } from './stores/library'
 import { usePage } from './stores/page'
@@ -59,6 +61,7 @@ onMounted(() => {
     publish: publishFrame,
     page: usePage(),
     consoleLog: useConsoleLog(),
+    prompt: usePrompt(),
     trace: useTrace(),
     capture: useCapture(),
     editor: useEditor(),
@@ -96,4 +99,5 @@ onBeforeUnmount(() => stops.forEach((stop) => stop()))
     </section>
   </main>
   <ConfirmDialog />
+  <ActionPrompt />
 </template>

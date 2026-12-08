@@ -53,6 +53,7 @@ import type { publishFrame } from './composables/useFrame'
 import type { useCapture } from './stores/capture'
 import type { useConnection } from './stores/connection'
 import type { useConsoleLog } from './stores/consoleLog'
+import type { usePrompt } from './stores/prompt'
 import type { useEditor } from './stores/editor'
 import type { useLibrary } from './stores/library'
 import type { usePage } from './stores/page'
@@ -68,6 +69,7 @@ interface Shell {
   publish: typeof publishFrame
   page: ReturnType<typeof usePage>
   consoleLog: ReturnType<typeof useConsoleLog>
+  prompt: ReturnType<typeof usePrompt>
   trace: ReturnType<typeof useTrace>
   capture: ReturnType<typeof useCapture>
   editor: ReturnType<typeof useEditor>
@@ -228,6 +230,7 @@ export function startEngine(shell: Shell) {
         statusView.clear()
       }
       store.resetStatus()
+      shell.prompt.clear()
       telemetryStream.stop(false)
       if (store.viewMode === 'live') {
         store.liveTarget = null
@@ -244,10 +247,13 @@ export function startEngine(shell: Shell) {
     } else if (method === 'notify_gcode_command') {
       consoleLog.line(params[0] as string, 'command')
     } else if (method === 'notify_gcode_response') {
-      consoleLog.line(params[0] as string)
+      // A macro's prompt is a dialog, not console text
+      const kept = (params[0] as string).split('\n').filter((line) => !shell.prompt.accept(line))
+      if (kept.length) consoleLog.line(kept.join('\n'))
     }
   }
   function socketClosed() {
+    shell.prompt.clear()
     telemetryStream.stop(false)
     draw()
     sourceMode()
@@ -527,6 +533,7 @@ export function startEngine(shell: Shell) {
       if (store.connected) rpc('printer.objects.subscribe', { objects: {} }).catch(() => {}) // Not awaited: a long G-code would hold the load up
       await telemetryStream.stop()
       showRecording(store, loaded, () => transport.abandon('Switched to offline recording'))
+      shell.prompt.clear()
       if (captured) {
         capture.clear()
         scene.clear()

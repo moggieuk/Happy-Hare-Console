@@ -1771,6 +1771,79 @@ dialog.confirm button[value='cancel'] {
   background: #1a2530;
   color: #e8eff5;
 }
+dialog.prompt {
+  width: min(400px, calc(100vw - 32px));
+  padding: 0;
+  border: 1px solid #dae2e9;
+  border-radius: 10px;
+  background: white;
+  color: inherit;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.35);
+  font-size: 13px;
+}
+dialog.prompt::backdrop {
+  background: rgb(0 0 0 / 0.4);
+}
+dialog.prompt header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 10px 10px 16px;
+  border-bottom: 1px solid rgb(127 140 152 / 0.3);
+}
+dialog.prompt h2 {
+  margin: 0;
+  font-size: 14px;
+}
+dialog.prompt p {
+  margin: 12px 16px;
+  line-height: 1.5;
+}
+dialog.prompt .prompt-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin: 12px 16px;
+}
+dialog.prompt footer.prompt-buttons {
+  justify-content: flex-end;
+  margin: 0;
+  padding: 10px 16px;
+  border-top: 1px solid rgb(127 140 152 / 0.3);
+}
+dialog.prompt button {
+  margin: 0;
+  padding: 6px 12px;
+}
+dialog.prompt .prompt-close {
+  padding: 2px 8px;
+  background: none;
+  color: inherit;
+  font-size: 18px;
+  line-height: 1;
+}
+dialog.prompt button[data-color='secondary'] {
+  background: #5d6f80;
+}
+dialog.prompt button[data-color='info'] {
+  background: #2f7fb8;
+}
+dialog.prompt button[data-color='success'] {
+  background: #2e8b57;
+}
+dialog.prompt button[data-color='warning'] {
+  background: #c9791a;
+}
+dialog.prompt button[data-color='error'] {
+  background: #b0294b;
+}
+[data-theme='dark'] dialog.prompt {
+  border-color: #344554;
+  background: #1a2530;
+  color: #e8eff5;
+}
 .ttg-badge.drop rect {
   stroke: #e0a030;
   stroke-width: 2;
