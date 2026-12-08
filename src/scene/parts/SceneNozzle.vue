@@ -99,14 +99,6 @@ const MUTED = 'var(--scene-muted, #6e8190)'
     </template>
   </template>
   <path
-    v-if="drawing.incoming"
-    id="residual-incoming"
-    :d="`M${E} ${drawing.incoming.top} L${E} ${drawing.incoming.front}`"
-    fill="none"
-    :stroke="`#${drawing.incoming.color}`"
-    stroke-width="7"
-  />
-  <path
     v-if="drawing.joint"
     id="cut-joint-gap"
     :d="`M${E - 3.5} ${drawing.joint.y} H${E + 3.5}`"
@@ -114,9 +106,19 @@ const MUTED = 'var(--scene-muted, #6e8190)'
     stroke-width="0.75"
     :opacity="drawing.joint.opacity"
   />
-  <path v-if="drawing.funnel" id="nozzle-funnel" :d="drawing.clip.funnel" :fill="drawing.funnel" />
+  <!-- The fade is drawn in place of the funnel where it has come down, not over it: a translucent melt is drawn once -->
+  <path
+    v-if="drawing.funnel"
+    id="nozzle-funnel"
+    :d="drawing.clip.funnel"
+    :fill="drawing.funnel"
+    :clip-path="drawing.fill ? 'url(#nozzle-funnel-clip)' : undefined"
+  />
   <template v-if="drawing.fill">
     <defs>
+      <clipPath id="nozzle-funnel-clip">
+        <rect :x="E - 10" :y="drawing.nozzleZero + drawing.fill.height" width="20" height="100" />
+      </clipPath>
       <linearGradient
         id="nozzle-fill-gradient"
         gradientUnits="userSpaceOnUse"
@@ -142,6 +144,12 @@ const MUTED = 'var(--scene-muted, #6e8190)'
   <template v-if="drawing.attached">
     <TipClip id="tip-nozzle-clip" :zero="drawing.nozzleZero" v-bind="drawing.clip" />
     <g :opacity="drawing.tipOpacity" mask="url(#bowden-end-fade)" clip-path="url(#tip-nozzle-clip)">
+      <!-- The tip is in front of the melt, not mixed with it: what is behind a translucent one is taken away first -->
+      <path
+        id="tip-ground"
+        :d="`${drawing.attached.hair ?? ''}${drawing.attached.cone}`"
+        fill="var(--scene-tube, #edf4f8)"
+      />
       <ShapedTip :tip="drawing.attached" />
     </g>
     <template v-if="drawing.edge">

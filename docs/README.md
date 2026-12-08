@@ -193,9 +193,9 @@ previous/next buttons and the timeline. Updates observed during a move are shown
 for inspection without applying them to the preceding step.
 
 Playback uses the resolved feed speed in the source telemetry, independently of
-console pacing. Bowden time compression is off by default: the path is drawn
-shorter but takes distance/speed time. The Bowden speed settings (x2, x4) shorten
-fast transfers. The trace shows feed speed and marks
+console pacing. The path is drawn shorter than it is, and by default fast Bowden
+transfers play at twice their speed and purges at four times; the Bowden (x2, x4) and purge
+(x4, x8) speed settings change that, and all off plays distance/speed time. The trace shows feed speed and marks
 compressed transfers. Very short moves have a 120 ms visibility minimum;
 retractions that release purge have a 650 ms minimum so the drop remains visible.
 Acceleration is recorded but is not reproduced by the linear playback.
