@@ -14,7 +14,7 @@
  * This file may be distributed under the terms of the GNU GPLv3 license.
  */
 
-import { purgeOutletColor } from './purge.js'
+import { purgeOutletColor } from './purge.ts'
 import { DEFAULT_COLOR, DEFAULT_ALPHA, finite, number, clamp, short, positions } from './util.ts'
 import { BYPASS, BYPASS_UNIT } from './bypass.ts'
 import type {

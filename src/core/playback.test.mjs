@@ -30,7 +30,7 @@ import {
   rackIdleReturn,
   rackReturnsFor,
   bufferFade,
-} from './scene-geometry.js'
+} from './scene-geometry.ts'
 import {
   clearLabelY,
   parkedSpan,
@@ -124,11 +124,11 @@ import {
   bufferPiston,
   gearAngle,
   branchFade,
-} from './scene-geometry.js'
+} from './scene-geometry.ts'
 import { playbackFrame, duration } from './playback-timing.js'
 import { visibleSteps, toolchangeIndex, annotatedStep } from './steps.js'
 import { CommandHistory } from './command-history.ts'
-import { purgeColor, purgeOutletColor, purgeCoils, purgeStrandLength } from './purge.js'
+import { purgeColor, purgeOutletColor, purgeCoils, purgeStrandLength } from './purge.ts'
 const state = (tip, on) => ({
   gate: 0,
   tips: [tip],
@@ -1838,7 +1838,7 @@ test('a cut fragment pressed into the melt loses its formed tip', async () => {
   assert.equal(fragmentTipShape({ tip_shape: 'cone', end: 805.1 }, 803.1), 'square')
 })
 test('the melt at the nozzle keeps its colour until all of it is pushed out', async () => {
-  const { meltColor } = await import('./purge.js')
+  const { meltColor } = await import('./purge.ts')
   const plan = { start_mm: 0, retained_mm: 2, mix_mm: 2, old_color: '808182', new_color: '8c42af' }
   assert.equal(meltColor({ purge_transition: plan, extruded_mm: 1.5, nozzle_color: '8a4ca8' }), '808182')
   assert.equal(meltColor({ purge_transition: plan, extruded_mm: 2, nozzle_color: '8c42af' }), '8c42af')
@@ -1982,7 +1982,7 @@ test('a step played alone onto the end of a stream follows it; a pause or a reco
   assert.equal(holdsAfterStep({ stepping: false, atEnd: true }), false)
 })
 test('only a linear selector is drawn as a sliding rack: every other kind merges into the Bowden', async () => {
-  const { virtualSelectorLayout, mergedSelector } = await import('./scene-geometry.js')
+  const { virtualSelectorLayout, mergedSelector } = await import('./scene-geometry.ts')
   const layout = (selector_type) =>
     virtualSelectorLayout({ selector_type, gate: 1, unit_gates: [0, 1, 2, 3], tips: [0, 0, 0, 0] })
   for (const type of ['VirtualSelector', 'RotarySelector', 'ServoSelector', 'IndexedSelector', 'MacroSelector'])

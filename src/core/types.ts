@@ -166,6 +166,7 @@ export interface PurgePlan {
   old_color: string
   new_color: string
   mix_mm: number
+  nozzle_arrival_mm?: number
 }
 export interface Cutter {
   kind: 'toolhead' | 'mmu'

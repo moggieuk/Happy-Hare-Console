@@ -17,7 +17,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { measurePath } from './path-measure.ts'
-import { bowdenLane, virtualSelectorLayout } from './scene-geometry.js'
+import { bowdenLane, virtualSelectorLayout } from './scene-geometry.ts'
 
 const close = (actual, expected, tolerance = 1e-6) =>
   assert.ok(Math.abs(actual - expected) <= tolerance, `${actual} is not ${expected}`)

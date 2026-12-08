@@ -16,7 +16,7 @@
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { sceneLayout } from './scene-geometry.js'
+import { sceneLayout } from './scene-geometry.ts'
 import { recordedStore, SETTINGS } from '../scene/scene-fixture.mjs'
 
 test('the scene layout maps a filament position to a distance along the tube and back, for either kind of selector', () => {

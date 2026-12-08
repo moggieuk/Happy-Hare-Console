@@ -35,7 +35,7 @@ import {
   bowdenAttachment,
   sceneLayout,
   gearAngle,
-} from '../core/scene-geometry.js'
+} from '../core/scene-geometry.ts'
 import {
   exitReference,
   mergedDevicePositions,
@@ -86,7 +86,7 @@ import {
   withdrawTip,
   drawnStart,
 } from '../core/filament-motion.js'
-import { purgeOutletColor, purgeCoils, purgeStrandLength, meltColor } from '../core/purge.js'
+import { purgeOutletColor, purgeCoils, purgeStrandLength, meltColor } from '../core/purge.ts'
 import { footerFit, footerTooltip, CLIMATE } from '../core/unit-info.js'
 import { escape, short as sensorName, DEFAULT_COLOR, round1, clamp01, dimensionArrow, spanArrow } from '../core/util.ts'
 import { renderBuffer } from './buffer-view.js'
