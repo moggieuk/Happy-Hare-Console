@@ -16,8 +16,8 @@
  */
 
 import { captureRows } from './trace-rows.ts'
-import { StatusLog } from './status-log.js'
-import { liveDuration } from './live-state.js'
+import { StatusLog } from './status-log.ts'
+import { liveDuration } from './live-state.ts'
 
 // `page` shows it: `capture(delta, time, initial, seq)` lists an update, `clear()` empties the list, `timeline()` is
 // told when the steps kept have changed and `show(seq, reveal)` which one is on screen. `newReplay()` makes an empty

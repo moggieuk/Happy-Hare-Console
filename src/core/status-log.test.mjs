@@ -16,7 +16,7 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { StatusLog, captureConfig, isStatusCapture } from './status-log.js'
+import { StatusLog, captureConfig, isStatusCapture } from './status-log.ts'
 import { parseRecords } from './telemetry.ts'
 
 test('a saved capture loads back as the same steps, and is told apart from telemetry', () => {
@@ -57,7 +57,7 @@ test('steps dropped from the front leave a complete status in the oldest one kep
   )
 })
 test('a capture trimmed mid-movement reloads with the tip where it was shown', async () => {
-  const { LiveState } = await import('./live-state.js'),
+  const { LiveState } = await import('./live-state.ts'),
     { liveObjects } = await import('./live-fixture.mjs')
   const live = new LiveState(),
     log = new StatusLog(),

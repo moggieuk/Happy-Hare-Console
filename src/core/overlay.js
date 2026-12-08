@@ -17,7 +17,7 @@
 // While the console follows the telemetry stream and nothing is moving, sensors can change without any event (a
 // toggle, a filament inserted by hand). Status already reports them, so those readings are shown until the next event
 // carries the same values.
-import { qualifySensors } from './live-config.js'
+import { qualifySensors } from './live-config.ts'
 
 // Only when the scene would otherwise show the live end of the stream, at rest.
 export const overlayAllowed = ({ viewMode, offline, live, paused, playing, caughtUp, pendingMoves }) =>

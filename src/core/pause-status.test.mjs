@@ -16,7 +16,7 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { pauseStatus } from './pause-status.js'
+import { pauseStatus } from './pause-status.ts'
 import { GATE_MENU_OBJECTS } from './gate-menu.ts'
 
 const objects = (mmu, extra = {}) => ({

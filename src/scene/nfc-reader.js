@@ -18,7 +18,7 @@
 // unit's off-path TD-1 scanner waits on the same timer and is drawn with it.
 import { escape } from '../core/util.ts'
 import { PULSE_RINGS, pulseRing } from './spool.js'
-import { clock } from '../core/pause-status.js'
+import { clock } from '../core/pause-status.ts'
 import { libraryTooltip } from '../core/spool-library.js'
 import { td1Lens, td1Reading } from './td1.js'
 

@@ -16,18 +16,65 @@
 
 import { SceneModel, noteFilamentPos } from './scene-state.ts'
 import { BYPASS } from './bypass.ts'
-import { liveMachine, qualifySensors } from './live-config.js'
-import { short as sensorName, DEFAULT_COLOR, clamp } from './util.ts'
+import { liveMachine, qualifySensors } from './live-config.ts'
+import { short as sensorName, DEFAULT_COLOR, clamp, finite } from './util.ts'
 import { duration, playbackFrame } from './playback-timing.ts'
 import { purgeColor, purgeOutletColor } from './purge.ts'
-import { gateTransition, gateTransitionMs, gateTransitionFrame, withGate } from './filament-motion.ts'
-import { resolveTip } from './live-tip.js'
-const clone = (value) => structuredClone(value)
-const rgb = (value) =>
+import { bufferDevice, gateTransition, gateTransitionMs, gateTransitionFrame, withGate } from './filament-motion.ts'
+import { resolveTip } from './live-tip.ts'
+import type {
+  BufferDevice,
+  EncoderDevice,
+  GateTransition,
+  LiveMmu,
+  LiveScene,
+  Machine,
+  MachineBuffer,
+  MachineExtruder,
+  MmuStatus,
+  PrinterObjects,
+  ReplayEvent,
+  TipMemory,
+} from './types.ts'
+
+// What has come out of the nozzle, and what was in it, as the updates have shown so far
+export interface PurgeMemory {
+  extruded: number
+  base: number
+  start: number
+  active: boolean
+  from: number
+  amount: number
+  position: number | null
+  commanded: number | null
+  origin: number | null
+  old: string | null
+  loaded: number | null
+  fragment: number
+  flushed?: boolean
+  seenPos?: number
+  seenRemaining?: string | null
+  outletFor?: string | null
+  outletAt?: number
+  outletOld?: string
+}
+export interface LiveMemory {
+  tip: TipMemory | null
+  unloaded: number[]
+  past: number[]
+  formed: number[]
+  purge: PurgeMemory
+}
+type Last = LiveScene | null | undefined
+const clone = <T>(value: T): T => structuredClone(value)
+const travelOf = (device: BufferDevice | EncoderDevice | undefined) =>
+  device && 'travel' in device ? device.travel : undefined
+const tipOf = (state: Partial<Pick<LiveScene, 'tips'>>, gate: number) => state.tips?.[gate] ?? NaN
+const rgb = (value: unknown) =>
   Array.isArray(value)
     ? value
         .slice(0, 3)
-        .map((v) =>
+        .map((v: number) =>
           Math.round(v * 255)
             .toString(16)
             .padStart(2, '0'),
@@ -40,8 +87,8 @@ const rgb = (value) =>
 // Moonraker replaces individual status fields, including dictionary-valued fields.
 // Keep one current snapshot, never a history of subscription messages.
 // Where a sync-feedback buffer is, from its tension end (-1) to its compression end (1)
-const bufferReading = (buffer, sensors) =>
-  buffer.proportional && Number.isFinite(buffer.value)
+const bufferReading = (buffer: MachineBuffer, sensors: MmuStatus['sensors']) =>
+  buffer.proportional && finite(buffer.value)
     ? Math.max(-1, Math.min(1, buffer.value))
     : sensors[`${buffer.name}:filament_compression`]?.triggered
       ? 1
@@ -49,23 +96,23 @@ const bufferReading = (buffer, sensors) =>
         ? -1
         : 0
 export class LiveState {
-  constructor() {
-    this.objects = {}
-    this.eventtime = -Infinity
-    this.tip = null
-    this.unloaded = new Set()
-    this.past = new Set()
-    this.formed = new Set()
-    this.purge = newPurge()
-  }
-  accept(delta, eventtime = 0) {
+  objects: PrinterObjects = {}
+  eventtime = -Infinity
+  tip: TipMemory | null = null
+  unloaded = new Set<number>()
+  past = new Set<number>()
+  formed = new Set<number>()
+  purge = newPurge()
+  encoderPos: unknown
+  accept(delta: PrinterObjects, eventtime = 0) {
     if (eventtime < this.eventtime) return null
     this.eventtime = eventtime
-    for (const [name, fields] of Object.entries(delta)) this.objects[name] = { ...this.objects[name], ...clone(fields) }
+    for (const [name, changed] of Object.entries(delta))
+      (this.objects as Record<string, unknown>)[name] = { ...this.objects[name], ...clone(changed) }
     return this.snapshot()
   }
   // What a tip is resolved against: where it was last put, the gates seen unloading, and those cut square at the MMU
-  memory() {
+  memory(): LiveMemory {
     return {
       tip: this.tip && { ...this.tip },
       unloaded: [...this.unloaded],
@@ -74,7 +121,7 @@ export class LiveState {
       purge: { ...this.purge },
     }
   }
-  restore(memory) {
+  restore(memory: Partial<LiveMemory> | null | undefined) {
     this.tip = memory?.tip || null
     this.unloaded = new Set(memory?.unloaded || [])
     this.past = new Set(memory?.past || [])
@@ -82,17 +129,17 @@ export class LiveState {
     this.purge = { ...newPurge(), ...memory?.purge }
   }
   // Startup facts carry no time of their own, so they must not be ordered against status updates
-  seed(objects) {
+  seed(objects: PrinterObjects) {
     Object.assign(this.objects, clone(objects))
   }
-  snapshot() {
+  snapshot(): LiveScene | null {
     const status = this.objects.mmu,
       machine = liveMachine(this.objects)
     if (!status || !machine) return null
     // The gate is reported before the unit it belongs to, so the unit is taken from the gate
     const names = Object.keys(machine.units),
       unitName =
-        names.find((name) => machine.units[name].gates?.includes(status.gate)) || names[status.unit] || names[0]
+        names.find((name) => machine.units[name].gates?.includes(status.gate)) || names[status.unit ?? NaN] || names[0]
     if (!unitName) return null
     const sensors = qualifySensors(
       status.sensors,
@@ -102,13 +149,14 @@ export class LiveState {
       machine.units[unitName].toolhead.name,
     )
     machine.units[unitName].sensors = Object.keys(sensors)
+    const selected = machine.units[unitName]
     const m = {
       ...clone(status),
       unit: unitName,
       sensors,
       active_sensors: Object.keys(sensors),
       // A gate with no colour is the default grey, not the black its RGB triple says
-      gate_color: (status.gate_color_rgb || status.gate_color || []).map((value, gate) =>
+      gate_color: (status.gate_color_rgb || status.gate_color || []).map((value: unknown, gate: number) =>
         status.gate_color?.[gate] === '' ? DEFAULT_COLOR : rgb(value),
       ),
       // The colour as text carries a translucent filament's alpha; the RGB triple does not
@@ -116,12 +164,12 @@ export class LiveState {
         (value) => /^#?[0-9a-f]{8}$/i.exec(String(value))?.[0].slice(-2) || '',
       ),
       drive_motors: { gear: ['gear'], extruder: ['extruder'] },
-      sync_mode: Number.isFinite(status.sync_mode) ? status.sync_mode : status.sync_drive ? 3 : 0,
-    }
+      sync_mode: finite(status.sync_mode) ? status.sync_mode : status.sync_drive ? 3 : 0,
+    } as MmuStatus & LiveMmu
     while (m.gate_color.length < machine.num_gates) m.gate_color.push(DEFAULT_COLOR)
-    const macros = {}
+    const macros: Record<string, Record<string, unknown>> = {}
     for (const [name, object] of Object.entries(this.objects))
-      if (name.startsWith('gcode_macro ')) macros[name.slice(12)] = clone(object)
+      if (name.startsWith('gcode_macro ')) macros[name.slice(12)] = clone(object) as Record<string, unknown>
     // As Happy Hare finds it: the park macro's own retraction, else _MMU_PARK's
     const retracted =
       [machine.park_macro, '_MMU_PARK']
@@ -130,11 +178,12 @@ export class LiveState {
             Object.entries(macros).find(([macro]) => macro.toLowerCase() === String(name).toLowerCase())?.[1]
               ?.retracted_length,
         )
-        .find(Number.isFinite) || 0
+        .find(finite) || 0
     // Happy Hare forgets a cut fragment once the filament is loaded, before the purge that pushes it out
     let kept = 0
     for (const u of Object.values(machine.units)) {
-      const ext = this.objects[`mmu_extruder ${u.extruder.name}`] || (u === machine.units[unitName] ? status : {})
+      const ext: Partial<MachineExtruder> =
+        this.objects[`mmu_extruder ${u.extruder.name}`] || (u === selected ? status : {})
       Object.assign(
         u.extruder,
         ext,
@@ -142,27 +191,28 @@ export class LiveState {
           filament_remaining_color: rgb(ext.filament_remaining_color),
           target_temperature: this.objects[u.extruder.name]?.target,
         },
-        u === machine.units[unitName] ? { retracted_length: retracted } : {},
+        u === selected ? { retracted_length: retracted } : {},
       )
       if (
-        u === machine.units[unitName] &&
+        u === selected &&
         status.filament_pos === 10 &&
-        !(ext.filament_cut_fragment > 0) &&
+        !((ext.filament_cut_fragment ?? NaN) > 0) &&
         this.purge.fragment > 0
       )
         u.extruder.filament_cut_fragment = kept = this.purge.fragment
       if (u.encoder) {
         u.encoder.status = this.objects[`mmu_encoder ${u.encoder.name}`] || {}
-        u.encoder.distance = u.encoder.status.encoder_pos ?? 0
+        u.encoder.distance = (u.encoder.status.encoder_pos as number | undefined) ?? 0
       }
-      if (u.buffer) u.buffer.value = this.objects[`${u.buffer.name}:filament_proportional`]?.value ?? null
+      if (u.buffer)
+        u.buffer.value = (this.objects[`${u.buffer.name}:filament_proportional`]?.value as number | undefined) ?? null
       u.espooler = {
         operations: Object.fromEntries(
           u.gates.map((g) => [
             g,
             {
               direction: status.espooler?.[g] || 'stopped',
-              output_power: ['assist', 'rewind'].includes(status.espooler?.[g]) ? 1 : 0,
+              output_power: ['assist', 'rewind'].includes(status.espooler?.[g] ?? '') ? 1 : 0,
             },
           ]),
         ),
@@ -172,7 +222,7 @@ export class LiveState {
     if (!this.tip || (this.tip.unit === unitName && this.tip.gate === m.gate))
       noteFilamentPos(this, m.gate, this.tip?.pos, m.filament_pos)
     model.unloaded = this.unloaded
-    model.facts = { printer: { mmu: m, mmu_machine: machine }, macros }
+    model.facts = { printer: { mmu: m, mmu_machine: machine as Machine }, macros }
     model.tips = Array(machine.num_gates).fill(-20)
     // A unit with a cutter leaves every filament cut square: only one that has been to the nozzle since has a formed
     // tip, once it leaves
@@ -184,9 +234,9 @@ export class LiveState {
         : 'square',
     )
     model.hairLengths = model.tips.map(() => 15)
-    let s = model.snapshot()
+    let s: LiveScene = model.snapshot()
     for (const g of s.unit_gates) model.tips[g] = model.logicalTip({ ...s, gate: g }, 0, true)
-    let warnings = [],
+    let warnings: string[] = [],
       followed = false
     if (m.gate >= 0) {
       // A loaded filament parked with a retraction has left its melt in the nozzle, as a replayed retract shows it
@@ -216,18 +266,17 @@ export class LiveState {
         if (fragment.start >= fragment.end) delete model.fragments[s.filament.extruder]
       }
       // An uncalibrated Bowden is drawn at a nominal length, which the position cannot be placed along
-      const calibrated = machine.units[unitName].bowden_lengths[m.gate] > 0
+      const bowden = selected.bowden_lengths[m.gate],
+        calibrated = bowden > 0
       // With no bowden move the park is a known distance back from the extruder sensor, which places it as well
       const directFeed = Boolean(s.no_bowden_move)
       // An encoder that has turned since the last update has the filament in it
-      const reading = this.objects[`mmu_encoder ${machine.units[unitName].encoder?.name}`]?.encoder_pos
-      const turning = Number.isFinite(reading) && Number.isFinite(this.encoderPos) && reading !== this.encoderPos
+      const reading = this.objects[`mmu_encoder ${selected.encoder?.name}`]?.encoder_pos
+      const turning = finite(reading) && finite(this.encoderPos) && reading !== this.encoderPos
       this.encoderPos = reading
       // What a sync-feedback buffer holds beyond its tension end
-      const sprung = machine.units[unitName].buffer
-      const bufferSlack = sprung
-        ? ((bufferReading(sprung, m.sensors) + 1) * Math.min(sprung.buffer_range, sprung.buffer_maxrange)) / 2
-        : 0
+      const sprung = selected.buffer
+      const bufferSlack = sprung ? ((bufferReading(sprung, m.sensors) + 1) * reach(sprung)) / 2 : 0
       const resolved = resolveTip(
         this.tip,
         status,
@@ -235,10 +284,10 @@ export class LiveState {
         (pos) =>
           pos === 10
             ? (parked ?? s.layout.nozzle - melt)
-            : pos === 9 && Number.isFinite(blade)
+            : pos === 9 && finite(blade)
               ? blade
               : model.logicalTip(s, pos, true),
-        s.layout.extruder_gears - (calibrated ? machine.units[unitName].bowden_lengths[m.gate] : 700),
+        s.layout.extruder_gears - (calibrated ? bowden : 700),
         {
           calibrated: calibrated || directFeed,
           directFeed,
@@ -258,12 +307,7 @@ export class LiveState {
       // filament pushes it up to the melt
       const left = !kept && model.fragments[s.filament.extruder]
       const cutVars = macros[machine.form_tip_macro + '_VARS'] || macros[machine.form_tip_macro] || {}
-      if (
-        left &&
-        Number.isFinite(blade) &&
-        Number.isFinite(cutVars.pushback_length) &&
-        Number.isFinite(cutVars.retract_length)
-      ) {
+      if (left && finite(blade) && finite(cutVars.pushback_length) && finite(cutVars.retract_length)) {
         const pushback = Math.max(
           0,
           Math.min(cutVars.pushback_length, cutVars.retract_length - s.filament.residual_mm - retracted),
@@ -290,7 +334,7 @@ export class LiveState {
         // Pushed right through, the filament has reached the nozzle's outlet. That keeps the fade to what was there
         // until it is flushed or another filament is chosen, through an unload and a load of the same one
         const incoming = s.filament.incoming_color,
-          reached = this.purge.loaded + hotend.plan.retained_mm
+          reached = (this.purge.loaded ?? 0) + hotend.plan.retained_mm
         if (
           this.purge.loaded !== null &&
           hotend.extruded >= reached &&
@@ -302,7 +346,7 @@ export class LiveState {
           Object.assign(hotend.plan, {
             nozzle_arrival_mm: this.purge.outletAt,
             old_color: this.purge.outletOld,
-            start_mm: Math.min(hotend.plan.start_mm, this.purge.outletAt - hotend.plan.retained_mm),
+            start_mm: Math.min(hotend.plan.start_mm, (this.purge.outletAt ?? NaN) - hotend.plan.retained_mm),
           })
       }
     } else {
@@ -315,27 +359,23 @@ export class LiveState {
     }
     // Buffer position is reported state, never a result of integrating motor travel.
     model.bufferPositions = {}
-    const buffer = machine.units[unitName].buffer
-    if (buffer && m.gate >= 0 && model.tips[m.gate] >= 0) {
-      const center = buffer.buffer_maxrange / 2,
-        half = Math.min(buffer.buffer_range, buffer.buffer_maxrange) / 2
-      model.bufferPositions[m.gate] = center + bufferReading(buffer, m.sensors) * half
-    }
+    const buffer = selected.buffer
+    if (buffer && m.gate >= 0 && (model.tips[m.gate] ?? NaN) >= 0)
+      model.bufferPositions[m.gate] = center(buffer) + (bufferReading(buffer, m.sensors) * reach(buffer)) / 2
     s = model.snapshot()
     // A released MMU grip does not invalidate a directly reported buffer position.
-    if (buffer?.proportional && Number.isFinite(buffer.value)) {
-      const d = s.devices[`${unitName}:buffer`]
+    const d = bufferDevice(s, unitName)
+    if (d && buffer?.proportional && finite(buffer.value)) {
       d.travel =
         d.displacement =
         d.modeled_displacement =
-          buffer.buffer_maxrange / 2 +
-          (Math.max(-1, Math.min(1, buffer.value)) * Math.min(buffer.buffer_range, buffer.buffer_maxrange)) / 2
+          center(buffer) + (Math.max(-1, Math.min(1, buffer.value)) * reach(buffer)) / 2
       d.excess = 0
     }
-    s.homing = clone(status.homing || null)
+    const homing = (s.homing = clone(status.homing || null))
     const touch = Object.keys(s.sensors).find((n) => n.endsWith(':mmu_gear_touch'))
-    if (touch && s.homing)
-      s.homing.endstops = s.homing.endstops.map((n) => (sensorName(n).startsWith('mmu_gear_touch') ? touch : n))
+    if (touch && homing)
+      homing.endstops = homing.endstops.map((n) => (sensorName(n).startsWith('mmu_gear_touch') ? touch : n))
     s.bowden_progress = status.bowden_progress
     s.action = status.action
     s.num_toolchanges = status.num_toolchanges
@@ -356,9 +396,12 @@ export class LiveState {
 // it has purged, so the colour that was there is kept until the filament leaves, or a print carries on without a purge.
 // Status is sampled, so a purge's first and last movement fall between updates: it is measured from where the load
 // was commanded to end, and a park retraction already made by the update that ends it is added back.
-const round = (mm) => Math.round(mm * 1e4) / 1e4
+const round = (mm: number) => Math.round(mm * 1e4) / 1e4
 const FILAMENT_AREA = Math.PI * (1.75 / 2) ** 2
-const newPurge = () => ({
+// A sync-feedback buffer's middle, and how far it moves end to end
+const center = (buffer: MachineBuffer) => (buffer.buffer_maxrange ?? NaN) / 2
+const reach = (buffer: MachineBuffer) => Math.min(buffer.buffer_range ?? NaN, buffer.buffer_maxrange ?? NaN)
+const newPurge = (): PurgeMemory => ({
   extruded: 0,
   base: 0,
   start: 0,
@@ -374,21 +417,37 @@ const newPurge = () => ({
 })
 const START_MM = 10
 const RESET_MM = 25
-export function purged(memory, status, retracted = 0, remaining = null, fragment = 0, incoming = null) {
+export function purged(
+  memory: PurgeMemory,
+  status: Pick<
+    LiveMmu,
+    | 'action'
+    | 'filament_position_live'
+    | 'filament_position'
+    | 'toolchange_purge_volume'
+    | 'filament_pos'
+    | 'print_state'
+  >,
+  retracted = 0,
+  remaining: string | null = null,
+  fragment = 0,
+  incoming: string | null = null,
+) {
   const p = { ...memory },
     purging = status.action === 'Purging'
-  const position = Number.isFinite(status.filament_position_live) ? status.filament_position_live : null
-  const commanded = Number.isFinite(status.filament_position) ? status.filament_position : null
+  const position = finite(status.filament_position_live) ? status.filament_position_live : null
+  const commanded = finite(status.filament_position) ? status.filament_position : null
   if (purging && !p.active) {
     const before =
-      position !== null && Number.isFinite(p.commanded) && p.commanded <= position && position - p.commanded < START_MM
+      position !== null && finite(p.commanded) && p.commanded <= position && position - p.commanded < START_MM
         ? p.commanded
         : position
     Object.assign(p, { active: true, from: p.extruded, start: p.extruded, base: p.extruded, amount: 0, origin: before })
   }
   // Only the furthest the filament has been fed counts: a purge retracts and primes again as it goes
   let reached = position
-  if (p.active && !purging && position !== null && position < p.position) reached = (commanded ?? position) + retracted
+  if (p.active && !purging && position !== null && position < (p.position ?? 0))
+    reached = (commanded ?? position) + retracted
   if (p.active && reached !== null && p.origin !== null)
     p.extruded = Math.max(p.extruded, round(p.from + reached - p.origin))
   if (purging) p.amount = Math.max(p.amount, (Number(status.toolchange_purge_volume) || 0) / FILAMENT_AREA)
@@ -425,64 +484,82 @@ export function purged(memory, status, retracted = 0, remaining = null, fragment
 }
 
 // The sensor a homing move that has just ended was found at, and which way it was homing
-export function homedSensor(previous, next) {
-  if (!previous?.homing || next.homing) return null
-  const sensor = previous.homing.endstops.find((n) => next.sensors[n]?.state === previous.homing.triggered)
-  return sensor ? { sensor, reverse: !previous.homing.triggered } : null
+export function homedSensor(previous: Last, next: LiveScene) {
+  const homing = previous?.homing
+  if (!homing || next.homing) return null
+  const sensor = homing.endstops.find((n) => next.sensors[n]?.state === homing.triggered)
+  return sensor ? { sensor, reverse: !homing.triggered } : null
 }
 // Klipper resends a whole dictionary field when one value in it changes; the encoder's own object sends just that value
-export const liveMmuFields = (mmu) => Object.keys(mmu || {}).filter((field) => field !== 'encoder')
-export const gateChanged = (from, to) => Boolean(from) && from.gate >= 0 && to.gate >= 0 && from.gate !== to.gate
+export const liveMmuFields = (mmu: object | null | undefined) =>
+  Object.keys(mmu || {}).filter((field) => field !== 'encoder')
+export const gateChanged = (from: Last, to: LiveScene) =>
+  !!from && from.gate >= 0 && to.gate >= 0 && from.gate !== to.gate
 // What has come out between two states: a count that starts again, as after a reconnect, has put nothing back
-const emitted = (from, to) => Math.max(0, (to.extruded_mm || 0) - (from.extruded_mm || 0))
-const dropped = (from, to) => (to.purge_base_mm || 0) > (from.purge_base_mm || 0)
+const emitted = (from: LiveScene, to: LiveScene) => Math.max(0, (to.extruded_mm || 0) - (from.extruded_mm || 0))
+const dropped = (from: LiveScene, to: LiveScene) => (to.purge_base_mm || 0) > (from.purge_base_mm || 0)
 const DROP_MS = 650,
-  purgeMs = (from, to) => Math.min(4000, emitted(from, to) * 400)
-const sameGate = (from, to) => Boolean(from) && from.unit === to.unit && from.gate === to.gate && to.gate >= 0
+  purgeMs = (from: LiveScene, to: LiveScene) => Math.min(4000, emitted(from, to) * 400)
+const sameGate = (from: Last, to: LiveScene) => !!from && from.unit === to.unit && from.gate === to.gate && to.gate >= 0
 // How long a purge takes to come out and its pile to fall
-export const purgeDuration = (from, to) =>
-  sameGate(from, to) ? purgeMs(from, to) + (dropped(from, to) ? DROP_MS : 0) : 0
+export const purgeDuration = (from: Last, to: LiveScene) =>
+  from && sameGate(from, to) ? purgeMs(from, to) + (dropped(from, to) ? DROP_MS : 0) : 0
 // Status has no eject or preload to report, only the gate map they leave. One edited by hand leaves the same, so
 // only a change that comes with the filament being worked on plays: a homing move or an action under way, or the tip moved
-const working = (from, to, gate) =>
+const working = (from: LiveScene, to: LiveScene, gate: number) =>
   Boolean(from.homing) || (Boolean(from.action) && from.action !== 'Idle') || from.tips?.[gate] !== to.tips?.[gate]
-export function liveTransition(from, to) {
+export function liveTransition(from: Last, to: LiveScene) {
   const transition = gateTransition(from, to)
-  return transition && working(from, to, transition.gate) ? transition : null
+  return from && transition && working(from, to, transition.gate) ? transition : null
 }
 const PARK_MS = 300
 // A gate is only left with its filament parked: the update that would have shown it arrive is the one that changes gate
-function leftParked(from, to) {
+function leftParked(from: LiveScene, to: LiveScene) {
   const park = to.tips?.[from.gate],
     tip = from.tips?.[from.gate]
   if (
     from.unit !== to.unit ||
     ![0, 1, 2].includes(from.filament_pos) ||
-    !Number.isFinite(park) ||
-    !Number.isFinite(tip) ||
+    !finite(park) ||
+    !finite(tip) ||
     Math.abs(park - tip) < 0.05
   )
     return null
   return { ...from, tips: from.tips.map((t, g) => (g === from.gate ? park : t)) }
 }
-const gateChangeMs = (from, to) =>
-  duration({ kind: 'gate_changed', before: from, state: to }) + (leftParked(from, to) ? PARK_MS : 0)
-function gateChangeFrame(from, to, fraction) {
+// A gate change as a replay's step, which is how it is timed and drawn
+const gateChange = (before: LiveScene, state: LiveScene): ReplayEvent => ({
+  seq: 0,
+  time: 0,
+  kind: 'gate_changed',
+  before,
+  state,
+})
+const gateChangeMs = (from: LiveScene, to: LiveScene) =>
+  duration(gateChange(from, to)) + (leftParked(from, to) ? PARK_MS : 0)
+function gateChangeFrame(from: LiveScene, to: LiveScene, fraction: number): LiveScene {
   const parked = leftParked(from, to),
-    event = { kind: 'gate_changed', before: parked || from, state: to },
+    event = gateChange(parked || from, to),
     ms = duration(event)
   const at = fraction * (ms + (parked ? PARK_MS : 0)) - (parked ? PARK_MS : 0)
-  if (at < 0)
+  if (parked && at < 0) {
+    const park = tipOf(parked, from.gate)
     return {
       ...from,
-      tips: from.tips.map((t, g) => (g === from.gate ? parked.tips[g] + ((t - parked.tips[g]) * -at) / PARK_MS : t)),
+      tips: from.tips.map((t, g) => (g === from.gate ? park + (((t ?? NaN) - park) * -at) / PARK_MS : t)),
     }
+  }
   // Played as telemetry plays it: retract, fade out, slide, fade in, advance
   return playbackFrame(event, at, ms).state
 }
 // A gate ejected or preloaded and a gate change in one: each plays in full, the transition at the gate it
 // happened at. One at the gate arrived at follows the change; any other is over before the gate is left.
-function gateChangeWithTransition(from, to, transition, fraction) {
+function gateChangeWithTransition(
+  from: LiveScene,
+  to: LiveScene,
+  transition: GateTransition,
+  fraction: number,
+): LiveScene {
   const change = gateChangeMs(from, to),
     tail = gateTransitionMs(transition),
     at = fraction * (change + tail)
@@ -498,32 +575,33 @@ function gateChangeWithTransition(from, to, transition, fraction) {
     : gateChangeFrame(leaving, to, (at - tail) / change)
 }
 // As long as the updates are apart, so a steady stream reads as one movement; a long step is a quick sweep
-export function liveDuration(from, to, interval = 0) {
-  if (gateChanged(from, to))
-    return gateChangeMs(from, to) + (liveTransition(from, to) ? gateTransitionMs(liveTransition(from, to)) : 0)
+export function liveDuration(from: Last, to: LiveScene, interval = 0) {
+  const transition = liveTransition(from, to)
+  if (from && gateChanged(from, to)) return gateChangeMs(from, to) + (transition ? gateTransitionMs(transition) : 0)
   // A filament ejected or preloaded, as the gate map shows it, plays as it does from telemetry
-  if (liveTransition(from, to)) return gateTransitionMs(liveTransition(from, to))
-  const distance = sameGate(from, to) ? Math.abs(to.tips[to.gate] - from.tips[to.gate]) || 0 : 0
+  if (transition) return gateTransitionMs(transition)
+  const distance = from && sameGate(from, to) ? Math.abs(tipOf(to, to.gate) - tipOf(from, to.gate)) || 0 : 0
   // A purge reported only once it is over is drawn coming out, and a pile is given time to fall
   const purge = purgeDuration(from, to)
   return Math.max(clamp(interval * 1.2, 300, 1200), Math.min(1500, distance * 3), purge)
 }
 // An update that moves nothing must not restart the movement under way
-export const liveSteady = (target, next) =>
+export const liveSteady = (target: Last, next: LiveScene) =>
+  !!target &&
   sameGate(target, next) &&
   target.tips[next.gate] === next.tips[next.gate] &&
   !liveTransition(target, next) &&
   emitted(target, next) === 0 &&
   !dropped(target, next) &&
-  Object.entries(next.devices).every(([name, d]) => target.devices[name]?.travel === d.travel)
+  Object.entries(next.devices).every(([name, d]) => travelOf(target.devices[name]) === travelOf(d))
 // The frame that reaches the target is drawn once, however late it comes
-export function liveProgress(elapsed, total, settled) {
+export function liveProgress(elapsed: number, total: number, settled: boolean) {
   const fraction = Math.min(1, elapsed / total)
   return { fraction, draw: !settled, settled: fraction >= 1 }
 }
 
 // Cosmetic smoothing only: the target always comes from subscribed state.
-export function liveFrame(from, to, fraction) {
+export function liveFrame(from: Last, to: LiveScene, fraction: number): LiveScene {
   if (!from || fraction >= 1) return to
   const transition = liveTransition(from, to)
   if (gateChanged(from, to))
@@ -532,26 +610,27 @@ export function liveFrame(from, to, fraction) {
       : gateChangeFrame(from, to, fraction)
   if (transition) return gateTransitionFrame(transition, from, to, Math.max(0, fraction))
   const f = Math.max(0, fraction),
-    s = { ...to, tips: [...to.tips], devices: clone(to.devices) }
+    s: LiveScene = { ...to, tips: [...to.tips], devices: clone(to.devices) }
   // The reported position gets there as the frame does, so it rests while nothing moves. A step far beyond what
   // the tip moved is Happy Hare re-setting the position, which is not travel
-  const reported = to.filament_position_live - from.filament_position_live,
-    drawn = to.gate >= 0 ? to.tips[to.gate] - from.tips?.[to.gate] || 0 : 0
-  if (Number.isFinite(reported) && Math.abs(reported) <= Math.abs(drawn) + RESET_MM)
-    s.filament_position_live = from.filament_position_live + reported * f
+  const reported = (to.filament_position_live ?? NaN) - (from.filament_position_live ?? NaN),
+    drawn = to.gate >= 0 ? tipOf(to, to.gate) - tipOf(from, to.gate) || 0 : 0
+  if (finite(reported) && Math.abs(reported) <= Math.abs(drawn) + RESET_MM)
+    s.filament_position_live = (from.filament_position_live ?? NaN) + reported * f
   if (from.unit === to.unit && from.gate === to.gate && to.gate >= 0) {
     // Before anything moves the tip is still the shape it was
     if (!f && from.tip_shapes) s.tip_shapes = from.tip_shapes
     // What is still coming out is drawn before the retraction that lets the pile fall
     const out = dropped(from, to) ? purgeMs(from, to) / (purgeMs(from, to) + DROP_MS) : 1,
       fall = out < 1 ? Math.max(0, (f - out) / (1 - out)) : 0
-    s.tips[to.gate] = from.tips[to.gate] + (to.tips[to.gate] - from.tips[to.gate]) * (dropped(from, to) ? fall : f)
+    const start = tipOf(from, to.gate),
+      travel = tipOf(to, to.gate) - start
+    s.tips[to.gate] = start + travel * (dropped(from, to) ? fall : f)
     s.motors = Object.fromEntries(
       Object.entries(to.motors).map(([n, v]) => [n, (from.motors[n] || 0) + (v - (from.motors[n] || 0)) * f]),
     )
     if (emitted(from, to) || dropped(from, to)) {
       // A tip still on its way to what the nozzle holds pushes nothing out until it gets there
-      const travel = to.tips[to.gate] - from.tips[to.gate]
       const lead =
         !dropped(from, to) && !from.retained_segment && travel > emitted(from, to) ? 1 - emitted(from, to) / travel : 0
       s.extruded_mm =
@@ -564,30 +643,32 @@ export function liveFrame(from, to, fraction) {
       const segment = from.retained_segment
       if (segment && emitted(from, to)) {
         // A fragment ahead of the filament is pushed out by it, as a replayed purge shows
-        const push = Math.max(0, s.tips[to.gate] - Math.max(from.tips[to.gate], segment.start)),
+        const push = Math.max(0, tipOf(s, to.gate) - Math.max(start, segment.start)),
           nozzle = to.layout.nozzle
-        const start = Math.min(nozzle, segment.start + push),
+        const head = Math.min(nozzle, segment.start + push),
           end = Math.min(nozzle, segment.end + push)
-        s.retained_segment = start < end ? { ...segment, start, end } : null
+        s.retained_segment = head < end ? { ...segment, start: head, end } : null
       }
       if (emitted(from, to)) {
         s.nozzle_color = purgeColor(s, s.extruded_mm)
         s.nozzle_outlet_color = purgeOutletColor(s, s.extruded_mm)
         // The outlet is reached only once that much has been pushed through
-        if (s.extruded_mm < s.purge_transition?.nozzle_arrival_mm - 1e-6)
-          s.purge_transition = { ...s.purge_transition, nozzle_arrival_mm: undefined }
+        const plan = s.purge_transition
+        if (plan && s.extruded_mm < (plan.nozzle_arrival_mm ?? NaN) - 1e-6)
+          s.purge_transition = { ...plan, nozzle_arrival_mm: undefined }
       }
     }
   }
   if (from.unit === to.unit) {
     s.gate_focus = (from.gate_focus ?? from.gate) + (to.gate - (from.gate_focus ?? from.gate)) * f
     // The bypass is not beside its unit's last gate by number: the rack goes to it by distance
-    if (from.gate !== to.gate && [from.gate, to.gate].includes(to.bypass_gate) && f < 1)
+    if (from.gate !== to.gate && [from.gate, to.gate].includes(to.bypass_gate ?? NaN) && f < 1)
       Object.assign(s, { gate_slide: f, gate_from: from.gate, gate_to: to.gate })
   }
   for (const [name, d] of Object.entries(s.devices)) {
-    const a = from.devices[name]
-    if (a && Number.isFinite(d.travel)) d.travel = a.travel + (d.travel - a.travel) * f
+    const a = from.devices[name],
+      was = travelOf(a) ?? NaN
+    if (a && 'travel' in d && finite(d.travel)) d.travel = was + (d.travel - was) * f
   }
   return s
 }

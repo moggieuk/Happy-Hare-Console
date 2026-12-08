@@ -24,7 +24,7 @@ import {
   actionProgress,
   offcutHeld,
   FORM_TRAVEL,
-} from './live-action.js'
+} from './live-action.ts'
 
 test('a cutting action strokes its own blade from clear, through the filament and back, for as long as it lasts', () => {
   assert.deepEqual(

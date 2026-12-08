@@ -18,7 +18,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createStore } from './store.js'
 import { viewModel, sceneClock, toolheadSource } from './view-model.js'
-import { StatusReplay } from './status-replay.js'
+import { StatusReplay } from './status-replay.ts'
 
 const state = (extra) => ({ gate: 1, filament_pos_name: 'IN BOWDEN', ...extra })
 const steps = [

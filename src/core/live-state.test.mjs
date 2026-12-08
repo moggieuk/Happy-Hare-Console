@@ -16,9 +16,9 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { LiveState, liveFrame, liveMmuFields, purged, liveDuration } from './live-state.js'
+import { LiveState, liveFrame, liveMmuFields, purged, liveDuration } from './live-state.ts'
 import { liveObjects as status } from './live-fixture.mjs'
-import { qualifySensors } from './live-config.js'
+import { qualifySensors } from './live-config.ts'
 import { bowdenLengthLabel } from './trace-text.ts'
 test('live status needs no telemetry session or movement records', () => {
   const r = new LiveState(),
@@ -204,7 +204,7 @@ test('proportional position remains authoritative with released gears', () => {
 })
 
 test('a gate change slides to the new gate as the telemetry view does, and a late frame still draws the result', async () => {
-  const { liveDuration, liveProgress } = await import('./live-state.js')
+  const { liveDuration, liveProgress } = await import('./live-state.ts')
   const a = { unit: 'unit0', gate: 7, tips: [], devices: {}, motors: {} },
     b = { unit: 'unit1', gate: 9, tips: [], devices: {}, motors: {} }
   assert.ok(liveDuration(a, b) > liveDuration(a, { ...a }))
@@ -506,7 +506,7 @@ test('a filament purged only through the melt leaves the outlet what it was when
 })
 test('an eject and a preload play in the live view as they do from telemetry, and a gate marked empty just switches', async () => {
   const { EJECT_TAIL_MS, EJECT_WITHDRAW_MS, PRELOAD_FADE_MS, PRELOAD_FEED_MS } = await import('./filament-motion.ts'),
-    { liveSteady } = await import('./live-state.js')
+    { liveSteady } = await import('./live-state.ts')
   const at = (status, percent, homing = null) => ({
     unit: 'u',
     gate: 1,
@@ -565,7 +565,7 @@ test('a unit with a cutter starts every gate with a cut tip, until a filament ha
   assert.deepEqual(shapes(false), ['cone', 'cone', 'cone'])
 })
 test('the blade position of a cutter at the MMU is the macro variable as it is now, else as configured', async () => {
-  const { liveMachine } = await import('./live-config.js')
+  const { liveMachine } = await import('./live-config.ts')
   const o = status()
   o.configfile.settings['gcode_macro _mmu_sequence_vars'] = {
     variable_user_post_unload_extension: "'SERVO_CUTTER_ACTION'",

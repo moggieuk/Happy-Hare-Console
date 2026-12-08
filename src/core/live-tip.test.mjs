@@ -16,8 +16,8 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { resolveTip, tipRange, lastingWarnings } from './live-tip.js'
-import { LiveState, liveDuration, liveSteady, liveFrame } from './live-state.js'
+import { resolveTip, tipRange, lastingWarnings } from './live-tip.ts'
+import { LiveState, liveDuration, liveSteady, liveFrame } from './live-state.ts'
 import { bowdenLengthLabel, bowdenProgressLabel } from './trace-text.ts'
 import { liveObjects as status } from './live-fixture.mjs'
 

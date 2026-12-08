@@ -25,7 +25,7 @@ import {
   editorMacroParameters,
 } from './editor.js'
 import { liveObjects } from './live-fixture.mjs'
-import { liveMachine } from './live-config.js'
+import { liveMachine } from './live-config.ts'
 
 test('parameters are applied with MMU_TEST_CONFIG, one value on one line', () => {
   assert.equal(
