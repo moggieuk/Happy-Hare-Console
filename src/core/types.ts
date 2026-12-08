@@ -1,0 +1,309 @@
+/*
+ * Happy Hare Console
+ * Shared types
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: The shapes the modules pass between them: what Happy Hare reports, and the scene state made from it
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
+// Happy Hare's values for a unit or a toolhead, by their configuration names
+export interface Parameters {
+  gate_homing_endstop?: string
+  gate_preload_endstop?: string
+  gate_endstop_to_encoder?: number
+  extruder_homing_endstop?: string
+  [name: string]: unknown
+}
+
+// A filament as Happy Hare describes the active or the bypass one
+export interface FilamentDetails {
+  color?: string
+  filament_name?: string
+  material?: string
+  vendor?: string
+  temperature?: number
+  spool_id?: number
+}
+
+// `printer.mmu`, as far as the Console reads it
+export interface MmuStatus {
+  unit: string
+  gate: number
+  tool: number
+  filament_pos: number
+  filament_position?: number
+  selector?: { grip?: string }
+  filament_grip_state?: number
+  sync_mode?: number
+  drive_motors?: unknown
+  sensors: Record<string, { triggered: boolean | null; enabled: boolean }>
+  active_sensors: string[]
+  gate_status?: number[]
+  gate_color: string[]
+  gate_color_alpha?: string[]
+  gate_filament_name?: string[]
+  gate_material?: string[]
+  gate_vendor?: string[]
+  gate_td?: number[]
+  gate_temperature?: number[]
+  gate_spool_id?: number[]
+  gate_speed_override?: number[]
+  gate_spool_rfid?: string[]
+  gate_initial_weight?: number[]
+  gate_remaining_weight?: number[]
+  gate_td1_color?: string[]
+  ttg_map?: number[]
+  endless_spool_groups?: number[]
+  td1?: unknown[]
+  active_filament?: FilamentDetails
+  bypass_filament?: FilamentDetails
+  pending_nfc_tag?: unknown
+  pending_spool_id?: number
+  pending_spool_id_timeout?: number
+  pending_td1?: unknown
+  nfc?: unknown
+}
+
+export interface MachineExtruder {
+  name: string
+  retracted_length?: number
+  filament_cut_fragment?: number
+  filament_remaining?: number
+  filament_remaining_color?: string
+  target_temperature?: number
+  [status: string]: unknown
+}
+export interface MachineEncoder {
+  name: string
+  distance: number
+  parameters?: { resolution?: number }
+  status?: Record<string, unknown>
+}
+export interface MachineBuffer {
+  name: string
+  buffer_maxrange?: number
+  buffer_range?: number
+  buffer_spring_state?: string
+  proportional?: boolean
+  value?: number
+}
+// One MMU unit of `printer.mmu_machine`
+export interface MachineUnit {
+  gates: number[]
+  sensors: string[]
+  selector_type?: string
+  filament_always_gripped?: boolean
+  require_bowden_move?: boolean
+  has_per_gate_heaters?: boolean
+  has_bypass?: boolean
+  bowden_lengths: number[]
+  parameters: Parameters
+  toolhead: { parameters: Parameters }
+  extruder: MachineExtruder
+  encoder?: MachineEncoder
+  buffer?: MachineBuffer
+  espooler?: { operations?: Record<string, unknown> }
+  td1_devices?: string[]
+}
+// `printer.mmu_machine`
+export interface Machine {
+  num_gates: number
+  units: Record<string, MachineUnit>
+  form_tip_macro: string
+  purge_macro?: string
+  mmu_cutter?: { blade_pos?: number }
+  parameters?: Parameters
+}
+// What a scene state is made from: the two printer objects and the macros' variables
+export interface Facts {
+  printer: { mmu: MmuStatus; mmu_machine: Machine }
+  macros?: Record<string, Record<string, unknown>>
+}
+
+export type TipShape = string
+// Where the path's fixed points are, in millimeters from the gate
+export interface PathLayout {
+  mmu_entry: number
+  mmu_exit: number
+  mmu_shared_exit: number
+  mmu_encoder: number
+  extruder_entry: number
+  extruder_gears: number
+  nozzle: number
+  toolhead: number
+}
+export interface SensorReading {
+  state: boolean | null
+  enabled: boolean
+  position: number | null
+  assumed?: boolean
+}
+// Where a gate's filament homes or preloads, and how far from there it parks
+export interface GateReference {
+  endstop?: string
+  parking: number
+  offset?: number
+  overshoot?: number
+}
+export interface FilamentSegment {
+  start: number
+  end: number
+  tip_shape: TipShape
+  color: string
+}
+// One filament giving way to the next in the hotend
+export interface PurgePlan {
+  start_mm: number
+  retained_mm: number
+  old_color: string
+  new_color: string
+  mix_mm: number
+}
+export interface Cutter {
+  kind: 'toolhead' | 'mmu'
+  position: number
+  before_extruder?: unknown
+  blade?: number
+  blade_pos?: number | null
+}
+export interface UnitLayout {
+  name: string
+  gates: number[]
+  selector_type: string | null
+  buffer: string | null
+  bypass?: boolean
+}
+export interface BufferDevice {
+  maximum: number
+  range: number
+  rest: number
+  spring?: string
+  occupied: boolean
+  proportional?: boolean
+  value?: number
+  travel: number
+  displacement: number
+  modeled_displacement: number
+  excess: number
+}
+export interface EncoderDevice {
+  encoder_pos: number
+  rotation?: number
+  resolution?: number
+}
+export interface BufferSummary {
+  gates: number[]
+  maxrange: number
+  range: number
+  spring?: string
+  travel: Record<number, number>
+  excess: Record<number, number>
+  tension_travel: number
+  compression_travel: number
+}
+export interface GateMap {
+  filament_name?: (string | undefined)[]
+  material?: (string | undefined)[]
+  vendor?: (string | undefined)[]
+  td?: number[]
+  temperature?: (number | null | undefined)[]
+  spool_id?: (number | undefined)[]
+  speed_override?: number[]
+  rfid?: string[]
+  ttg_map?: number[]
+  endless_spool_groups?: number[]
+  initial_weight?: number[]
+  remaining_weight?: number[]
+}
+
+// Everything one drawing of the scene is made from
+export interface SceneState {
+  unit: string
+  units: string[]
+  unit_layouts: UnitLayout[]
+  unit_gates: number[]
+  selector_type: string | null
+  has_per_gate_heaters: boolean
+  tool: number
+  gate: number
+  filament_pos: number
+  filament_position: number | null
+  filament_pos_name: string
+  // By gate, with the bypass in the slot after the last
+  tips: (number | undefined)[]
+  tails: (number | null | undefined)[]
+  tip_shapes: (TipShape | undefined)[]
+  hair_lengths: (number | undefined)[]
+  gate_colors: (string | undefined)[]
+  gate_color_alpha: (string | undefined)[]
+  gate_status: (number | undefined)[]
+  spool_percentages: (number | null | undefined)[]
+  layout: PathLayout
+  sensors: Record<string, SensorReading>
+  active_sensors: string[]
+  gate_map: GateMap
+  unit_sensors: string[]
+  devices: Record<string, BufferDevice | EncoderDevice>
+  buffers: Record<string, BufferSummary>
+  object_status: Record<string, Record<string, unknown> | null>
+  configuration: {
+    parameters: Record<number, Parameters>
+    calibration: Record<string, { bowden_lengths: number[] }>
+    macros: Record<string, unknown>
+    sensors: Record<string, boolean>
+  }
+  filament: {
+    extruder: string
+    retracted_length?: number
+    residual_mm: number
+    fragment_mm: number
+    retained_color: string
+    incoming_color: string
+    incoming_alpha: string
+  }
+  cutters: Cutter[]
+  cutter_pressed: boolean
+  mmu_cutter_pressed: boolean
+  mmu_offcut: unknown
+  espoolers: Record<string, unknown>
+  extruder_target_temperature: number | null
+  no_bowden_move: boolean
+  mmu_gripped: boolean
+  synced: boolean
+  drive_motors: unknown
+  motors: Record<string, unknown>
+  encoder_reference: GateReference
+  unloaded_gates: number[]
+  preload_reference: GateReference
+  retained_segment: FilamentSegment | null
+  extruded_mm: number
+  purge_base_mm: number
+  purge_transition: PurgePlan | null
+  td1: { devices: string[]; colors: string[]; modes: unknown[] }
+  nfc: {
+    pending: unknown
+    spool_id: number | null
+    deadline: number | null
+    td1: unknown
+    driver: 'td1' | 'nfc' | null
+    timeout: number | null
+    readers: unknown
+  }
+  nozzle_color: string
+  nozzle_outlet_color: string
+  bowden_unabsorbed_mm: number
+  sensor_conflicts: unknown[]
+  // Set once the bypass has its slot
+  num_gates?: number
+  bypass_gate?: number
+  bypass_colored?: boolean
+  rack_unit?: string
+}

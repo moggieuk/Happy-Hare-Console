@@ -16,7 +16,7 @@
 
 // Pure; the caller fetches the spools through Moonraker and puts the markup in the page.
 import { DEFAULT_COLOR, DEFAULT_ALPHA, escape, channels } from './util.ts'
-import { spoolPercentage } from './scene-state.js'
+import { spoolPercentage } from './scene-state.ts'
 import { renderSpool, translucent } from '../scene/spool.js'
 
 // Moonraker's pass-through to Spoolman: every spool that is not archived, in one reply

@@ -14,7 +14,7 @@
  * This file may be distributed under the terms of the GNU GPLv3 license.
  */
 
-import { SceneModel, noteFilamentPos } from './scene-state.js'
+import { SceneModel, noteFilamentPos } from './scene-state.ts'
 import { BYPASS } from './bypass.ts'
 import { liveMachine, qualifySensors } from './live-config.js'
 import { short as sensorName, DEFAULT_COLOR, clamp } from './util.ts'
