@@ -62,7 +62,7 @@ import {
   lastEncoderReading,
   encoderReference,
   gateDevicePositions,
-} from '../core/parking.js'
+} from '../core/parking.ts'
 import {
   spoolTooltip,
   excessFilamentLabel,

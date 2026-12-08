@@ -15,7 +15,45 @@
  * This file may be distributed under the terms of the GNU GPLv3 license.
  */
 
-import { escape, finite } from './util.ts'
+import { escape, finite, number } from './util.ts'
+
+// A macro's variables, and every macro's by its name
+type Variables = Record<string, unknown>
+type Macros = Record<string, Variables | undefined>
+// The toolhead's travel: [x, y, z] each
+interface Limits {
+  min: number[]
+  max: number[]
+}
+interface Named {
+  id: string
+  label: string
+  param?: string
+}
+type PointMarker = Named & { kind: 'park' | 'pin' | 'purge' | 'saved'; x: number; y: number }
+type SpanMarker = Named & { kind: 'span'; x: number; x2: number; y: number }
+type LineMarker = Named & { kind: 'line'; axis: 'x' | 'y'; value: number }
+type Placed = PointMarker | SpanMarker
+type Marker = Placed | LineMarker
+interface HeightMark {
+  label: string
+  z: number
+  param?: string
+}
+interface Move {
+  from: number[]
+  to: number[]
+  origin?: number[]
+  speed?: number
+  acceleration?: number
+}
+interface Trail {
+  active: boolean
+  last: number[] | null
+  path: { from: number[]; to: number[] }[]
+}
+// [left, top, right, bottom]
+type Box = [number, number, number, number]
 
 const LEFT = 10,
   TOP = 8,
@@ -35,7 +73,7 @@ const LETTER = 2.7,
   ROW = 5.5,
   NAME_GAP = 2
 
-const PARKS = [
+const PARKS: [string, string][] = [
   ['park_toolchange', 'Toolchange'],
   ['park_runout', 'Runout'],
   ['park_pause', 'Pause'],
@@ -45,16 +83,17 @@ const PARKS = [
   ['post_form_tip_position', 'Post tip'],
   ['pre_load_position', 'Pre-load'],
 ]
-const text1 = (value) => (Math.round(value * 10) / 10 || 0).toFixed(1)
-const pair = (value) => (Array.isArray(value) && finite(value[0]) && finite(value[1]) ? value : null)
+const text1 = (value: number) => (Math.round(value * 10) / 10 || 0).toFixed(1)
+const pair = (value: unknown): number[] | null =>
+  Array.isArray(value) && finite(value[0]) && finite(value[1]) ? value : null
 
 // Where the macros send the toolhead, in gcode coordinates: [{id, label, kind, x, y}] with kind 'park', 'pin',
 // 'purge' or 'saved'; {kind: 'line', axis, value} for a park that moves one axis only; and {kind: 'span', x, x2, y}
 // for the brush. `param` is the runtime parameter that sets it, where one does. `macros` is {macro name: its variables}; `limits` is {min, max} of the toolhead's travel
-export function keyPositions(macros = {}, limits) {
+export function keyPositions(macros: Macros = {}, limits?: Partial<Limits> | null) {
   // Parks along one line share its name; those at one point are each named, since each is set by its own variable
-  const markers = [],
-    add = (marker) => {
+  const markers: Marker[] = [],
+    add = (marker: Marker) => {
       const same =
         marker.kind === 'line' &&
         markers.find((m) => m.kind === 'line' && m.axis === marker.axis && m.value === marker.value)
@@ -86,18 +125,20 @@ export function keyPositions(macros = {}, limits) {
       param: 'macro:_MMU_CUT_TIP_VARS:pin_loc_xy',
     })
     // The cut starts this far from the pin along the cutting axis
-    if (finite(cut.pin_park_dist))
+    const away = cut.pin_park_dist,
+      start = finite(away)
+        ? { x: pin[0] + (cut.cutting_axis === 'y' ? 0 : away), y: pin[1] + (cut.cutting_axis === 'y' ? away : 0) }
+        : null
+    if (start)
       add({
         id: 'pin_park',
         label: 'Cut start',
         kind: 'park',
         param: 'macro:_MMU_CUT_TIP_VARS:pin_park_dist',
-        x: pin[0] + (cut.cutting_axis === 'y' ? 0 : cut.pin_park_dist),
-        y: pin[1] + (cut.cutting_axis === 'y' ? cut.pin_park_dist : 0),
+        ...start,
       })
     // The toolhead comes in and backs out this far along X from where the cut starts, within the travel
-    const start = markers.find((m) => m.id === 'pin_park'),
-      margin = pair(cut.safe_margin_xy)
+    const margin = pair(cut.safe_margin_xy)
     if (start && margin)
       add({
         id: 'pin_approach',
@@ -119,64 +160,67 @@ export function keyPositions(macros = {}, limits) {
     })
   const blob = macros._BLOBIFIER_VARS || {},
     back = limits?.max?.[1]
+  const { purge_x: purgeX, brush_start: brushStart, brush_clearance_x: brushClearance } = blob,
+    { shaker_pos_x: shakerX, brush_width: brushWidth } = blob
   // Blobifier sits at the back of the travel, as its macros work it out
-  if (finite(blob.purge_x) && finite(back))
+  if (finite(purgeX) && finite(back))
     add({
       id: 'blobifier',
       label: 'Blobifier',
       kind: 'purge',
-      x: blob.purge_x,
-      y: back - (blob.y_offset || 0),
+      x: purgeX,
+      y: back - number(blob.y_offset),
       param: 'macro:_BLOBIFIER_VARS:purge_x',
     })
   // The nozzle waits beside the brush on its way to and from the tray, never left of X 30
-  if (finite(blob.brush_start) && finite(blob.brush_clearance_x) && finite(back))
+  if (finite(brushStart) && finite(brushClearance) && finite(back))
     add({
       id: 'brush_approach',
       label: 'Brush approach',
       kind: 'park',
-      x: Math.max(blob.brush_start - blob.brush_clearance_x, 30),
-      y: back - (blob.y_offset || 0),
+      x: Math.max(brushStart - brushClearance, 30),
+      y: back - number(blob.y_offset),
       param: 'macro:_BLOBIFIER_VARS:brush_clearance_x',
     })
-  if (blob.enable_shaker && finite(blob.shaker_pos_x) && finite(back))
+  if (blob.enable_shaker && finite(shakerX) && finite(back))
     add({
       id: 'shaker',
       label: 'Shaker',
       kind: 'park',
-      x: blob.shaker_pos_x,
-      y: back - (blob.y_offset || 0),
+      x: shakerX,
+      y: back - number(blob.y_offset),
       param: 'macro:_BLOBIFIER_VARS:shaker_pos_x',
     })
-  if (finite(blob.brush_start) && finite(blob.brush_width) && finite(back))
+  if (finite(brushStart) && finite(brushWidth) && finite(back))
     add({
       id: 'brush',
       label: 'Brush',
       kind: 'span',
-      x: blob.brush_start,
-      x2: blob.brush_start + blob.brush_width,
-      y: back - (blob.brush_y_offset || 0),
+      x: brushStart,
+      x2: brushStart + brushWidth,
+      y: back - number(blob.brush_y_offset),
       param: 'macro:_BLOBIFIER_VARS:brush_start',
     })
-  const park = macros._MMU_PARK || {}
-  if (park.saved_pos && pair(park.saved_xyz))
+  const park = macros._MMU_PARK || {},
+    saved = pair(park.saved_xyz),
+    next = pair(park.next_xy)
+  if (park.saved_pos && saved)
     add({
       id: 'saved',
-      label: finite(park.saved_xyz[2]) ? `Saved position · Z ${text1(park.saved_xyz[2])}` : 'Saved position',
+      label: finite(saved[2]) ? `Saved position · Z ${text1(saved[2])}` : 'Saved position',
       kind: 'saved',
-      x: park.saved_xyz[0],
-      y: park.saved_xyz[1],
+      x: saved[0],
+      y: saved[1],
     })
-  if (park.next_pos && pair(park.next_xy))
-    add({ id: 'next', label: 'Next position', kind: 'saved', x: park.next_xy[0], y: park.next_xy[1] })
+  if (park.next_pos && next) add({ id: 'next', label: 'Next position', kind: 'saved', x: next[0], y: next[1] })
   return markers
 }
 
 // Heights worth a line in the strip: the plane parking moves in, the lowest it may be, and where Blobifier works.
 // `param` is the runtime parameter that sets one, where one does; marks at the same height share a line
-export function heightMarks(macros = {}) {
-  const marks = [],
-    add = (label, z, param) => {
+export function heightMarks(macros: Macros = {}) {
+  const marks: HeightMark[] = [],
+    add = (label: string, z: number, param?: string) => {
       const same = marks.find((mark) => mark.z === z)
       if (same) same.label += ' / ' + label
       else marks.push({ label, z, ...(param ? { param } : {}) })
@@ -186,24 +230,23 @@ export function heightMarks(macros = {}) {
     blob = macros._BLOBIFIER_VARS || {}
   if (finite(plane) && plane >= 0) add('Park', plane)
   if (finite(floor)) add('Min', floor, 'macro:_MMU_SEQUENCE_VARS:min_toolchange_z')
-  if (finite(blob.tray_top)) add('Tray', blob.tray_top, 'macro:_BLOBIFIER_VARS:tray_top')
-  if (finite(blob.tray_top) && finite(blob.purge_start))
-    add('Purge', blob.tray_top + blob.purge_start, 'macro:_BLOBIFIER_VARS:purge_start')
-  if (finite(blob.brush_top)) add('Brush', blob.brush_top, 'macro:_BLOBIFIER_VARS:brush_top')
-  if (blob.enable_shaker && finite(blob.shaker_arm_z))
-    add('Shaker', blob.shaker_arm_z, 'macro:_BLOBIFIER_VARS:shaker_arm_z')
+  const { tray_top: tray, purge_start: purge, brush_top: brush, shaker_arm_z: shaker } = blob
+  if (finite(tray)) add('Tray', tray, 'macro:_BLOBIFIER_VARS:tray_top')
+  if (finite(tray) && finite(purge)) add('Purge', tray + purge, 'macro:_BLOBIFIER_VARS:purge_start')
+  if (finite(brush)) add('Brush', brush, 'macro:_BLOBIFIER_VARS:brush_top')
+  if (blob.enable_shaker && finite(shaker)) add('Shaker', shaker, 'macro:_BLOBIFIER_VARS:shaker_arm_z')
   return marks
 }
 
 // What a step of the recording shows: the moves of its command so far, and the toolhead `fraction` of the way
 // through the last of them where the step is that move. `moves` is every move of the session
-export function pathShown(event, moves, fraction = 1) {
+export function pathShown(event: { path?: number[]; move?: unknown } | null | undefined, moves: Move[], fraction = 1) {
   const path = event?.path ? moves.slice(event.path[0], event.path[1]) : [],
     last = path.at(-1)
   if (!last) return { path, head: null }
   // The step that is this move takes the toolhead along it; any other finds it at the end
   const part =
-    event.move === undefined
+    event?.move === undefined
       ? 1
       : travelFraction(
           fraction,
@@ -216,7 +259,7 @@ export function pathShown(event, moves, fraction = 1) {
 
 // How far along a move the toolhead is, `fraction` of the way through its time: it speeds up from rest at
 // `acceleration` to `speed` and slows to rest again, or never reaches that speed on a short move
-export function travelFraction(fraction, distance, speed, acceleration) {
+export function travelFraction(fraction: number, distance: number, speed = 0, acceleration = 0) {
   const f = Math.max(0, Math.min(1, fraction))
   if (!(distance > 0) || !(speed > 0) || !(acceleration > 0)) return f
   const peak = Math.min(speed, Math.sqrt(distance * acceleration)),
@@ -234,17 +277,24 @@ export function travelFraction(fraction, distance, speed, acceleration) {
 
 // What the status subscription says of the toolhead: its travel, where it is, the offset of gcode coordinates,
 // the macros' variables, and whether Happy Hare is in the middle of an operation. Null until the travel is known
-export function liveToolhead(objects = {}) {
+type LiveObjects = Record<string, unknown> & {
+  toolhead?: { axis_minimum?: number[]; axis_maximum?: number[]; position?: number[] }
+  gcode_move?: { position?: number[]; gcode_position?: number[] }
+  motion_report?: { live_position?: number[] }
+  mmu?: { operation?: string; action?: string }
+}
+export function liveToolhead(objects: LiveObjects = {}) {
   const { toolhead, gcode_move: move, motion_report: report, mmu } = objects
   if (!toolhead?.axis_minimum || !toolhead?.axis_maximum) return null
   // Where the toolhead is now, or failing that where its last queued move ends
   const at = report?.live_position || toolhead.position
-  const origin =
-    move?.position && move?.gcode_position ? [0, 1, 2].map((i) => move.position[i] - move.gcode_position[i]) : [0, 0, 0]
+  const machine = move?.position,
+    gcode = move?.gcode_position
+  const origin = machine && gcode ? [0, 1, 2].map((i) => machine[i] - gcode[i]) : [0, 0, 0]
   const macros = Object.fromEntries(
     Object.entries(objects)
       .filter(([name]) => name.startsWith('gcode_macro '))
-      .map(([name, variables]) => [name.slice(12).toUpperCase(), variables]),
+      .map(([name, variables]) => [name.slice(12).toUpperCase(), variables as Variables]),
   )
   return {
     limits: { min: toolhead.axis_minimum.slice(0, 3), max: toolhead.axis_maximum.slice(0, 3) },
@@ -258,7 +308,7 @@ export function liveToolhead(objects = {}) {
 
 // The trail of sampled positions: kept while an operation is under way and after it, begun again by the next
 const LIVE_TRAIL = 2000
-export function trailStep(trail, head, active) {
+export function trailStep(trail: Trail, head: number[] | null | undefined, active: boolean): Trail {
   if (!head) return trail
   if (!active) return { ...trail, active: false, last: head }
   const path = trail.active ? trail.path : [],
@@ -266,26 +316,26 @@ export function trailStep(trail, head, active) {
   const moved = from.some((value, i) => Math.abs(value - head[i]) > 0.01)
   return { active: true, last: head, path: moved ? [...path, { from, to: head }].slice(-LIVE_TRAIL) : path }
 }
-export const NO_TRAIL = { active: false, last: null, path: [] }
+export const NO_TRAIL: Trail = { active: false, last: null, path: [] }
 
 // How many times the usual size the names are drawn on a chart `width` pixels wide, so that they stay the size they
 // are at the chart's full width; narrower than a half-width panel's chart they shrink with it
 // A chart in a box too short for its width is drawn as wide as that height allows
 const FULL_WIDTH = 692,
   HALF_WIDTH = 460
-const plateHeight = (limits) =>
+const plateHeight = (limits: Limits) =>
   Math.round(
     PLATE * Math.min(1.5, Math.max(0.5, (limits.max[1] - limits.min[1] || 1) / (limits.max[0] - limits.min[0] || 1))),
   )
 // The room kept right of the height strip, at the usual text size: for the strip's scale and the longest name beside
 // it. The park height comes and goes with each park, so its room is kept whether it is there or not
 const PARK_NAME = 'Park · 000.0mm'
-export function nameRoom(zMarks = []) {
+export function nameRoom(zMarks: HeightMark[] = []) {
   const longest = Math.max(PARK_NAME.length, ...zMarks.map((mark) => `${mark.label} · ${text1(mark.z)}mm`.length))
   return Math.min(RIGHT, Math.max(3 + 5 * LETTER, longest ? 6 + longest * LETTER : 0) + 2)
 }
 // `room` is that kept right of the strip
-export function textScale(width, height, limits, room = RIGHT) {
+export function textScale(width: number, height: number, limits?: Limits | null, room = RIGHT) {
   if (!(width > 0)) return 1
   if (height > 0 && limits)
     width = Math.min(width, (height * (LEFT + PLATE + GAP + STRIP + room)) / (TOP + plateHeight(limits) + BOTTOM))
@@ -295,7 +345,8 @@ export function textScale(width, height, limits, room = RIGHT) {
   return (full * fixed) / (wide - full * room)
 }
 
-export const positionText = (at) => (at ? `X ${text1(at[0])}  Y ${text1(at[1])}  Z ${text1(at[2])}` : '')
+export const positionText = (at?: number[] | null) =>
+  at ? `X ${text1(at[0])}  Y ${text1(at[1])}  Z ${text1(at[2])}` : ''
 
 // {viewBox, markup}: the chart's contents for an <svg>. `limits` is {min: [x,y,z], max: [x,y,z]} in the toolhead's
 // own coordinates, which the plate is drawn in; `origin` is added to gcode coordinates to reach them. `path` is the
@@ -304,7 +355,7 @@ export const positionText = (at) => (at ? `X ${text1(at[0])}  Y ${text1(at[1])} 
 // the usual size the names are drawn, which they are given room for
 // What the park macro holds while the toolhead is away from the print: what it parked for and how far the filament
 // is drawn back. `operation` is Happy Hare's, where it is known. Empty when not parked
-export function parkStatus(macros = {}, operation = '', retracted = 0) {
+export function parkStatus(macros: Macros = {}, operation = '', retracted = 0) {
   if (!macros._MMU_PARK?.saved_pos) return ''
   return [
     operation ? `Parked for ${operation}` : 'Parked',
@@ -324,6 +375,16 @@ export function toolheadMapChart({
   flipX = false,
   flipY = false,
   text = 1,
+}: {
+  limits: Limits
+  origin?: number[]
+  markers?: Marker[]
+  path?: Move[]
+  head?: number[] | null
+  zMarks?: HeightMark[]
+  flipX?: boolean
+  flipY?: boolean
+  text?: number
 }) {
   const letter = LETTER * text,
     pitch = ROW * text,
@@ -335,15 +396,15 @@ export function toolheadMapChart({
     spanX = maxX - minX || 1,
     spanY = maxY - minY || 1
   const height = plateHeight(limits)
-  const px = (x) => {
+  const px = (x: number) => {
     const f = (x - minX) / spanX
     return Number((LEFT + PLATE * (flipX ? 1 - f : f)).toFixed(1))
   }
-  const py = (y) => {
+  const py = (y: number) => {
     const f = (y - minY) / spanY
     return Number((TOP + height * (flipY ? f : 1 - f)).toFixed(1))
   }
-  const shifted = (point, by) => point.map((value, i) => value + (by?.[i] || 0))
+  const shifted = (point: number[], by?: number[]) => point.map((value, i) => value + (by?.[i] || 0))
   const moves = path.map((move) => ({ from: shifted(move.from, move.origin), to: shifted(move.to, move.origin) }))
   const out = [`<rect data-part="thm-plate" x="${LEFT}" y="${TOP}" width="${PLATE}" height="${height}" rx="2"/>`]
   // Where 0,0 is, and which way each axis runs
@@ -361,18 +422,21 @@ export function toolheadMapChart({
   const middle = LEFT + PLATE / 2
   // Names are kept clear of each other and of the other markers. Those of markers too close for a name beside each
   // are stacked in one column next to the group, each joined to its marker by a line
-  const width = (label) => label.length * letter,
-    hits = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]
-  const glyph = (marker) => {
+  const width = (label: string) => label.length * letter,
+    hits = (a: Box, b: Box) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]
+  const glyph = (marker: Placed): Box => {
     const x = px(marker.x + origin[0]),
       y = py(marker.y + origin[1]),
       x2 = marker.kind === 'span' ? px(marker.x2 + origin[0]) : x
     return [Math.min(x, x2) - 4, y - 4, Math.max(x, x2) + 4, y + 4]
   }
-  const glyphs = new Map(markers.filter((marker) => marker.kind !== 'line').map((marker) => [marker, glyph(marker)]))
+  const glyphs = new Map(
+    markers.filter((marker): marker is Placed => marker.kind !== 'line').map((marker) => [marker, glyph(marker)]),
+  )
+  const boxOf = (marker: Placed) => glyphs.get(marker) ?? glyph(marker)
   const taken = markers
-    .filter((marker) => marker.kind === 'line')
-    .map((marker) => {
+    .filter((marker): marker is LineMarker => marker.kind === 'line')
+    .map((marker): Box => {
       const at = marker.axis === 'x' ? px(marker.value + origin[0]) : py(marker.value + origin[1])
       return marker.axis === 'x'
         ? [at + 2, TOP + 2, at + 2 + width(marker.label), TOP + 2 + 8 * text]
@@ -383,24 +447,24 @@ export function toolheadMapChart({
     readoutY = Number((TOP + height + 10 * text).toFixed(1))
   if (readout)
     taken.push([middle - width(readout) / 2, readoutY - above, middle + width(readout) / 2, readoutY + below])
-  const level = (marker) => (glyphs.get(marker)[1] + glyphs.get(marker)[3]) / 2
+  const level = (marker: Placed) => (boxOf(marker)[1] + boxOf(marker)[3]) / 2
   // A marker with its name beside it, on the side with more room
-  const beside = (marker) => {
-    const own = glyphs.get(marker),
+  const beside = (marker: Placed): Box => {
+    const own = boxOf(marker),
       wide = width(marker.label)
     return (own[0] + own[2]) / 2 > middle
       ? [own[0] - NAME_GAP - wide, own[1], own[2], own[3]]
       : [own[0], own[1], own[2] + NAME_GAP + wide, own[3]]
   }
-  const groups = []
+  const groups: Placed[][] = []
   for (const marker of glyphs.keys()) {
     const joined = groups.filter((group) => group.some((other) => hits(beside(marker), beside(other))))
     for (const group of joined) groups.splice(groups.indexOf(group), 1)
     groups.push([...joined.flat(), marker])
   }
-  const names = new Map()
+  const names = new Map<Placed, { row: number; side: boolean; x: number; beside: boolean }>()
   for (const group of groups) {
-    const boxes = group.map((marker) => glyphs.get(marker)),
+    const boxes = group.map(boxOf),
       wide = Math.max(...group.map((marker) => width(marker.label)))
     const reach = [
       Math.min(...boxes.map((box) => box[0])),
@@ -410,7 +474,7 @@ export function toolheadMapChart({
     ]
     const left = (reach[0] + reach[2]) / 2 > middle,
       down = (reach[1] + reach[3]) / 2 < TOP + height / 2 ? 1 : -1
-    let chosen = null
+    let chosen: { order: Placed[]; rows: number[]; side: boolean; x: number; gap: number } | null = null
     search: for (const shift of [0, 1, 2, 3, 4])
       for (const side of [left, !left])
         for (const way of [down, -down]) {
@@ -418,17 +482,22 @@ export function toolheadMapChart({
           const order = [...group].sort(
             (a, b) =>
               way * (Math.round(level(a)) - Math.round(level(b))) ||
-              (side ? glyphs.get(a)[0] - glyphs.get(b)[0] : glyphs.get(b)[2] - glyphs.get(a)[2]),
+              (side ? boxOf(a)[0] - boxOf(b)[0] : boxOf(b)[2] - boxOf(a)[2]),
           )
           const rows = order.map((marker, i) => level(order[0]) + way * (shift + i) * pitch)
           // Far enough out that the line to a name on another row leaves its marker at 45 degrees and ends level
-          const edge = (marker) => (side ? glyphs.get(marker)[0] === reach[0] : glyphs.get(marker)[2] === reach[2])
+          const edge = (marker: Placed) => (side ? boxOf(marker)[0] === reach[0] : boxOf(marker)[2] === reach[2])
           const gap = Math.max(
             NAME_GAP,
             ...order.map((marker, i) => (edge(marker) ? Math.abs(rows[i] - level(marker)) : 0)),
           )
           const x = side ? reach[0] - gap : reach[2] + gap
-          const box = [side ? x - wide : x, Math.min(...rows) - above, side ? x : x + wide, Math.max(...rows) + below]
+          const box: Box = [
+            side ? x - wide : x,
+            Math.min(...rows) - above,
+            side ? x : x + wide,
+            Math.max(...rows) + below,
+          ]
           chosen ||= { order, rows, side, x, gap }
           if (box[0] < 1 || box[2] > LEFT + PLATE + GAP - 2 || box[1] < 0 || box[3] > TOP + height + BOTTOM * text)
             continue
@@ -446,20 +515,21 @@ export function toolheadMapChart({
           chosen = { order, rows, side, x, gap }
           break search
         }
-    chosen.order.forEach((marker, i) => {
-      const row = Number(chosen.rows[i].toFixed(1)),
-        own = glyphs.get(marker)
+    if (!chosen) continue
+    const { order, rows, side, x, gap } = chosen
+    order.forEach((marker, i) => {
+      const row = Number(rows[i].toFixed(1)),
+        own = boxOf(marker)
       names.set(marker, {
         row,
-        side: chosen.side,
-        x: chosen.x,
-        beside:
-          chosen.gap === NAME_GAP && row === level(marker) && (chosen.side ? own[0] === reach[0] : own[2] === reach[2]),
+        side,
+        x,
+        beside: gap === NAME_GAP && row === level(marker) && (side ? own[0] === reach[0] : own[2] === reach[2]),
       })
       taken.push(
-        chosen.side
-          ? [chosen.x - width(marker.label), row - above, chosen.x, row + below]
-          : [chosen.x, row - above, chosen.x + width(marker.label), row + below],
+        side
+          ? [x - width(marker.label), row - above, x, row + below]
+          : [x, row - above, x + width(marker.label), row + below],
       )
     })
   }
@@ -498,8 +568,10 @@ export function toolheadMapChart({
           : marker.kind === 'saved'
             ? `<rect x="${x - 3}" y="${y - 3}" width="6" height="6"/>`
             : `<circle cx="${x}" cy="${y}" r="3"/>`
-    const { row, side, x: textX, beside: adjacent } = names.get(marker),
-      own = glyphs.get(marker),
+    const name = names.get(marker)
+    if (!name) continue
+    const { row, side, x: textX, beside: adjacent } = name,
+      own = boxOf(marker),
       from = side ? own[0] + 4 : own[2] - 4,
       to = textX + (side ? 1 : -1)
     // The line leaves the marker on a diagonal toward the column, then runs level to the name
@@ -555,7 +627,7 @@ export function toolheadMapChart({
       ...zMarks.map((mark) => mark.z + origin[2]),
     ]
   const top = Math.max(LOWEST_STRIP, ...heights.filter(finite)) * 1.15
-  const pz = (z) => Number((TOP + height * (1 - Math.max(0, Math.min(top, z)) / top)).toFixed(1))
+  const pz = (z: number) => Number((TOP + height * (1 - Math.max(0, Math.min(top, z)) / top)).toFixed(1))
   out.push(
     `<rect data-part="thm-strip" x="${stripX}" y="${TOP}" width="${STRIP}" height="${height}" rx="2"/>`,
     `<text data-part="thm-scale" x="${stripX + STRIP + 3}" y="${Number((TOP + baseline).toFixed(1))}">${text1(top)}</text>`,
@@ -565,7 +637,7 @@ export function toolheadMapChart({
   if (readout)
     out.push(`<text data-part="thm-position" x="${middle}" y="${readoutY}" text-anchor="middle">${readout}</text>`)
   // Names of heights that are close are spread down the strip's side, each joined to its line
-  const named = zMarks.map((mark) => ({ mark, y: pz(mark.z + origin[2]) })).sort((a, b) => a.y - b.y)
+  const named = zMarks.map((mark) => ({ mark, y: pz(mark.z + origin[2]), row: 0 })).sort((a, b) => a.y - b.y)
   const lowest = TOP + height - pitch
   named.forEach((entry, i) => {
     entry.row = Math.max(entry.y, i ? named[i - 1].row + pitch : TOP + pitch * 2)
@@ -587,7 +659,7 @@ export function toolheadMapChart({
   }
   if (moves.length) {
     const step = STRIP / moves.length,
-      sx = (i) => Number((stripX + step * i).toFixed(1))
+      sx = (i: number) => Number((stripX + step * i).toFixed(1))
     // As on the plate: earlier moves dimmed, the move in progress in the toolhead's color
     const earlier = moves
       .slice(0, last)

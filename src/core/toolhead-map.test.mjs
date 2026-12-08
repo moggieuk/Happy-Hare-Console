@@ -28,7 +28,7 @@ import {
   NO_TRAIL,
   textScale,
   nameRoom,
-} from './toolhead-map.js'
+} from './toolhead-map.ts'
 
 const limits = { min: [0, 0, 0], max: [350, 350, 340] }
 const marker = (markup, id) =>
