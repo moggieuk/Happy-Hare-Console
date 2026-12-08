@@ -17,7 +17,7 @@
 // Pure; the caller fetches the spools through Moonraker and puts the markup in the page.
 import { DEFAULT_COLOR, DEFAULT_ALPHA, escape, channels, finite } from './util.ts'
 import { spoolPercentage } from './scene-state.ts'
-import { renderSpool, translucent } from '../scene/spool.js'
+import { renderSpool, translucent } from '../scene/spool.ts'
 
 // A spool as Spoolman lists it
 export interface Spool {
@@ -257,7 +257,7 @@ export function spoolGhostMarkup(
     {
       idPrefix: 'spool-ghost',
       style,
-      color: translucent(entry.color, entry.alpha),
+      color: translucent(entry.color as string, entry.alpha),
       fillPercent: entry.percent ?? 100,
       showFillPercent: false,
       tag: entry.tagged !== false,

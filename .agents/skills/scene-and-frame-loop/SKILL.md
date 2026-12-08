@@ -1,6 +1,6 @@
 ---
 name: scene-and-frame-loop
-description: Explains how the Happy Hare Console draws — the split between src/engine.js (state, connection, frame loop), the frame it publishes to the Vue panels and scene.js (one render of one scene state), the named render parts, spool rotation and tag-pulse conventions in spool.js, and the tests that cover them. Use this whenever touching src/engine.js, src/core/frame.ts, src/scene/, SceneView.vue or src/styles/style.css, adding something to the drawing, changing what animates per frame, or making a panel show something new from the frame.
+description: Explains how the Happy Hare Console draws — the split between src/engine.js (state, connection, frame loop), the frame it publishes to the Vue panels and scene.js (one render of one scene state), the named render parts, spool rotation and tag-pulse conventions in spool.ts, and the tests that cover them. Use this whenever touching src/engine.js, src/core/frame.ts, src/scene/, SceneView.vue or src/styles/style.css, adding something to the drawing, changing what animates per frame, or making a panel show something new from the frame.
 ---
 
 # Scene and frame loop
@@ -46,7 +46,7 @@ exception; `SpoolRenderer` keeps its nodes and updates only what changed.
 
 ## The TD-1 scanner
 
-- `state.td1` is `{devices, colors, modes}` by scene gate; `td1Scanner(state, gate)` (`td1.js`) says whether a gate has
+- `state.td1` is `{devices, colors, modes}` by scene gate; `td1Scanner(state, gate)` (`td1.ts`) says whether a gate has
   one and whether it is `shared` (another gate of the unit names the same serial).
 - A scanner in the Bowden is at `TD1_TOP`, the top of its straight run, on every selector: a linear selector's
   (its own or shared, it is the one lane) and a merged selector's shared one. A merged selector's gate's own is
@@ -66,7 +66,7 @@ exception; `SpoolRenderer` keeps its nodes and updates only what changed.
   `near0`/`near1` otherwise, one alone at `C`; a shared scanner at `T`. A new device gets a place there, not a
   constant in `scene.js`.
 - The off-path scanner is not on the path. Its reading waiting (`state.nfc.td1`) shares the pending timer with a
-  tag or spool ID, so `nfc-reader.js` draws its lens (`td1Lens`) in the footer's countdown ring; `state.nfc.driver`
+  tag or spool ID, so `nfc-reader.ts` draws its lens (`td1Lens`) in the footer's countdown ring; `state.nfc.driver`
   (`pendingDriver`, `scene-state.ts`) says which of the two was staged last and is in the ring. Idle, a unit with a
   scanner (`unitInfo`'s `td1Device`) and no reader shows the empty lens. The
   shared NFC reader is in the unit's footer, right-justified and centered on the strip's height with its text to its left, so the target
@@ -87,7 +87,7 @@ exception; `SpoolRenderer` keeps its nodes and updates only what changed.
 - **A countdown drawn in the scene takes its time from `view.clock`**, never from the wall clock. `sceneClock` in
   `view-model.ts` gives Klipper's present time (`running: true`) where the printer's current state is shown, and otherwise the
   time of the recorded step, or of the last update folded into it (`settled_time`), with `running: false`. The shared
-  NFC reader (`nfc-reader.js`) asks for frames only while `running`, so a paused or loaded recording does not loop.
+  NFC reader (`nfc-reader.ts`) asks for frames only while `running`, so a paused or loaded recording does not loop.
 
 ## Tests
 

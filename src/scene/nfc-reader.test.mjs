@@ -5,7 +5,7 @@
  * Copyright (C) 2022-2026  moggieuk#6538 (discord)
  *                          moggieuk@hotmail.com
  *
- * Goal: Tests for nfc-reader.js
+ * Goal: Tests for nfc-reader.ts
  *
  * (\_/)
  * ( *,*)
@@ -16,7 +16,7 @@
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readerStatus, pendingSpool, readerMarkup, readerWidth, readerTooltip } from './nfc-reader.js'
+import { readerStatus, pendingSpool, readerMarkup, readerWidth, readerTooltip } from './nfc-reader.ts'
 import { unitInfo, savedUnits, recordedUnitInfo } from '../core/unit-info.ts'
 import { visibleSteps } from '../core/steps.ts'
 import { pendingDriver } from '../core/scene-state.ts'

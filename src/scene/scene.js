@@ -16,7 +16,7 @@
 
 // It reads nothing from the page outside the host and changes nothing outside it; the caller passes what to draw
 // (view) and how (settings).
-import { SpoolRenderer, spoolWindingRadius, espoolerActive, translucent } from './spool.js'
+import { SpoolRenderer, spoolWindingRadius, espoolerActive, translucent } from './spool.ts'
 import {
   SCENE_WIDTH,
   BUFFER_CENTER_X,
@@ -89,14 +89,14 @@ import {
 import { purgeOutletColor, purgeCoils, purgeStrandLength, meltColor } from '../core/purge.ts'
 import { footerFit, footerTooltip, CLIMATE } from '../core/unit-info.ts'
 import { escape, short as sensorName, DEFAULT_COLOR, round1, clamp01, dimensionArrow, spanArrow } from '../core/util.ts'
-import { renderBuffer } from './buffer-view.js'
+import { renderBuffer } from './buffer-view.ts'
 import { measurePath } from '../core/path-measure.ts'
 import { parkedAt, preloadPark } from '../core/scene-state.ts'
 import { gateToolLabel } from '../core/ttg-map.ts'
 import { unitLogo, ICONS } from '../core/unit-icons.ts'
 import { isBypass, BYPASS_UNIT } from '../core/bypass.ts'
-import { td1Scanner, td1Markup, td1Label } from './td1.js'
-import { readerStatus, pendingSpool, readerMarkup, readerWidth, READER_PULSE_MS } from './nfc-reader.js'
+import { td1Scanner, td1Markup, td1Label } from './td1.ts'
+import { readerStatus, pendingSpool, readerMarkup, readerWidth, READER_PULSE_MS } from './nfc-reader.ts'
 
 // A gate with no filament and no known weight has had its spool taken away: Happy Hare clears both on an eject
 export function spoolFill(state, gate) {

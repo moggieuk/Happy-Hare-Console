@@ -5,7 +5,7 @@
  * Copyright (C) 2022-2026  moggieuk#6538 (discord)
  *                          moggieuk@hotmail.com
  *
- * Goal: Tests for td1.js
+ * Goal: Tests for td1.ts
  *
  * (\_/)
  * ( *,*)
@@ -17,7 +17,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import { td1Scanner, td1Tooltip, td1Markup } from './td1.js'
+import { td1Scanner, td1Tooltip, td1Markup } from './td1.ts'
 import { gateDevicePositions, mergedDevicePositions } from '../core/parking.ts'
 import { TelemetryReplay } from '../core/telemetry.ts'
 import { liveMachine } from '../core/live-config.ts'

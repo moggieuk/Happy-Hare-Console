@@ -5,7 +5,7 @@
  * Copyright (C) 2022-2026  moggieuk#6538 (discord)
  *                          moggieuk@hotmail.com
  *
- * Goal: Tests for spool.js
+ * Goal: Tests for spool.ts
  *
  * (\_/)
  * ( *,*)
@@ -16,7 +16,7 @@
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { renderSpool, translucent } from './spool.js'
+import { renderSpool, translucent } from './spool.ts'
 
 const options = {
   idPrefix: 'test',

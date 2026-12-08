@@ -15,7 +15,7 @@
 -->
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { renderSpool } from '../scene/spool.js'
+import { renderSpool } from '../scene/spool.ts'
 import type { SpoolStyle } from '../core/settings.ts'
 import { useSettings } from '../stores/settings'
 

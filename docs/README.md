@@ -10,7 +10,7 @@ on the simulator.
 | Folder | Holds |
 |---|---|
 | `src/core/` | The logic: no DOM access and no Vue, each module with its tests beside it. It is being moved from JavaScript to TypeScript a module at a time |
-| `src/scene/` | The main view, which builds its own SVG: `scene.js`, `spool.js`, `buffer-view.js`, `td1.js`, `nfc-reader.js` |
+| `src/scene/` | The main view, which builds its own SVG: `scene.js`, `spool.ts`, `buffer-view.ts`, `td1.ts`, `nfc-reader.ts` |
 | `src/engine.js` | The session: what each stage of a connection shows, data sources, playback state and the frame loop, wired to the stores |
 | `src/stores/` | Pinia stores, what the panels are drawn from: `settings`, `connection`, `ui` (layout, shut panels), `page` (source, messages, alert boxes, the mode line), `consoleLog`, `trace`, `capture`, `editor`, `library` |
 | `src/composables/` | What components share: the published frame (`useFrame`), the engine and the scene as panels reach them (`useEngine`, `useScene`), the tooltip, the confirm dialog, pressed buttons, parameter links, and the pointer handling of a spool drag and of the tool map's edits |
@@ -53,8 +53,8 @@ The logic modules, in `src/core/` unless a folder is given:
 | `path-measure.ts` | Length and point-at-length of the scene's paths, computed without the page |
 | `unit-info.ts` | What the footer under each unit shows, worked out from live printer objects |
 | `unit-icons.ts` | The vendor logos and climate glyphs, as SVG paths |
-| `scene/nfc-reader.js` | A unit's shared NFC reader: the tag it holds, its countdown and how it is drawn |
-| `scene/td1.js` | The TD-1 scanner: which gates pass through one, the color it last measured, and how it is drawn |
+| `scene/nfc-reader.ts` | A unit's shared NFC reader: the tag it holds, its countdown and how it is drawn |
+| `scene/td1.ts` | The TD-1 scanner: which gates pass through one, the color it last measured, and how it is drawn |
 | `gate-menu.ts` | The action menu on a gate or the bypass: its commands and when each can be sent |
 | `td1-menu.ts` | The action menu on a TD-1 scanner: its commands and when each can be sent |
 | `nfc-menu.ts` | The action menu on a unit's shared NFC reader: its commands and when each can be sent |
@@ -67,7 +67,7 @@ The logic modules, in `src/core/` unless a folder is given:
 | `settings.ts` | What the Console remembers: each setting's usual value and what it may hold |
 | `settings-store.ts` | Those settings kept in the browser and in the printer's Moonraker database |
 | `toolhead-map.ts` | The toolhead movement chart: the build plate, the macros' positions, the path and its height, as SVG markup |
-| `scene/spool.js`, `scene/buffer-view.js`, `simulator.ts` | Spool and buffer drawing, simulator calls |
+| `scene/spool.ts`, `scene/buffer-view.ts`, `simulator.ts` | Spool and buffer drawing, simulator calls |
 | `composables/consoleMarkup.ts` | The mini console's lines: Happy Hare's output, with a small allowlist of markup |
 | `live-indicator.ts` | The Live lamp, lit while what is shown is the printer as it is now |
 | `util.ts`, `constants.ts` | Shared helpers, all pure, and Happy Hare's own values |
