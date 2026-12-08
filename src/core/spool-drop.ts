@@ -15,7 +15,7 @@
  * This file may be distributed under the terms of the GNU GPLv3 license.
  */
 
-// Pure; the pointer handling is in spool-drag.js.
+// Pure; the pointer handling is in spool-drag.ts.
 import { GATE_EMPTY } from './constants.ts'
 import { finite } from './util.ts'
 import { key, t } from './i18n.ts'

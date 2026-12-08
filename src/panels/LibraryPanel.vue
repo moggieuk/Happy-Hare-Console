@@ -21,7 +21,7 @@ import Panel from '../components/Panel.vue'
 import { engine } from '../composables/useEngine'
 import { useFrame } from '../composables/useFrame'
 import { followParameterLink } from '../composables/useParameterLink'
-import { createSpoolDrag } from '../composables/spool-drag.js'
+import { createSpoolDrag } from '../composables/spool-drag.ts'
 import { sceneLinksActive } from '../core/parking.ts'
 import { canAssign, dragRefusal, dropAction, spoolmanModeLine, spoolmanModeParts } from '../core/spool-drop.ts'
 import { COLORS, rackLayout, spoolGhostMarkup, spoolLibraryMarkup } from '../core/spool-library.ts'
@@ -131,19 +131,22 @@ function refusedSpool(element: HTMLElement) {
   return dragRefusal({ ...context, gate, spoolId: frame.value?.state?.gate_map?.spool_id?.[gate] })
 }
 
-let resized: ResizeObserver | null = null
+let resized: ResizeObserver | null = null,
+  drag: ReturnType<typeof createSpoolDrag> | null = null
 onMounted(() => {
-  const card = wall.value!.parentElement!
+  const card = wall.value!.parentElement!,
+    scene = document.getElementById('scene')
   resized = new ResizeObserver(size)
   resized.observe(card)
-  const drag = createSpoolDrag({
-    wall: wall.value,
+  if (!scene) return
+  drag = createSpoolDrag({
+    wall: wall.value!,
     library: card,
     aside: aside.value,
-    scene: document.getElementById('scene'),
+    scene,
     sourceOf: draggedSpool,
     refusal: refusedSpool,
-    actionFor: (source: Dragged, target: Parameters<typeof dropAction>[1]) => {
+    actionFor: (source: Dragged, target) => {
       const now = mmu()
       return dropAction(source, target, {
         mode: now.spoolman_support,
@@ -155,11 +158,15 @@ onMounted(() => {
       })
     },
     ghost: (source: Dragged) => spoolGhostMarkup(source.spool, spoolStyle.value),
-    run: (action: { commands: string[] }) => action.commands.forEach((script) => engine().send(script)),
+    run: (action) => action.commands.forEach((script) => engine().send(script)),
   })
   library.dragWith(drag.active)
 })
-onBeforeUnmount(() => resized?.disconnect())
+onBeforeUnmount(() => {
+  resized?.disconnect()
+  drag?.destroy()
+  document.body.classList.remove('spools-fixed')
+})
 </script>
 
 <template>

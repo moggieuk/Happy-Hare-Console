@@ -61,9 +61,9 @@ The logic modules, in `src/core/` unless a folder is given:
 | `nfc-menu.ts` | The action menu on a unit's shared NFC reader: its commands and when each can be sent |
 | `bypass.ts` | The bypass's place in the scene state (the slot after the last gate) and its names |
 | `ttg-map.ts` | The tool-to-gate mapping chart, as SVG markup |
-| `composables/ttg-edit.js` | Editing the tool-to-gate map and the endless-spool groups in that chart |
+| `composables/ttg-edit.ts` | Editing the tool-to-gate map and the endless-spool groups in that chart |
 | `spool-library.ts` | The Spoolman library: every spool Spoolman knows and where each one is, as markup |
-| `spool-drop.ts`, `composables/spool-drag.js` | What dropping a spool on a gate or the library does, as G-code; and the pointer handling of the drag |
+| `spool-drop.ts`, `composables/spool-drag.ts` | What dropping a spool on a gate or the library does, as G-code; and the pointer handling of the drag |
 | `layout.ts` | Where the page's panels go: their order, and which main panels are half width |
 | `settings.ts` | What the Console remembers: each setting's usual value and what it may hold |
 | `settings-store.ts` | Those settings kept in the browser and in the printer's Moonraker database |
