@@ -1,49 +1,74 @@
 /* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
 // What the panels show of the session that is not in a frame: the connection and its source, what is being told
 // to the user, and the alert boxes. The engine's own store is not reactive; `sync` copies what the panels need.
-import {defineStore} from 'pinia';
+import { defineStore } from 'pinia'
 
-export interface Told { text: string; error: boolean }
-export interface AlertBox { hidden: boolean; leaving: boolean; order: number; text: string }
-export interface Profile { name: string; description: string }
-const box = (): AlertBox => ({hidden: true, leaving: false, order: 0, text: ''});
+export interface Told {
+  text: string
+  error: boolean
+}
+export interface AlertBox {
+  hidden: boolean
+  leaving: boolean
+  order: number
+  text: string
+}
+export interface Profile {
+  name: string
+  description: string
+}
+const box = (): AlertBox => ({ hidden: true, leaving: false, order: 0, text: '' })
 
 export const usePage = defineStore('page', {
   state: () => ({
     ready: false,
     viewMode: 'live' as 'live' | 'playback',
-    offline: false, connected: false, simulator: false, identified: false, busy: false, live: false,
+    offline: false,
+    connected: false,
+    simulator: false,
+    identified: false,
+    busy: false,
+    live: false,
     kind: null as string | null,
-    telemetryAvailable: false, records: 0,
+    telemetryAvailable: false,
+    records: 0,
     recordMode: null as string | null,
-    connectionUrl: '', connectionError: '', recordingName: '',
-    profiles: [] as Profile[], profile: '', running: '',
-    simulatorMessage: {text: '', error: false} as Told,
-    message: {text: '', error: false} as Told,
+    connectionUrl: '',
+    connectionError: '',
+    recordingName: '',
+    profiles: [] as Profile[],
+    profile: '',
+    running: '',
+    simulatorMessage: { text: '', error: false } as Told,
+    message: { text: '', error: false } as Told,
     pauseLocked: false,
     // The two status lines above the scene
-    modeText: 'Live', positionText: '',
-    alerts: {error: box(), notice: box(), warning: box()} as Record<string, AlertBox>,
+    modeText: 'Live',
+    positionText: '',
+    alerts: { error: box(), notice: box(), warning: box() } as Record<string, AlertBox>,
   }),
   actions: {
     sync(store: any) {
-      this.ready = true;
-      this.viewMode = store.viewMode;
-      this.offline = Boolean(store.offline);
-      this.connected = Boolean(store.socketOpen);
-      this.simulator = Boolean(store.simulator);
-      this.identified = Boolean(store.identified);
-      this.kind = store.setup?.connection_kind ?? null;
-      this.telemetryAvailable = Boolean(store.telemetryAvailable);
-      this.records = store.sourceRecords?.length || 0;
-      this.recordMode = store.statusRecordMode ?? null;
-      this.connectionUrl = store.connectionUrl;
+      this.ready = true
+      this.viewMode = store.viewMode
+      this.offline = Boolean(store.offline)
+      this.connected = Boolean(store.socketOpen)
+      this.simulator = Boolean(store.simulator)
+      this.identified = Boolean(store.identified)
+      this.kind = store.setup?.connection_kind ?? null
+      this.telemetryAvailable = Boolean(store.telemetryAvailable)
+      this.records = store.sourceRecords?.length || 0
+      this.recordMode = store.statusRecordMode ?? null
+      this.connectionUrl = store.connectionUrl
     },
     // The simulator's setup has been read: its profiles, and the one it is running
     setupRead(setup: any) {
-      this.profiles = setup.profiles || [];
-      this.profile = this.profiles.some(profile => profile.name === setup.profile) ? setup.profile : '';   // An uploaded configuration is none of them
-      this.running = String(setup.profile || '').split('/').at(-1) ?? '';
+      this.profiles = setup.profiles || []
+      this.profile = this.profiles.some((profile) => profile.name === setup.profile) ? setup.profile : '' // An uploaded configuration is none of them
+      this.running =
+        String(setup.profile || '')
+          .split('/')
+          .at(-1) ?? ''
     },
   },
-});
+})

@@ -2,38 +2,40 @@
 // What a panel may ask of the session: it is made once the page is up, so panels reach for it when they act.
 export interface Engine {
   // The engine's own state: read when drawing, never made reactive
-  store: any;
-  rpc(method: string, params?: object): Promise<any>;
+  store: any
+  rpc(method: string, params?: object): Promise<any>
   // Asks for another frame
-  redraw(): void;
+  redraw(): void
   // The animation clock, in milliseconds
-  now(): number;
-  toolheadTrail(): unknown;
-  connect(url: string): void;
-  loadRecording(file: File | null | undefined): Promise<void>;
-  changeView(mode: string): void;
-  setRecordMode(mode: string): Promise<boolean>;
-  restartProfile(profile: string): void;
-  loadConfig(files: File[]): void;
-  press(control: string): void;
-  arrowSteps(key: string): boolean;
-  send(script: string): void;
-  history: {navigate(step: number, typed: string): string};
-  toggleSensor(name: string, enable: boolean): void;
-  selectUnit(unit: number): void;
-  chooseUnit(unit: number): void;
-  refreshEditor(): Promise<void>;
-  applyParameter(parameter: object, value: string): void;
-  seek(index: number): void;
-  seekStep(seq: number): void;
-  seekStatus(seq: number): void;
-  seekStatusIndex(index: number): void;
-  saveTelemetry(): void;
-  saveStatus(): void;
+  now(): number
+  toolheadTrail(): unknown
+  connect(url: string): void
+  loadRecording(file: File | null | undefined): Promise<void>
+  changeView(mode: string): void
+  setRecordMode(mode: string): Promise<boolean>
+  restartProfile(profile: string): void
+  loadConfig(files: File[]): void
+  press(control: string): void
+  arrowSteps(key: string): boolean
+  send(script: string): void
+  history: { navigate(step: number, typed: string): string }
+  toggleSensor(name: string, enable: boolean): void
+  selectUnit(unit: number): void
+  chooseUnit(unit: number): void
+  refreshEditor(): Promise<void>
+  applyParameter(parameter: object, value: string): void
+  seek(index: number): void
+  seekStep(seq: number): void
+  seekStatus(seq: number): void
+  seekStatusIndex(index: number): void
+  saveTelemetry(): void
+  saveStatus(): void
 }
-let current: Engine | null = null;
-export function setEngine(engine: Engine) { current = engine; }
+let current: Engine | null = null
+export function setEngine(engine: Engine) {
+  current = engine
+}
 export function engine(): Engine {
-  if (!current) throw Error('The page is not up yet');
-  return current;
+  if (!current) throw Error('The page is not up yet')
+  return current
 }

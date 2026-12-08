@@ -1,270 +1,564 @@
 /* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
-import {purgeOutletColor} from './purge.js';
-import {DEFAULT_COLOR, DEFAULT_ALPHA, finite, number, clamp, short, positions} from './util.js';
-import {BYPASS, BYPASS_UNIT} from './bypass.js';
-const copy = value => structuredClone(value);
-const MMU_BLADE = 35;
-const color = value => /^[0-9a-f]{6}$/i.test(String(value)) ? String(value) : DEFAULT_COLOR;
+import { purgeOutletColor } from './purge.js'
+import { DEFAULT_COLOR, DEFAULT_ALPHA, finite, number, clamp, short, positions } from './util.js'
+import { BYPASS, BYPASS_UNIT } from './bypass.js'
+const copy = (value) => structuredClone(value)
+const MMU_BLADE = 35
+const color = (value) => (/^[0-9a-f]{6}$/i.test(String(value)) ? String(value) : DEFAULT_COLOR)
 // A filament's alpha as two hex digits, '' where it is opaque: an unknown color is drawn a little translucent
-const shadeAlpha = value => /^[0-9a-f]{8}$/i.test(value) ? value.slice(6).toLowerCase() : color(value.slice(0,6)) === DEFAULT_COLOR ? DEFAULT_ALPHA : '';
-const gateAlpha = (m, gate) => /^[0-9a-f]{2}$/i.test(m.gate_color_alpha?.[gate] || '') ? m.gate_color_alpha[gate].toLowerCase()
-  : color(m.gate_color[gate]) === DEFAULT_COLOR ? DEFAULT_ALPHA : '';
+const shadeAlpha = (value) =>
+  /^[0-9a-f]{8}$/i.test(value)
+    ? value.slice(6).toLowerCase()
+    : color(value.slice(0, 6)) === DEFAULT_COLOR
+      ? DEFAULT_ALPHA
+      : ''
+const gateAlpha = (m, gate) =>
+  /^[0-9a-f]{2}$/i.test(m.gate_color_alpha?.[gate] || '')
+    ? m.gate_color_alpha[gate].toLowerCase()
+    : color(m.gate_color[gate]) === DEFAULT_COLOR
+      ? DEFAULT_ALPHA
+      : ''
 
 export function spoolPercentage(initial, remaining) {
   return finite(initial) && initial > 0 && finite(remaining) && remaining >= 0
-    ? clamp(remaining / initial * 100, 0, 100) : null;
+    ? clamp((remaining / initial) * 100, 0, 100)
+    : null
 }
 
-const endstopName=name=>short(name || '').replace(/_\d+$/,'');
+const endstopName = (name) => short(name || '').replace(/_\d+$/, '')
 // UNLOADED is two places: where an unload parks the filament, and where a preload left one that was never loaded.
 // Happy Hare marks a gate 'buffered' (2) once it has been unloaded from the toolhead; 'available' (1) is a preload.
 // Notes a gate's filament position changing. One that comes back unloaded from beyond the gate was unloaded there;
 // one a preload homed at the gate and parked was not. A position carried onto another gate when the selection
 // changes is not that gate's. `memory` holds two sets of gates: `unloaded` and `past`, those whose filament has
 // been beyond the gate since it was last unloaded
-const BEYOND_GATE=2;
+const BEYOND_GATE = 2
 export function noteFilamentPos(memory, gate, before, after) {
-  if (!(gate >= 0)) return;
-  if (after >= BEYOND_GATE && after !== before) memory.past.add(gate);
-  if (after === 0 && memory.past.delete(gate)) memory.unloaded.add(gate);
+  if (!(gate >= 0)) return
+  if (after >= BEYOND_GATE && after !== before) memory.past.add(gate)
+  if (after === 0 && memory.past.delete(gate)) memory.unloaded.add(gate)
 }
 export function parkedAt(s, gate) {
-  const a=s.encoder_reference, b=s.preload_reference;
+  const a = s.encoder_reference,
+    b = s.preload_reference
   // Happy Hare marks the gate buffered only after it reports the filament unloaded, so an unload seen here counts first
-  return b && s.gate_status?.[gate] === 1 && !s.unloaded_gates?.includes(gate) && (endstopName(b.endstop) !== endstopName(a.endstop) || b.parking !== a.parking)
-    ? 'preload' : 'gate';
+  return b &&
+    s.gate_status?.[gate] === 1 &&
+    !s.unloaded_gates?.includes(gate) &&
+    (endstopName(b.endstop) !== endstopName(a.endstop) || b.parking !== a.parking)
+    ? 'preload'
+    : 'gate'
 }
 // Sensor positions at the gate are nominal, so a preload on another sensor is only known to lie before the unloaded park
 export function preloadPark(s, home, preloadSensor) {
-  const a=s.encoder_reference, b=s.preload_reference;
-  return endstopName(b.endstop) === endstopName(a.endstop) ? home+b.parking
-    : Math.min((preloadSensor ?? 0)+b.parking, home+Math.min(a.parking,0)-10);
+  const a = s.encoder_reference,
+    b = s.preload_reference
+  return endstopName(b.endstop) === endstopName(a.endstop)
+    ? home + b.parking
+    : Math.min((preloadSensor ?? 0) + b.parking, home + Math.min(a.parking, 0) - 10)
 }
 
 // Where a homing move to `target` leaves the tip. A gate's own sensor has only a nominal position, so the one a
 // preload homes to is placed from the preload park: a filament parked there is then moved by what it travels.
 export function preloadEndstop(s, target, position) {
-  const a=s.encoder_reference, b=s.preload_reference;
-  if (!a || !b || endstopName(target) !== endstopName(b.endstop) || endstopName(b.endstop) === endstopName(a.endstop)) return position;
-  const place=name=>s.active_sensors.map(n=>[n,s.sensors[n]]).find(([n])=>short(n) === name || short(n) === `${name}_${s.gate}`)?.[1]?.position;
-  const home=a.endstop === 'encoder' ? s.layout.mmu_encoder : place(a.endstop) ?? 0;
-  return preloadPark(s,home,position)-b.parking;
+  const a = s.encoder_reference,
+    b = s.preload_reference
+  if (!a || !b || endstopName(target) !== endstopName(b.endstop) || endstopName(b.endstop) === endstopName(a.endstop))
+    return position
+  const place = (name) =>
+    s.active_sensors
+      .map((n) => [n, s.sensors[n]])
+      .find(([n]) => short(n) === name || short(n) === `${name}_${s.gate}`)?.[1]?.position
+  const home = a.endstop === 'encoder' ? s.layout.mmu_encoder : (place(a.endstop) ?? 0)
+  return preloadPark(s, home, position) - b.parking
 }
 
 // Which of a TD-1 reading and a tag or spool ID set the pending timer going: each staging restarts it, so it is the
 // one that changed last. Happy Hare does not say; where both are found waiting, the tag or spool
 export function pendingDriver(previous, m) {
-  const td1=JSON.stringify(m.pending_td1 ?? null), nfc=JSON.stringify([m.pending_nfc_tag ?? null,m.pending_spool_id>0 ? m.pending_spool_id : null]);
-  const has={td1:td1!=='null',nfc:nfc!=='[null,null]'};
-  let driver=has.nfc && nfc!==previous?.nfc ? 'nfc' : has.td1 && td1!==previous?.td1 ? 'td1' : previous?.driver ?? null;
-  if (!has[driver]) driver=has.nfc ? 'nfc' : has.td1 ? 'td1' : null;
-  return {driver,td1,nfc};
+  const td1 = JSON.stringify(m.pending_td1 ?? null),
+    nfc = JSON.stringify([m.pending_nfc_tag ?? null, m.pending_spool_id > 0 ? m.pending_spool_id : null])
+  const has = { td1: td1 !== 'null', nfc: nfc !== '[null,null]' }
+  let driver =
+    has.nfc && nfc !== previous?.nfc ? 'nfc' : has.td1 && td1 !== previous?.td1 ? 'td1' : (previous?.driver ?? null)
+  if (!has[driver]) driver = has.nfc ? 'nfc' : has.td1 ? 'td1' : null
+  return { driver, td1, nfc }
 }
 
 export class SceneModel {
   constructor() {
-    this.tips=[]; this.shapes=[]; this.hairLengths=[]; this.motors={};
-    this.fragments={}; this.hotends={}; this.bufferPositions={};
-    this.excess={}; this.overshoot={}; this.cutter=false; this.mmuCutter=false; this.mmuOffcut=null; this.nozzles={};
-    this.encoderTurns=null;
-    this.unloaded=new Set();   // Gates seen being unloaded: at the unloaded park whatever their status says yet
-    this.past=new Set();
+    this.tips = []
+    this.shapes = []
+    this.hairLengths = []
+    this.motors = {}
+    this.fragments = {}
+    this.hotends = {}
+    this.bufferPositions = {}
+    this.excess = {}
+    this.overshoot = {}
+    this.cutter = false
+    this.mmuCutter = false
+    this.mmuOffcut = null
+    this.nozzles = {}
+    this.encoderTurns = null
+    this.unloaded = new Set() // Gates seen being unloaded: at the unloaded park whatever their status says yet
+    this.past = new Set()
   }
   // The model's index for a gate: the bypass has the slot after the last gate
-  slot(gate) { return gate === BYPASS ? this.facts.printer.mmu_machine.num_gates : gate; }
-  logicalTip(s, pos, manual=false) {
-    const {extruder_entry:entry,extruder_gears:gears,nozzle} = s.layout;
+  slot(gate) {
+    return gate === BYPASS ? this.facts.printer.mmu_machine.num_gates : gate
+  }
+  logicalTip(s, pos, manual = false) {
+    const { extruder_entry: entry, extruder_gears: gears, nozzle } = s.layout
     // The bypass is fed by hand as far as the extruder gears, and once unloaded its filament is taken out again
     if (s.gate === s.bypass_gate) {
-      const head=s.sensors ? Object.entries(s.sensors).find(([n])=>short(n) === 'toolhead')?.[1]?.position ?? (gears+nozzle)/2 : (gears+nozzle)/2;
-      const exact={0:-20,6:gears,8:head};
-      if (manual) Object.assign(exact,{5:entry,7:(gears+head)/2,9:(head+nozzle)/2,10:nozzle});
-      return exact[pos] ?? this.tips[s.gate] ?? -20;
+      const head = s.sensors
+        ? (Object.entries(s.sensors).find(([n]) => short(n) === 'toolhead')?.[1]?.position ?? (gears + nozzle) / 2)
+        : (gears + nozzle) / 2
+      const exact = { 0: -20, 6: gears, 8: head }
+      if (manual) Object.assign(exact, { 5: entry, 7: (gears + head) / 2, 9: (head + nozzle) / 2, 10: nozzle })
+      return exact[pos] ?? this.tips[s.gate] ?? -20
     }
-    const sensor = name => s.active_sensors.map(n=>[n,s.sensors[n]])
-      .find(([n])=>short(n) === name || short(n) === `${name}_${s.gate}`)?.[1]?.position;
-    const home = s.encoder_reference.endstop === 'encoder' ? s.layout.mmu_encoder
-      : sensor(s.encoder_reference.endstop) ?? 0;
-    const toolhead = sensor('toolhead') ?? (gears+nozzle)/2;
+    const sensor = (name) =>
+      s.active_sensors
+        .map((n) => [n, s.sensors[n]])
+        .find(([n]) => short(n) === name || short(n) === `${name}_${s.gate}`)?.[1]?.position
+    const home =
+      s.encoder_reference.endstop === 'encoder' ? s.layout.mmu_encoder : (sensor(s.encoder_reference.endstop) ?? 0)
+    const toolhead = sensor('toolhead') ?? (gears + nozzle) / 2
     // Keep physical distances here; schematic parking gaps belong to drawing.
     // UNLOADED is an authoritative parked location, including after recovery.
-    const parked = parkedAt(s,s.gate) === 'preload' ? preloadPark(s,home,sensor(endstopName(s.preload_reference.endstop)))
-      : home+s.encoder_reference.parking;
-    const exact = {0:parked,5:sensor('extruder') ?? entry,6:gears,8:toolhead};
-    if (manual) Object.assign(exact, {'-1':-20,1:home,2:home,3:(home+entry)/2,4:entry,7:(gears+toolhead)/2,9:(toolhead+nozzle)/2,10:nozzle});
-    return exact[pos] ?? this.tips[s.gate] ?? -20;
+    const parked =
+      parkedAt(s, s.gate) === 'preload'
+        ? preloadPark(s, home, sensor(endstopName(s.preload_reference.endstop)))
+        : home + s.encoder_reference.parking
+    const exact = { 0: parked, 5: sensor('extruder') ?? entry, 6: gears, 8: toolhead }
+    if (manual)
+      Object.assign(exact, {
+        '-1': -20,
+        1: home,
+        2: home,
+        3: (home + entry) / 2,
+        4: entry,
+        7: (gears + toolhead) / 2,
+        9: (toolhead + nozzle) / 2,
+        10: nozzle,
+      })
+    return exact[pos] ?? this.tips[s.gate] ?? -20
   }
 
   snapshot() {
-    const f=this.facts, m=f.printer.mmu, machine=f.printer.mmu_machine;
-    const units=Object.keys(machine.units), unit=machine.units[m.unit];
-    if (!unit) throw Error('Unknown MMU unit in telemetry');
+    const f = this.facts,
+      m = f.printer.mmu,
+      machine = f.printer.mmu_machine
+    const units = Object.keys(machine.units),
+      unit = machine.units[m.unit]
+    if (!unit) throw Error('Unknown MMU unit in telemetry')
     // Unknown/legacy grip data cannot establish a constrained Bowden segment.
     // mmu.selector.grip is the printer variable; recordings made before it was captured carry filament_grip_state instead.
-    const grip=m.selector?.grip;
-    const mmuGripped=unit.filament_always_gripped === true
-      || (grip !== undefined ? grip === 'Gripped' : [1,2].includes(m.filament_grip_state));
-    const selected=this.slot(m.gate);
+    const grip = m.selector?.grip
+    const mmuGripped =
+      unit.filament_always_gripped === true ||
+      (grip !== undefined ? grip === 'Gripped' : [1, 2].includes(m.filament_grip_state))
+    const selected = this.slot(m.gate)
     if (!mmuGripped) {
-      this.excess[selected]=0;
-      delete this.bufferPositions[selected];
+      this.excess[selected] = 0
+      delete this.bufferPositions[selected]
     }
-    for (const g of this.unloaded) if (!(m.gate_status?.[g] >= 1)) this.unloaded.delete(g);
-    const p=unit.toolhead.parameters, up=unit.parameters;
-    const bowden=unit.bowden_lengths[m.gate];
-    const gateEndstop=short(up.gate_homing_endstop || '').replace(/_\d+$/,'');
-    const preloadEndstop=short(up.gate_preload_endstop || '').replace(/_\d+$/,'');
-    const gateHome=gateEndstop === 'mmu_shared_exit' ? 10 : gateEndstop === 'encoder' ? 20 : 0;
-    const gears=gateHome+(finite(bowden) && bowden > 0 ? bowden : 700);
-    const entry=gears, entrySensor=gears-number(p.toolhead_entry_to_extruder);
-    const nozzle=gears+number(p.toolhead_extruder_to_nozzle,50);
-    const layout={mmu_entry:-150, mmu_exit:0, mmu_shared_exit:10, mmu_encoder:20,
-      extruder_entry:entry,extruder_gears:gears,nozzle,toolhead:nozzle-number(p.toolhead_sensor_to_nozzle,20)};
-    const sensors={};
-    for (const [name,value] of Object.entries(m.sensors)) {
-      const key=short(name).replace(/_\d+$/,'');
+    for (const g of this.unloaded) if (!(m.gate_status?.[g] >= 1)) this.unloaded.delete(g)
+    const p = unit.toolhead.parameters,
+      up = unit.parameters
+    const bowden = unit.bowden_lengths[m.gate]
+    const gateEndstop = short(up.gate_homing_endstop || '').replace(/_\d+$/, '')
+    const preloadEndstop = short(up.gate_preload_endstop || '').replace(/_\d+$/, '')
+    const gateHome = gateEndstop === 'mmu_shared_exit' ? 10 : gateEndstop === 'encoder' ? 20 : 0
+    const gears = gateHome + (finite(bowden) && bowden > 0 ? bowden : 700)
+    const entry = gears,
+      entrySensor = gears - number(p.toolhead_entry_to_extruder)
+    const nozzle = gears + number(p.toolhead_extruder_to_nozzle, 50)
+    const layout = {
+      mmu_entry: -150,
+      mmu_exit: 0,
+      mmu_shared_exit: 10,
+      mmu_encoder: 20,
+      extruder_entry: entry,
+      extruder_gears: gears,
+      nozzle,
+      toolhead: nozzle - number(p.toolhead_sensor_to_nozzle, 20),
+    }
+    const sensors = {}
+    for (const [name, value] of Object.entries(m.sensors)) {
+      const key = short(name).replace(/_\d+$/, '')
       // With no bowden move Happy Hare reports the extruder sensor under this name as well: there is no such sensor
-      if (key === 'mmu_shared_exit' && unit.require_bowden_move === false) continue;
-      const pos=key === 'extruder' ? entrySensor : key === 'toolhead' ? layout.toolhead
-        : key === 'mmu_pre_gate' ? -150 : ['filament_compression','filament_tension'].includes(key) ? entry : layout[key];
+      if (key === 'mmu_shared_exit' && unit.require_bowden_move === false) continue
+      const pos =
+        key === 'extruder'
+          ? entrySensor
+          : key === 'toolhead'
+            ? layout.toolhead
+            : key === 'mmu_pre_gate'
+              ? -150
+              : ['filament_compression', 'filament_tension'].includes(key)
+                ? entry
+                : layout[key]
       // Only the sensors the gate homes or preloads on have a known place; another gate sensor is drawn at a nominal one
-      const assumed=['mmu_exit','mmu_shared_exit'].includes(key) && key !== gateEndstop && key !== preloadEndstop;
-      sensors[name]={state:value.triggered,enabled:value.enabled,position:finite(pos)?pos:null,assumed};
+      const assumed = ['mmu_exit', 'mmu_shared_exit'].includes(key) && key !== gateEndstop && key !== preloadEndstop
+      sensors[name] = { state: value.triggered, enabled: value.enabled, position: finite(pos) ? pos : null, assumed }
     }
     // StallGuard has no persistent filament-presence reading.
     if (up.extruder_homing_endstop === 'mmu_gear_touch')
-      sensors[`${m.unit}:mmu_gear_touch`]={state:null,enabled:true,position:null};
-    const macros={};
-    for (const [name,values] of Object.entries(f.macros || {})) for (const [key,value] of Object.entries(values)) macros[`macro:${name}:${key}`]=value;
-    const configuration={parameters:{},calibration:{},macros,sensors:Object.fromEntries(Object.entries(sensors).map(([n,v])=>[n,v.enabled]))};
-    units.forEach((name,i)=>{
-      const u=machine.units[name];
-      configuration.parameters[i]={...u.parameters,...u.toolhead.parameters,form_tip_macro:machine.form_tip_macro,purge_macro:machine.purge_macro};
-      configuration.calibration[name]={bowden_lengths:u.bowden_lengths};
-    });
-    const extruder=unit.extruder, residual=number(p.toolhead_residual_filament);
-    const filament={extruder:extruder.name,retracted_length:extruder.retracted_length,residual_mm:residual,
-      fragment_mm:number(extruder.filament_cut_fragment ?? extruder.filament_remaining),retained_color:color(extruder.filament_remaining_color),incoming_color:color(m.gate === BYPASS ? String(m.bypass_filament?.color ?? m.active_filament?.color ?? '').slice(0,6) : m.gate_color[m.gate]),
-      incoming_alpha:m.gate === BYPASS ? shadeAlpha(String(m.bypass_filament?.color ?? m.active_filament?.color ?? '')) : gateAlpha(m,m.gate)};
+      sensors[`${m.unit}:mmu_gear_touch`] = { state: null, enabled: true, position: null }
+    const macros = {}
+    for (const [name, values] of Object.entries(f.macros || {}))
+      for (const [key, value] of Object.entries(values)) macros[`macro:${name}:${key}`] = value
+    const configuration = {
+      parameters: {},
+      calibration: {},
+      macros,
+      sensors: Object.fromEntries(Object.entries(sensors).map(([n, v]) => [n, v.enabled])),
+    }
+    units.forEach((name, i) => {
+      const u = machine.units[name]
+      configuration.parameters[i] = {
+        ...u.parameters,
+        ...u.toolhead.parameters,
+        form_tip_macro: machine.form_tip_macro,
+        purge_macro: machine.purge_macro,
+      }
+      configuration.calibration[name] = { bowden_lengths: u.bowden_lengths }
+    })
+    const extruder = unit.extruder,
+      residual = number(p.toolhead_residual_filament)
+    const filament = {
+      extruder: extruder.name,
+      retracted_length: extruder.retracted_length,
+      residual_mm: residual,
+      fragment_mm: number(extruder.filament_cut_fragment ?? extruder.filament_remaining),
+      retained_color: color(extruder.filament_remaining_color),
+      incoming_color: color(
+        m.gate === BYPASS
+          ? String(m.bypass_filament?.color ?? m.active_filament?.color ?? '').slice(0, 6)
+          : m.gate_color[m.gate],
+      ),
+      incoming_alpha:
+        m.gate === BYPASS
+          ? shadeAlpha(String(m.bypass_filament?.color ?? m.active_filament?.color ?? ''))
+          : gateAlpha(m, m.gate),
+    }
     // Positions run from the selected gate, whose Bowden length places the nozzle; what sits in the extruder moves with it.
-    const shift=this.nozzles[extruder.name] === undefined ? 0 : nozzle-this.nozzles[extruder.name];
-    this.nozzles[extruder.name]=nozzle;
+    const shift = this.nozzles[extruder.name] === undefined ? 0 : nozzle - this.nozzles[extruder.name]
+    this.nozzles[extruder.name] = nozzle
     if (shift && this.hotends[extruder.name]) {
-      this.hotends[extruder.name].front+=shift;
-      const kept=this.fragments[extruder.name];
-      if (kept) { kept.start+=shift; kept.end+=shift; }
+      this.hotends[extruder.name].front += shift
+      const kept = this.fragments[extruder.name]
+      if (kept) {
+        kept.start += shift
+        kept.end += shift
+      }
     }
     if (!this.hotends[extruder.name]) {
-      this.hotends[extruder.name]={extruded:0,base:0,front:nozzle-residual,plan:null,nozzle:filament.retained_color};
-      if (filament.fragment_mm > 0) this.fragments[extruder.name]={start:nozzle-residual-filament.fragment_mm,end:nozzle-residual,
-        tip_shape:'cone',color:filament.retained_color};
+      this.hotends[extruder.name] = {
+        extruded: 0,
+        base: 0,
+        front: nozzle - residual,
+        plan: null,
+        nozzle: filament.retained_color,
+      }
+      if (filament.fragment_mm > 0)
+        this.fragments[extruder.name] = {
+          start: nozzle - residual - filament.fragment_mm,
+          end: nozzle - residual,
+          tip_shape: 'cone',
+          color: filament.retained_color,
+        }
     }
-    const hotend=this.hotends[extruder.name];
+    const hotend = this.hotends[extruder.name]
     if (!hotend.plan || hotend.plan.new_color !== filament.incoming_color) {
-      const fragment=this.fragments[extruder.name];
-      hotend.outlet=null;
-      hotend.plan={start_mm:hotend.extruded,retained_mm:residual+(fragment ? fragment.end-fragment.start : 0),
-        old_color:hotend.nozzle,new_color:filament.incoming_color,mix_mm:Math.max(0,residual)};
+      const fragment = this.fragments[extruder.name]
+      hotend.outlet = null
+      hotend.plan = {
+        start_mm: hotend.extruded,
+        retained_mm: residual + (fragment ? fragment.end - fragment.start : 0),
+        old_color: hotend.nozzle,
+        new_color: filament.incoming_color,
+        mix_mm: Math.max(0, residual),
+      }
     }
     // Happy Hare names the loaded filament as what remains once it has purged it through: the melt is then that
     // colour, however small the purge. The outlet keeps the fade the purge left, which Happy Hare does not model
-    if (m.filament_pos === 10 && hotend.seenPos === 10 && hotend.extruded > hotend.plan.start_mm &&
-        hotend.seenRemaining !== filament.retained_color && filament.retained_color === filament.incoming_color) {
-      hotend.nozzle=filament.retained_color;
+    if (
+      m.filament_pos === 10 &&
+      hotend.seenPos === 10 &&
+      hotend.extruded > hotend.plan.start_mm &&
+      hotend.seenRemaining !== filament.retained_color &&
+      filament.retained_color === filament.incoming_color
+    ) {
+      hotend.nozzle = filament.retained_color
     }
-    hotend.seenPos=m.filament_pos; hotend.seenRemaining=filament.retained_color;
-    const devices={}, buffers={}, object_status={};
+    hotend.seenPos = m.filament_pos
+    hotend.seenRemaining = filament.retained_color
+    const devices = {},
+      buffers = {},
+      object_status = {}
     for (const name of units) {
-      const u=machine.units[name];
-      if (u.encoder) { devices[`${name}:encoder`]={encoder_pos:u.encoder.distance,...(this.encoderTurns && {rotation:this.encoderTurns[name] || 0}),resolution:u.encoder.parameters?.resolution}; if (name === m.unit) object_status[`mmu_encoder ${u.encoder.name}`]=u.encoder.status || {encoder_pos:u.encoder.distance}; }
+      const u = machine.units[name]
+      if (u.encoder) {
+        devices[`${name}:encoder`] = {
+          encoder_pos: u.encoder.distance,
+          ...(this.encoderTurns && { rotation: this.encoderTurns[name] || 0 }),
+          resolution: u.encoder.parameters?.resolution,
+        }
+        if (name === m.unit)
+          object_status[`mmu_encoder ${u.encoder.name}`] = u.encoder.status || { encoder_pos: u.encoder.distance }
+      }
       if (u.buffer) {
-        const b=u.buffer, maximum=Math.max(0,number(b.buffer_maxrange)), range=clamp(number(b.buffer_range),0,maximum);
-        const rest=b.buffer_spring_state === 'tension' ? 0 : b.buffer_spring_state === 'compression' ? maximum : maximum/2;
-        const occupied=u.gates.includes(m.gate) && this.tips[m.gate] >= 0;
-        let displacement=this.bufferPositions[m.gate] ?? rest;
-        if (!occupied) displacement=rest;
+        const b = u.buffer,
+          maximum = Math.max(0, number(b.buffer_maxrange)),
+          range = clamp(number(b.buffer_range), 0, maximum)
+        const rest =
+          b.buffer_spring_state === 'tension' ? 0 : b.buffer_spring_state === 'compression' ? maximum : maximum / 2
+        const occupied = u.gates.includes(m.gate) && this.tips[m.gate] >= 0
+        let displacement = this.bufferPositions[m.gate] ?? rest
+        if (!occupied) displacement = rest
         if (b.proportional && finite(b.value)) {
           // Preserve modeled overtravel only outside the switch interval.
-          const low=(maximum-range)/2,high=(maximum+range)/2;
+          const low = (maximum - range) / 2,
+            high = (maximum + range) / 2
           if (displacement >= low && displacement <= high)
-            displacement=maximum/2+clamp(b.value,-1,1)*range/2;
+            displacement = maximum / 2 + (clamp(b.value, -1, 1) * range) / 2
         } else {
-          if (u.sensors.some(n=>short(n)==='filament_tension' && sensors[n]?.state === true)) displacement=Math.min(displacement,(maximum-range)/2);
-          if (u.sensors.some(n=>short(n)==='filament_compression' && sensors[n]?.state === true)) displacement=Math.max(displacement,(maximum+range)/2);
+          if (u.sensors.some((n) => short(n) === 'filament_tension' && sensors[n]?.state === true))
+            displacement = Math.min(displacement, (maximum - range) / 2)
+          if (u.sensors.some((n) => short(n) === 'filament_compression' && sensors[n]?.state === true))
+            displacement = Math.max(displacement, (maximum + range) / 2)
         }
-        if (occupied && this.bufferPositions[m.gate] == null) this.bufferPositions[m.gate]=displacement;
-        const modeled=occupied ? this.bufferPositions[m.gate] : rest;
-        const travel=clamp(displacement,0,maximum);
-        devices[`${name}:buffer`]={maximum,range,rest,spring:b.buffer_spring_state,occupied,proportional:b.proportional,
-          value:b.value,travel,displacement,modeled_displacement:modeled,excess:modeled-clamp(modeled,0,maximum)};
-        buffers[b.name]={gates:u.gates,maxrange:maximum,range,spring:b.buffer_spring_state,travel:{[m.gate]:travel},excess:{[m.gate]:displacement-travel},tension_travel:(maximum-range)/2,compression_travel:(maximum+range)/2};
-        if (name === m.unit) object_status[`mmu_buffer ${b.name}`]=null;
+        if (occupied && this.bufferPositions[m.gate] == null) this.bufferPositions[m.gate] = displacement
+        const modeled = occupied ? this.bufferPositions[m.gate] : rest
+        const travel = clamp(displacement, 0, maximum)
+        devices[`${name}:buffer`] = {
+          maximum,
+          range,
+          rest,
+          spring: b.buffer_spring_state,
+          occupied,
+          proportional: b.proportional,
+          value: b.value,
+          travel,
+          displacement,
+          modeled_displacement: modeled,
+          excess: modeled - clamp(modeled, 0, maximum),
+        }
+        buffers[b.name] = {
+          gates: u.gates,
+          maxrange: maximum,
+          range,
+          spring: b.buffer_spring_state,
+          travel: { [m.gate]: travel },
+          excess: { [m.gate]: displacement - travel },
+          tension_travel: (maximum - range) / 2,
+          compression_travel: (maximum + range) / 2,
+        }
+        if (name === m.unit) object_status[`mmu_buffer ${b.name}`] = null
       }
-      const extruderStatus=Object.fromEntries(['extruder_name','extruder_filament_remaining','filament_cut_fragment','filament_remaining_color',
-        'filament_remaining_material','filament_remaining_temp'].filter(key=>u.extruder[key] !== undefined).map(key=>[key,u.extruder[key]]));
-      if (name === m.unit) object_status[`mmu_extruder ${u.extruder.name}`]=Object.keys(extruderStatus).length ? extruderStatus : null;
+      const extruderStatus = Object.fromEntries(
+        [
+          'extruder_name',
+          'extruder_filament_remaining',
+          'filament_cut_fragment',
+          'filament_remaining_color',
+          'filament_remaining_material',
+          'filament_remaining_temp',
+        ]
+          .filter((key) => u.extruder[key] !== undefined)
+          .map((key) => [key, u.extruder[key]]),
+      )
+      if (name === m.unit)
+        object_status[`mmu_extruder ${u.extruder.name}`] = Object.keys(extruderStatus).length ? extruderStatus : null
     }
-    const vars=f.macros?.[machine.form_tip_macro+'_VARS'] || f.macros?.[machine.form_tip_macro] || {};
-    const cutters=finite(vars.blade_pos) ? [{kind:'toolhead',position:nozzle-vars.blade_pos,before_extruder:vars.cutter_before_extruder}] : [];
+    const vars = f.macros?.[machine.form_tip_macro + '_VARS'] || f.macros?.[machine.form_tip_macro] || {}
+    const cutters = finite(vars.blade_pos)
+      ? [{ kind: 'toolhead', position: nozzle - vars.blade_pos, before_extruder: vars.cutter_before_extruder }]
+      : []
     // The cutter at the MMU is drawn a fixed distance beyond the gate homing endstop; blade is where it cuts
-    if (machine.mmu_cutter) cutters.push({kind:'mmu',position:gateHome+MMU_BLADE,blade:gateHome+number(machine.mmu_cutter.blade_pos,MMU_BLADE),
-      blade_pos:finite(machine.mmu_cutter.blade_pos) ? machine.mmu_cutter.blade_pos : null});
-    const state={unit:m.unit,units,unit_layouts:units.map(name=>({name,gates:machine.units[name].gates,selector_type:machine.units[name].selector_type || null,buffer:machine.units[name].buffer?.name ?? null})),unit_gates:unit.gates,selector_type:unit.selector_type || null,has_per_gate_heaters:unit.has_per_gate_heaters === true,tool:m.tool,gate:m.gate,filament_pos:m.filament_pos,filament_position:finite(m.filament_position) ? m.filament_position : null,filament_pos_name:positions[m.filament_pos] || 'UNKNOWN',
-      tips:this.tips,tails:this.tips.map(()=>null),tip_shapes:this.shapes,hair_lengths:this.hairLengths,gate_colors:m.gate_color.map(color),gate_color_alpha:m.gate_color.map((_,gate)=>gateAlpha(m,gate)),gate_status:m.gate_status || [],layout,sensors,active_sensors:m.active_sensors,
-      spool_percentages:m.gate_color.map((_,gate)=>spoolPercentage(m.gate_initial_weight?.[gate],m.gate_remaining_weight?.[gate])),
-      gate_map:{filament_name:m.gate_filament_name,material:m.gate_material,vendor:m.gate_vendor,td:m.gate_td,temperature:m.gate_temperature,
-        spool_id:m.gate_spool_id,speed_override:m.gate_speed_override,rfid:m.gate_spool_rfid,ttg_map:m.ttg_map,
-        endless_spool_groups:m.endless_spool_groups,initial_weight:m.gate_initial_weight,remaining_weight:m.gate_remaining_weight},
-      unit_sensors:unit.sensors,devices,buffers,object_status,configuration,filament,cutters,cutter_pressed:this.cutter,mmu_cutter_pressed:this.mmuCutter,mmu_offcut:this.mmuOffcut,
-      espoolers:Object.assign({},...Object.values(machine.units).map(u=>u.espooler?.operations || {})),
-      extruder_target_temperature:finite(extruder.target_temperature) ? extruder.target_temperature : null,
-      no_bowden_move:unit.require_bowden_move === false,
-      mmu_gripped:mmuGripped,synced:[1,3].includes(m.sync_mode),drive_motors:m.drive_motors,motors:this.motors,
-      encoder_reference:{endstop:up.gate_homing_endstop,offset:up.gate_endstop_to_encoder,parking:number(up.gate_parking_distance),overshoot:this.overshoot[selected] || 0},
-      unloaded_gates:[...this.unloaded],
-      preload_reference:{endstop:up.gate_preload_endstop || up.gate_homing_endstop,parking:number(up.gate_preload_parking_distance,number(up.gate_parking_distance))},
-      retained_segment:this.fragments[extruder.name] || null,extruded_mm:hotend.extruded,purge_base_mm:hotend.base,purge_transition:hotend.plan,
-      td1:{devices:units.flatMap(name=>machine.units[name].gates.map((_,index)=>machine.units[name].td1_devices?.[index] || '')),
-        colors:m.gate_td1_color || [],modes:m.td1 || []},
-      nfc:{pending:m.pending_nfc_tag,spool_id:m.pending_spool_id ?? null,deadline:m.pending_spool_id_timeout ?? null,td1:m.pending_td1 ?? null,
-        driver:(this.pendingTimer=pendingDriver(this.pendingTimer,m)).driver,
-        timeout:number(machine.parameters?.spoolman_pending_id_timeout,null),readers:m.nfc ?? null},
-      nozzle_color:hotend.nozzle,nozzle_outlet_color:hotend.outlet ?? purgeOutletColor({purge_transition:hotend.plan},hotend.extruded),bowden_unabsorbed_mm:devices[`${m.unit}:buffer`]?.excess ?? (this.excess[selected] || 0),sensor_conflicts:[]};
-    return copy(this.withBypass(state));
+    if (machine.mmu_cutter)
+      cutters.push({
+        kind: 'mmu',
+        position: gateHome + MMU_BLADE,
+        blade: gateHome + number(machine.mmu_cutter.blade_pos, MMU_BLADE),
+        blade_pos: finite(machine.mmu_cutter.blade_pos) ? machine.mmu_cutter.blade_pos : null,
+      })
+    const state = {
+      unit: m.unit,
+      units,
+      unit_layouts: units.map((name) => ({
+        name,
+        gates: machine.units[name].gates,
+        selector_type: machine.units[name].selector_type || null,
+        buffer: machine.units[name].buffer?.name ?? null,
+      })),
+      unit_gates: unit.gates,
+      selector_type: unit.selector_type || null,
+      has_per_gate_heaters: unit.has_per_gate_heaters === true,
+      tool: m.tool,
+      gate: m.gate,
+      filament_pos: m.filament_pos,
+      filament_position: finite(m.filament_position) ? m.filament_position : null,
+      filament_pos_name: positions[m.filament_pos] || 'UNKNOWN',
+      tips: this.tips,
+      tails: this.tips.map(() => null),
+      tip_shapes: this.shapes,
+      hair_lengths: this.hairLengths,
+      gate_colors: m.gate_color.map(color),
+      gate_color_alpha: m.gate_color.map((_, gate) => gateAlpha(m, gate)),
+      gate_status: m.gate_status || [],
+      layout,
+      sensors,
+      active_sensors: m.active_sensors,
+      spool_percentages: m.gate_color.map((_, gate) =>
+        spoolPercentage(m.gate_initial_weight?.[gate], m.gate_remaining_weight?.[gate]),
+      ),
+      gate_map: {
+        filament_name: m.gate_filament_name,
+        material: m.gate_material,
+        vendor: m.gate_vendor,
+        td: m.gate_td,
+        temperature: m.gate_temperature,
+        spool_id: m.gate_spool_id,
+        speed_override: m.gate_speed_override,
+        rfid: m.gate_spool_rfid,
+        ttg_map: m.ttg_map,
+        endless_spool_groups: m.endless_spool_groups,
+        initial_weight: m.gate_initial_weight,
+        remaining_weight: m.gate_remaining_weight,
+      },
+      unit_sensors: unit.sensors,
+      devices,
+      buffers,
+      object_status,
+      configuration,
+      filament,
+      cutters,
+      cutter_pressed: this.cutter,
+      mmu_cutter_pressed: this.mmuCutter,
+      mmu_offcut: this.mmuOffcut,
+      espoolers: Object.assign({}, ...Object.values(machine.units).map((u) => u.espooler?.operations || {})),
+      extruder_target_temperature: finite(extruder.target_temperature) ? extruder.target_temperature : null,
+      no_bowden_move: unit.require_bowden_move === false,
+      mmu_gripped: mmuGripped,
+      synced: [1, 3].includes(m.sync_mode),
+      drive_motors: m.drive_motors,
+      motors: this.motors,
+      encoder_reference: {
+        endstop: up.gate_homing_endstop,
+        offset: up.gate_endstop_to_encoder,
+        parking: number(up.gate_parking_distance),
+        overshoot: this.overshoot[selected] || 0,
+      },
+      unloaded_gates: [...this.unloaded],
+      preload_reference: {
+        endstop: up.gate_preload_endstop || up.gate_homing_endstop,
+        parking: number(up.gate_preload_parking_distance, number(up.gate_parking_distance)),
+      },
+      retained_segment: this.fragments[extruder.name] || null,
+      extruded_mm: hotend.extruded,
+      purge_base_mm: hotend.base,
+      purge_transition: hotend.plan,
+      td1: {
+        devices: units.flatMap((name) =>
+          machine.units[name].gates.map((_, index) => machine.units[name].td1_devices?.[index] || ''),
+        ),
+        colors: m.gate_td1_color || [],
+        modes: m.td1 || [],
+      },
+      nfc: {
+        pending: m.pending_nfc_tag,
+        spool_id: m.pending_spool_id ?? null,
+        deadline: m.pending_spool_id_timeout ?? null,
+        td1: m.pending_td1 ?? null,
+        driver: (this.pendingTimer = pendingDriver(this.pendingTimer, m)).driver,
+        timeout: number(machine.parameters?.spoolman_pending_id_timeout, null),
+        readers: m.nfc ?? null,
+      },
+      nozzle_color: hotend.nozzle,
+      nozzle_outlet_color: hotend.outlet ?? purgeOutletColor({ purge_transition: hotend.plan }, hotend.extruded),
+      bowden_unabsorbed_mm: devices[`${m.unit}:buffer`]?.excess ?? (this.excess[selected] || 0),
+      sensor_conflicts: [],
+    }
+    return copy(this.withBypass(state))
   }
 
   // The bypass as the slot after the last gate: in the unit that shows it, else in a unit of its own on the right
   withBypass(state) {
-    const f=this.facts, m=f.printer.mmu, machine=f.printer.mmu_machine, slot=machine.num_gates;
-    const selected=m.gate === BYPASS, owner=Object.keys(machine.units).find(name=>machine.units[name].has_bypass) ?? null;
+    const f = this.facts,
+      m = f.printer.mmu,
+      machine = f.printer.mmu_machine,
+      slot = machine.num_gates
+    const selected = m.gate === BYPASS,
+      owner = Object.keys(machine.units).find((name) => machine.units[name].has_bypass) ?? null
     // Happy Hare keeps the bypass filament only while the bypass is selected
-    const filament=selected ? m.bypass_filament ?? m.active_filament ?? {} : {};
+    const filament = selected ? (m.bypass_filament ?? m.active_filament ?? {}) : {}
     // Offered up to the extruder gears it is there before anything is loaded
-    const tip=selected ? this.tips[slot] ?? -20 : -20, loaded=selected && (m.filament_pos > 0 || tip >= 0);
-    const add=(array,value)=>{ const all=[...array || []]; while (all.length < slot) all.push(undefined); all[slot]=value; return all; };
-    const translucent=/^[0-9a-f]{8}$/i.test(filament.color || '');
-    const shade=color(String(filament.color || '').slice(0,6));
-    const map=state.gate_map;
+    const tip = selected ? (this.tips[slot] ?? -20) : -20,
+      loaded = selected && (m.filament_pos > 0 || tip >= 0)
+    const add = (array, value) => {
+      const all = [...(array || [])]
+      while (all.length < slot) all.push(undefined)
+      all[slot] = value
+      return all
+    }
+    const translucent = /^[0-9a-f]{8}$/i.test(filament.color || '')
+    const shade = color(String(filament.color || '').slice(0, 6))
+    const map = state.gate_map
     // A bypass of its own has none of the selected unit's hardware on its path, only the toolhead's sensors
     if (selected && !owner) {
-      const toolhead=name=>['extruder','toolhead'].includes(short(name));
-      state={...state,sensors:Object.fromEntries(Object.entries(state.sensors).filter(([name])=>toolhead(name))),
-        active_sensors:state.active_sensors?.filter(toolhead),unit_sensors:state.unit_sensors?.filter(toolhead),
-        devices:{},mmu_gripped:false,synced:false};
+      const toolhead = (name) => ['extruder', 'toolhead'].includes(short(name))
+      state = {
+        ...state,
+        sensors: Object.fromEntries(Object.entries(state.sensors).filter(([name]) => toolhead(name))),
+        active_sensors: state.active_sensors?.filter(toolhead),
+        unit_sensors: state.unit_sensors?.filter(toolhead),
+        devices: {},
+        mmu_gripped: false,
+        synced: false,
+      }
     }
-    return {...state,num_gates:slot,bypass_gate:slot,bypass_colored:Boolean(filament.color),gate:selected ? slot : state.gate,
-      rack_unit:selected && !owner ? BYPASS_UNIT : state.unit,
-      unit_layouts:[...state.unit_layouts.map(layout=>layout.name === owner ? {...layout,gates:[...layout.gates,slot]} : layout),
-        ...(owner ? [] : [{name:BYPASS_UNIT,gates:[slot],selector_type:'LinearSelector',buffer:null,bypass:true}])],
-      unit_gates:selected && !owner ? [slot] : state.unit === owner ? [...state.unit_gates,slot] : state.unit_gates,
-      selector_type:selected && !owner ? 'LinearSelector' : state.selector_type,
-      tips:add(state.tips,tip),tails:add(state.tails,null),tip_shapes:add(state.tip_shapes,state.tip_shapes[slot] ?? state.tip_shapes[0] ?? 'cone'),
-      hair_lengths:add(state.hair_lengths,state.hair_lengths[slot] ?? 15),gate_colors:add(state.gate_colors,shade),
-      gate_color_alpha:add(state.gate_color_alpha,translucent ? filament.color.slice(6).toLowerCase() : shade === DEFAULT_COLOR ? DEFAULT_ALPHA : ''),
-      td1:{...state.td1,devices:add(state.td1.devices,'')},gate_status:add(state.gate_status,loaded ? 1 : 0),spool_percentages:add(state.spool_percentages,null),
-      gate_map:{...map,filament_name:add(map.filament_name,filament.filament_name ?? ''),material:add(map.material,filament.material ?? ''),
-        vendor:add(map.vendor,filament.vendor ?? ''),temperature:add(map.temperature,filament.temperature ?? null),
-        spool_id:add(map.spool_id,filament.spool_id ?? -1)}};
+    return {
+      ...state,
+      num_gates: slot,
+      bypass_gate: slot,
+      bypass_colored: Boolean(filament.color),
+      gate: selected ? slot : state.gate,
+      rack_unit: selected && !owner ? BYPASS_UNIT : state.unit,
+      unit_layouts: [
+        ...state.unit_layouts.map((layout) =>
+          layout.name === owner ? { ...layout, gates: [...layout.gates, slot] } : layout,
+        ),
+        ...(owner
+          ? []
+          : [{ name: BYPASS_UNIT, gates: [slot], selector_type: 'LinearSelector', buffer: null, bypass: true }]),
+      ],
+      unit_gates: selected && !owner ? [slot] : state.unit === owner ? [...state.unit_gates, slot] : state.unit_gates,
+      selector_type: selected && !owner ? 'LinearSelector' : state.selector_type,
+      tips: add(state.tips, tip),
+      tails: add(state.tails, null),
+      tip_shapes: add(state.tip_shapes, state.tip_shapes[slot] ?? state.tip_shapes[0] ?? 'cone'),
+      hair_lengths: add(state.hair_lengths, state.hair_lengths[slot] ?? 15),
+      gate_colors: add(state.gate_colors, shade),
+      gate_color_alpha: add(
+        state.gate_color_alpha,
+        translucent ? filament.color.slice(6).toLowerCase() : shade === DEFAULT_COLOR ? DEFAULT_ALPHA : '',
+      ),
+      td1: { ...state.td1, devices: add(state.td1.devices, '') },
+      gate_status: add(state.gate_status, loaded ? 1 : 0),
+      spool_percentages: add(state.spool_percentages, null),
+      gate_map: {
+        ...map,
+        filament_name: add(map.filament_name, filament.filament_name ?? ''),
+        material: add(map.material, filament.material ?? ''),
+        vendor: add(map.vendor, filament.vendor ?? ''),
+        temperature: add(map.temperature, filament.temperature ?? null),
+        spool_id: add(map.spool_id, filament.spool_id ?? -1),
+      },
+    }
   }
-
 }

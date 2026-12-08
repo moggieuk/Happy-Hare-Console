@@ -44,7 +44,7 @@ enough.
 `make lint` must pass: ESLint with the recommended JavaScript, TypeScript and Vue rules
 (`eslint.config.js`), with no warnings. Fix what it reports rather than turning a rule off; the few
 rules that are off say why in the config. Layout belongs to Prettier (`.prettierrc.json`: single
-quotes, no semicolons, two spaces, 120 columns), run with `make format`.
+quotes, no semicolons, two spaces, 120 columns), run with `make format`; `make lint` fails on a file that is not formatted.
 
 ## Rules that are easy to break
 

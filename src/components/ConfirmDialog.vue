@@ -1,14 +1,14 @@
 <script setup lang="ts">
-import {nextTick, ref, watch} from 'vue';
-import {useConfirm} from '../composables/useConfirm';
+import { nextTick, ref, watch } from 'vue'
+import { useConfirm } from '../composables/useConfirm'
 
-const {waiting, answer} = useConfirm();
-const dialog = ref<HTMLDialogElement | null>(null);
-watch(waiting, async question => {
-  if (!question) return;
-  await nextTick();
-  dialog.value?.showModal();
-});
+const { waiting, answer } = useConfirm()
+const dialog = ref<HTMLDialogElement | null>(null)
+watch(waiting, async (question) => {
+  if (!question) return
+  await nextTick()
+  dialog.value?.showModal()
+})
 </script>
 
 <template>

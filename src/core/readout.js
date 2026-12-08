@@ -1,31 +1,58 @@
 /* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
 // What sits around the scene: the macro names, and the sensor and device chips beneath it.
-import {short as sensorName, statusText} from './util.js';
+import { short as sensorName, statusText } from './util.js'
 
 // The purge and tip-forming macros of the unit shown, and what a link to each one's variables carries
 export function macroEntries(state) {
-  const unit=state.units?.indexOf(state.unit) ?? 0;
-  const parameters=state.configuration?.parameters?.[unit] || {};
-  return [['purge_macro','Purge macro'],['form_tip_macro','Tip-forming macro']].map(([key,label])=>{
-    const name=parameters[key];
-    return {key, label, unit, macro:name || '', text:name === undefined ? 'Not recorded' : name || 'None'};
-  });
+  const unit = state.units?.indexOf(state.unit) ?? 0
+  const parameters = state.configuration?.parameters?.[unit] || {}
+  return [
+    ['purge_macro', 'Purge macro'],
+    ['form_tip_macro', 'Tip-forming macro'],
+  ].map(([key, label]) => {
+    const name = parameters[key]
+    return { key, label, unit, macro: name || '', text: name === undefined ? 'Not recorded' : name || 'None' }
+  })
 }
 
 // Along the filament path from the gate to the nozzle; an unknown sensor comes last
-const SENSOR_PATH = [/^mmu_entry/, /^mmu_gear_touch/, /^mmu_exit/, /^mmu_shared_exit/, /^encoder/, /^filament_tension/, /^filament_compression/, /^extruder/, /^toolhead/];
-const sensorRank = name => { const rank = SENSOR_PATH.findIndex(pattern => pattern.test(sensorName(name))); return rank < 0 ? SENSOR_PATH.length : rank; };
-export const sensorOrder = (a, b) => sensorRank(a)-sensorRank(b) || a.localeCompare(b, undefined, {numeric: true});
+const SENSOR_PATH = [
+  /^mmu_entry/,
+  /^mmu_gear_touch/,
+  /^mmu_exit/,
+  /^mmu_shared_exit/,
+  /^encoder/,
+  /^filament_tension/,
+  /^filament_compression/,
+  /^extruder/,
+  /^toolhead/,
+]
+const sensorRank = (name) => {
+  const rank = SENSOR_PATH.findIndex((pattern) => pattern.test(sensorName(name)))
+  return rank < 0 ? SENSOR_PATH.length : rank
+}
+export const sensorOrder = (a, b) => sensorRank(a) - sensorRank(b) || a.localeCompare(b, undefined, { numeric: true })
 
 // A chip for each sensor of the unit shown: lit, off or disabled, and what a press of it would do
-export function sensorChips(unitSensors, {offline, atLatest}) {
-  return [...unitSensors].sort(([a], [b]) => sensorOrder(a, b)).map(([name, d]) => {
-    const enabled = d.enabled ?? d.state !== null;
-    return {name, label: sensorName(name), enabled, state: d.state === true ? 'on' : d.state === null ? 'disabled' : 'off',
-      description: `${name}: ${enabled ? 'enabled' : 'disabled'}. Click to ${enabled ? 'disable' : 'enable'}`,
-      tooltip: offline ? 'Recorded sensor state' : atLatest ? `${enabled ? 'Disable' : 'Enable'} ${name}` : 'Jump to live to change sensors'};
-  });
+export function sensorChips(unitSensors, { offline, atLatest }) {
+  return [...unitSensors]
+    .sort(([a], [b]) => sensorOrder(a, b))
+    .map(([name, d]) => {
+      const enabled = d.enabled ?? d.state !== null
+      return {
+        name,
+        label: sensorName(name),
+        enabled,
+        state: d.state === true ? 'on' : d.state === null ? 'disabled' : 'off',
+        description: `${name}: ${enabled ? 'enabled' : 'disabled'}. Click to ${enabled ? 'disable' : 'enable'}`,
+        tooltip: offline
+          ? 'Recorded sensor state'
+          : atLatest
+            ? `${enabled ? 'Disable' : 'Enable'} ${name}`
+            : 'Jump to live to change sensors',
+      }
+    })
 }
 
 // One row per Klipper object: its name, then its status
-export const deviceRows = state => Object.entries(state.object_status || {}).map(([name, d]) => [name, statusText(d)]);
+export const deviceRows = (state) => Object.entries(state.object_status || {}).map(([name, d]) => [name, statusText(d)])

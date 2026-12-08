@@ -1,5 +1,5 @@
 # Validates that a PR title follows conventional commits: <type>: <subject>
-name: "Enforce PR Type"
+name: 'Enforce PR Type'
 
 on:
   # Use trusted workflow code so a PR cannot disable its own title check.

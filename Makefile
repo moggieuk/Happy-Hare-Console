@@ -7,7 +7,8 @@
 # make zip           build the release zip Moonraker's update manager installs (VERSION=v1.2.3)
 # make test          run the JavaScript tests, the type check and the installer tests
 # make test-browser  build, then run the browser tests (needs a Chromium: make test-browser-setup)
-# make lint          check the Python files with ruff and the JavaScript, TypeScript and Vue files with ESLint
+# make lint          check the Python files with ruff and the JavaScript, TypeScript and Vue files with ESLint,
+#                    and that the code is formatted
 # make format        format the code with Prettier
 # make format-check  report the files Prettier would change
 # make spellcheck    check US English spelling with CSpell
@@ -67,6 +68,7 @@ test-install:
 lint: node_modules
 	ruff check
 	npm run lint
+	npm run format:check
 
 format: node_modules
 	npm run format

@@ -17,8 +17,8 @@ jobs:
 
       - uses: astral-sh/ruff-action@v4.1.0
         with:
-          version: "0.16.4"
-          args: "check --output-format=github"
+          version: '0.16.4'
+          args: 'check --output-format=github'
 
   eslint:
     runs-on: ubuntu-latest
@@ -33,3 +33,5 @@ jobs:
       - run: npm ci
 
       - run: npm run lint
+
+      - run: npm run format:check
