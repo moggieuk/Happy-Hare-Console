@@ -15,7 +15,7 @@
  */
 
 // Read from live printer objects, following Mainsail Happy Hare Edition's unit footer.
-import { finite } from './util.js'
+import { finite } from './util.ts'
 
 // Klipper sections that report humidity and temperature, tried when a sensor is named without its type
 const SENSOR_TYPES = ['aht10', 'aht1x', 'aht2x', 'aht3x', 'bme280', 'htu21d', 'sgp40', 'sht3x', 'temperature_combined']

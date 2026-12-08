@@ -20,8 +20,8 @@ import { streamLabel, WAITING } from './telemetry-stream.js'
 import { annotatedStep, toolchangeIndex } from './steps.js'
 import { stepHeading } from './trace-text.js'
 import { unitInfo, recordedUnitInfo, extruderTarget } from './unit-info.js'
-import { gateName } from './bypass.js'
-import { positionLabel } from './util.js'
+import { gateName } from './bypass.ts'
+import { positionLabel } from './util.ts'
 import { liveToolhead, pathShown } from './toolhead-map.js'
 
 // Klipper's time for the state drawn, for a countdown to a deadline it carries: now where the printer's present state

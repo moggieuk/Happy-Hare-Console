@@ -18,8 +18,8 @@ import { SceneModel, preloadEndstop, noteFilamentPos } from './scene-state.js'
 /* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
 import { purgeColor } from './purge.js'
 import { shortenedHair } from './filament-motion.js'
-import { finite, number, short, positions } from './util.js'
-import { BYPASS, gateChange } from './bypass.js'
+import { finite, number, short, positions } from './util.ts'
+import { BYPASS, gateChange } from './bypass.ts'
 
 const copy = (value) => structuredClone(value)
 const forbidden = new Set(['__proto__', 'prototype', 'constructor'])

@@ -14,7 +14,7 @@
  * This file may be distributed under the terms of the GNU GPLv3 license.
  */
 
-import { brightness } from '../core/util.js'
+import { brightness } from '../core/util.ts'
 
 const BRIGHT_FILAMENT = 0.5 // Luminance above which white text is lost on the winding
 

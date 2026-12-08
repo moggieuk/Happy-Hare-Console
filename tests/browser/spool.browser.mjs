@@ -17,9 +17,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { stripTypeScriptTypes } from 'node:module'
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright')
 // spool.js and whatever it imports, each by its path in the repository
-const script = (url) => readFileSync(new URL('../..' + new URL(url).pathname, import.meta.url), 'utf8')
+// A browser runs no TypeScript: the source is served with its types taken out, as Node does for the other tests
+const script = (url) => {
+  const source = readFileSync(new URL('../..' + new URL(url).pathname, import.meta.url), 'utf8')
+  return url.endsWith('.ts') ? stripTypeScriptTypes(source) : source
+}
 
 test('retained spool updates match fresh SVG without replacing geometry', async () => {
   const browser = await chromium.launch({
@@ -54,7 +59,7 @@ test('retained spool updates match fresh SVG without replacing geometry', async 
       pages.push(page)
       await page.route('http://spool.test/**', (route) =>
         route.fulfill(
-          route.request().url().endsWith('.js')
+          /\.(js|ts)$/.test(route.request().url())
             ? { body: script(route.request().url()), contentType: 'text/javascript' }
             : {
                 body: '<body style="margin:0;background:#1b2933"><svg width="1200" height="6000"></svg>',

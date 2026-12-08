@@ -20,7 +20,7 @@ import { confirmAction } from '../composables/useConfirm'
 import { engine } from '../composables/useEngine'
 import { useFrame } from '../composables/useFrame'
 import { createTtgEdit } from '../composables/ttg-edit.js'
-import { realGates } from '../core/bypass.js'
+import { realGates } from '../core/bypass.ts'
 import { ttgMapChart, mappedWith } from '../core/ttg-map.js'
 
 const frame = useFrame()

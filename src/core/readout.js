@@ -14,7 +14,7 @@
  * This file may be distributed under the terms of the GNU GPLv3 license.
  */
 
-import { short as sensorName, statusText } from './util.js'
+import { short as sensorName, statusText } from './util.ts'
 
 // The purge and tip-forming macros of the unit shown, and what a link to each one's variables carries
 export function macroEntries(state) {

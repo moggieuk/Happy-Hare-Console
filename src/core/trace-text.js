@@ -14,8 +14,8 @@
  * This file may be distributed under the terms of the GNU GPLv3 license.
  */
 
-import { isBypass } from './bypass.js'
-import { round1 } from './util.js'
+import { isBypass } from './bypass.ts'
+import { round1 } from './util.ts'
 
 // The complete gate map entry for one spool, one "label: value" line each. Unset values are left out.
 const gateStatusNames = { '-1': 'Unknown', 0: 'Empty', 1: 'Available', 2: 'Available from buffer' }

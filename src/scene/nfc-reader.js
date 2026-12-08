@@ -16,7 +16,7 @@
 
 // A tag shown to it is kept for the gate loaded next, until Happy Hare's pending timer runs out. A reading from the
 // unit's off-path TD-1 scanner waits on the same timer and is drawn with it.
-import { escape } from '../core/util.js'
+import { escape } from '../core/util.ts'
 import { PULSE_RINGS, pulseRing } from './spool.js'
 import { clock } from '../core/pause-status.js'
 import { libraryTooltip } from '../core/spool-library.js'

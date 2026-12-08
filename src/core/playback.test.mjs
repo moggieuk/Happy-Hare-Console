@@ -127,7 +127,7 @@ import {
 } from './scene-geometry.js'
 import { playbackFrame, duration } from './playback-timing.js'
 import { visibleSteps, toolchangeIndex, annotatedStep } from './steps.js'
-import { CommandHistory } from './command-history.js'
+import { CommandHistory } from './command-history.ts'
 import { purgeColor, purgeOutletColor, purgeCoils, purgeStrandLength } from './purge.js'
 const state = (tip, on) => ({
   gate: 0,

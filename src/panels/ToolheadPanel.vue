@@ -28,6 +28,7 @@ import {
   positionText,
   parkStatus,
 } from '../core/toolhead-map.js'
+import type { OriginCorner } from '../core/settings.ts'
 import { toolheadSource } from '../core/view-model.js'
 import { useSettings } from '../stores/settings'
 
@@ -104,7 +105,7 @@ onBeforeUnmount(() => resized?.disconnect())
           id="thm-corner"
           :value="settings.values.originCorner"
           aria-label="The corner of the build plate that X 0, Y 0 is at"
-          @change="settings.set('originCorner', ($event.target as HTMLSelectElement).value)"
+          @change="settings.set('originCorner', ($event.target as HTMLSelectElement).value as OriginCorner)"
         >
           <option value="front-left">Front left</option>
           <option value="front-right">Front right</option>

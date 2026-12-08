@@ -17,7 +17,7 @@
  */
 
 // A lens shows the color read, and is dark with a small x where there is no reading.
-import { escape } from '../core/util.js'
+import { escape } from '../core/util.ts'
 
 const SPECTRUM = ['#e5484d', '#f5a524', '#46a758', '#3bb8d8', '#3e63dd', '#b658c4']
 const hex = (value) =>

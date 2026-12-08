@@ -17,6 +17,20 @@
 
 // It stands in for SVGPathElement.getTotalLength() and getPointAtLength(), so geometry needs no element in the DOM.
 
+export interface Point {
+  x: number
+  y: number
+}
+interface Segment {
+  length: number
+  at: (d: number) => Point
+}
+// What the scene asks of an SVG path element, answered without one
+export interface MeasuredPath {
+  getTotalLength: () => number
+  getPointAtLength: (distance: number) => Point
+}
+
 const STEPS = 32 // Table entries per curve; t is interpolated between them
 const GAUSS = [
   [-0.9061798459, 0.2369268851],
@@ -26,7 +40,7 @@ const GAUSS = [
   [0.9061798459, 0.2369268851],
 ]
 
-function line(x0, y0, x1, y1) {
+function line(x0: number, y0: number, x1: number, y1: number): Segment {
   const length = Math.hypot(x1 - x0, y1 - y0)
   return {
     length,
@@ -37,14 +51,14 @@ function line(x0, y0, x1, y1) {
   }
 }
 
-function quadratic(x0, y0, cx, cy, x1, y1) {
-  const point = (t) => {
+function quadratic(x0: number, y0: number, cx: number, cy: number, x1: number, y1: number): Segment {
+  const point = (t: number) => {
     const u = 1 - t
     return { x: u * u * x0 + 2 * u * t * cx + t * t * x1, y: u * u * y0 + 2 * u * t * cy + t * t * y1 }
   }
-  const speed = (t) =>
+  const speed = (t: number) =>
     Math.hypot(2 * (1 - t) * (cx - x0) + 2 * t * (x1 - cx), 2 * (1 - t) * (cy - y0) + 2 * t * (y1 - cy))
-  const between = (a, b) => {
+  const between = (a: number, b: number) => {
     const half = (b - a) / 2
     return half * GAUSS.reduce((sum, [node, weight]) => sum + weight * speed(a + half + half * node), 0)
   }
@@ -74,16 +88,16 @@ function quadratic(x0, y0, cx, cy, x1, y1) {
   }
 }
 
-const measured = new Map()
+const measured = new Map<string, MeasuredPath>()
 
-export function measurePath(d) {
+export function measurePath(d: string): MeasuredPath {
   const cached = measured.get(d)
   if (cached) return cached
   const tokens = d.match(/[MLHVQ]|-?\d*\.?\d+(?:e[-+]?\d+)?/gi) || []
-  const segments = []
+  const segments: Segment[] = []
   let x = 0,
     y = 0,
-    command = null,
+    command: string | null = null,
     i = 0
   const number = () => Number(tokens[i++])
   while (i < tokens.length) {
@@ -94,7 +108,7 @@ export function measurePath(d) {
       command = 'L'
       continue
     }
-    let segment
+    let segment: Segment
     if (command === 'L') {
       const nx = number(),
         ny = number()
@@ -120,13 +134,13 @@ export function measurePath(d) {
     } else throw Error(`Unsupported path command in "${d}"`)
     segments.push(segment)
   }
-  const starts = []
+  const starts: number[] = []
   let total = 0
   for (const segment of segments) {
     starts.push(total)
     total += segment.length
   }
-  const result = {
+  const result: MeasuredPath = {
     getTotalLength: () => total,
     getPointAtLength: (distance) => {
       const d = Math.max(0, Math.min(total, distance))

@@ -15,9 +15,9 @@
  */
 
 import { SceneModel, noteFilamentPos } from './scene-state.js'
-import { BYPASS } from './bypass.js'
+import { BYPASS } from './bypass.ts'
 import { liveMachine, qualifySensors } from './live-config.js'
-import { short as sensorName, DEFAULT_COLOR, clamp } from './util.js'
+import { short as sensorName, DEFAULT_COLOR, clamp } from './util.ts'
 import { duration, playbackFrame } from './playback-timing.js'
 import { purgeColor, purgeOutletColor } from './purge.js'
 import { gateTransition, gateTransitionMs, gateTransitionFrame, withGate } from './filament-motion.js'

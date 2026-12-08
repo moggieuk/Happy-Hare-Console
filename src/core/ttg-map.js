@@ -16,7 +16,7 @@
  */
 
 // The geometry is Mainsail Happy Hare Edition's (MmuTtgMap.vue).
-import { GATE_EMPTY } from './constants.js'
+import { GATE_EMPTY } from './constants.ts'
 
 const START_X = 8,
   START_Y = 8,

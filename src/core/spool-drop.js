@@ -16,7 +16,7 @@
  */
 
 // Pure; the pointer handling is in spool-drag.js.
-import { GATE_EMPTY } from './constants.js'
+import { GATE_EMPTY } from './constants.ts'
 
 // Klipper reads parameters as a shell would and ends a line at # or ; so text goes in quotes without them
 export const gcodeText = (value) =>

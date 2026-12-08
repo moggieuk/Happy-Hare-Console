@@ -16,7 +16,7 @@
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { DEFAULT_LAYOUT, normalizeLayout, moveTile, toggleHalf, mainRows } from './layout.js'
+import { DEFAULT_LAYOUT, normalizeLayout, moveTile, toggleHalf, mainRows } from './layout.ts'
 
 test('a saved layout keeps its order and halves, losing panels not known and gaining those it lacks', () => {
   assert.deepEqual(normalizeLayout(null), DEFAULT_LAYOUT)

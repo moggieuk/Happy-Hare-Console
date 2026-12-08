@@ -18,7 +18,7 @@
 // Nothing is recorded by the printer; this is only what this page has seen.
 import { liveDuration, liveFrame, gateChanged, liveTransition, purgeDuration, homedSensor } from './live-state.js'
 import { cuts } from './live-action.js'
-import { clamp } from './util.js'
+import { clamp } from './util.ts'
 
 // A toolchange as status shows it: Happy Hare counts one, or the selected tool changes. Selecting another tool with
 // nothing loaded only moves the selector

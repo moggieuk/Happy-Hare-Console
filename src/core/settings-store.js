@@ -16,7 +16,7 @@
  */
 
 // The printer's copy wins when the Console connects.
-import { normalizeSettings } from './settings.js'
+import { normalizeSettings } from './settings.ts'
 
 const KEY = 'hh-console-settings',
   URL_KEY = 'hh-console-printer-url'

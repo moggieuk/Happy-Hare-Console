@@ -25,8 +25,8 @@ import {
   PRELOAD_FADE_MS,
   visualTip,
 } from './filament-motion.js'
-import { clamp, clamp01 } from './util.js'
-import { isBypass } from './bypass.js'
+import { clamp, clamp01 } from './util.ts'
+import { isBypass } from './bypass.ts'
 
 const gateTiming = { retract: 200, fade: 340, slide: 900, advance: 200 }
 // Between a virtual selector's own gates nothing retracts or fades, so the selection moves at once. The bypass is

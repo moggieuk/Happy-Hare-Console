@@ -16,7 +16,7 @@
 -->
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from 'vue'
-import { PANELS, DEFAULT_LAYOUT, moveTile, toggleHalf, mainRows, canHalve } from '../core/layout.js'
+import { PANELS, DEFAULT_LAYOUT, moveTile, toggleHalf, mainRows, canHalve } from '../core/layout.ts'
 import { useUi } from '../stores/ui'
 
 const START_PX = 5

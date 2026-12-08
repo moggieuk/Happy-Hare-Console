@@ -16,8 +16,8 @@
 
 import { defineStore } from 'pinia'
 import { computed, reactive, watch } from 'vue'
-import { normalizeLayout, mainRows } from '../core/layout.js'
-import { useSettings, type PanelLayout } from './settings'
+import { normalizeLayout, mainRows, type Layout } from '../core/layout.ts'
+import { useSettings } from './settings'
 
 // A panel on the page. Two may share a place in the layout, where only one of them shows at a time
 export interface PanelEntry {
@@ -31,8 +31,8 @@ export interface PanelEntry {
 export const useUi = defineStore('ui', () => {
   const settings = useSettings()
   const panels = reactive<PanelEntry[]>([])
-  const layout = computed<PanelLayout>(() => normalizeLayout(settings.values.layout))
-  function setLayout(next: PanelLayout) {
+  const layout = computed<Layout>(() => normalizeLayout(settings.values.layout))
+  function setLayout(next: Layout) {
     if (next !== layout.value) settings.set('layout', next)
   }
 
@@ -50,9 +50,7 @@ export const useUi = defineStore('ui', () => {
   // A panel off the page for now, or the library while it is a drawer in the playback window, has no place of its own
   const onPage = (id: string) => showing(id).length > 0
   const isDrawer = (id: string) => panels.some((entry) => entry.panel === id && entry.drawer)
-  const rows = computed(() =>
-    (mainRows as (layout: PanelLayout, shown: (id: string) => boolean) => string[][])(layout.value, onPage),
-  )
+  const rows = computed(() => mainRows(layout.value, onPage))
   // The panel sharing a row with this one, where two half panels on the page do
   const partner = (id: string) =>
     rows.value.find((row) => row.length === 2 && row.includes(id))?.find((other) => other !== id)
