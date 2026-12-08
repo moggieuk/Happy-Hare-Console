@@ -19,8 +19,8 @@ import { EXTRUDER_X as E, BOWDEN_EXIT_X as EXIT } from '../../core/scene-geometr
 import { excessFilamentLabel, bowdenLengthLabel, retractionLabel } from '../../core/trace-text.ts'
 import { fragmentTipShape } from '../../core/filament-motion.ts'
 import { purgeOutletColor, purgeCoils, purgeStrandLength, meltColor } from '../../core/purge.ts'
-import { DEFAULT_COLOR, finite, round1 } from '../../core/util.ts'
-import { incomingShade, spoolFill } from './context.ts'
+import { finite, round1 } from '../../core/util.ts'
+import { incomingShade, meltShade, spoolFill } from './context.ts'
 import type { Frame } from './context.ts'
 import type { pathLayout } from './path.ts'
 import type { selectedTip } from './tip.ts'
@@ -44,7 +44,7 @@ export function nozzle(c: Context) {
       : null
   const residual = s.filament?.residual_mm || 0
   const fragment = s.filament?.fragment_mm || 0
-  const retainedColor = meltColor(s)
+  const retainedColor = meltShade(s, meltColor(s))
   const residualTop = yAt(end - residual)
   const nozzleZero = yAt(end)
   // A retained piece: the cut fragment in the toolhead, its length beside it and its tip where it has one
@@ -66,16 +66,17 @@ export function nozzle(c: Context) {
         text: `Cut fragment · ${round1(cutLength)}mm`,
       }
     }
+    const segmentColor = meltShade(s, segment.color as string)
     retained = {
       top,
       bottom,
-      color: segment.color,
+      color: segmentColor,
       label,
       // The shrinking fragment's cone must never cover the incoming filament behind it.
       tip: cone
         ? {
             clipHeight: Math.max(0, nozzleExit - top),
-            shape: shapedTip(segment.end, segment.color as string, 'fragment-tip', segment.hair_length ?? 15),
+            shape: shapedTip(segment.end, segmentColor, 'fragment-tip', segment.hair_length ?? 15),
           }
         : null,
     }
@@ -98,8 +99,8 @@ export function nozzle(c: Context) {
   // Once the incoming end reaches zero, do not leave an old-color rim around its cone.
   const funnelColor =
     tip >= end - 0.01
-      ? s.filament?.incoming_color || DEFAULT_COLOR
-      : s.nozzle_outlet_color || purgeOutletColor(s, s.extruded_mm || 0)
+      ? incomingShade(s)
+      : meltShade(s, s.nozzle_outlet_color || purgeOutletColor(s, s.extruded_mm || 0))
   const plan = s.purge_transition
   const meltingTip = tip >= end - 0.001 && plan && s.extruded_mm < plan.start_mm + plan.retained_mm + plan.mix_mm
   const fillHeight = (nozzleExit - nozzleZero) * (s.nozzle_fill_fraction ?? 1)
@@ -135,7 +136,7 @@ export function nozzle(c: Context) {
         residual > 0 || tip >= end - 0.01
           ? flooding
             ? s.nozzle_fill_from
-              ? `#${s.nozzle_fill_from}`
+              ? `#${meltShade(s, s.nozzle_fill_from)}`
               : 'var(--scene-tube, #edf4f8)'
             : `#${funnelColor}`
           : null,
@@ -145,8 +146,8 @@ export function nozzle(c: Context) {
           ? {
               bottom: nozzleZero + Math.max(0.001, fillHeight),
               height: fillHeight,
-              from: s.filament?.incoming_color || DEFAULT_COLOR,
-              to: purgeOutletColor(s, s.extruded_mm || 0),
+              from: incomingShade(s),
+              to: meltShade(s, purgeOutletColor(s, s.extruded_mm || 0)),
             }
           : null,
       tipOpacity: shapedTipOpacity,
@@ -170,13 +171,17 @@ export function purge(c: Context) {
     purgeDrawing: {
       strandWidth,
       nozzleWidth,
-      coils: coils.map((coil) => ({ path: coil.path, color: coil.color, reveal: `${coil.fraction * 100} 100` })),
+      coils: coils.map((coil) => ({
+        path: coil.path,
+        color: meltShade(s, coil.color),
+        reveal: `${coil.fraction * 100} 100`,
+      })),
       stream:
         `M${E} ${nozzleExit} V${stem}` +
         (strandTip > stem
           ? ` C${E + 3} ${stem + (strandTip - stem) / 3} ${E - 4} ${stem + ((strandTip - stem) * 2) / 3} ${E} ${strandTip}`
           : ''),
-      streamColor: purgeOutletColor(s, s.extruded_mm),
+      streamColor: meltShade(s, purgeOutletColor(s, s.extruded_mm)),
       drop: drop * 75,
       length: `${purgeStrandLength((s.extruded_mm || 0) - (s.purge_base_mm || 0), nozzleDiameter).toFixed(1)} mm strand`,
     },

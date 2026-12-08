@@ -35,3 +35,6 @@ export function showingLive(
         (store.playing?.event.seq ?? store.played) >= (store.events.at(-1)?.seq ?? 0)),
   )
 }
+
+// The printer is in the middle of an MMU action: what it is sent next waits until it is idle again
+export const operating = (mmu: { action?: string } | null | undefined) => Boolean(mmu?.action) && mmu?.action !== 'Idle'

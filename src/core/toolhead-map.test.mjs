@@ -135,6 +135,12 @@ test('the parking plane is a height mark once it is set', () => {
   assert.deepEqual(heightMarks({ _MMU_PARK: { toolchange_z: 11 } }), [{ label: 'Park', z: 11 }])
 })
 
+test('the height the print is left at is a mark while the toolhead is parked', () => {
+  const park = { saved_xyz: [100, 120, 4.2] }
+  assert.deepEqual(heightMarks({ _MMU_PARK: { ...park, saved_pos: true } }), [{ label: 'Saved', z: 4.2 }])
+  assert.deepEqual(heightMarks({ _MMU_PARK: { ...park, saved_pos: false } }), [])
+})
+
 test("the toolhead's way in to the cut and to the brush, and the shaker when it is on, are marked", () => {
   const cut = { pin_loc_xy: [14, 250], pin_park_dist: 5, safe_margin_xy: [30, 30] }
   const approach = keyPositions({ _MMU_CUT_TIP_VARS: cut }, limits).find((m) => m.id === 'pin_approach')

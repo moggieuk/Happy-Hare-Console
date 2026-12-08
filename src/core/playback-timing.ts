@@ -203,8 +203,11 @@ export function playbackFrame(
 }
 // Whether playback stops on the step it has just played. One played alone onto the latest event of a stream
 // carries on following it; only a pause holds it there. A recording has nothing after its end.
+// The arrow keys step through the recording: left and up go back, right and down go on
+export const ARROWS_BACK = ['ArrowLeft', 'ArrowUp'],
+  ARROWS = [...ARROWS_BACK, 'ArrowRight', 'ArrowDown']
 // Following the latest state there is nothing ahead to step to, but the arrow keys still step back from it
-export const arrowKeySteps = (following: boolean, key: string) => !following || key === 'ArrowLeft'
+export const arrowKeySteps = (following: boolean, key: string) => !following || ARROWS_BACK.includes(key)
 export const holdsAfterStep = ({
   stepping,
   held,

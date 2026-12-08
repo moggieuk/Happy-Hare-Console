@@ -44,7 +44,7 @@ const ids = computed(() =>
 const parameter = computed<Parameter | undefined>(() =>
   editor.parameters.find((item) => (item.id || item.name) === selected.value),
 )
-const held = computed(() => page.offline || page.busy)
+const held = computed(() => page.offline || page.busy || !page.commandable)
 const show = () => {
   value.value = String(parameterText(parameter.value))
 }

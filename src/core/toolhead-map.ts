@@ -216,7 +216,8 @@ export function keyPositions(macros: Macros = {}, limits?: Partial<Limits> | nul
   return markers
 }
 
-// Heights worth a line in the strip: the plane parking moves in, the lowest it may be, and where Blobifier works.
+// Heights worth a line in the strip: the plane parking moves in, the lowest it may be, the height the print is left
+// at while parked, and where Blobifier works.
 // `param` is the runtime parameter that sets one, where one does; marks at the same height share a line
 export function heightMarks(macros: Macros = {}) {
   const marks: HeightMark[] = [],
@@ -230,6 +231,8 @@ export function heightMarks(macros: Macros = {}) {
     blob = macros._BLOBIFIER_VARS || {}
   if (finite(plane) && plane >= 0) add('Park', plane)
   if (finite(floor)) add('Min', floor, 'macro:_MMU_SEQUENCE_VARS:min_toolchange_z')
+  const saved = macros._MMU_PARK?.saved_pos ? pair(macros._MMU_PARK.saved_xyz) : null
+  if (saved && finite(saved[2])) add('Saved', saved[2])
   const { tray_top: tray, purge_start: purge, brush_top: brush, shaker_arm_z: shaker } = blob
   if (finite(tray)) add('Tray', tray, 'macro:_BLOBIFIER_VARS:tray_top')
   if (finite(tray) && finite(purge)) add('Purge', tray + purge, 'macro:_BLOBIFIER_VARS:purge_start')

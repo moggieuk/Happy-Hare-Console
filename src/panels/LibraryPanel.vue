@@ -88,7 +88,7 @@ watch([markup, drawer], () =>
 const mmu = (): Partial<LiveMmu> => engine().store.unitObjects.mmu || {}
 function draggedSpool(element: HTMLElement) {
   const store = engine().store
-  if (!store.connected || !canAssign(mmu().spoolman_support)) return null
+  if (!store.connected || !page.commandable || !canAssign(mmu().spoolman_support)) return null
   const state = frame.value?.state,
     map = state?.gate_map || {}
   if (element.classList.contains('library-spool')) {

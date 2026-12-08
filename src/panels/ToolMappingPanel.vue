@@ -22,11 +22,13 @@ import { useFrame } from '../composables/useFrame'
 import { createTtgEdit } from '../composables/ttg-edit.js'
 import { realGates } from '../core/bypass.ts'
 import { ttgMapChart, mappedWith } from '../core/ttg-map.ts'
+import { usePage } from '../stores/page'
 import type { Frame } from '../composables/useFrame'
 
 type Shown = Frame['state'] | null | undefined
 
-const frame = useFrame()
+const frame = useFrame(),
+  page = usePage()
 const panel = ref<InstanceType<typeof Panel> | null>(null),
   svg = ref<SVGSVGElement | null>(null)
 const shown = reactive({ present: false, editing: false, edited: false, interactive: false })
@@ -39,15 +41,10 @@ let edit: ReturnType<typeof createTtgEdit> | null = null
 // Happy Hare sets the groups itself from the gate map where it is told to, and ignores any it is given
 const groupsEditable = () =>
   !Number(engine().store.setup?.parameters?.find((parameter) => parameter.name === 'endless_spool_auto_groups')?.value)
-// The map can be changed while the chart shows the printer as it is now
+// The map can be changed while the chart shows the printer as it is now, and the printer is idle
 function editable() {
   const store = engine().store
-  return Boolean(
-    store.connected &&
-    store.identified &&
-    store.unitObjects.mmu?.enabled !== false &&
-    (store.viewMode === 'live' ? store.replay.following : store.live && !store.paused && !store.playing),
-  )
+  return Boolean(store.connected && store.identified && store.unitObjects.mmu?.enabled !== false && page.commandable)
 }
 // Drawn at once, and only when what it shows changes: an edit marks what is under the pointer as soon as it is drawn
 function render(next: Shown) {
@@ -103,6 +100,10 @@ onMounted(() => {
   })
 })
 watch(frame, (view) => render(view?.state))
+watch(
+  () => page.commandable,
+  () => render(state),
+)
 const reset = () =>
   confirmAction('Reset the tool to gate map and the endless spool groups to their configured defaults?', 'Reset', () =>
     edit?.reset(),

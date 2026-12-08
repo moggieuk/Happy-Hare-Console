@@ -2003,6 +2003,11 @@ test('the arrow keys still step back from the end of a playback, where there is 
     [arrowKeySteps(true, 'ArrowLeft'), arrowKeySteps(true, 'ArrowRight'), arrowKeySteps(false, 'ArrowRight')],
     [true, false, true],
   )
+  // Up and down are left and right
+  assert.deepEqual(
+    [arrowKeySteps(true, 'ArrowUp'), arrowKeySteps(true, 'ArrowDown'), arrowKeySteps(false, 'ArrowDown')],
+    [true, false, true],
+  )
 })
 
 test('a move played backward does not start from where the tip was last drawn, which is its end', () => {

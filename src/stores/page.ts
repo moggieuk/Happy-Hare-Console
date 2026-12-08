@@ -42,6 +42,8 @@ export const usePage = defineStore('page', {
     identified: false,
     busy: false,
     live: false,
+    // The printer is in the middle of an MMU action
+    operating: false,
     kind: null as string | null,
     telemetryAvailable: false,
     records: 0,
@@ -60,6 +62,10 @@ export const usePage = defineStore('page', {
     positionText: '',
     alerts: { error: box(), notice: box(), warning: box() } as Record<string, AlertBox>,
   }),
+  getters: {
+    // An MMU command can be sent: the page shows the printer as it is now, and it is idle
+    commandable: (state) => state.live && !state.operating,
+  },
   actions: {
     sync(store: Store) {
       this.ready = true
