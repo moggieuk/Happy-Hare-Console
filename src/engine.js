@@ -85,8 +85,6 @@ export function startEngine(shell) {
 
   function message(text, error = false) { page.message={text, error}; }
   function isSimulator() { return store.simulator; }
-  // A simulator or a printer, once it is known which
-  function isIdentified() { return store.identified; }
   // `report` shows a failure in the status line too; the command box leaves that to the console, which already has it.
   async function action(fn, report = true) {
     if (store.busy) return;

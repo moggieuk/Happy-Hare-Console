@@ -39,7 +39,8 @@ export function createTransport(store) {
     const waiting = store.pending.get(data.id);
     if (!waiting) return false;
     store.pending.delete(data.id);
-    data.error ? waiting.reject(Error(data.error.message)) : waiting.resolve(data.result);
+    if (data.error) waiting.reject(Error(data.error.message));
+    else waiting.resolve(data.result);
     return true;
   }
   // Nothing sent before now will be answered

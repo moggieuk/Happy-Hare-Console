@@ -158,7 +158,7 @@ test('earlier moves are one dim path and the move in progress reaches only as fa
   const {markup}=toolheadMapChart({limits,path,head:[175,175,0]});
   assert.match(part(markup,'path'),/d="M 10 238 L 125 238" stroke="#808080"/);
   assert.match(part(markup,'move'),/d="M 125 238 L 125 123" stroke="#2ca9bc"/);
-  assert.match(markup,/<g data-part="thm-head" stroke="#2ca9bc"><title>Toolhead · X 175.0  Y 175.0  Z 0.0<\/title><circle cx="125" cy="123"/);
+  assert.match(markup,/<g data-part="thm-head" stroke="#2ca9bc"><title>Toolhead · X 175.0 {2}Y 175.0 {2}Z 0.0<\/title><circle cx="125" cy="123"/);
 });
 
 test('the height strip is scaled to the heights reached, so a small hop shows',()=>{

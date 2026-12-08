@@ -81,7 +81,7 @@ test('the wall is seen from 77 degrees, whatever angle the scene\'s spools are s
 
 test('a spool stands on its shelf: its cell ends at the spool\'s foot',()=>{
  const markup=spoolLibraryMarkup(libraryEntries([spool(1)],{gateSpoolIds:[],units}),options);
- const [,,top,,height]=markup.match(/viewBox="(-?[\d.]+) (-?[\d.]+) ([\d.]+) ([\d.]+)"/).map(Number);
+ const [,,,,height]=markup.match(/viewBox="(-?[\d.]+) (-?[\d.]+) ([\d.]+) ([\d.]+)"/).map(Number);
  assert.equal(Number(markup.match(/viewBox="-?[\d.]+ (-?[\d.]+)/)[1])+height,17);
 });
 

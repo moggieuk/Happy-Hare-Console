@@ -24,6 +24,7 @@ watch(groups, () => {
 }, {flush: 'sync'});
 const tell = (text: string, error = false) => { page.message = {text, error}; };
 const unpad = () => menu.value?.style.removeProperty('--macro-picker-padding');
+const chosen = () => { unpad(); show(); };
 
 async function link(event: Event, pressed: LinkData | null = null) {
   const target = pressed ? {dataset: pressed} : (event.target as Element).closest<HTMLElement>('[data-parameter]');
@@ -70,7 +71,7 @@ onBeforeUnmount(() => onParameterLink(null));
     <template #heading><h2>Runtime parameters</h2></template>
     <label>MMU unit<select id="unit" :value="editor.unit" :disabled="page.offline" @change="engine().chooseUnit(Number(($event.target as HTMLSelectElement).value || 0))"><option v-for="(name, at) in editor.units" :key="at" :value="at">{{ name }}</option></select></label>
     <input id="filter" v-model="filter" type="search" placeholder="Filter parameters and variables" aria-label="Filter parameter and macro variable names" :disabled="page.offline">
-    <label>Parameter<select id="parameter" ref="menu" v-model="selected" :disabled="page.offline" @change="unpad(); show()" @pointerdown="unpad">
+    <label>Parameter<select id="parameter" ref="menu" v-model="selected" :disabled="page.offline" @change="chosen" @pointerdown="unpad">
       <optgroup v-for="group in groups" :key="group.label" :label="group.label" :data-macro="group.macro || undefined">
         <template v-for="section in group.sections" :key="section.section">
           <option v-if="section.section" disabled value="" class="parameter-section">{{ section.section }}</option>

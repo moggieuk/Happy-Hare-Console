@@ -7,7 +7,7 @@ import {createConnection} from './connection.js';
 import {createSession} from './session.js';
 import {createEditor} from './editor-control.js';
 import {createStatusView} from './status-view.js';
-import {detectConnection, telemetryAvailable, hasMmuConfig, versionProblem, versionAtLeast, simulatorApi} from './simulator.js';
+import {detectConnection, hasMmuConfig, versionProblem, versionAtLeast, simulatorApi} from './simulator.js';
 import {connectionControls} from './telemetry-stream.js';
 // A source identified and its view started, as the real modules do it. What was asked of it, in order
 async function connection(kind,chosen=false,mode='live',offline=false,components=[]) {
@@ -104,7 +104,7 @@ test('a status capture played to its end goes back to the printer from its last 
 
 test('the simulator keeps the pace it was given, whichever view is shown',()=>{
   const calls=[];
-  const api=simulatorApi((method,params)=>calls.push(method));
+  const api=simulatorApi(method=>calls.push(method));
   for (const request of Object.values(api)) request();
   assert.ok(!calls.includes('sim.console.pace'));
 });
