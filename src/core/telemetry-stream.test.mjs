@@ -24,7 +24,7 @@ import {
   streamKept,
   streamLabel,
   connectIdle,
-} from './telemetry-stream.js'
+} from './telemetry-stream.ts'
 const batch = { stream_id: 'a', delivery_id: 1, records: [] }
 test('accept a batch before acknowledging it; no HTTP polling', async () => {
   const calls = []

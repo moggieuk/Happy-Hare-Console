@@ -16,7 +16,7 @@
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createStore } from './store.js'
+import { createStore } from './store.ts'
 
 test('a loaded recording is not connected though its socket is open, and playback is at latest only with nothing left to play', () => {
   const store = createStore({ socket: { readyState: 1 } })

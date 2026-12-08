@@ -16,8 +16,8 @@
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createStore } from './store.js'
-import { createTransport, printerUrl, websocketUrl } from './transport.js'
+import { createStore } from './store.ts'
+import { createTransport, printerUrl, websocketUrl } from './transport.ts'
 
 test('a request is settled by its own reply, and what is left is abandoned with the connection', async () => {
   const sent = []

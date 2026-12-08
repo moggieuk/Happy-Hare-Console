@@ -16,7 +16,7 @@
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createStore } from './store.js'
+import { createStore } from './store.ts'
 import { viewModel, sceneClock, toolheadSource } from './view-model.js'
 import { StatusReplay } from './status-replay.ts'
 

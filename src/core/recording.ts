@@ -18,17 +18,21 @@ import { TelemetryReplay, parseRecords, checkTelemetry } from './telemetry.ts'
 import { visibleSteps } from './steps.ts'
 import { LiveState } from './live-state.ts'
 import { StatusLog, isStatusCapture, mergeStatus } from './status-log.ts'
+import type { CaptureLine } from './status-log.ts'
 import { motorsFrom } from './session.js'
+import type { TelemetryReplay as Replay } from './telemetry.ts'
+import type { Store } from './store.ts'
+import type { LiveScene, PrinterObjects, TelemetryRecord } from './types.ts'
 
 export const RECORDING_LIMIT = 32 * 1024 * 1024
 
 // A saved status capture: the same steps, rebuilt from the updates as a subscription would have
-function statusCapture(log) {
+function statusCapture(log: StatusLog) {
   const liveState = new LiveState(),
-    objects = {}
-  liveState.seed(log.config)
+    objects: PrinterObjects = {}
+  liveState.seed(log.config as PrinterObjects)
   liveState.restore(log.start)
-  let previous = null
+  let previous: LiveScene | null = null
   const steps = log.records.map(({ status, eventtime }) => {
     mergeStatus(objects, status)
     const state = liveState.accept(status, eventtime)
@@ -43,16 +47,21 @@ function statusCapture(log) {
 }
 
 // A file's text, checked completely before anything shown is replaced
-export function readRecording(text) {
+export function readRecording(text: string) {
   const records = parseRecords(text)
-  const capture = isStatusCapture(records) ? statusCapture(StatusLog.parse(records)) : null
+  const lines = records as CaptureLine[]
+  const capture = isStatusCapture(lines) ? statusCapture(StatusLog.parse(lines)) : null
   const replay = new TelemetryReplay()
   if (!capture) replay.accept(checkTelemetry(records))
   return { records, capture, replay }
 }
 
 // The store turned to the recording, offline. `abandon()` drops the requests still waiting on the printer
-export function showRecording(store, { records, capture, replay }, abandon) {
+export function showRecording(
+  store: Store,
+  { records, capture, replay }: { records: TelemetryRecord[]; capture: unknown; replay: Replay },
+  abandon: () => void,
+) {
   store.modeChosen = true
   store.viewMode = capture ? 'live' : 'playback'
   store.offline = true

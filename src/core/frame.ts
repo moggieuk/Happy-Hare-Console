@@ -21,6 +21,31 @@ import { actionMotion, actionProgress, settleMotion, withMotion, motionActive, o
 import { scanMove } from './steps.ts'
 import { homingHold, holdsAfterStep, nozzleArrivalTime, playbackFrame, duration } from './playback-timing.ts'
 import { homingPulse } from './filament-motion.ts'
+import type { Motion } from './live-action.ts'
+import type { SettingsStore } from './settings-store.ts'
+import { finite } from './util.ts'
+import type { Playing, Store } from './store.ts'
+import type { LiveScene } from './types.ts'
+
+type Still = Parameters<typeof actionMotion>[2]
+// What the page hands in: its scene, and what to call as the frames go by
+interface Scene {
+  advanceSpools(now: number, playing: object): boolean
+  returnRackWhenIdle(): void
+  updateSpoolMotion(): void
+}
+interface Parts {
+  now(): number
+  scene: Scene
+  settings: Pick<SettingsStore, 'get'>
+  indicate(): void
+  followStatus(carryOn?: boolean): void
+  followTrace(): void
+  seek(index: number): void
+  render(): void
+  report(message: string): void
+  schedule(frame: () => void): void
+}
 
 // The animation's own time, which can be slowed without touching telemetry or simulator timing
 export function createClock() {
@@ -35,7 +60,7 @@ export function createClock() {
   }
   return {
     now,
-    setRate(value) {
+    setRate(value: number) {
       now()
       rate = value
     },
@@ -43,8 +68,8 @@ export function createClock() {
 }
 
 export function createFrameLoop(
-  store,
-  { now: clock, scene, settings, indicate, followStatus, followTrace, seek, render, report, schedule },
+  store: Store,
+  { now: clock, scene, settings, indicate, followStatus, followTrace, seek, render, report, schedule }: Parts,
 ) {
   // UI, telemetry, and animation changes share the one loop
   const draw = () => {
@@ -52,10 +77,16 @@ export function createFrameLoop(
   }
   // The reported action plays for as long as it lasts, live or replayed
   // Where the filament is reported to be in a frame: an unloaded tip is drawn parked whatever a macro then moves
-  const reportedAt = (frame) =>
-    Number.isFinite(frame?.filament_position_live) ? frame.filament_position_live : frame?.tips?.[frame.gate]
+  const reportedAt = (frame: LiveScene | null) =>
+    finite(frame?.filament_position_live) ? frame?.filament_position_live : frame?.tips?.[frame.gate]
   // `still`, for a replayed step, is read from the updates; live, it is followed as the frames go by
-  function actionPlayed(action, now, position, target, still = null) {
+  function actionPlayed(
+    action: string | null | undefined,
+    now: number,
+    position: number | undefined,
+    target: number | undefined,
+    still: Still = null,
+  ): Motion {
     const progress = (store.liveAction = actionProgress(store.liveAction, action, position, now, target, !still))
     store.liveMotion = settleMotion(
       store.liveMotion || {},
@@ -64,6 +95,26 @@ export function createFrameLoop(
     )
     store.liveMotionAt = now
     return store.liveMotion
+  }
+  // The step of the recording being played has ended: the next may follow
+  function stepPlayed(playing: Playing, now: number) {
+    const pulse = homingPulse(playing.event)
+    if (pulse) store.sensorPulse = { ...pulse, start: now }
+    store.played = playing.event.seq
+    store.nextStepAt = now + homingHold(playing.event)
+    store.playing = null
+    if (
+      holdsAfterStep({
+        stepping: store.pauseAfterStep,
+        held: store.holdAtEnd,
+        offline: store.offline,
+        atEnd: store.played >= (store.events.at(-1)?.seq ?? NaN),
+      })
+    )
+      store.paused = true
+    else store.replayingHistory = false
+    store.pauseAfterStep = false
+    followTrace()
   }
   function frame() {
     indicate()
@@ -100,7 +151,7 @@ export function createFrameLoop(
       const frame = liveFrame(store.liveFrom, store.liveTarget, progress.fraction)
       const motion = actionPlayed(store.liveTarget.action, now, reportedAt(frame), reportedAt(store.liveTarget))
       store.displayed = withMotion(frame, motion, (store.liveOffcut = offcutHeld(store.liveOffcut, motion, frame)))
-      if (progress.draw || store.sceneDirty || store.liveTarget.homing || motionActive(store.liveMotion)) draw()
+      if (progress.draw || store.sceneDirty || store.liveTarget.homing || motionActive(motion)) draw()
       store.liveSettled = progress.settled
     }
     if (store.viewMode === 'playback' && store.live && !store.paused && store.events.length) {
@@ -115,41 +166,23 @@ export function createFrameLoop(
           followTrace()
         }
       }
-      if (store.playing) {
-        const ms = duration(store.playing.event, settings.get('bowdenSpeed'), settings.get('purgeSpeed'))
-        const arrival = nozzleArrivalTime(store.playing.event, ms)
+      const playing = store.playing
+      if (playing) {
+        const ms = duration(playing.event, settings.get('bowdenSpeed'), settings.get('purgeSpeed'))
+        const arrival = nozzleArrivalTime(playing.event, ms)
         const total = Math.max(ms, arrival === null ? 0 : arrival + 500),
-          elapsed = Math.min(total, now - store.playing.start)
+          elapsed = Math.min(total, now - playing.start)
         const f = total ? elapsed / total : 1
         const frame = playbackFrame(
-          store.playing.event,
-          store.playing.reverse ? total - elapsed : elapsed,
+          playing.event,
+          playing.reverse ? total - elapsed : elapsed,
           ms,
-          store.playing.selectionGrip,
+          playing.selectionGrip,
         )
-        store.playing.fraction = frame.fraction
+        playing.fraction = frame.fraction
         store.displayed = frame.state
-        if (f === 1 && store.playing.reverse) {
-          seek(store.events.findIndex((e) => e.seq === store.playing.targetSeq))
-        } else if (f === 1) {
-          const pulse = homingPulse(store.playing.event)
-          if (pulse) store.sensorPulse = { ...pulse, start: now }
-          store.played = store.playing.event.seq
-          store.nextStepAt = now + homingHold(store.playing.event)
-          store.playing = null
-          if (
-            holdsAfterStep({
-              stepping: store.pauseAfterStep,
-              held: store.holdAtEnd,
-              offline: store.offline,
-              atEnd: store.played >= store.events.at(-1).seq,
-            })
-          )
-            store.paused = true
-          else store.replayingHistory = false
-          store.pauseAfterStep = false
-          followTrace()
-        }
+        if (f === 1 && playing.reverse) seek(store.events.findIndex((e) => e.seq === playing.targetSeq))
+        else if (f === 1) stepPlayed(playing, now)
         draw()
       }
     }
@@ -178,9 +211,10 @@ export function createFrameLoop(
     try {
       frame()
     } catch (error) {
-      if (error.message !== lastFrameError) {
-        lastFrameError = error.message
-        report(`Drawing failed: ${error.message}`)
+      const message = (error as Error).message
+      if (message !== lastFrameError) {
+        lastFrameError = message
+        report(`Drawing failed: ${message}`)
       }
       console.error(error)
     } finally {

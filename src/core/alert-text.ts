@@ -15,8 +15,15 @@
  */
 
 // `now` is in milliseconds.
+import type { Store } from './store.ts'
+
 const NOTE_MS = 10000
-export function warningBoxes(store, warnings = [], notice = null, now) {
+export function warningBoxes(
+  store: Pick<Store, 'viewMode' | 'connected' | 'pauseShown' | 'noteSince' | 'alertArguments'>,
+  warnings: string[] = [],
+  notice: string | null = null,
+  now: number,
+) {
   const subscribed = store.viewMode === 'live' && store.connected
   const playback = store.viewMode === 'playback'
   const warning = !warnings.length
@@ -31,7 +38,7 @@ export function warningBoxes(store, warnings = [], notice = null, now) {
   if (!subscribed) store.noteSince = null
   else if (store.noteSince == null) store.noteSince = now
   else if (warning && store.pauseShown) store.noteSince = -Infinity
-  const note = subscribed && now - store.noteSince < NOTE_MS
+  const note = subscribed && now - (store.noteSince ?? 0) < NOTE_MS
   const info = note
     ? 'Status subscriptions may skip movement updates. Select Telemetry stream for complete movement animation.'
     : playback && notice

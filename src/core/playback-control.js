@@ -19,7 +19,7 @@
 // status capture to the printer and `page.resetSpoolArrows()` forgets which way the spools were last turning.
 import { interpolate } from './filament-motion.ts'
 import { toolchangeIndex } from './steps.ts'
-import { historyEnd } from './telemetry-stream.js'
+import { historyEnd } from './telemetry-stream.ts'
 
 export function createPlayback(store, { now, page }) {
   const shown = () => {

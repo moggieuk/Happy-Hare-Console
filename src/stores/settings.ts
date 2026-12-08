@@ -18,12 +18,13 @@
 // follows it.
 import { defineStore } from 'pinia'
 import { ref, watch, type WatchOptions } from 'vue'
-import { settings as kept } from '../core/settings-store.js'
+import { settings as kept } from '../core/settings-store.ts'
 import { DEFAULTS, type Settings } from '../core/settings.ts'
 
 export type { Settings }
 
-const read = () => Object.fromEntries(Object.keys(DEFAULTS).map((key) => [key, kept.get(key)])) as unknown as Settings
+const keys = Object.keys(DEFAULTS) as (keyof Settings)[]
+const read = () => Object.fromEntries(keys.map((key) => [key, kept.get(key)])) as unknown as Settings
 
 export const useSettings = defineStore('settings', () => {
   const values = ref<Settings>(read())

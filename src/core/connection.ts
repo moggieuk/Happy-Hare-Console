@@ -22,12 +22,33 @@
 //   refused(problem)     the source cannot be used
 //   identified(probe)    what the source is, to be shown before anything is asked of it
 //   start()              the source is ready for a view
-import { websocketUrl } from './transport.js'
-import { detectConnection, telemetryAvailable, versionProblem } from './simulator.js'
+import { websocketUrl } from './transport.ts'
+import { detectConnection, telemetryAvailable, versionProblem } from './simulator.ts'
+import type { SettingsStore } from './settings-store.ts'
+import type { Setup, Socket, Store } from './store.ts'
+import type { Message, Transport } from './transport.ts'
 
 const RETRY_MS = 1500
 
-export function createConnection(store, transport, { settings, page, socket = (url) => new WebSocket(url) }) {
+interface Page {
+  connecting(): void
+  opened(): void
+  notified(method: string | undefined, params: unknown[] | undefined): void
+  closed(): void
+  refused(problem: string): void
+  identified(probe: Setup): unknown
+  start(): unknown
+}
+interface Parts {
+  settings: Pick<SettingsStore, 'printerUrl' | 'connect'>
+  page: Page
+  socket?: (url: URL) => Socket
+}
+export function createConnection(
+  store: Store,
+  transport: Transport,
+  { settings, page, socket = (url) => new WebSocket(url) }: Parts,
+) {
   const { rpc } = transport
 
   function connect() {
@@ -35,20 +56,20 @@ export function createConnection(store, transport, { settings, page, socket = (u
     page.connecting()
     const generation = ++store.connectionGeneration
     const current = () => generation === store.connectionGeneration
-    store.socket = socket(websocketUrl(store.connectionUrl))
-    store.socket.onopen = () => {
+    const opened = (store.socket = socket(websocketUrl(store.connectionUrl)))
+    opened.onopen = () => {
       if (!current()) return
       store.setup = null
       store.liveSubscribed = false
       if (!store.offline) store.resetStatus() // A loaded recording keeps what it was loaded with
       page.opened()
     }
-    store.socket.onmessage = (e) => {
+    opened.onmessage = (e) => {
       if (!current() || store.offline) return
-      const data = JSON.parse(e.data)
+      const data: Message = JSON.parse(e.data)
       if (!transport.settle(data)) page.notified(data.method, data.params)
     }
-    store.socket.onclose = () => {
+    opened.onclose = () => {
       if (!current()) return
       store.subscriptionGeneration++
       store.liveSubscribed = false
@@ -69,16 +90,16 @@ export function createConnection(store, transport, { settings, page, socket = (u
   }
 
   // An unusable source is dropped and not retried: connecting again tries it afresh
-  function refuse(problem) {
+  function refuse(problem: string) {
     store.refused = true
-    store.socket.close()
+    store.socket?.close()
     page.refused(problem)
   }
 
   // Another printer, or the same one again: what was known of the last is dropped
-  function reconnect(url) {
+  function reconnect(url: string) {
     store.connectionUrl = url
-    clearTimeout(store.reconnectTimer)
+    clearTimeout(store.reconnectTimer ?? undefined)
     store.connectionGeneration++
     store.subscriptionGeneration++
     store.socket?.close()

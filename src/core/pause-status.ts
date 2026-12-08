@@ -18,7 +18,7 @@ import { finite } from './util.ts'
 import type { PrinterObjects } from './types.ts'
 
 // When the pause and the idle timeout in force were first seen
-interface PauseMemory {
+export interface PauseMemory {
   paused: boolean
   since?: number
   observed?: boolean

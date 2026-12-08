@@ -43,7 +43,7 @@ export interface ActionProgress {
   moved: boolean
   stillSince: number
 }
-type Held = Offcut & { peak: number }
+export type HeldOffcut = Offcut & { peak: number }
 
 // The motion an action has reached `elapsed` ms after it began: blade strokes (0 clear, 1 through the filament)
 // and the tip's dip into the cooling zone (0 to 1)
@@ -109,11 +109,11 @@ export function settleMotion(current: Motion, target: Motion, dt: number) {
 export const motionActive = (motion: Motion) => Object.keys(motion).length > 0
 // What the cutter at the MMU has cut off, as the filament was when the blade came down, and how far down it got
 export function offcutHeld(
-  memory: Held | null | undefined,
+  memory: HeldOffcut | null | undefined,
   motion: Motion,
   s: Pick<LiveScene, 'gate'> &
     Partial<Pick<LiveScene, 'tips' | 'cutters' | 'tip_shapes' | 'hair_lengths' | 'gate_colors'>>,
-): Held | null {
+): HeldOffcut | null {
   const stroke = motion.mmu ?? 0
   if (!(stroke > 0) || !(s.gate >= 0)) return null
   const past = (s.tips?.[s.gate] ?? NaN) - (s.cutters?.find((cutter) => cutter.kind === 'mmu')?.blade ?? NaN)
@@ -129,7 +129,7 @@ export function offcutHeld(
 }
 // The frame with that motion applied; the frame given is not changed. A tip placed by the live position already
 // moves as it is formed
-export function withMotion(s: LiveScene, motion: Motion, offcut: Held | null = null): LiveScene {
+export function withMotion(s: LiveScene, motion: Motion, offcut: HeldOffcut | null = null): LiveScene {
   if (!motionActive(motion)) return s
   const stroke = motion.mmu ?? 0
   const frame = { ...s, cutter_stroke: { toolhead: motion.toolhead || 0, mmu: motion.mmu || 0 } }

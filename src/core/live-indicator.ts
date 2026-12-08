@@ -15,7 +15,15 @@
  */
 
 // `stream` is the telemetry stream, which the Telemetry view must be at the end of
-export function showingLive(store, stream) {
+import type { Store } from './store.ts'
+
+export function showingLive(
+  store: Pick<
+    Store,
+    'connected' | 'viewMode' | 'liveTarget' | 'replay' | 'live' | 'paused' | 'playing' | 'played' | 'events'
+  >,
+  stream: { active?: boolean; ready?: boolean },
+) {
   return Boolean(
     store.connected &&
     (store.viewMode === 'live'

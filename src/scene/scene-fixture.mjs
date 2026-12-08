@@ -16,7 +16,7 @@
  */
 
 import fs from 'node:fs'
-import { createStore } from '../core/store.js'
+import { createStore } from '../core/store.ts'
 import { TelemetryReplay } from '../core/telemetry.ts'
 import { visibleSteps } from '../core/steps.ts'
 import { viewModel } from '../core/view-model.js'

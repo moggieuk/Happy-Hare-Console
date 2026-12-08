@@ -16,8 +16,8 @@
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createStore } from '../core/store.js'
-import { showingLive } from './live-indicator.js'
+import { createStore } from '../core/store.ts'
+import { showingLive } from './live-indicator.ts'
 
 test('the Live lamp is lit only while the printer as it is now is shown', () => {
   const socket = { readyState: 1 },

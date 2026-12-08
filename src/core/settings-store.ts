@@ -17,55 +17,66 @@
 
 // The printer's copy wins when the Console connects.
 import { normalizeSettings } from './settings.ts'
+import type { Settings } from './settings.ts'
+import type { Rpc } from './transport.ts'
+
+type Storage = Pick<globalThis.Storage, 'getItem' | 'setItem'>
+type Report = (message: string) => void
+export type SettingsStore = ReturnType<typeof createSettings>
 
 const KEY = 'hh-console-settings',
   URL_KEY = 'hh-console-printer-url'
 const NAMESPACE = 'happy_hare_console',
   ITEM = 'settings'
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
-export function createSettings(storage, { delay = 500, onError = () => {} } = {}) {
-  const read = (key) => {
+export function createSettings(
+  storage: Storage,
+  { delay = 500, onError = () => {} }: { delay?: number; onError?: Report } = {},
+) {
+  const read = (key: string) => {
     try {
       return storage.getItem(key)
     } catch {
       return null
     }
   }
-  const write = (key, value) => {
+  const write = (key: string, value: string) => {
     try {
       storage.setItem(key, value)
     } catch {
       /* not kept */
     }
   }
-  let settings,
-    rpc = null,
+  let settings: Settings,
+    rpc: Rpc | null = null,
     live = () => false,
-    timer = null,
+    timer: ReturnType<typeof setTimeout> | null = null,
     report = onError
   try {
-    settings = normalizeSettings(JSON.parse(read(KEY)))
+    settings = normalizeSettings(JSON.parse(read(KEY) ?? 'null'))
   } catch {
-    settings = normalizeSettings()
+    settings = normalizeSettings(undefined)
   }
-  const watchers = []
+  const watchers: (() => void)[] = []
 
   function upload() {
     timer = null
     if (!rpc || !live()) return
     const to = rpc
-    return to('server.database.post_item', { namespace: NAMESPACE, key: ITEM, value: settings }).catch((error) => {
-      // Told once: the browser still has them
-      if (rpc === to) {
-        rpc = null
-        report(`Settings are not being saved on the printer: ${error.message}`)
-      }
-    })
+    return to('server.database.post_item', { namespace: NAMESPACE, key: ITEM, value: settings }).catch(
+      (error: Error) => {
+        // Told once: the browser still has them
+        if (rpc === to) {
+          rpc = null
+          report(`Settings are not being saved on the printer: ${error.message}`)
+        }
+      },
+    )
   }
   return {
-    get: (key) => settings[key],
-    set(key, value) {
+    get: <K extends keyof Settings>(key: K) => settings[key],
+    set<K extends keyof Settings>(key: K, value: Settings[K]) {
       const next = normalizeSettings({ ...settings, [key]: value })
       if (same(next, settings)) return
       settings = next
@@ -74,7 +85,7 @@ export function createSettings(storage, { delay = 500, onError = () => {} } = {}
     },
     // Called with no argument whenever the printer's copy replaces the browser's
     // Gives back what stops the watching
-    watch: (watcher) => {
+    watch: (watcher: () => void) => {
       watchers.push(watcher)
       return () => {
         watchers.splice(watchers.indexOf(watcher), 1)
@@ -82,16 +93,17 @@ export function createSettings(storage, { delay = 500, onError = () => {} } = {}
     },
     // The printer's copy is taken where it has one, else it is given the browser's. `connected` says whether the
     // printer can still be written to
-    async connect(call, connected = () => true) {
-      clearTimeout(timer)
+    async connect(call: Rpc, connected = () => true) {
+      clearTimeout(timer ?? undefined)
       timer = null
       rpc = null
       let remote
       try {
-        remote = (await call('server.database.get_item', { namespace: NAMESPACE, key: ITEM })).value
+        remote = (await call<{ value?: unknown }>('server.database.get_item', { namespace: NAMESPACE, key: ITEM }))
+          .value
       } catch (error) {
-        if (!/not found/i.test(error.message))
-          return report(`Settings were not read from the printer: ${error.message}`)
+        const message = (error as Error).message
+        if (!/not found/i.test(message)) return report(`Settings were not read from the printer: ${message}`)
       }
       rpc = call
       live = connected
@@ -103,19 +115,19 @@ export function createSettings(storage, { delay = 500, onError = () => {} } = {}
       watchers.forEach((watcher) => watcher())
     },
     // Where a failure to read or save is told
-    errors: (to) => {
+    errors: (to: Report) => {
       report = to
     },
-    get printerUrl() {
+    get printerUrl(): string | null {
       return read(URL_KEY)
     },
-    set printerUrl(url) {
+    set printerUrl(url: string) {
       write(URL_KEY, url)
     },
   }
 }
 
-const none = { getItem: () => null, setItem() {}, key: () => null, length: 0 }
+const none: Storage = { getItem: () => null, setItem() {} }
 let browser = none
 try {
   browser = globalThis.localStorage || none
