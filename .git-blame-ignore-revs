@@ -1,0 +1,4 @@
+# Commits git blame skips: git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# chore(format): the code is formatted with Prettier (#118)
+ef3c1a02491321c6eac4beb11460a3eccb17cae6
