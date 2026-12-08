@@ -582,6 +582,12 @@ body.dragging-layout .layout-tile {
 [data-theme='dark'] .console-error {
   color: #ff92ac;
 }
+.console-action {
+  color: #8a96a3;
+}
+[data-theme='dark'] .console-action {
+  color: #8492a0;
+}
 
 .command-row {
   margin-top: 10px;
@@ -1237,14 +1243,16 @@ select option:disabled,
   flex: 1;
   margin: 5px 0;
 }
-.trace-options {
+.trace-options,
+.console-options {
   margin: 0 0 0 auto;
   display: flex;
   align-items: center;
   gap: 7px;
   font-size: 12px;
 }
-.trace-options input {
+.trace-options input,
+.console-options input {
   width: auto;
   margin: 0;
 }

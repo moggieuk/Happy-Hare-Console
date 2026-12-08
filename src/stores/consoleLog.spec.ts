@@ -25,3 +25,10 @@ test("an error is shown as one without Klipper's mark", () => {
   log.line('!! Gate 3 is empty')
   expect(log.lines.map(({ kind, tail }) => [kind, tail])).toEqual([['error', 'Gate 3 is empty']])
 })
+
+test('a host action is a row of its own kind, which the check for an echoed error looks past', () => {
+  const log = useConsoleLog()
+  log.line('!! Gate 3 is empty\n// action:paused')
+  expect(log.lines.map(({ kind }) => kind)).toEqual(['error', 'action'])
+  expect(log.endsWith('Gate 3 is empty')).toBe(true)
+})

@@ -35,6 +35,7 @@ interface Choices {
   bowdenSpeed: number
   purgeSpeed: number
   originCorner: OriginCorner
+  showActions: boolean
 }
 export interface Settings extends Choices {
   layout: Layout
@@ -68,6 +69,7 @@ const SETTINGS: { [K in keyof Choices]: [usual: Choices[K], valid: Valid] } = {
   bowdenSpeed: [1, oneOf(1, 2, 4)],
   purgeSpeed: [1, oneOf(1, 4, 8)],
   originCorner: ['front-left', oneOf('front-left', 'front-right', 'rear-left', 'rear-right')],
+  showActions: [false, flag],
 }
 const MAX_PANELS = 64
 

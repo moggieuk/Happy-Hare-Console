@@ -247,9 +247,10 @@ export function startEngine(shell: Shell) {
     } else if (method === 'notify_gcode_command') {
       consoleLog.line(params[0] as string, 'command')
     } else if (method === 'notify_gcode_response') {
-      // A macro's prompt is a dialog, not console text
-      const kept = (params[0] as string).split('\n').filter((line) => !shell.prompt.accept(line))
-      if (kept.length) consoleLog.line(kept.join('\n'))
+      // A macro's prompt is a dialog; its lines are console text too, drawn where host actions are asked for
+      const text = params[0] as string
+      for (const line of text.split('\n')) shell.prompt.accept(line)
+      consoleLog.line(text)
     }
   }
   function socketClosed() {
