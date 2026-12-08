@@ -22,7 +22,7 @@ import { spoolPercentage } from './scene-state.ts'
 import { positionLabel } from './util.ts'
 import { pathShown } from './toolhead-map.ts'
 import { EJECT_TAIL_MS, EJECT_WITHDRAW_MS, EJECT_FADE_MS, interpolate, constrainFilament } from './filament-motion.ts'
-import { orderedSteps, visibleSteps, annotatedStep } from './steps.ts'
+import { orderedSteps, visibleSteps, annotatedStep, timelineMarkers } from './steps.ts'
 import { playbackFrame, duration } from './playback-timing.ts'
 import { purgeOutletColor } from './purge.ts'
 import { selectorNotice, selectorSummary, traceText, toolheadText } from './trace-text.ts'
@@ -1908,4 +1908,13 @@ test('a config row names the Klipper objects that changed, not their variables',
     'mmu_machine',
     'gcode_macro _MMU_CUT_TIP_VARS',
   ])
+})
+test('a change to a gate is labeled with its tool only once that tool is known', () => {
+  const r = stream(),
+    was = r.snapshot().tool,
+    label = () => timelineMarkers(visibleSteps(r.events)).at(-1).label
+  event(r, 'toolchange', { command: 'MMU_CHANGE_TOOL', label: 'MMU_CHANGE_TOOL GATE=4', tool: was, gate: 0 })
+  assert.equal(label(), 'T?')
+  event(r, 'toolchange_end', { command: 'MMU_CHANGE_TOOL', tool: was + 3, gate: 4, status: 'completed' })
+  assert.equal(label(), `T${was + 3}`)
 })

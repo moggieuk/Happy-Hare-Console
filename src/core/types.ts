@@ -444,6 +444,8 @@ export interface ReplayEvent {
   telemetry?: StepTelemetry
   internal?: boolean
   during_move?: boolean
+  // The tool a toolchange step's command ended on
+  tool?: number
   origin?: string
   actuator?: string
   changes?: ConfigChange[]
