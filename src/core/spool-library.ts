@@ -106,7 +106,9 @@ const rfids = (spool: Spool) => [
 ]
 
 export function libraryEntries(spools: Spool[] | null | undefined, where: Where = {}) {
-  return [...(spools || [])]
+  // The id goes into the wall's markup, so only a whole number is a spool
+  return (spools || [])
+    .filter((spool) => Number.isInteger(spool.id))
     .sort((a, b) => a.id - b.id)
     .map((spool) => {
       const filament = spool.filament || {},

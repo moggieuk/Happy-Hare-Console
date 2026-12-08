@@ -325,3 +325,11 @@ test('a spool has a tag when Spoolman has an RFID for it, in its extra field or 
     [false, true, false, true, true],
   )
 })
+
+test('a spool whose id is not a whole number is left out', () => {
+  const entries = libraryEntries([spool(1), spool('"><b>')], { gateSpoolIds: [], units })
+  assert.deepEqual(
+    entries.map((entry) => entry.id),
+    [1],
+  )
+})

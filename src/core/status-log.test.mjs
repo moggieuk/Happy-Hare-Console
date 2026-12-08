@@ -16,7 +16,7 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { StatusLog, captureConfig, isStatusCapture } from './status-log.ts'
+import { StatusLog, captureConfig, isStatusCapture, mergeStatus } from './status-log.ts'
 import { parseRecords } from './telemetry.ts'
 
 test('a saved capture loads back as the same steps, and is told apart from telemetry', () => {
@@ -85,4 +85,10 @@ test('a capture trimmed mid-movement reloads with the tip where it was shown', a
     }),
     shown.slice(2),
   )
+})
+
+test('an update cannot replace what the status is made from', () => {
+  const merged = mergeStatus({}, JSON.parse('{"__proto__": {"mmu": {"gate": 3}}, "extruder": {"target": 0}}'))
+  assert.equal(merged.mmu, undefined)
+  assert.deepEqual(Object.keys(merged), ['extruder'])
 })

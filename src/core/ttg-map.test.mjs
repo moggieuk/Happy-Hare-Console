@@ -143,6 +143,7 @@ const tick = (markup, group, gate) =>
 
 test('endless-spool groups of more than one gate get a bracket and their number, the current one highlighted', () => {
   assert.deepEqual(spoolGroups([0, 1, 0, 3]), [[0, [0, 2]]])
+  assert.deepEqual(spoolGroups(['<b>', '<b>', 1, 1]), [[1, [2, 3]]])
   assert.deepEqual(spoolGroups([2, 1, 2, 1]), [
     [1, [1, 3]],
     [2, [0, 2]],
