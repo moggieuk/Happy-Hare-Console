@@ -7,8 +7,8 @@ listed at the end.
 
 ## Layout
 
-- The application is Vue 3 with Pinia, built by Vite into `dist/` (not committed). New code is
-  TypeScript and `<script setup>` components; the logic that predates the build is plain JavaScript.
+- The application is Vue 3 with Pinia, built by Vite into `dist/` (not committed). The code is
+  TypeScript and `<script setup>` components.
   - `src/core/`: the logic, with no DOM access, and its tests (`*.test.mjs`).
   - `src/scene/`: the drawn scene: `model/` works a frame out into a drawing, `parts/` are the Vue
     components that render it.
@@ -97,9 +97,8 @@ are then drawn again when the language changes.
 
 ## TypeScript in `src/core/`
 
-The logic is moving from JavaScript to TypeScript a module at a time, leaves first. A converted
-module is `<name>.ts`, and everything that imports it names it with that extension
-(`from './util.ts'`), JavaScript modules and tests included. Node 22.18 or later runs the tests
+A module is `<name>.ts`, and everything that imports it names it with that extension
+(`from './util.ts'`), tests included. Node 22.18 or later runs the tests
 with the types stripped, so they stay plain `node --test` with no build; that limits the modules to
 syntax that can be erased (no enums, namespaces or parameter properties: `erasableSyntaxOnly`).
 Give a module's shapes real types: no `any`, and `unknown` for what arrives from outside.

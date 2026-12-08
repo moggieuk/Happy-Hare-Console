@@ -197,7 +197,7 @@ export function startEngine(shell: Shell) {
       if (store.offline) sourceMode()
     }
   }
-  // What the page does at each stage of a connection: see connection.js
+  // What the page does at each stage of a connection: see connection.ts
   function socketOpened() {
     sourceMode()
     if (store.offline) return
@@ -443,7 +443,7 @@ export function startEngine(shell: Shell) {
   function draw() {
     store.sceneDirty = true
   }
-  // Everything one frame draws from: see view-model.js. What the view finds settled is recorded here
+  // Everything one frame draws from: see view-model.ts. What the view finds settled is recorded here
   function currentView() {
     store.cursor = Math.max(0, Math.min(store.cursor, store.events.length - 1))
     const view = viewModel(store, {

@@ -9,12 +9,12 @@ on the simulator.
 ## Structure
 | Folder | Holds |
 |---|---|
-| `src/core/` | The logic: no DOM access and no Vue, each module with its tests beside it. It is being moved from JavaScript to TypeScript a module at a time |
+| `src/core/` | The logic: no DOM access and no Vue, each module with its tests beside it. |
 | `src/scene/` | The main view: `model/` works a frame out into a drawing and `parts/` are the Vue components that render it; `spool.ts`, `buffer-view.ts`, `td1.ts`, `nfc-reader.ts` |
 | `src/engine.ts` | The session: what each stage of a connection shows, data sources, playback state and the frame loop, wired to the stores |
-| `src/stores/` | Pinia stores, what the panels are drawn from: `settings`, `connection`, `ui` (layout, shut panels), `page` (source, messages, alert boxes, the mode line), `consoleLog`, `trace`, `capture`, `editor`, `library` |
+| `src/stores/` | Pinia stores, what the panels are drawn from: `settings`, `connection`, `ui` (layout, shut panels), `page` (source, messages, alert boxes, the mode line), `consoleLog`, `prompt`, `trace`, `capture`, `editor`, `library` |
 | `src/composables/` | What components share: the published frame (`useFrame`), the engine and the scene as panels reach them (`useEngine`, `useScene`), the tooltip, the confirm dialog, pressed buttons, parameter links, and the pointer handling of a spool drag and of the tool map's edits |
-| `src/components/` | `Panel` (placed by the layout, opened and shut), `SceneView` (the scene's `<svg>` and the menus of what is clicked in it), `GateMenu`, `SettingsMenu`, `LayoutEditor`, `SpoolStylePicker`, `ConfirmDialog` and the trace's rows |
+| `src/components/` | `Panel` (placed by the layout, opened and shut), `SceneView` (the scene's `<svg>` and the menus of what is clicked in it), `GateMenu`, `SettingsMenu`, `LayoutEditor`, `SpoolStylePicker`, `ConfirmDialog`, `ActionPrompt` and the trace's rows |
 | `src/panels/` | One component a panel: Connection, Playback, Tool mapping, Sensors, Runtime parameters, the playback window, Toolhead movement, Spoolman library, Movement trace, Status capture and Console |
 | `src/styles/style.css` | The one stylesheet |
 
@@ -31,6 +31,9 @@ The logic modules, in `src/core/` unless a folder is given:
 | `editor-control.ts` | Runtime parameters: parameters and macro variables read and applied, and the unit they are for |
 | `playback-control.ts`, `commands.ts`, `source.ts`, `recording.ts` | Seeking and playing steps and following the stream; G-code sent and its failures; the telemetry source's records; a loaded recording or status capture read and shown |
 | `trace-rows.ts` | The rows of the Movement trace and Status capture panels and their timeline marks |
+| `types.ts` | The shapes the modules pass between them: what Happy Hare reports, and the scene state made from it |
+| `i18n.ts` | Text looked up by key in the active locale (`src/locales/`) |
+| `action-prompt.ts` | A macro's `action:prompt` lines made into a dialog |
 | `connection.ts` | The printer's socket opened, kept and retried, and the source behind it identified |
 | `session.ts` | The one status subscription, the updates that arrive on it and the change from one view to the other |
 | `transport.ts` | JSON-RPC over the printer's websocket: requests, their replies and timeouts, and the addresses they go to |
@@ -73,7 +76,7 @@ The logic modules, in `src/core/` unless a folder is given:
 | `live-indicator.ts` | The Live lamp, lit while what is shown is the printer as it is now |
 | `util.ts`, `constants.ts` | Shared helpers, all pure, and Happy Hare's own values |
 
-Everything in `src/core/` has no DOM access and is covered by the JavaScript tests.
+Everything in `src/core/` has no DOM access, and its tests (`*.test.mjs`) are beside it.
 
 ## Data sources
 - **Live status subscription**: subscribes to Moonraker printer objects (`configfile`, `save_variables`, `mmu`, macros).
@@ -170,21 +173,20 @@ path, configured switches and encoder/buffer state. Animation is reconstructed
 from Happy Hare source telemetry in `src/core/telemetry.ts`; it never reads the
 simulator's filament coordinates or stepper-observer hooks. This is a schematic
 interpretation of commanded motion and sensor observations, not a melt simulation.
-Most macro bodies retain the harness's recorded-only behavior described below.
 
 The trace records MMU gear/extruder moves, MMU-owned G1 extrusion, cutter hooks,
 toolchange markers, filament state changes and relevant configuration edits.
-Selector motion and simulator-only macro fallbacks do not create animation steps. Logical movement records are published when each move completes, with start/end
+Selector motion does not create animation steps. Logical movement records are published when each move completes, with start/end
 states, actual travel and homing outcome. The Console queues and interpolates them.
 Acknowledged WebSocket batches preserve event order even when the simulator
-delivers them after a command returns. Socket reader threads never enter the reactor. Pacing (`--pace`) makes
+delivers them after a command returns. The simulator's pacing (`--pace`) makes
 long moves easier to follow. Instant operations can finish before the browser's
 next refresh, but their events remain available for replay.
 
 **Previous**, **Next** and the timeline inspect captured state without rewinding
 Happy Hare itself and stop automatic playback. **Play** animates the backlog and
 then follows live events. While playing, that button becomes **Pause**, which
-finishes the current step before stopping. **End, go live** skips the backlog.
+finishes the current step before stopping. **End, follow stream** skips the backlog.
 **Show internal updates** reveals expandable diagnostic rows in Movement trace.
 These retain their source sequence numbers but are skipped by playback, the
 previous/next buttons and the timeline. Updates observed during a move are shown
@@ -192,8 +194,8 @@ for inspection without applying them to the preceding step.
 
 Playback uses the resolved feed speed in the source telemetry, independently of
 console pacing. Bowden time compression is off by default: the path is drawn
-shorter but takes distance/speed time. The optional "Speed up" checkbox shortens
-fast transfers in proportion to the drawing. The trace shows feed speed and marks
+shorter but takes distance/speed time. The Bowden speed settings (x2, x4) shorten
+fast transfers. The trace shows feed speed and marks
 compressed transfers. Very short moves have a 120 ms visibility minimum;
 retractions that release purge have a 650 ms minimum so the drop remains visible.
 Acceleration is recorded but is not reproduced by the linear playback.
@@ -243,7 +245,7 @@ saved state, and variables assigned by macro bodies are excluded from the editor
 The value type must stay compatible with the existing value.
 
 Expand **Sensors and shared components** and click a sensor to enable or disable it.
-Sensor toggles operate at the live end of the trace; use **End — follow live**
+Sensor toggles operate at the live end of the trace; use **End, follow stream**
 first when inspecting history. These use `MMU_SENSORS`, including its persistence
 within the temporary simulator session.
 
@@ -265,7 +267,7 @@ fresh session. Alternatively, **Load config** uploads the installed configuratio
 one `printer.cfg` and its `mmu/` tree; choose the folder holding `printer.cfg`, or its `mmu` folder. This uses the existing installed-profile
 loader and its include ordering; it is not a new config interpreter. Files are
 copied to temporary storage, and the original files are never modified. As with
-`--profile`, saved variables are not imported. A failed boot attempts to restore
+the simulator's `--profile`, saved variables are not imported. A failed boot attempts to restore
 the preceding profile to its initial state. Restart clears the capture and any
 runtime adjustments, so export the trace first if it is needed.
 
@@ -494,7 +496,7 @@ playback and use **Load telemetry**:
   starting with the full status the subscription begins from (one collapsed,
   expandable entry per object); it
   is emptied when Klipper or the simulator profile restarts. The
-  two Speed up playback settings are hidden, since live status is always real time.
+  playback speed settings are hidden, since live status is always real time.
   The playback controls, titled **Status playback** here, step back through those
   updates: each one is kept with the scene it produced, the one being shown is
   highlighted in Status capture, and clicking a row or dragging the slider under the
@@ -539,10 +541,9 @@ playback and use **Load telemetry**:
   instead of when the capture's next read records it (`overlay.ts`). Nothing else is
   overlaid, and the recorded state carries the same values.
 
-The Settings panel accepts a printer/simulator URL (default: the server hosting
-this Console). The parameter editor and Toolhead Config panel work on a real printer
-because they only send `MMU_TEST_CONFIG` and `SET_GCODE_VARIABLE`; the Buffer and Encoder
-panels, which set object attributes directly, are simulator-only.
+The Connection panel accepts a printer/simulator URL (default: the server hosting
+this Console). The parameter editor works on a real printer
+because it only sends `MMU_TEST_CONFIG` and `SET_GCODE_VARIABLE`.
 
 Live view needs no Happy Hare specific configuration object. `live-config.ts`
 builds the machine description from state Klipper already publishes (see
@@ -607,8 +608,8 @@ earlier operation. Older recordings without markers disable these buttons.
 
 ## Fixtures and browser tests
 
-The replay fixtures under `src/fixtures/` were captured with `ercf_vvd`
-and `emu` console profiles using `MMU_LOAD`, `MMU_UNLOAD`, then `MMU_LOAD`.
+The replay fixtures under `src/fixtures/` are simulator recordings: `ercf-vvd.json` and `emu.json` of
+`MMU_LOAD`, `MMU_UNLOAD`, then `MMU_LOAD`, and `ercf-eject.json` and `boxturtle-eject.json` of an eject.
 They contain source records only. Tests compare batched live reduction with JSONL
 loading and exercise every interpolated movement endpoint.
 

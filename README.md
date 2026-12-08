@@ -11,9 +11,9 @@ It is a Vue application. A printer installs a built release, so there is nothing
 
 ## What you need
 
-- A printer running Klipper, Moonraker and Happy Hare v4.
+- A printer running Klipper, Moonraker and Happy Hare 4.3.0 or later.
 - nginx, which Mainsail and Fluidd images already include.
-- For animated movement, a Happy Hare version with motion telemetry (after v4.2.0) and telemetry
+- For animated movement, telemetry
   turned on (`default_telemetry_mode` in `mmu.cfg`, or `MMU_TELEMETRY`). Without it the Console still
   follows the printer's live status.
 
@@ -123,7 +123,7 @@ make format       # Prettier
 make spellcheck   # CSpell
 ```
 
-These need Node.js 22 or later and Python 3; `make setup` installs the Node packages. The same checks
+These need Node.js 22.18 or later and Python 3; `make setup` installs the Node packages. The same checks
 run on every pull request. The Happy Hare simulator serves `dist/` from a checkout beside it.
 
 Releases need no tag or zip made by hand:

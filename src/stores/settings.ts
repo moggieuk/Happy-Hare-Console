@@ -14,7 +14,7 @@
  * This file may be distributed under the terms of the GNU GPLv3 license.
  */
 
-// The keeping itself (browser storage, the printer's copy) is settings-store.js; this holds a reactive copy that
+// The keeping itself (browser storage, the printer's copy) is settings-store.ts; this holds a reactive copy that
 // follows it.
 import { defineStore } from 'pinia'
 import { ref, watch, type WatchOptions } from 'vue'

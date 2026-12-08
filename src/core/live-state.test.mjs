@@ -5,7 +5,7 @@
  * Copyright (C) 2022-2026  moggieuk#6538 (discord)
  *                          moggieuk@hotmail.com
  *
- * Goal: Tests for live-state.js
+ * Goal: Tests for live-state.ts
  *
  * (\_/)
  * ( *,*)

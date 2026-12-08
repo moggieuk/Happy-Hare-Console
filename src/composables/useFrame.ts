@@ -5,7 +5,7 @@
  * Copyright (C) 2022-2026  moggieuk#6538 (discord)
  *                          moggieuk@hotmail.com
  *
- * Goal: What the frame loop last drew from: see view-model.js
+ * Goal: What the frame loop last drew from: see view-model.ts
  *
  * (\_/)
  * ( *,*)

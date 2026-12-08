@@ -21,8 +21,8 @@ repository tests the producer, so:
   on a printer as well as in the simulator.
 - Prefer an explicit field over matching text. Where the Console does match text (below), say so in
   the code, because a reworded label in Happy Hare breaks it silently.
-- The two fixtures (`src/fixtures/ercf-vvd.json`, `emu.json`) are recordings of `MMU_LOAD`,
-  `MMU_UNLOAD`, `MMU_LOAD` from those simulator profiles. Regenerate them from the simulator when the
+- The fixtures in `src/fixtures/` are simulator recordings: `ercf-vvd.json` and `emu.json` of `MMU_LOAD`,
+  `MMU_UNLOAD`, `MMU_LOAD`, and `ercf-eject.json` and `boxturtle-eject.json` of an eject. Regenerate them from the simulator when the
   format changes; never edit them by hand.
 
 ## What a movement event's fields mean
