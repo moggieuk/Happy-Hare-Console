@@ -5,7 +5,7 @@
  * Copyright (C) 2022-2026  moggieuk#6538 (discord)
  *                          moggieuk@hotmail.com
  *
- * Goal: Tests for status-replay.js
+ * Goal: Tests for status-replay.ts
  *
  * (\_/)
  * ( *,*)

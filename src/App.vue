@@ -45,7 +45,7 @@ import { usePage } from './stores/page'
 import { useTrace } from './stores/trace'
 import { useUi } from './stores/ui'
 import { localeVersion, t } from './composables/useI18n'
-import { chosenLocale, loadLocale, locale } from './core/i18n.ts'
+import { FALLBACK, chosenLocale, loadLocale, locale } from './core/i18n.ts'
 
 const settings = useSettings(),
   connection = useConnection(),
@@ -54,7 +54,7 @@ watchEffect(() => {
   document.documentElement.dataset.theme = settings.values.theme
 })
 watchEffect(() => {
-  loadLocale(chosenLocale(settings.values.language, navigator.languages))
+  loadLocale(chosenLocale(settings.values.language, navigator.languages)).catch(() => loadLocale(FALLBACK))
 })
 
 const stops: Array<() => void> = []

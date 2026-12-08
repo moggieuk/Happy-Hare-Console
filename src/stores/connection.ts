@@ -18,7 +18,7 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { t } from '../core/i18n.ts'
 
-export type ConnectionState = 'connected' | 'pending' | 'warning' | 'offline' | 'disconnected'
+type ConnectionState = 'connected' | 'pending' | 'warning' | 'offline' | 'disconnected'
 
 export const useConnection = defineStore('connection', () => {
   const text = ref(t('Status.Connection.Connecting'))

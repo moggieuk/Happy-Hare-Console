@@ -20,6 +20,7 @@ import { PANELS, DEFAULT_LAYOUT, moveTile, toggleHalf, mainRows, canHalve } from
 import type { MessageKey } from '../core/i18n.ts'
 import { useUi } from '../stores/ui'
 import { t } from '../composables/useI18n'
+import { swallowClick } from '../composables/swallowClick.ts'
 
 const START_PX = 5
 const NAMES: Record<string, MessageKey> = Object.fromEntries([...PANELS.side, ...PANELS.main])
@@ -83,15 +84,7 @@ function end() {
   document.removeEventListener('pointermove', move)
   document.removeEventListener('pointerup', end)
   document.removeEventListener('pointercancel', end)
-  if (drag.value) {
-    // The press that ends a drag is not a click on the tile
-    const swallow = (event: Event) => {
-      event.stopPropagation()
-      event.preventDefault()
-    }
-    document.addEventListener('click', swallow, { capture: true, once: true })
-    setTimeout(() => document.removeEventListener('click', swallow, { capture: true }))
-  }
+  if (drag.value) swallowClick()
   drag.value = pending = null
   document.body.classList.remove('dragging-layout')
 }

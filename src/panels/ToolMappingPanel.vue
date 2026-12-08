@@ -14,12 +14,12 @@
   This file may be distributed under the terms of the GNU GPLv3 license.
 -->
 <script setup lang="ts">
-import { onMounted, reactive, ref, watch } from 'vue'
+import { onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import Panel from '../components/Panel.vue'
 import { confirmAction } from '../composables/useConfirm'
 import { engine } from '../composables/useEngine'
 import { useFrame } from '../composables/useFrame'
-import { createTtgEdit } from '../composables/ttg-edit.js'
+import { createTtgEdit } from '../composables/ttg-edit.ts'
 import { realGates } from '../core/bypass.ts'
 import { ttgMapChart, mappedWith } from '../core/ttg-map.ts'
 import { usePage } from '../stores/page'
@@ -85,21 +85,23 @@ function render(next: Shown) {
   svg.value.innerHTML = markup
 }
 onMounted(() => {
+  if (!svg.value || !panel.value) return
   edit = createTtgEdit({
     svg: svg.value,
-    panel: panel.value!.$el,
+    panel: panel.value.$el,
     mapOf: () => map,
     groupsOf: () => groups,
     editable,
     redraw: () => render(state),
-    run: (commands: string[]) => commands.forEach((command) => engine().send(command)),
-    ask: (apply: () => void, keep: () => void) =>
+    run: (commands) => commands.forEach((command) => engine().send(command)),
+    ask: (apply, keep) =>
       confirmAction(t('Panels.ToolMapping.ApplyQuestion'), t('Panels.ToolMapping.Apply'), apply, {
         cancel: t('Panels.ToolMapping.KeepEditing'),
         cancelled: keep,
       }),
   })
 })
+onBeforeUnmount(() => edit?.destroy())
 watch(frame, (view) => render(view?.state))
 watch(
   () => page.commandable,

@@ -19,13 +19,13 @@
 import type { Machine, MachineBuffer, MachineEncoder, MachineUnit, Parameters, PrinterObjects } from './types.ts'
 
 // A unit as it is made here: its encoder's reading comes with the status
-export interface LiveUnit extends Omit<MachineUnit, 'toolhead' | 'encoder' | 'buffer'> {
+interface LiveUnit extends Omit<MachineUnit, 'toolhead' | 'encoder' | 'buffer'> {
   heaters: unknown[]
   toolhead: { name: string; parameters: Parameters }
   encoder: (Omit<MachineEncoder, 'distance'> & { distance?: number }) | null
   buffer: MachineBuffer | null
 }
-export interface LiveMachine extends Omit<Machine, 'units'> {
+interface LiveMachine extends Omit<Machine, 'units'> {
   units: Record<string, LiveUnit>
   park_macro: string
 }

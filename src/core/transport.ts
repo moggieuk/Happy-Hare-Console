@@ -79,8 +79,14 @@ export function createTransport(store: Store) {
           clearTimeout(timer ?? undefined)
           settle(value)
         }
-      store.pending.set(id, { resolve: done((value: unknown) => resolve(value as T)), reject: done(reject) })
-      socket.send(JSON.stringify({ jsonrpc: '2.0', id, method, params }))
+      const refuse = done(reject)
+      store.pending.set(id, { resolve: done((value: unknown) => resolve(value as T)), reject: refuse })
+      try {
+        socket.send(JSON.stringify({ jsonrpc: '2.0', id, method, params }))
+      } catch (error) {
+        store.pending.delete(id)
+        refuse(error)
+      }
     })
   // A message that answers a request settles it; anything else is left to the caller
   function settle(data: Message) {

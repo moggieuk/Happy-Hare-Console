@@ -43,7 +43,8 @@ export interface CaptureLine extends CaptureConfig {
 
 export function mergeStatus(into: PrinterObjects, delta: PrinterObjects | null | undefined) {
   const all = into as Record<string, object | undefined>
-  for (const [name, fields] of Object.entries(delta || {})) all[name] = { ...all[name], ...fields }
+  for (const [name, fields] of Object.entries(delta || {}))
+    if (name !== '__proto__') all[name] = { ...all[name], ...fields }
   return into
 }
 // Only what the scene is built from: the rest of the printer's configuration is not the recording's to carry

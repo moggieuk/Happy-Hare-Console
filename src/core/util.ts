@@ -29,6 +29,10 @@ export function number(value: unknown, fallback: number | null = 0) {
 export const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v))
 export const clamp01 = (v: number) => clamp(v, 0, 1)
 export const round1 = (value: number) => Number(value.toFixed(1))
+// To one decimal place as text, a zero never negative
+export const fixed1 = (value: number) => (Math.round(value * 10) / 10 || 0).toFixed(1)
+// A two-digit hex alpha as 0 to 255: opaque where there is none
+export const alphaValue = (alpha?: string | null) => (alpha && /^[0-9a-f]{2}$/i.test(alpha) ? parseInt(alpha, 16) : 255)
 // The red, green and blue of a six-digit hex colour, 0 to 255 each
 export const channels = (hex: string) => [0, 2, 4].map((at) => parseInt(hex.slice(at, at + 2), 16))
 // Relative luminance of a hex colour (WCAG): 0 is black, 1 is white. Anything unreadable counts as black.
@@ -70,7 +74,7 @@ export const recordingFile = (files: ArrayLike<File>): File | undefined =>
 // Happy Hare's filament position: where the stepper has got to while that is reported, else where it was commanded
 export function positionLabel(state: { filament_position_live?: unknown; filament_position?: unknown }) {
   const position = [state.filament_position_live, state.filament_position].find(finite)
-  return position === undefined ? '' : t('Status.Position', { mm: (Math.round(position * 10) / 10 || 0).toFixed(1) })
+  return position === undefined ? '' : t('Status.Position', { mm: fixed1(position) })
 }
 
 const ENTITIES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }

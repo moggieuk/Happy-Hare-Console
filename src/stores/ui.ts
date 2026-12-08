@@ -20,7 +20,7 @@ import { normalizeLayout, mainRows, type Layout } from '../core/layout.ts'
 import { useSettings } from './settings'
 
 // A panel on the page. Two may share a place in the layout, where only one of them shows at a time
-export interface PanelEntry {
+interface PanelEntry {
   panel: string
   // What its open or shut state is saved under
   id: string

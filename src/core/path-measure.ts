@@ -17,7 +17,7 @@
 
 // It stands in for SVGPathElement.getTotalLength() and getPointAtLength(), so geometry needs no element in the DOM.
 
-export interface Point {
+interface Point {
   x: number
   y: number
 }

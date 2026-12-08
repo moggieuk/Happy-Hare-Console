@@ -49,10 +49,13 @@ interface Selection {
 }
 type Edits = Record<number, number> | null | undefined
 
-// Endless-spool groups of more than one gate: [[group id, gates in order]], by group id
+// Endless-spool groups of more than one gate: [[group id, gates in order]], by group id. A group that is not a whole
+// number is not one: the ids go into the chart's markup
 export function spoolGroups(groups: number[] | null | undefined) {
   const byGroup = new Map<number, number[]>()
-  ;(groups || []).forEach((group, gate) => byGroup.set(group, [...(byGroup.get(group) || []), gate]))
+  ;(groups || []).forEach((group, gate) => {
+    if (Number.isInteger(group)) byGroup.set(group, [...(byGroup.get(group) || []), gate])
+  })
   return [...byGroup].filter(([, gates]) => gates.length > 1).sort(([a], [b]) => a - b)
 }
 

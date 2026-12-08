@@ -30,7 +30,7 @@ import type { branchParks } from './parks.ts'
 type Context = Frame & ReturnType<typeof pathLayout> & ReturnType<typeof branchParks>
 export type Sensor = [string, SensorReading]
 // A scanner at its place on a tube: `branch` for a gate's own, on its branch
-export interface ScannerPlace {
+interface ScannerPlace {
   scanner: Scanner
   x: number
   y: number

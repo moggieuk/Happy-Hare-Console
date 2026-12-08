@@ -61,7 +61,7 @@ function run() {
 </script>
 
 <template>
-  <Panel class="card collapsible" panel="console" :name="t('Panels.Console.Title')" heading-class="">
+  <Panel class="card" panel="console" :name="t('Panels.Console.Title')" heading-class="">
     <template #heading
       ><h2 tabindex="0" :data-tooltip="t('Panels.Console.About')" :aria-description="t('Panels.Console.About')">
         {{ t('Panels.Console.Title') }}

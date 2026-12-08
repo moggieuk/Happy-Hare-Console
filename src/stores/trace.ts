@@ -21,11 +21,11 @@ import { traceRowKey, traceRowModel, tickMarks } from '../core/trace-rows.ts'
 import type { Store } from '../core/store.ts'
 import type { TelemetryRecord } from '../core/types.ts'
 
-export interface Listed {
+interface Listed {
   changes?: [string, string[][]][]
   json?: string
 }
-export interface TraceRow {
+interface TraceRow {
   key: string
   seq: number
   internal: boolean

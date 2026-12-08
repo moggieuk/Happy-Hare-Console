@@ -41,7 +41,7 @@ export interface Nfc {
   td1?: { td?: unknown; color?: unknown } | null
   driver?: string | null
 }
-export interface ReaderStatus {
+interface ReaderStatus {
   uid: string | null
   deepRead: boolean | null
   spoolId: number | null

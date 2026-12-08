@@ -44,7 +44,7 @@ zip: node_modules
 
 test: test-js test-unit typecheck test-install
 
-# The logic modules are plain JavaScript and need no build
+# Node runs the logic modules with their types stripped: no build
 test-js:
 	npm run test:js
 

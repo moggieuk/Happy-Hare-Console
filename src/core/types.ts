@@ -27,7 +27,7 @@ export interface Parameters {
 }
 
 // A filament as Happy Hare describes the active or the bypass one
-export interface FilamentDetails {
+interface FilamentDetails {
   color?: string
   filament_name?: string
   material?: string
@@ -417,7 +417,7 @@ export interface TelemetryRecord {
   origin?: number[]
 }
 // What a step keeps of its telemetry: the record itself, or a move's start and outcome
-export type StepTelemetry = Partial<TelemetryRecord> & { start?: TelemetryRecord; outcome?: TelemetryRecord }
+type StepTelemetry = Partial<TelemetryRecord> & { start?: TelemetryRecord; outcome?: TelemetryRecord }
 export interface ConfigChange {
   name: string
   before?: unknown

@@ -197,7 +197,7 @@ export function startEngine(shell: Shell) {
       if (store.offline) sourceMode()
     }
   }
-  // What the page does at each stage of a connection: see connection.js
+  // What the page does at each stage of a connection: see connection.ts
   function socketOpened() {
     sourceMode()
     if (store.offline) return
@@ -245,11 +245,13 @@ export function startEngine(shell: Shell) {
       }
     } else if (['notify_active_spool_set', 'notify_spoolman_status_changed'].includes(method)) {
       libraryView.read()
+    } else if (typeof params[0] !== 'string') {
+      return
     } else if (method === 'notify_gcode_command') {
-      consoleLog.line(params[0] as string, 'command')
+      consoleLog.line(params[0], 'command')
     } else if (method === 'notify_gcode_response') {
       // A macro's prompt is a dialog; its lines are console text too, drawn where host actions are asked for
-      const text = params[0] as string
+      const text = params[0]
       for (const line of text.split('\n')) shell.prompt.accept(line)
       consoleLog.line(text)
     }
@@ -441,7 +443,7 @@ export function startEngine(shell: Shell) {
   function draw() {
     store.sceneDirty = true
   }
-  // Everything one frame draws from: see view-model.js. What the view finds settled is recorded here
+  // Everything one frame draws from: see view-model.ts. What the view finds settled is recorded here
   function currentView() {
     store.cursor = Math.max(0, Math.min(store.cursor, store.events.length - 1))
     const view = viewModel(store, {

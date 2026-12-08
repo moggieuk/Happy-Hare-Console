@@ -17,8 +17,9 @@
 // A click on it begins: on a gate it picks the arrows that end there, on a tool or an arrow that one arrow; dragging a
 // gate onto another takes the picked arrows with it. Dragging a gate's group handle onto another's joins the two
 // gates, or parts them where they are already together. Edits are held until Return is pressed or nothing has been
-// done for a while, then sent together. What an edit means is in ttg-map.js; this follows the pointer.
+// done for a while, then sent together. What an edit means is in ttg-map.ts; this follows the pointer.
 import { mappedWith, ttgEditCommands, movedTools, ttgDrop, groupDrop, groupEditCommands } from '../core/ttg-map.ts'
+import { swallowClick } from './swallowClick.ts'
 
 const START_PX = 5,
   SETTLE_MS = 4000,
@@ -29,32 +30,65 @@ const NS = 'http://www.w3.org/2000/svg'
 // `panel` is the card the chart is in: a press anywhere on it begins or keeps up the edit. `ask(apply, keep)` asks
 // whether to send the changes or go on editing. `mapOf()` gives the
 // printer's map and `groupsOf()` its groups; `editable()` whether they can be changed now; `redraw()` draws the chart
-// again from state(); `run(commands)` sends them
-export function createTtgEdit({ svg, panel, mapOf, groupsOf, editable, redraw, run, ask, idleMs = 10000 }) {
-  let edits = {},
-    groupEdits = {},
-    history = [],
-    selection = null,
+// again from state(); `run(commands)` sends them. `destroy()` lets go of the page
+type Edits = Record<number, number>
+type Selection = NonNullable<Parameters<typeof movedTools>[2]>
+type Timer = ReturnType<typeof setTimeout> | undefined
+// What was pressed: a gate's group handle, a tool, or a gate
+interface Source {
+  group?: number
+  tool?: number
+  gate?: number
+}
+interface Parts {
+  svg: SVGSVGElement
+  panel: HTMLElement
+  mapOf(): number[]
+  groupsOf(): number[]
+  editable(): boolean
+  redraw(): void
+  run(commands: string[]): void
+  ask(apply: () => void, keep: () => void): void
+  idleMs?: number
+}
+interface Pending {
+  source: Source | null
+  element: Element | null
+  x: number
+  y: number
+}
+interface Drag {
+  band: SVGPathElement
+  from: DOMPoint
+  action: { edits: Edits; selection?: Selection } | null
+  group?: number
+  tools?: number[]
+}
+export function createTtgEdit({ svg, panel, mapOf, groupsOf, editable, redraw, run, ask, idleMs = 10000 }: Parts) {
+  let edits: Edits = {},
+    groupEdits: Edits = {},
+    history: { edits: Edits; groupEdits: Edits }[] = [],
+    selection: Selection | null = null,
     editing = false,
     asking = false,
     untimed = false,
-    timer = 0,
-    settle = 0,
-    pending = null,
-    drag = null
+    timer: Timer,
+    settle: Timer,
+    pending: Pending | null = null,
+    drag: Drag | null = null
 
-  const named = (element) =>
+  const named = (element: HTMLElement | null): Source | null =>
     element?.dataset.part === 'ttg-tool'
       ? { tool: Number(element.dataset.tool) }
       : element
         ? { gate: Number(element.dataset.gate) }
         : null
-  const under = (x, y, selector) =>
+  const under = (x: number, y: number, selector: string) =>
     document
       .elementsFromPoint(x, y)
-      .map((element) => element.closest?.(selector))
+      .map((element) => element.closest<HTMLElement>(selector))
       .find((element) => element && svg.contains(element)) || null
-  const inChart = (x, y) => new DOMPoint(x, y).matrixTransform(svg.getScreenCTM().inverse())
+  const inChart = (x: number, y: number) => new DOMPoint(x, y).matrixTransform(svg.getScreenCTM()?.inverse())
   // Once more time has been asked for, the edit lasts until a press outside the panel
   const rest = () => {
     clearTimeout(timer)
@@ -63,7 +97,7 @@ export function createTtgEdit({ svg, panel, mapOf, groupsOf, editable, redraw, r
   }
   const pendingCommands = () => [...ttgEditCommands(mapOf(), edits), ...groupEditCommands(groupsOf(), groupEdits)]
   // What was sent stays drawn until the printer has had time to report it, so the chart does not jump back
-  function leave(commands, held) {
+  function leave(commands: string[], held: boolean) {
     clearTimeout(timer)
     clearTimeout(settle)
     selection = null
@@ -101,22 +135,23 @@ export function createTtgEdit({ svg, panel, mapOf, groupsOf, editable, redraw, r
       },
     )
   }
-  function finish(send) {
+  function finish(send: boolean) {
     const commands = send && editable() ? pendingCommands() : []
     leave(commands, commands.length > 0)
   }
   // The chart is redrawn under the pointer, so the mark is put on whatever is there now
-  function mark(target) {
+  function mark(target: Element | null) {
     svg.querySelectorAll('.drop').forEach((marked) => {
       if (marked !== target) marked.classList.remove('drop')
     })
     target?.classList.add('drop')
   }
-  function follow(x, y) {
+  function follow(x: number, y: number) {
+    if (!drag) return
     const target = under(x, y, drag.group === undefined ? BADGE : HANDLE)
     const action =
       drag.group === undefined
-        ? ttgDrop(drag.tools, named(target)?.gate, mappedWith(mapOf(), edits))
+        ? ttgDrop(drag.tools || [], named(target)?.gate, mappedWith(mapOf(), edits))
         : groupDrop(drag.group, target ? Number(target.dataset.gate) : undefined, mappedWith(groupsOf(), groupEdits))
     const shown = JSON.stringify(drag.action) !== JSON.stringify(action)
     drag.action = action
@@ -127,8 +162,9 @@ export function createTtgEdit({ svg, panel, mapOf, groupsOf, editable, redraw, r
     const to = inChart(x, y)
     drag.band.setAttribute('d', `M ${drag.from.x} ${drag.from.y} L ${to.x} ${to.y}`)
   }
-  function begin(x, y) {
-    const { source, element } = pending
+  function begin(x: number, y: number) {
+    const { source, element } = pending || {}
+    if (!source || !element) return
     pending = null
     clearTimeout(timer)
     clearTimeout(settle)
@@ -137,7 +173,7 @@ export function createTtgEdit({ svg, panel, mapOf, groupsOf, editable, redraw, r
     band.setAttribute('class', 'ttg-band')
     drag = { band, from: inChart(box.left + box.width / 2, box.top + box.height / 2), action: null }
     if (source.group !== undefined) drag.group = source.group
-    else {
+    else if (source.gate !== undefined) {
       drag.tools = movedTools(source.gate, mappedWith(mapOf(), edits), selection)
       selection = { tools: drag.tools, gate: source.gate }
     }
@@ -146,7 +182,7 @@ export function createTtgEdit({ svg, panel, mapOf, groupsOf, editable, redraw, r
     redraw()
     follow(x, y)
   }
-  function end(act) {
+  function end(act: boolean) {
     document.removeEventListener('pointermove', move)
     document.removeEventListener('pointerup', up)
     document.removeEventListener('pointercancel', cancel)
@@ -172,23 +208,17 @@ export function createTtgEdit({ svg, panel, mapOf, groupsOf, editable, redraw, r
     if (act && action && group !== undefined) groupEdits = { ...groupEdits, ...action.edits }
     else if (act && action) {
       edits = { ...edits, ...action.edits }
-      selection = action.selection
+      selection = action.selection || null
     }
     rest()
     redraw()
-    // The press that ends a drag is not a click on whatever it ended over
-    const swallow = (event) => {
-      event.stopPropagation()
-      event.preventDefault()
-    }
-    document.addEventListener('click', swallow, { capture: true, once: true })
-    setTimeout(() => document.removeEventListener('click', swallow, { capture: true }))
+    swallowClick()
   }
   // A group handle is dragged, and a gate with arrows on it; a tool is only picked
-  const draggable = (source) =>
+  const draggable = (source: Source | null) =>
     source?.group !== undefined ||
     (source?.gate !== undefined && movedTools(source.gate, mappedWith(mapOf(), edits), selection).length > 0)
-  function move(event) {
+  function move(event: PointerEvent) {
     if (drag) {
       follow(event.clientX, event.clientY)
       event.preventDefault()
@@ -203,11 +233,12 @@ export function createTtgEdit({ svg, panel, mapOf, groupsOf, editable, redraw, r
   }
   const up = () => end(true),
     cancel = () => end(false)
-  function down(event) {
-    const handle = event.target.closest?.(HANDLE),
-      badge = event.target.closest?.(BADGE),
-      arrow = event.target.closest?.('path[data-tool]')
-    if (event.button !== 0 || drag || pending || event.target.closest?.('button') || !editable()) return
+  function down(event: PointerEvent) {
+    const target = event.target as Element
+    const handle = target.closest<HTMLElement>(HANDLE),
+      badge = target.closest<HTMLElement>(BADGE),
+      arrow = target.closest<HTMLElement>('path[data-tool]')
+    if (event.button !== 0 || drag || pending || target.closest('button') || !editable()) return
     const source = handle
       ? { group: Number(handle.dataset.gate) }
       : badge
@@ -218,34 +249,24 @@ export function createTtgEdit({ svg, panel, mapOf, groupsOf, editable, redraw, r
     pending = { source, element: handle || badge, x: event.clientX, y: event.clientY }
     event.preventDefault()
     // The press does not move the focus itself, so a box left focused elsewhere would take the keys meant for the edit
-    if (!panel.contains(document.activeElement)) document.activeElement?.blur?.()
+    if (!panel.contains(document.activeElement)) (document.activeElement as HTMLElement | null)?.blur?.()
     document.addEventListener('pointermove', move, { passive: false })
     document.addEventListener('pointerup', up)
     document.addEventListener('pointercancel', cancel)
   }
   panel.addEventListener('pointerdown', down)
   // A press anywhere else ends the edit: where there are changes it only asks, and is not a click on what it was on
-  document.addEventListener(
-    'pointerdown',
-    (event) => {
-      if (!editing || asking || drag || pending || panel.contains(event.target)) return
-      if (editable() && pendingCommands().length) {
-        const swallow = (click) => {
-          if (!click.target.closest?.('dialog')) {
-            click.stopPropagation()
-            click.preventDefault()
-          }
-        }
-        event.stopPropagation()
-        event.preventDefault()
-        document.addEventListener('click', swallow, { capture: true, once: true })
-        setTimeout(() => document.removeEventListener('click', swallow, { capture: true }), 400)
-      }
-      closeOut()
-    },
-    true,
-  )
-  document.addEventListener('keydown', (event) => {
+  const outside = (event: PointerEvent) => {
+    if (!editing || asking || drag || pending || panel.contains(event.target as Node)) return
+    if (editable() && pendingCommands().length) {
+      event.stopPropagation()
+      event.preventDefault()
+      swallowClick(400, (target) => target instanceof Element && Boolean(target.closest('dialog')))
+    }
+    closeOut()
+  }
+  document.addEventListener('pointerdown', outside, true)
+  const key = (event: KeyboardEvent) => {
     if (asking) return
     // Return sends the changes, unless it is being typed into something else on the page
     if (
@@ -253,7 +274,10 @@ export function createTtgEdit({ svg, panel, mapOf, groupsOf, editable, redraw, r
       editing &&
       !drag &&
       !pending &&
-      !event.target.closest?.('input,textarea,select,button,a,[contenteditable],dialog')
+      !(
+        event.target instanceof Element &&
+        event.target.closest('input,textarea,select,button,a,[contenteditable],dialog')
+      )
     ) {
       event.preventDefault()
       return finish(true)
@@ -261,8 +285,9 @@ export function createTtgEdit({ svg, panel, mapOf, groupsOf, editable, redraw, r
     if (event.key !== 'Escape' || !(editing || drag || pending)) return
     end(false)
     finish(false)
-  })
-  const previewed = (held, kind) =>
+  }
+  document.addEventListener('keydown', key)
+  const previewed = (held: Edits, kind: boolean) =>
     drag?.action && (drag.group !== undefined) === kind ? { ...held, ...drag.action.edits } : held
   return {
     state: () => ({
@@ -284,6 +309,14 @@ export function createTtgEdit({ svg, panel, mapOf, groupsOf, editable, redraw, r
     reset() {
       end(false)
       leave(editable() ? ['MMU_TTG_MAP RESET=1 QUIET=1', 'MMU_ENDLESS_SPOOL RESET=1 QUIET=1'] : [], false)
+    },
+    destroy() {
+      end(false)
+      clearTimeout(timer)
+      clearTimeout(settle)
+      panel.removeEventListener('pointerdown', down)
+      document.removeEventListener('pointerdown', outside, true)
+      document.removeEventListener('keydown', key)
     },
   }
 }

@@ -5,7 +5,7 @@
  * Copyright (C) 2022-2026  moggieuk#6538 (discord)
  *                          moggieuk@hotmail.com
  *
- * Goal: Tests for spool-library.js
+ * Goal: Tests for spool-library.ts
  *
  * (\_/)
  * ( *,*)
@@ -323,5 +323,13 @@ test('a spool has a tag when Spoolman has an RFID for it, in its extra field or 
   assert.deepEqual(
     cells.map((cell) => /spool-rotation-dot/.test(cell)),
     [false, true, false, true, true],
+  )
+})
+
+test('a spool whose id is not a whole number is left out', () => {
+  const entries = libraryEntries([spool(1), spool('"><b>')], { gateSpoolIds: [], units })
+  assert.deepEqual(
+    entries.map((entry) => entry.id),
+    [1],
   )
 })

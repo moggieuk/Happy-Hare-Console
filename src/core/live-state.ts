@@ -38,7 +38,7 @@ import type {
 } from './types.ts'
 
 // What has come out of the nozzle, and what was in it, as the updates have shown so far
-export interface PurgeMemory {
+interface PurgeMemory {
   extruded: number
   base: number
   start: number

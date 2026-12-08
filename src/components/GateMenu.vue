@@ -16,7 +16,7 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 
-export interface MenuItem {
+interface MenuItem {
   id: string
   label: string
   icon: string
