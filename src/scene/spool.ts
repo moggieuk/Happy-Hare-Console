@@ -14,7 +14,7 @@
  * This file may be distributed under the terms of the GNU GPLv3 license.
  */
 
-import { brightness } from '../core/util.ts'
+import { alphaValue, brightness } from '../core/util.ts'
 
 const BRIGHT_FILAMENT = 0.5 // Luminance above which white text is lost on the winding
 
@@ -55,7 +55,7 @@ function rimMarkPath(rotation: number, depth: number) {
 
 // A filament's colour as it is wound: with its alpha where it is translucent, though never so faint as to vanish
 export function translucent(color: string, alpha?: string | null) {
-  const value = alpha && /^[0-9a-f]{2}$/i.test(alpha) ? parseInt(alpha, 16) : 255
+  const value = alphaValue(alpha)
   return value >= 255 ? color : color + Math.max(0x40, value).toString(16).padStart(2, '0')
 }
 

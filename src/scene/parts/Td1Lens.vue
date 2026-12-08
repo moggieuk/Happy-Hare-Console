@@ -16,16 +16,15 @@
 <script setup lang="ts">
 import { LENS, LENS_RING, SEGMENT } from '../td1.ts'
 
-withDefaults(defineProps<{ x: number; y: number; color?: string | null; scale?: number; band?: string }>(), {
+withDefaults(defineProps<{ x: number; y: number; color?: string | null; scale?: number }>(), {
   color: null,
   scale: 1,
-  band: '#34424e',
 })
 </script>
 
 <template>
   <g :transform="scale === 1 ? undefined : `translate(${x} ${y}) scale(${scale}) translate(${-x} ${-y})`">
-    <circle :cx="x" :cy="y" :r="LENS + 1" :fill="band" />
+    <circle :cx="x" :cy="y" :r="LENS + 1" fill="#34424e" />
     <circle v-if="color" data-part="td1-lens" :cx="x" :cy="y" r="4.2" :fill="`#${color}`" />
     <template v-else>
       <circle data-part="td1-lens" data-empty="true" :cx="x" :cy="y" r="4.2" fill="#1f2a33" />

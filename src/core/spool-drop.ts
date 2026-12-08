@@ -24,7 +24,7 @@ import type { MessageKey } from './i18n.ts'
 // The printer's spoolman_support
 type SpoolmanMode = string | null | undefined
 // A spool of the library, as far as a drop reads it
-export interface DroppedSpool {
+interface DroppedSpool {
   id: number
   name?: string
   material?: string

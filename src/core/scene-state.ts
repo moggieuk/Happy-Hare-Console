@@ -34,7 +34,7 @@ import type {
 } from './types.ts'
 
 // The gates seen unloaded, and those whose filament has been beyond the gate since
-export interface GateMemory {
+interface GateMemory {
   unloaded: Set<number>
   past: Set<number>
 }

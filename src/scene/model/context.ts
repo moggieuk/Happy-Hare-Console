@@ -20,11 +20,11 @@ import type { Tween } from '../../core/scene-geometry.ts'
 import type { withdrawTip } from '../../core/filament-motion.ts'
 import { translucent } from '../spool.ts'
 import type { SpoolRenderer } from '../spool.ts'
-import { DEFAULT_COLOR, channels } from '../../core/util.ts'
+import { DEFAULT_COLOR, alphaValue, channels } from '../../core/util.ts'
 
 export type View = ReturnType<typeof viewModel>
 export type State = View['state']
-export type Shown = View['event']
+type Shown = View['event']
 
 // How the scene is drawn: the remembered choices, the page it is drawn in, and the debug controls
 export interface Settings {
@@ -132,7 +132,7 @@ export function meltShade(
       shade === s.filament?.incoming_color
         ? s.filament.incoming_alpha
         : s.gate_color_alpha?.[s.gate_colors?.indexOf(shade) ?? -1]
-    return alpha && /^[0-9a-f]{2}$/i.test(alpha) ? parseInt(alpha, 16) : 255
+    return alphaValue(alpha)
   }
   const plan = s.purge_transition
   let value = opacity(color)

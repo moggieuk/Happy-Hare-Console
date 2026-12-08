@@ -18,19 +18,14 @@
 // The engine's own store is not reactive; `sync` copies what the panels need.
 import { defineStore } from 'pinia'
 import { t } from '../core/i18n.ts'
+import type { AlertBox } from '../core/alerts.ts'
 import type { Setup, Store } from '../core/store.ts'
 
-export interface Told {
+interface Told {
   text: string
   error: boolean
 }
-export interface AlertBox {
-  hidden: boolean
-  leaving: boolean
-  order: number
-  text: string
-}
-export type Profile = NonNullable<Setup['profiles']>[number]
+type Profile = NonNullable<Setup['profiles']>[number]
 const box = (): AlertBox => ({ hidden: true, leaving: false, order: 0, text: '' })
 
 export const usePage = defineStore('page', {

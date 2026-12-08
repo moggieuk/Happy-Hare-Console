@@ -44,7 +44,7 @@ interface Where {
   units?: { gates?: number[]; display_name?: string }[]
   hostname?: string
 }
-export interface Place {
+interface Place {
   here: boolean
   stored: boolean
   printer: string

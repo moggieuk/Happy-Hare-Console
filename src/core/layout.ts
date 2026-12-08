@@ -22,8 +22,8 @@ import type { MessageKey } from './i18n.ts'
 
 // Each panel by its `data-panel` name, with the name shown for it in the editor and, where a full-width tile has
 // room for a longer one, that
-export type Column = 'side' | 'main'
-export interface Tile {
+type Column = 'side' | 'main'
+interface Tile {
   id: string
   half?: boolean
 }

@@ -23,7 +23,7 @@ import { t } from './i18n.ts'
 import type { LiveScene } from './types.ts'
 
 // One update kept: the state it left, and when
-export interface ReplayEntry {
+interface ReplayEntry {
   seq: number
   time: number
   state: LiveScene

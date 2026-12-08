@@ -19,7 +19,7 @@ import { defineStore } from 'pinia'
 import { ref, shallowRef } from 'vue'
 import { consoleMarkup } from '../composables/consoleMarkup'
 
-export interface ConsoleLine {
+interface ConsoleLine {
   id: number
   kind: string
   time: string

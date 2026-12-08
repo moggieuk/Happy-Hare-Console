@@ -17,7 +17,7 @@
 import { shallowRef } from 'vue'
 import { t } from './useI18n'
 
-export interface Question {
+interface Question {
   message: string
   label: string
   cancel: string

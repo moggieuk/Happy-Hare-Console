@@ -15,7 +15,7 @@
  * This file may be distributed under the terms of the GNU GPLv3 license.
  */
 
-import { escape, finite, number } from './util.ts'
+import { escape, finite, fixed1, number } from './util.ts'
 import { key, t } from './i18n.ts'
 import type { MessageKey } from './i18n.ts'
 
@@ -85,7 +85,6 @@ const PARKS: [string, MessageKey][] = [
   ['post_form_tip_position', key('Toolhead.Parks.PostTip')],
   ['pre_load_position', key('Toolhead.Parks.PreLoad')],
 ]
-const text1 = (value: number) => (Math.round(value * 10) / 10 || 0).toFixed(1)
 const pair = (value: unknown): number[] | null =>
   Array.isArray(value) && finite(value[0]) && finite(value[1]) ? value : null
 
@@ -210,7 +209,7 @@ export function keyPositions(macros: Macros = {}, limits?: Partial<Limits> | nul
   if (park.saved_pos && saved)
     add({
       id: 'saved',
-      label: finite(saved[2]) ? t('Toolhead.Markers.SavedAt', { z: text1(saved[2]) }) : t('Toolhead.Markers.Saved'),
+      label: finite(saved[2]) ? t('Toolhead.Markers.SavedAt', { z: fixed1(saved[2]) }) : t('Toolhead.Markers.Saved'),
       kind: 'saved',
       x: saved[0],
       y: saved[1],
@@ -341,7 +340,7 @@ const heightName = (name: string, mm: string) => t('Toolhead.HeightName', { name
 export function nameRoom(zMarks: HeightMark[] = []) {
   const longest = Math.max(
     heightName(t('Toolhead.Heights.Park'), '000.0').length,
-    ...zMarks.map((mark) => heightName(mark.label, text1(mark.z)).length),
+    ...zMarks.map((mark) => heightName(mark.label, fixed1(mark.z)).length),
   )
   return Math.min(RIGHT, Math.max(3 + 5 * LETTER, longest ? 6 + longest * LETTER : 0) + 2)
 }
@@ -357,7 +356,7 @@ export function textScale(width: number, height: number, limits?: Limits | null,
 }
 
 export const positionText = (at?: number[] | null) =>
-  at ? t('Toolhead.Position', { x: text1(at[0]), y: text1(at[1]), z: text1(at[2]) }) : ''
+  at ? t('Toolhead.Position', { x: fixed1(at[0]), y: fixed1(at[1]), z: fixed1(at[2]) }) : ''
 
 // {viewBox, markup}: the chart's contents for an <svg>. `limits` is {min: [x,y,z], max: [x,y,z]} in the toolhead's
 // own coordinates, which the plate is drawn in; `origin` is added to gcode coordinates to reach them. `path` is the
@@ -550,9 +549,9 @@ export function toolheadMapChart({
         ? t('Toolhead.LineTitle', {
             name: marker.label,
             axis: marker.axis.toUpperCase(),
-            value: text1(marker.value),
+            value: fixed1(marker.value),
           })
-        : t('Toolhead.PointTitle', { name: marker.label, x: text1(marker.x), y: text1(marker.y) }),
+        : t('Toolhead.PointTitle', { name: marker.label, x: fixed1(marker.x), y: fixed1(marker.y) }),
     )}</title>`
     // One set from a macro variable opens that variable in the runtime parameters
     const link = marker.param
@@ -645,7 +644,7 @@ export function toolheadMapChart({
   const pz = (z: number) => Number((TOP + height * (1 - Math.max(0, Math.min(top, z)) / top)).toFixed(1))
   out.push(
     `<rect data-part="thm-strip" x="${stripX}" y="${TOP}" width="${STRIP}" height="${height}" rx="2"/>`,
-    `<text data-part="thm-scale" x="${stripX + STRIP + 3}" y="${Number((TOP + baseline).toFixed(1))}">${text1(top)}</text>`,
+    `<text data-part="thm-scale" x="${stripX + STRIP + 3}" y="${Number((TOP + baseline).toFixed(1))}">${fixed1(top)}</text>`,
     `<text data-part="thm-scale" x="${stripX + STRIP + 3}" y="${Number((TOP + height + baseline).toFixed(1))}">0</text>`,
     `<text data-part="thm-caption" x="${stripX + STRIP / 2}" y="${readoutY}" text-anchor="middle">Z</text>`,
   )
@@ -668,10 +667,10 @@ export function toolheadMapChart({
     const edge = stripX + STRIP,
       at = Number(row.toFixed(1))
     out.push(
-      `<g data-part="thm-zmark"${link}><title>${escape(t('Toolhead.HeightTitle', { name: mark.label, z: text1(mark.z) }))}</title><path d="M ${stripX} ${y} L ${edge} ${y}"/>`,
+      `<g data-part="thm-zmark"${link}><title>${escape(t('Toolhead.HeightTitle', { name: mark.label, z: fixed1(mark.z) }))}</title><path d="M ${stripX} ${y} L ${edge} ${y}"/>`,
       // Every name starts at the same place, joined to its line: on a diagonal where it was moved, then level
       `<path data-part="thm-pointer" d="M ${edge} ${y}${at === y ? '' : ` L ${Number((edge + Math.min(Math.abs(at - y), 3)).toFixed(1))} ${at}`} L ${edge + 5} ${at}"/>`,
-      `<text x="${edge + 6}" y="${Number((at + baseline).toFixed(1))}">${escape(heightName(mark.label, text1(mark.z)))}</text></g>`,
+      `<text x="${edge + 6}" y="${Number((at + baseline).toFixed(1))}">${escape(heightName(mark.label, fixed1(mark.z)))}</text></g>`,
     )
   }
   if (moves.length) {

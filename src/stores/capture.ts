@@ -21,8 +21,6 @@ import type { StatusReplay } from '../core/status-replay.ts'
 import type { CaptureGroup } from '../core/trace-rows.ts'
 import type { Tick } from './trace'
 
-export type { CaptureGroup }
-export type CaptureRow = CaptureGroup['rows'][number]
 type Delta = Parameters<typeof captureAdded>[1]
 
 export const useCapture = defineStore('capture', () => {

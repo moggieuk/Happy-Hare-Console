@@ -24,7 +24,7 @@ import type { StatusReplay } from './status-replay.ts'
 import type { Store } from './store.ts'
 import type { ReplayEvent } from './types.ts'
 
-export type Control =
+type Control =
   | 'beginning'
   | 'previous'
   | 'next'

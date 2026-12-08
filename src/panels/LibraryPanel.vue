@@ -174,7 +174,6 @@ onBeforeUnmount(() => {
     <Panel
       id="spool-library"
       ref="panel"
-      class="collapsible"
       :class="drawer ? 'library-drawer' : 'card'"
       panel="library"
       :name="t('Panels.Library.Title')"

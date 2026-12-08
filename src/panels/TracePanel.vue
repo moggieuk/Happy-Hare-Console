@@ -60,7 +60,7 @@ watch(
 
 <template>
   <Panel
-    class="card collapsible"
+    class="card"
     panel="trace"
     :name="t('Panels.Trace.Title')"
     heading-class="trace-heading"

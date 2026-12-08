@@ -65,7 +65,7 @@ function chosen(event: MouseEvent, seq: number | null) {
 <template>
   <Panel
     id="status-capture-card"
-    class="card collapsible"
+    class="card"
     panel="trace"
     view="status-capture"
     :name="t('Panels.StatusCapture.Title')"

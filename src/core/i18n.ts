@@ -19,7 +19,7 @@ import en from '../locales/en.json' with { type: 'json' }
 
 // A language's messages: text by name, in groups. A message's `{name}` is replaced by a value, and one counted
 // by `tc` holds its forms apart with ' | '
-export interface Messages {
+interface Messages {
   [name: string]: string | Messages
 }
 type Paths<T> = T extends string

@@ -40,7 +40,7 @@ interface MenuUnit {
   can_crossload?: boolean
   nfc_readers?: unknown[]
 }
-export type MenuMachine = { num_units?: number } & { [unit: `unit_${number}`]: MenuUnit | undefined }
+type MenuMachine = { num_units?: number } & { [unit: `unit_${number}`]: MenuUnit | undefined }
 export interface MenuObjects {
   print_stats?: { state?: string }
   idle_timeout?: { state?: string }

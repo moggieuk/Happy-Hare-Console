@@ -90,7 +90,7 @@ onBeforeUnmount(() => resized?.disconnect())
 <template>
   <Panel
     id="toolhead-movement"
-    class="card collapsible"
+    class="card"
     panel="toolhead-movement"
     :name="t('Panels.Toolhead.Title')"
     start-collapsed

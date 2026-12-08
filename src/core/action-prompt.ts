@@ -21,14 +21,14 @@ export interface PromptButton {
   color: string
 }
 // A paragraph, or a row of buttons
-export type PromptItem = { text: string } | { buttons: PromptButton[] }
-export interface Prompt {
+type PromptItem = { text: string } | { buttons: PromptButton[] }
+interface Prompt {
   headline: string
   items: PromptItem[]
   footer: PromptButton[]
 }
 // `building` is the prompt begun and not yet shown, `group` the row its next buttons join, `shown` the one on screen
-export interface PromptState {
+interface PromptState {
   building: Prompt | null
   group: PromptButton[] | null
   shown: Prompt | null
