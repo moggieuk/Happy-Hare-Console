@@ -17,6 +17,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, onUpdated, ref, watchEffect } from 'vue'
 import { useUi } from '../stores/ui'
+import { t } from '../composables/useI18n'
 
 defineOptions({ inheritAttrs: false })
 const props = withDefaults(
@@ -78,7 +79,7 @@ defineExpose({ expand: () => ui.expand(entry), toggle: () => ui.toggle(entry), c
         type="button"
         class="collapse-toggle"
         :aria-expanded="!collapsed"
-        :aria-label="(collapsed ? 'Expand ' : 'Collapse ') + name"
+        :aria-label="collapsed ? t('Common.ExpandPanel', { name }) : t('Common.CollapsePanel', { name })"
         @click="ui.toggle(entry)"
       >
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6" /></svg>

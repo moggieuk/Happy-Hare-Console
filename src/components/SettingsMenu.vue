@@ -21,7 +21,10 @@ import { useLibrary } from '../stores/library'
 import { useUi } from '../stores/ui'
 import LayoutEditor from './LayoutEditor.vue'
 import SpoolStylePicker from './SpoolStylePicker.vue'
+import { t } from '../composables/useI18n'
 
+const EVENT_WINDOWS = [500, 1000, 2500, 5000, 10000],
+  NOZZLES = [0.2, 0.4, 0.6, 0.8]
 const version = __CONSOLE_VERSION__
 const settings = useSettings(),
   ui = useUi(),
@@ -82,11 +85,11 @@ onBeforeUnmount(() => {
     id="settings-toggle"
     ref="toggle"
     type="button"
-    aria-label="Settings"
+    :aria-label="t('Settings.Title')"
     aria-haspopup="true"
     :aria-expanded="open"
     aria-controls="console-settings"
-    data-tooltip="Settings"
+    :data-tooltip="t('Settings.Title')"
     @click="open = !open"
   >
     <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
@@ -95,108 +98,128 @@ onBeforeUnmount(() => {
       />
     </svg>
   </button>
-  <section v-show="open" id="console-settings" ref="menu" class="card settings-menu" aria-label="Console settings">
+  <section v-show="open" id="console-settings" ref="menu" class="card settings-menu" :aria-label="t('Settings.Label')">
     <div class="heading">
-      <h2>Settings</h2>
-      <label class="playback-option"><input id="theme-dark" v-model="dark" type="checkbox" />Dark mode</label>
+      <h2>{{ t('Settings.Title') }}</h2>
+      <label class="playback-option"
+        ><input id="theme-dark" v-model="dark" type="checkbox" />{{ t('Settings.DarkMode') }}</label
+      >
     </div>
     <div class="spool-settings-row">
       <div>
         <SpoolStylePicker />
         <label class="playback-option"
-          ><input id="spool-realism" v-model="spoolRealism" type="checkbox" />Shadows</label
+          ><input id="spool-realism" v-model="spoolRealism" type="checkbox" />{{ t('Settings.Shadows') }}</label
         >
       </div>
       <div class="spool-sliders">
         <label class="console-setting-slider" for="spool-angle"
-          >Viewing angle <output id="spool-angle-value">{{ spoolAngle }}°</output
+          >{{ t('Settings.ViewingAngle') }} <output id="spool-angle-value">{{ spoolAngle }}°</output
           ><span class="slider-track"
             ><input id="spool-angle" v-model.number="spoolAngle" type="range" min="65" max="90" step="1" /><span
               class="slider-ticks"
               ><span style="left: 48%" /></span></span
         ></label>
         <label class="console-setting-slider" for="spool-spacing"
-          >Spool spacing <output id="spool-spacing-value">{{ spoolSpacing }}</output><span class="slider-track"
+          >{{ t('Settings.SpoolSpacing') }} <output id="spool-spacing-value">{{ spoolSpacing }}</output><span
+            class="slider-track"
             ><input id="spool-spacing" v-model.number="spoolSpacing" type="range" min="10" max="60" step="1" /><span
               class="slider-ticks"
               ><span style="left: 30%" /></span></span
         ></label>
       </div>
     </div>
-    <label class="playback-option"><input id="unit-logos" v-model="unitLogos" type="checkbox" />Show unit logos</label>
-    <label class="playback-option"><input id="unit-names" v-model="unitNames" type="checkbox" />Show unit names</label>
     <label class="playback-option"
-      ><input id="tool-numbers" v-model="toolNumbers" type="checkbox" />Show tool numbers</label
+      ><input id="unit-logos" v-model="unitLogos" type="checkbox" />{{ t('Settings.UnitLogos') }}</label
     >
     <label class="playback-option"
-      ><input id="show-dimensions" v-model="showDimensions" type="checkbox" />Show dimensions</label
+      ><input id="unit-names" v-model="unitNames" type="checkbox" />{{ t('Settings.UnitNames') }}</label
+    >
+    <label class="playback-option"
+      ><input id="tool-numbers" v-model="toolNumbers" type="checkbox" />{{ t('Settings.ToolNumbers') }}</label
+    >
+    <label class="playback-option"
+      ><input id="show-dimensions" v-model="showDimensions" type="checkbox" />{{ t('Settings.Dimensions') }}</label
     >
     <label v-show="library.available" class="playback-option"
-      ><input id="library-layout" v-model="drawer" type="checkbox" />Show Spoolman library as drawer</label
+      ><input id="library-layout" v-model="drawer" type="checkbox" />{{ t('Settings.LibraryDrawer') }}</label
     >
     <label class="nozzle-control setting-select" for="status-history"
-      >Event window size
-      <select id="status-history" v-model.number="statusHistory" aria-label="Events kept for replay">
-        <option :value="500">500 events</option>
-        <option :value="1000">1,000 events</option>
-        <option :value="2500">2,500 events</option>
-        <option :value="5000">5,000 events</option>
-        <option :value="10000">10,000 events</option>
+      >{{ t('Settings.EventWindow') }}
+      <select id="status-history" v-model.number="statusHistory" :aria-label="t('Settings.EventWindowLabel')">
+        <option v-for="size in EVENT_WINDOWS" :key="size" :value="size">
+          {{ t('Settings.Events', { count: size.toLocaleString('en-US') }) }}
+        </option>
       </select>
     </label>
-    <div class="settings-divider" role="separator" aria-label="Panel layout">Panel layout</div>
+    <div class="settings-divider" role="separator" :aria-label="t('Settings.PanelLayout')">
+      {{ t('Settings.PanelLayout') }}
+    </div>
     <LayoutEditor />
     <template v-if="playback">
-      <div id="telemetry-settings-divider" class="settings-divider" role="separator" aria-label="Telemetry playback">
-        Telemetry playback
+      <div
+        id="telemetry-settings-divider"
+        class="settings-divider"
+        role="separator"
+        :aria-label="t('Settings.Playback.Title')"
+      >
+        {{ t('Settings.Playback.Title') }}
       </div>
       <div class="playback-speeds">
         <label class="playback-option"
-          ><input id="compress-bowden-2" v-model="bowden2" type="checkbox" />x2 Bowden speed</label
+          ><input id="compress-bowden-2" v-model="bowden2" type="checkbox" />{{ t('Settings.Playback.Bowden2') }}</label
         >
         <label class="playback-option"
-          ><input id="compress-bowden" v-model="bowden4" type="checkbox" />x4 Bowden speed</label
+          ><input id="compress-bowden" v-model="bowden4" type="checkbox" />{{ t('Settings.Playback.Bowden4') }}</label
         >
         <label class="playback-option"
-          ><input id="compress-purge" v-model="purge4" type="checkbox" />x4 purge speed</label
+          ><input id="compress-purge" v-model="purge4" type="checkbox" />{{ t('Settings.Playback.Purge4') }}</label
         >
         <label class="playback-option"
-          ><input id="compress-purge-8" v-model="purge8" type="checkbox" />x8 purge speed</label
+          ><input id="compress-purge-8" v-model="purge8" type="checkbox" />{{ t('Settings.Playback.Purge8') }}</label
         >
       </div>
       <div id="debug-settings">
-        <div class="settings-divider" role="separator" aria-label="Debug controls">Debug (temporary)</div>
+        <div class="settings-divider" role="separator" :aria-label="t('Settings.Debug.Label')">
+          {{ t('Settings.Debug.Title') }}
+        </div>
         <label class="nozzle-control" for="nozzle-diameter"
-          >Nozzle size
-          <select id="nozzle-diameter" v-model.number="ui.debug.nozzleDiameter" aria-label="Nozzle diameter">
-            <option :value="0.2">0.2mm</option>
-            <option :value="0.4">0.4mm</option>
-            <option :value="0.6">0.6mm</option>
-            <option :value="0.8">0.8mm</option>
+          >{{ t('Settings.Debug.NozzleSize') }}
+          <select
+            id="nozzle-diameter"
+            v-model.number="ui.debug.nozzleDiameter"
+            :aria-label="t('Settings.Debug.NozzleLabel')"
+          >
+            <option v-for="mm in NOZZLES" :key="mm" :value="mm">{{ t('Settings.Debug.Nozzle', { mm }) }}</option>
           </select>
         </label>
         <div class="gate-preview-control">
           <label for="preview-gate-count"
-            >Gate count (preview)<input
+            >{{ t('Settings.Debug.GateCount')
+            }}<input
               id="preview-gate-count"
               v-model.number="ui.debug.previewGateCount"
               type="number"
               min="0"
               max="42"
               step="1" /></label
-          ><span class="note">0 = actual count · visual only</span>
+          ><span class="note">{{ t('Settings.Debug.GateCountNote') }}</span>
         </div>
         <label class="playback-option"
-          ><input id="heating-preview" v-model="ui.debug.heatingPreview" type="checkbox" />Heating preview (visual
-          only)</label
+          ><input id="heating-preview" v-model="ui.debug.heatingPreview" type="checkbox" />{{
+            t('Settings.Debug.HeatingPreview')
+          }}</label
         >
         <label class="playback-option"
-          ><input id="slow-animation" v-model="ui.debug.slowAnimation" type="checkbox" />Slow animation 10×
-          (debug)</label
+          ><input id="slow-animation" v-model="ui.debug.slowAnimation" type="checkbox" />{{
+            t('Settings.Debug.SlowAnimation')
+          }}</label
         >
       </div>
     </template>
     <hr class="settings-rule" />
-    <p id="console-version" class="note">{{ version ? `Version ${version}` : 'Development build' }}</p>
+    <p id="console-version" class="note">
+      {{ version ? t('Settings.Version', { version }) : t('Settings.DevelopmentBuild') }}
+    </p>
   </section>
 </template>

@@ -20,6 +20,7 @@ import type { PromptButton } from '../core/action-prompt.ts'
 import { engine } from '../composables/useEngine'
 import { usePage } from '../stores/page'
 import { usePrompt } from '../stores/prompt'
+import { t } from '../composables/useI18n'
 
 const THEME = ['primary', 'secondary', 'accent', 'info', 'success', 'warning', 'error']
 const prompt = usePrompt(),
@@ -50,7 +51,15 @@ function close() {
   <dialog v-if="prompt.shown" ref="dialog" class="prompt" @cancel.prevent="close">
     <header>
       <h2>{{ prompt.shown.headline }}</h2>
-      <button type="button" class="prompt-close" title="Close" aria-label="Close" @click="close">×</button>
+      <button
+        type="button"
+        class="prompt-close"
+        :title="t('Common.Close')"
+        :aria-label="t('Common.Close')"
+        @click="close"
+      >
+        ×
+      </button>
     </header>
     <template v-for="(item, index) in prompt.shown.items" :key="index">
       <p v-if="'text' in item">{{ item.text }}</p>

@@ -43,6 +43,7 @@ import { useLibrary } from './stores/library'
 import { usePage } from './stores/page'
 import { useTrace } from './stores/trace'
 import { useUi } from './stores/ui'
+import { t } from './composables/useI18n'
 
 const settings = useSettings(),
   connection = useConnection(),
@@ -73,7 +74,9 @@ onBeforeUnmount(() => stops.forEach((stop) => stop()))
 
 <template>
   <header>
-    <h1>Happy Hare Console <span class="beta">Beta</span></h1>
+    <h1>
+      Happy Hare Console <span class="beta">{{ t('App.Beta') }}</span>
+    </h1>
     <div class="header-actions">
       <span id="connection" class="connection-status" role="status" :data-state="connection.state">{{
         connection.text

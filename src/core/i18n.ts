@@ -77,6 +77,8 @@ const fill = (text: string, params?: Params) =>
 export function t(key: MessageKey, params?: Params) {
   return fill(find(messages, key) ?? find(en, key) ?? key, params)
 }
+// A message's key held to be looked up later
+export const key = (name: MessageKey) => name
 // A message whose wording depends on a count, which it can show as {count}: its forms are 'one | other', or
 // 'zero | one | other'
 export function tc(key: MessageKey, count: number, params?: Params) {

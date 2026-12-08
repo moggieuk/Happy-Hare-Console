@@ -17,6 +17,7 @@
 <script setup lang="ts">
 import { EXTRUDER_X as E } from '../../core/scene-geometry.ts'
 import type { purge } from '../model/nozzle.ts'
+import { t } from '../../composables/useI18n'
 
 defineProps<{ drawing: NonNullable<ReturnType<typeof purge>['purgeDrawing']> }>()
 </script>
@@ -26,7 +27,7 @@ defineProps<{ drawing: NonNullable<ReturnType<typeof purge>['purgeDrawing']> }>(
     <clipPath id="purge-screen"><rect :x="E - 100" y="435" width="150" height="70" /></clipPath>
   </defs>
   <g clip-path="url(#purge-screen)">
-    <g id="purge-pile" :transform="`translate(0,${drawing.drop})`" aria-label="Extruded filament">
+    <g id="purge-pile" :transform="`translate(0,${drawing.drop})`" :aria-label="t('Scene.ExtrudedFilament')">
       <template v-for="(coil, index) in drawing.coils" :key="index">
         <path
           :d="coil.path"

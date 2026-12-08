@@ -21,6 +21,7 @@ import { onParameterLink } from '../composables/useParameterLink'
 import { parameterGroups, parameterText } from '../core/editor.ts'
 import { useEditor, type Parameter } from '../stores/editor'
 import { usePage } from '../stores/page'
+import { t } from '../composables/useI18n'
 
 interface Group {
   label: string
@@ -82,7 +83,7 @@ async function link(event: Event) {
         .map((candidate) => listed.find((item) => item.dataset.macro?.toUpperCase() === candidate))
         .find(Boolean)
       if (!group) {
-        tell('This macro has no editable variables in the current configuration.', true)
+        tell(t('Panels.Parameters.NoMacroVariables'), true)
         return
       }
       menu.value!.scrollIntoView({ block: 'nearest' })
@@ -98,7 +99,7 @@ async function link(event: Event) {
     await nextTick()
     const id = target.dataset.parameter ?? ''
     if (!ids.value.includes(id)) {
-      tell('This item has no editable parameter in the current configuration.', true)
+      tell(t('Panels.Parameters.NoParameter'), true)
       return
     }
     selected.value = id
@@ -107,7 +108,7 @@ async function link(event: Event) {
     valueBox.value!.focus()
     valueBox.value!.select()
     menu.value!.scrollIntoView({ block: 'nearest' })
-    tell('Parameter selected. Apply to update the live configuration.')
+    tell(t('Panels.Parameters.Selected'))
   } catch (error) {
     tell((error as Error).message, true)
   }
@@ -122,14 +123,17 @@ onBeforeUnmount(() => onParameterLink(null))
     ref="panel"
     tag="aside"
     panel="parameters"
-    name="Runtime parameters"
+    :name="t('Panels.Parameters.Title')"
     start-collapsed
-    aria-label="Runtime parameters"
+    :aria-label="t('Panels.Parameters.Title')"
     :hidden="page.offline"
   >
-    <template #heading><h2>Runtime parameters</h2></template>
+    <template #heading
+      ><h2>{{ t('Panels.Parameters.Title') }}</h2></template
+    >
     <label
-      >MMU unit<select
+      >{{ t('Panels.Parameters.Unit')
+      }}<select
         id="unit"
         :value="editor.unit"
         :disabled="page.offline"
@@ -142,12 +146,13 @@ onBeforeUnmount(() => onParameterLink(null))
       id="filter"
       v-model="filter"
       type="search"
-      placeholder="Filter parameters and variables"
-      aria-label="Filter parameter and macro variable names"
+      :placeholder="t('Panels.Parameters.FilterPlaceholder')"
+      :aria-label="t('Panels.Parameters.FilterLabel')"
       :disabled="page.offline"
     />
     <label
-      >Parameter<select
+      >{{ t('Panels.Parameters.Parameter')
+      }}<select
         id="parameter"
         ref="menu"
         v-model="selected"
@@ -168,13 +173,14 @@ onBeforeUnmount(() => onParameterLink(null))
         </optgroup>
       </select></label
     >
-    <label>Value<input id="value" ref="valueBox" v-model="value" :disabled="page.offline" /></label>
+    <label
+      >{{ t('Panels.Parameters.Value') }}<input id="value" ref="valueBox" v-model="value" :disabled="page.offline"
+    /></label>
     <button id="apply" :disabled="held" @click="parameter && engine().applyParameter(parameter, value)">
-      {{ parameter?.macro ? 'Apply macro variable' : 'Apply MMU_TEST_CONFIG' }}
+      {{ parameter?.macro ? t('Panels.Parameters.ApplyMacro') : t('Panels.Parameters.ApplyConfig') }}
     </button>
     <p class="note">
-      Runtime settings and macro variables apply to the live system. Macro values use Python literals. Changes are
-      temporary.
+      {{ t('Panels.Parameters.Note') }}
     </p>
     <p id="message" role="status" :class="{ error: page.message.error }">{{ page.message.text }}</p>
   </Panel>

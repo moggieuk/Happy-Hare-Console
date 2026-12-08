@@ -20,6 +20,7 @@ import { engine } from '../composables/useEngine'
 import { useFrame } from '../composables/useFrame'
 import { sensorChips, deviceRows } from '../core/readout.ts'
 import { usePage } from '../stores/page'
+import { t } from '../composables/useI18n'
 
 const page = usePage(),
   frame = useFrame()
@@ -38,11 +39,13 @@ const devices = computed<string[][]>(() => (frame.value ? deviceRows(frame.value
     tag="section"
     class="card"
     panel="sensors"
-    name="Sensors &amp; Components"
+    :name="t('Panels.Sensors.Title')"
     start-collapsed
-    aria-label="Sensors and shared components"
+    :aria-label="t('Panels.Sensors.Label')"
   >
-    <template #heading><h2>Sensors &amp; Components</h2></template>
+    <template #heading
+      ><h2>{{ t('Panels.Sensors.Title') }}</h2></template
+    >
     <div id="sensors">
       <button
         v-for="sensor in sensors"

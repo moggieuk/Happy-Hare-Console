@@ -20,6 +20,7 @@ import TipClip from './TipClip.vue'
 import TipEdge from './TipEdge.vue'
 import { EXTRUDER_X as E } from '../../core/scene-geometry.ts'
 import type { nozzle } from '../model/nozzle.ts'
+import { t } from '../../composables/useI18n'
 
 // `center` is the middle of the Bowden's length, once measured: the excess filament is centered over it
 defineProps<{ drawing: ReturnType<typeof nozzle>['nozzleDrawing']; center: number | null }>()
@@ -36,7 +37,7 @@ const MUTED = 'var(--scene-muted, #6e8190)'
     fill="var(--scene-text, #304c65)"
     :text-anchor="center !== null ? 'middle' : undefined"
   >
-    <tspan :x="center ?? drawing.excess.lineX">Excess filament</tspan>
+    <tspan :x="center ?? drawing.excess.lineX">{{ t('Scene.ExcessFilament') }}</tspan>
     <tspan :x="center ?? drawing.excess.lineX" dy="14">{{ drawing.excess.text }}</tspan>
   </text>
   <template v-if="drawing.residual">
@@ -55,7 +56,7 @@ const MUTED = 'var(--scene-muted, #6e8190)'
       text-anchor="start"
       font-size="9"
       :fill="MUTED"
-      >Residual · {{ drawing.residual.mm }}mm</text
+      >{{ t('Scene.Residual', { mm: drawing.residual.mm }) }}</text
     >
   </template>
   <text

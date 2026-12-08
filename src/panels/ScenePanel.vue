@@ -22,6 +22,7 @@ import { followParameterLink } from '../composables/useParameterLink'
 import { useFrame } from '../composables/useFrame'
 import { macroEntries } from '../core/readout.ts'
 import { usePage } from '../stores/page'
+import { t } from '../composables/useI18n'
 
 const page = usePage(),
   frame = useFrame()
@@ -30,14 +31,9 @@ const linkable = computed(() => !page.offline && page.identified)
 </script>
 
 <template>
-  <Panel class="card" panel="scene" name="Playback window" :collapsible="false" heading-class="">
+  <Panel class="card" panel="scene" :name="t('Panels.Scene.Title')" :collapsible="false" heading-class="">
     <template #heading>
-      <h2
-        id="mode"
-        tabindex="0"
-        data-tooltip="Live view animates subscribed printer state. Telemetry playback reconstructs recorded movement."
-        aria-description="Live view animates subscribed printer state. Telemetry playback reconstructs recorded movement."
-      >
+      <h2 id="mode" tabindex="0" :data-tooltip="t('Panels.Scene.About')" :aria-description="t('Panels.Scene.About')">
         {{ page.modeText }}
       </h2>
       <span id="position">{{ page.positionText }}</span>
@@ -55,7 +51,7 @@ const linkable = computed(() => !page.offline && page.identified)
               :data-parameter="macro.key"
               :data-macro="macro.macro"
               :data-unit="macro.unit"
-              :aria-label="`Browse ${macro.label} variables`"
+              :aria-label="t('Panels.Scene.BrowseVariables', { macro: macro.label })"
               >{{ macro.text }}</span
             >
             <span v-else class="macro-name">{{ macro.text }}</span>
@@ -80,9 +76,13 @@ const linkable = computed(() => !page.offline && page.identified)
               :disabled="!page.live"
               @click="engine().send('MMU_UNLOCK')"
             >
-              Unlock</button
-            ><button id="pause-resume" type="button" :disabled="!page.live" @click="engine().send('RESUME')">
-              Resume
+              {{ t('Panels.Scene.Unlock') }}</button><button
+              id="pause-resume"
+              type="button"
+              :disabled="!page.live"
+              @click="engine().send('RESUME')"
+            >
+              {{ t('Panels.Scene.Resume') }}
             </button>
           </div>
         </div>

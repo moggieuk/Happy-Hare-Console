@@ -18,6 +18,7 @@
 import { SCENE_WIDTH } from '../../core/scene-geometry.ts'
 import { MASK_HEIGHT } from '../model/context.ts'
 import type { syncIndicators } from '../model/indicators.ts'
+import { t } from '../../composables/useI18n'
 
 defineProps<{ drawing: ReturnType<typeof syncIndicators>['syncDrawing'] }>()
 </script>
@@ -47,7 +48,7 @@ defineProps<{ drawing: ReturnType<typeof syncIndicators>['syncDrawing'] }>()
     </mask>
   </defs>
   <template v-if="drawing.synced">
-    <g id="extruder-synced-indicator" aria-label="Extruder and MMU gears synced">
+    <g id="extruder-synced-indicator" :aria-label="t('Scene.GearsSynced')">
       <g
         :transform="`translate(${drawing.synced.extruder.x} ${drawing.synced.extruder.y}) scale(0.7) rotate(35)`"
         fill="none"
@@ -58,7 +59,7 @@ defineProps<{ drawing: ReturnType<typeof syncIndicators>['syncDrawing'] }>()
         <rect x="-3" y="-5" width="15" height="10" rx="5" />
       </g>
     </g>
-    <g id="synced-indicator" aria-label="Extruder and MMU gears synced">
+    <g id="synced-indicator" :aria-label="t('Scene.GearsSynced')">
       <g
         :transform="`translate(${drawing.synced.x} ${drawing.synced.y}) scale(1) rotate(35)`"
         fill="none"
@@ -74,7 +75,7 @@ defineProps<{ drawing: ReturnType<typeof syncIndicators>['syncDrawing'] }>()
         dominant-baseline="central"
         font-size="10"
         fill="var(--scene-text, #304c65)"
-        >Synced</text
+        >{{ t('Scene.Synced') }}</text
       >
     </g>
   </template>
@@ -87,6 +88,6 @@ defineProps<{ drawing: ReturnType<typeof syncIndicators>['syncDrawing'] }>()
     text-anchor="middle"
     font-size="10"
     fill="var(--scene-text, #304c65)"
-    >Gripped</text
+    >{{ t('Scene.Gripped') }}</text
   >
 </template>

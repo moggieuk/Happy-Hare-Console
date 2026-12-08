@@ -20,6 +20,7 @@ import { onMounted, onUpdated, ref } from 'vue'
 import BufferView from './BufferView.vue'
 import Td1Label from './Td1Label.vue'
 import type { devices } from '../model/devices.ts'
+import { t } from '../../composables/useI18n'
 
 defineProps<{ drawing: ReturnType<typeof devices>['deviceDrawing'] }>()
 // The value sits under its label, centered on it once the label has been measured
@@ -48,7 +49,7 @@ onUpdated(measure)
       text-anchor="end"
       dominant-baseline="middle"
     >
-      <tspan ref="title" class="encoder-offset-title">Gate endstop to</tspan>
+      <tspan ref="title" class="encoder-offset-title">{{ t('Scene.EncoderOffsetTitle') }}</tspan>
       <tspan class="encoder-offset-value" :x="drawing.offset.x - titleLength / 2" dy="13" text-anchor="middle">{{
         drawing.offset.value
       }}</tspan>

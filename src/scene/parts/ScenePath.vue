@@ -20,6 +20,7 @@ import { BUFFER_CENTER_X, EXTRUDER_X as E, SCENE_WIDTH } from '../../core/scene-
 import { round1 } from '../../core/util.ts'
 import { MASK_HEIGHT } from '../model/context.ts'
 import type { pathLayout } from '../model/path.ts'
+import { t } from '../../composables/useI18n'
 
 const props = defineProps<{
   drawing: ReturnType<typeof pathLayout>['pathDrawing']
@@ -133,7 +134,7 @@ const shade = () => props.drawing.branchMask?.shade
     text-anchor="start"
     font-size="9"
     fill="var(--scene-text, #304c65)"
-    data-tooltip="Extruder target temperature"
-    >{{ round1(drawing.extruderTarget) }}°C</text
+    :data-tooltip="t('Scene.ExtruderTargetTooltip')"
+    >{{ t('Scene.ExtruderTarget', { degrees: round1(drawing.extruderTarget) }) }}</text
   >
 </template>

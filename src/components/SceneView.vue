@@ -36,6 +36,7 @@ import { useLibrary } from '../stores/library'
 import { usePage } from '../stores/page'
 import { useSettings } from '../stores/settings'
 import { useUi } from '../stores/ui'
+import { t } from '../composables/useI18n'
 
 const settings = useSettings(),
   library = useLibrary(),
@@ -91,13 +92,13 @@ function menuItems(subject: MenuSubject) {
 const menuTitle = (subject: MenuSubject) =>
   typeof subject !== 'object'
     ? subject === BYPASS
-      ? 'Bypass'
-      : `Gate ${subject}`
+      ? t('Common.Bypass')
+      : t('Common.Gate', { gate: subject })
     : 'nfc' in subject
-      ? 'NFC · shared reader'
+      ? t('GateMenu.NfcShared')
       : 'gate' in subject
-        ? `TD-1 · Gate ${subject.gate}`
-        : 'TD-1 · off-path'
+        ? t('GateMenu.Td1Gate', { gate: subject.gate })
+        : t('GateMenu.Td1OffPath')
 
 // A part that is clicked opens its menu there
 provide(SCENE_MENU, (subject, event) => {
@@ -163,7 +164,7 @@ onBeforeUnmount(() => {
     :class="{ 'hide-dimensions': !settings.values.showDimensions, offline: page.offline }"
     :viewBox="drawing?.viewBox ?? '0 0 850 710'"
     role="img"
-    aria-label="Filament path from MMU through Bowden to extruder"
+    :aria-label="t('Scene.Label')"
     @click="clicked"
     @keydown="followParameterLink"
   >

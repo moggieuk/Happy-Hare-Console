@@ -1,5 +1,221 @@
 {
   "Common": {
-    "Cancel": "Cancel"
+    "Cancel": "Cancel",
+    "Close": "Close",
+    "Reset": "Reset",
+    "Save": "Save",
+    "Bypass": "Bypass",
+    "Gate": "Gate {gate}",
+    "ExpandPanel": "Expand {name}",
+    "CollapsePanel": "Collapse {name}"
+  },
+  "App": {
+    "Beta": "Beta"
+  },
+  "Panels": {
+    "Connection": {
+      "Title": "Connection",
+      "Live": "Live",
+      "NotLive": "Not live",
+      "Url": "Printer / simulator URL",
+      "UrlLabel": "Printer or simulator URL",
+      "Connect": "Connect",
+      "Reconnect": "Reconnect",
+      "Or": "or",
+      "LoadTelemetry": "Load telemetry",
+      "DataSource": "Data source",
+      "SourceLive": "Live status subscription",
+      "SourceTelemetry": "Telemetry stream",
+      "TelemetryHint": "Add [mmu_telemetry] to moonraker.conf to enable the telemetry stream.",
+      "RecordToLog": "Record to log",
+      "RecordOff": "Off",
+      "RecordOn": "On",
+      "RecordToolchange": "Next toolchange only",
+      "Simulator": "Simulator",
+      "SimulatorRunning": "Simulator: Running {profile}",
+      "ChooseProfile": "Choose simulator profile",
+      "NoProfile": "Choose…",
+      "RestartProfile": "Restart profile",
+      "LoadConfig": "Load config"
+    },
+    "Playback": {
+      "Title": "Telemetry playback",
+      "StatusTitle": "Status playback",
+      "Short": "Playback",
+      "Beginning": "Beginning",
+      "PreviousToolchange": "Previous toolchange (Ctrl+Left or Up)",
+      "Pause": "Pause after current step",
+      "PlayRecording": "Play recording",
+      "PlayStream": "Play continuously — follow stream when caught up",
+      "NextToolchange": "Next toolchange (Ctrl+Right or Down)",
+      "EndOfRecording": "End of recording",
+      "EndOfStream": "End, follow stream",
+      "PreviousStep": "Previous step (Left or Up Arrow)",
+      "PlayPrevious": "Play previous step in reverse",
+      "PlayPreviousKeys": "Play previous step in reverse (Shift+Left or Up)",
+      "PlayStep": "Play one step",
+      "PlayStepKeys": "Play one step (Shift+Right or Down)",
+      "NextStep": "Next step (Right or Down Arrow)"
+    },
+    "ToolMapping": {
+      "Title": "Tool mapping",
+      "Undo": "Undo",
+      "UndoTooltip": "Undo the last change",
+      "Editing": "Edit",
+      "ResetTooltip": "Reset the map and the endless spool groups to their configured defaults",
+      "MapLabel": "Tools and the gates they are mapped to, with endless spool groups",
+      "ApplyQuestion": "Apply the changes to the tool map and endless spool groups?",
+      "Apply": "Apply",
+      "KeepEditing": "Keep editing",
+      "ResetQuestion": "Reset the tool to gate map and the endless spool groups to their configured defaults?"
+    },
+    "Sensors": {
+      "Title": "Sensors & Components",
+      "Short": "Sensors",
+      "Label": "Sensors and shared components"
+    },
+    "Parameters": {
+      "Title": "Runtime parameters",
+      "Short": "Parameters",
+      "Unit": "MMU unit",
+      "FilterPlaceholder": "Filter parameters and variables",
+      "FilterLabel": "Filter parameter and macro variable names",
+      "Parameter": "Parameter",
+      "Value": "Value",
+      "ApplyMacro": "Apply macro variable",
+      "ApplyConfig": "Apply MMU_TEST_CONFIG",
+      "Note": "Runtime settings and macro variables apply to the live system. Macro values use Python literals. Changes are temporary.",
+      "NoMacroVariables": "This macro has no editable variables in the current configuration.",
+      "NoParameter": "This item has no editable parameter in the current configuration.",
+      "Selected": "Parameter selected. Apply to update the live configuration."
+    },
+    "Scene": {
+      "Title": "Playback window",
+      "About": "Live view animates subscribed printer state. Telemetry playback reconstructs recorded movement.",
+      "BrowseVariables": "Browse {macro} variables",
+      "Unlock": "Unlock",
+      "Resume": "Resume"
+    },
+    "Library": {
+      "Title": "Spoolman library",
+      "Short": "Spoolman",
+      "FilterPlaceholder": "Material, filament, vendor",
+      "FilterLabel": "Show spools whose material, filament name or vendor has this",
+      "ColorLabel": "Show spools of about this color",
+      "AnyColor": "Any color",
+      "Count": "{count} spool | {count} spools",
+      "CountShown": "{shown} of {count} spools | {shown} of {count} spools",
+      "Refresh": "Refresh",
+      "RefreshTooltip": "Read the spools from Spoolman again",
+      "EditMode": "Edit spoolman_support"
+    },
+    "Toolhead": {
+      "Title": "Toolhead movement",
+      "Short": "Toolhead",
+      "Origin": "Origin",
+      "OriginLabel": "The corner of the build plate that X 0, Y 0 is at",
+      "FrontLeft": "Front left",
+      "FrontRight": "Front right",
+      "RearLeft": "Rear left",
+      "RearRight": "Rear right",
+      "MapLabel": "The build plate from above, with the toolhead's path and its height beside it"
+    },
+    "Trace": {
+      "Title": "Movement trace",
+      "Short": "Trace",
+      "About": "Replay inspects history without rewinding the running simulator. Up to {count} events are kept, the Event window size in Settings: past that the capture starts again from the current state. A restart begins a new capture.",
+      "ShowInternal": "Show internal updates",
+      "ShowInternalTooltip": "Show diagnostic updates; playback skips these rows",
+      "Internal": "internal",
+      "TelemetryDetails": "Telemetry details",
+      "Position": "Trace position",
+      "SaveLabel": "Save telemetry"
+    },
+    "StatusCapture": {
+      "Title": "Status capture",
+      "About": "Every change the status subscription reports for the mmu objects, as it arrives · the latest 500 rows are listed, and the latest {count} updates are kept for replay, the Event window size in Settings.",
+      "Position": "Status update position",
+      "SaveLabel": "Save capture"
+    },
+    "Console": {
+      "Title": "Console",
+      "About": "Live commands and responses · latest 500 lines. Independent of trace replay.",
+      "ShowActions": "Show actions",
+      "Clear": "Clear",
+      "LogLabel": "Simulator console",
+      "Command": "Console command",
+      "Run": "Run"
+    }
+  },
+  "Settings": {
+    "Title": "Settings",
+    "Label": "Console settings",
+    "DarkMode": "Dark mode",
+    "SpoolType": "Spool type",
+    "SpoolStyles": {
+      "CardboardWindowed": "Cardboard · windowed",
+      "DarkWindowed": "Black plastic · windowed",
+      "CardboardSolid": "Cardboard · solid",
+      "DarkSolid": "Black plastic · solid"
+    },
+    "Shadows": "Shadows",
+    "ViewingAngle": "Viewing angle",
+    "SpoolSpacing": "Spool spacing",
+    "UnitLogos": "Show unit logos",
+    "UnitNames": "Show unit names",
+    "ToolNumbers": "Show tool numbers",
+    "Dimensions": "Show dimensions",
+    "LibraryDrawer": "Show Spoolman library as drawer",
+    "EventWindow": "Event window size",
+    "EventWindowLabel": "Events kept for replay",
+    "Events": "{count} events",
+    "PanelLayout": "Panel layout",
+    "Playback": {
+      "Title": "Telemetry playback",
+      "Bowden2": "x2 Bowden speed",
+      "Bowden4": "x4 Bowden speed",
+      "Purge4": "x4 purge speed",
+      "Purge8": "x8 purge speed"
+    },
+    "Debug": {
+      "Title": "Debug (temporary)",
+      "Label": "Debug controls",
+      "NozzleSize": "Nozzle size",
+      "NozzleLabel": "Nozzle diameter",
+      "Nozzle": "{mm}mm",
+      "GateCount": "Gate count (preview)",
+      "GateCountNote": "0 = actual count · visual only",
+      "HeatingPreview": "Heating preview (visual only)",
+      "SlowAnimation": "Slow animation 10× (debug)"
+    },
+    "Version": "Version {version}",
+    "DevelopmentBuild": "Development build"
+  },
+  "Layout": {
+    "TileDrawer": "{name} · shown as a drawer",
+    "TileHalf": "{name} · half width, click to change",
+    "TileFull": "{name} · full width, click to change",
+    "Help": "Drag to reorder · click for half width"
+  },
+  "GateMenu": {
+    "NfcShared": "NFC · shared reader",
+    "Td1Gate": "TD-1 · Gate {gate}",
+    "Td1OffPath": "TD-1 · off-path"
+  },
+  "Scene": {
+    "Label": "Filament path from MMU through Bowden to extruder",
+    "BypassPill": "bypass",
+    "Unreported": "Not reported for a gate that is not selected",
+    "BufferTitle": "Sync-feedback buffer",
+    "TravelLimit": "Physical travel limit · {mm}mm",
+    "EncoderOffsetTitle": "Gate endstop to",
+    "GearsSynced": "Extruder and MMU gears synced",
+    "Synced": "Synced",
+    "Gripped": "Gripped",
+    "ExtruderTarget": "{degrees}°C",
+    "ExtruderTargetTooltip": "Extruder target temperature",
+    "ExcessFilament": "Excess filament",
+    "Residual": "Residual · {mm}mm",
+    "ExtrudedFilament": "Extruded filament"
   }
 }
