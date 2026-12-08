@@ -17,6 +17,9 @@
 
 // The ui store applies it and LayoutEditor.vue edits it.
 
+import { key } from './i18n.ts'
+import type { MessageKey } from './i18n.ts'
+
 // Each panel by its `data-panel` name, with the name shown for it in the editor and, where a full-width tile has
 // room for a longer one, that
 export type Column = 'side' | 'main'
@@ -28,23 +31,23 @@ export interface Layout {
   side: string[]
   main: Tile[]
 }
-// Its `data-panel` name, the name shown for it and, where there is one, the longer name
-type PanelName = [id: string, label: string, long?: string]
+// Its `data-panel` name, the message that names it and, where there is one, the message that is its longer name
+type PanelName = [id: string, label: MessageKey, long?: MessageKey]
 
 export const PANELS: Record<Column, PanelName[]> = {
   side: [
-    ['connection', 'Connection'],
-    ['playback', 'Playback'],
-    ['tool-mapping', 'Tool mapping'],
-    ['sensors', 'Sensors'],
-    ['parameters', 'Parameters'],
+    ['connection', key('Panels.Connection.Title')],
+    ['playback', key('Panels.Playback.Short')],
+    ['tool-mapping', key('Panels.ToolMapping.Title')],
+    ['sensors', key('Panels.Sensors.Short')],
+    ['parameters', key('Panels.Parameters.Short')],
   ],
   main: [
-    ['scene', 'Playback window'],
-    ['library', 'Spoolman', 'Spoolman library'],
-    ['toolhead-movement', 'Toolhead', 'Toolhead movement'],
-    ['trace', 'Trace', 'Movement trace'],
-    ['console', 'Console'],
+    ['scene', key('Panels.Scene.Title')],
+    ['library', key('Panels.Library.Short'), key('Panels.Library.Title')],
+    ['toolhead-movement', key('Panels.Toolhead.Short'), key('Panels.Toolhead.Title')],
+    ['trace', key('Panels.Trace.Short'), key('Panels.Trace.Title')],
+    ['console', key('Panels.Console.Title')],
   ],
 }
 // The scene is drawn for the full width

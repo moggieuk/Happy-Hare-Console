@@ -16,13 +16,15 @@
 
 // Read from live printer objects, following Mainsail Happy Hare Edition's unit footer.
 import { finite } from './util.ts'
+import { key, t } from './i18n.ts'
+import type { MessageKey } from './i18n.ts'
 
 // Klipper sections that report humidity and temperature, tried when a sensor is named without its type
 const SENSOR_TYPES = ['aht10', 'aht1x', 'aht2x', 'aht3x', 'bme280', 'htu21d', 'sgp40', 'sht3x', 'temperature_combined']
-const DRYING_TEXT: Record<string, string> = {
-  queued: 'Drying queued',
-  complete: 'Drying complete',
-  cancelled: 'Drying cancelled',
+const DRYING_TEXT: Record<string, MessageKey> = {
+  queued: key('Scene.Footer.DryingQueued'),
+  complete: key('Scene.Footer.DryingComplete'),
+  cancelled: key('Scene.Footer.DryingCancelled'),
 }
 
 // One unit of `printer.mmu_machine`, as the footers read it
@@ -106,12 +108,17 @@ export function footerFit(
 export function footerTooltip(info: UnitInfo, fit: ReturnType<typeof footerFit>, { logo = true, reader = 0 } = {}) {
   if (fit.text && fit.heater === Boolean(info.heaterIcon) && fit.logo === logo && fit.reader === reader > 0) return null
   const lines = [info.display_name]
-  if (info.vendor && info.vendor !== 'Unknown') lines.push(`Vendor: ${info.vendor}`)
-  if (info.temperature) lines.push(`Temperature: ${info.temperature}`)
-  if (info.humidity) lines.push(`Humidity: ${info.humidity}`)
-  if (info.heaterIcon) lines.push(`${info.heaterIcon === 'drying' ? 'Drying' : 'Heater'}: ${info.heater || 'on'}`)
-  if (info.nfcReader) lines.push(`Shared NFC reader: ${info.nfcReader}`)
-  if (info.td1Device) lines.push(`Off-path TD-1 scanner: ${info.td1Device}`)
+  if (info.vendor && info.vendor !== 'Unknown') lines.push(t('Scene.Footer.Vendor', { vendor: info.vendor }))
+  if (info.temperature) lines.push(t('Scene.Footer.Temperature', { reading: info.temperature }))
+  if (info.humidity) lines.push(t('Scene.Footer.Humidity', { reading: info.humidity }))
+  if (info.heaterIcon)
+    lines.push(
+      info.heaterIcon === 'drying'
+        ? t('Scene.Footer.Drying', { target: info.heater || t('Scene.Footer.On') })
+        : t('Scene.Footer.Heater', { target: info.heater || t('Scene.Footer.On') }),
+    )
+  if (info.nfcReader) lines.push(t('Scene.Footer.NfcReader', { name: info.nfcReader }))
+  if (info.td1Device) lines.push(t('Scene.Footer.Td1Scanner', { name: info.td1Device }))
   if (info.tooltip) lines.push(info.tooltip)
   return lines.join('\n')
 }
@@ -185,16 +192,16 @@ export function unitInfo(objects: Objects | null | undefined, selectedGate: numb
               const heat =
                 drying && states[i] === 'active'
                   ? target
-                    ? `Drying: ${target}`
-                    : 'Drying'
+                    ? t('Scene.Footer.Drying', { target })
+                    : t('Scene.Footer.DryingActive')
                   : drying && DRYING_TEXT[states[i]]
-                    ? DRYING_TEXT[states[i]]
+                    ? t(DRYING_TEXT[states[i]])
                     : target
-                      ? `Heater: ${target}`
+                      ? t('Scene.Footer.Heater', { target })
                       : null
               if (heat) parts.push(heat)
             }
-            return parts.length ? `Gate ${gate}: ${parts.join(', ')}` : null
+            return parts.length ? t('Scene.Footer.GateReadings', { gate, readings: parts.join(', ') }) : null
           })
           .filter(Boolean)
           .join('\n') || null

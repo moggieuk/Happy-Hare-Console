@@ -16,14 +16,17 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { renderSpool } from '../scene/spool.ts'
+import { key } from '../core/i18n.ts'
+import type { MessageKey } from '../core/i18n.ts'
 import type { SpoolStyle } from '../core/settings.ts'
 import { useSettings } from '../stores/settings'
+import { t } from '../composables/useI18n'
 
-const STYLES: [SpoolStyle, string][] = [
-  ['cardboard-windowed', 'Cardboard · windowed'],
-  ['dark-windowed', 'Black plastic · windowed'],
-  ['cardboard-solid', 'Cardboard · solid'],
-  ['dark-solid', 'Black plastic · solid'],
+const STYLES: [SpoolStyle, MessageKey][] = [
+  ['cardboard-windowed', key('Settings.SpoolStyles.CardboardWindowed')],
+  ['dark-windowed', key('Settings.SpoolStyles.DarkWindowed')],
+  ['cardboard-solid', key('Settings.SpoolStyles.CardboardSolid')],
+  ['dark-solid', key('Settings.SpoolStyles.DarkSolid')],
 ]
 const settings = useSettings()
 const menu = ref<HTMLDetailsElement | null>(null)
@@ -48,16 +51,16 @@ function choose(style: SpoolStyle) {
 </script>
 
 <template>
-  <div id="spool-type-label" class="setting-label">Spool type</div>
+  <div id="spool-type-label" class="setting-label">{{ t('Settings.SpoolType') }}</div>
   <details id="spool-style-menu" ref="menu" class="spool-style-picker">
     <summary aria-labelledby="spool-type-label"><span id="spool-style-current" v-html="current" /></summary>
-    <div id="spool-style-grid" role="group" aria-label="Spool type">
-      <label v-for="[style, name] in STYLES" :key="style" class="spool-style-choice" :data-tooltip="name">
+    <div id="spool-style-grid" role="group" :aria-label="t('Settings.SpoolType')">
+      <label v-for="[style, name] in STYLES" :key="style" class="spool-style-choice" :data-tooltip="t(name)">
         <input
           type="radio"
           name="spool-style"
           :value="style"
-          :aria-label="name"
+          :aria-label="t(name)"
           :checked="settings.values.spoolStyle === style"
           @change="choose(style)"
         />

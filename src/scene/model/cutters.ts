@@ -17,6 +17,7 @@
 import { offcutSpan, bladeStroke } from '../../core/filament-motion.ts'
 import { measurePath } from '../../core/path-measure.ts'
 import { DEFAULT_COLOR } from '../../core/util.ts'
+import { t } from '../../core/i18n.ts'
 import type { Offcut } from '../../core/types.ts'
 import { translucent } from '../spool.ts'
 import type { Frame } from './context.ts'
@@ -112,10 +113,16 @@ export function cutters(c: Context) {
     return {
       kind: cutter.kind,
       section,
-      label: onMmu ? 'MMU servo cutter' : cutter.before_extruder ? 'Cutter before extruder' : 'Cutter inside extruder',
+      label: onMmu
+        ? t('Scene.Cutters.Mmu')
+        : cutter.before_extruder
+          ? t('Scene.Cutters.BeforeExtruder')
+          : t('Scene.Cutters.InsideExtruder'),
       pressed,
       blade: `M${x} ${pt.y} l${-direction * 38} -4.5 v9 Z`,
-      link: onMmu ? macroLink('_MMU_SERVO_CUTTER', 'MMU servo cutter') : macroLink(formTip, 'Tip-forming macro'),
+      link: onMmu
+        ? macroLink('_MMU_SERVO_CUTTER', t('Scene.Cutters.Mmu'))
+        : macroLink(formTip, t('Scene.Macros.TipForming')),
       icon: `translate(${x - direction * 53} ${pt.y}) scale(${direction} 1)`,
     }
   })

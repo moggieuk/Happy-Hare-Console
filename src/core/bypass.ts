@@ -16,6 +16,8 @@
 
 // A scene state gives it the slot after the last real gate (`bypass_gate`), with an entry in every per-gate array, so
 // it is drawn and slid to as any other gate. Happy Hare's own values and G-code keep -2.
+import { t } from './i18n.ts'
+
 export const BYPASS = -2
 // The rack unit that holds the bypass when no MMU unit shows it as its own: no Klipper section can have this name
 export const BYPASS_UNIT = '(bypass)'
@@ -28,10 +30,12 @@ interface Gates {
 export const isBypass = (state: Gates | null | undefined, index: unknown) =>
   Number.isInteger(index) && index === state?.bypass_gate
 // Happy Hare's own gate number, as text
-const gateLabel = (gate: number) => (gate === BYPASS ? 'Bypass' : `Gate ${gate}`)
+const gateLabel = (gate: number) => (gate === BYPASS ? t('Common.Bypass') : t('Common.Gate', { gate }))
 export const gateName = (state: Gates | null | undefined, index: number) =>
-  isBypass(state, index) ? 'Bypass' : `Gate ${index}`
+  isBypass(state, index) ? t('Common.Bypass') : t('Common.Gate', { gate: index })
 // Real gates only: what a per-gate array held before the bypass entry was added
 export const realGates = (state: Gates | null | undefined) => state?.num_gates ?? state?.gate_colors?.length ?? 0
 export const gateChange = (from: number, to: number) =>
-  from === BYPASS || to === BYPASS ? `${gateLabel(from)} → ${gateLabel(to)}` : `Gate ${from} → ${to}`
+  from === BYPASS || to === BYPASS
+    ? t('Common.FromTo', { from: gateLabel(from), to: gateLabel(to) })
+    : t('Common.GateChange', { from, to })

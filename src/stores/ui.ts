@@ -22,7 +22,8 @@ import { useSettings } from './settings'
 // A panel on the page. Two may share a place in the layout, where only one of them shows at a time
 export interface PanelEntry {
   panel: string
-  name: string
+  // What its open or shut state is saved under
+  id: string
   startCollapsed: boolean
   present: boolean
   drawer: boolean
@@ -61,13 +62,13 @@ export const useUi = defineStore('ui', () => {
   // A half panel with no other beside it has the whole row
   const half = (id: string) => Boolean(layout.value.main.find((tile) => tile.id === id)?.half && partner(id))
 
-  const collapsed = (entry: PanelEntry) => settings.values.collapsed[entry.name] ?? entry.startCollapsed
+  const collapsed = (entry: PanelEntry) => settings.values.collapsed[entry.id] ?? entry.startCollapsed
   function setCollapsed(entries: PanelEntry[], to: boolean) {
     const changed = entries.filter((entry) => collapsed(entry) !== to)
     if (changed.length)
       settings.set('collapsed', {
         ...settings.values.collapsed,
-        ...Object.fromEntries(changed.map((entry) => [entry.name, to])),
+        ...Object.fromEntries(changed.map((entry) => [entry.id, to])),
       })
   }
   // One opened or shut takes the panel beside it along

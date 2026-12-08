@@ -16,17 +16,19 @@
 
 import { isBypass } from './bypass.ts'
 import { finite, round1 } from './util.ts'
+import { key, t } from './i18n.ts'
+import type { MessageKey } from './i18n.ts'
 import type { ConfigChange, ReplayEvent, SceneState, StateChange, ToolheadPath } from './types.ts'
 
 // A step, or the start record of a move still under way
 type Step = Pick<ReplayEvent, 'kind' | 'label' | 'telemetry' | 'command' | 'source' | 'toolhead' | 'motor_mode'>
 
 // The complete gate map entry for one spool, one "label: value" line each. Unset values are left out.
-const gateStatusNames: Record<string, string> = {
-  '-1': 'Unknown',
-  0: 'Empty',
-  1: 'Available',
-  2: 'Available from buffer',
+const gateStatusNames: Record<string, MessageKey> = {
+  '-1': key('Scene.Gates.Unknown'),
+  0: key('Scene.Gates.Empty'),
+  1: key('Scene.Gates.Available'),
+  2: key('Scene.Gates.Buffered'),
 }
 const gateValue = (value: unknown) => value !== undefined && value !== null && value !== '' && value !== -1
 export function spoolTooltip(
@@ -50,35 +52,43 @@ export function spoolTooltip(
     at = (name: keyof typeof map) => map[name]?.[index]
   const lines = [
     isBypass(state, index)
-      ? `Bypass · ${state.gate !== index ? 'Not selected' : (state.filament_pos ?? 0) > 0 ? 'Loaded' : 'Selected'}`
-      : `Gate ${index} · ${gateStatusNames[String(state.gate_status?.[index])] ?? 'Unknown'}`,
+      ? state.gate !== index
+        ? t('Scene.Gates.BypassNotSelected')
+        : (state.filament_pos ?? 0) > 0
+          ? t('Scene.Gates.BypassLoaded')
+          : t('Scene.Gates.BypassSelected')
+      : t(gateStatusNames[String(state.gate_status?.[index])] ?? 'Scene.Gates.Unknown', { gate: index }),
   ]
-  const add = (label: string, value: unknown, unit = '') => {
-    if (gateValue(value)) lines.push(`${label}: ${value}${unit}`)
+  // i18n: every message of Spool
+  const add = (label: MessageKey, value: unknown) => {
+    if (gateValue(value)) lines.push(t(label, { value: String(value) }))
   }
-  add('Material', at('material'))
-  add('Filament', at('filament_name'))
-  add('Vendor', at('vendor'))
+  add('Spool.Material', at('material'))
+  add('Spool.Filament', at('filament_name'))
+  add('Spool.Vendor', at('vendor'))
   const bypass = isBypass(state, index)
   if (!bypass || state.bypass_colored)
-    add('Color', state.gate_colors?.[index] && `#${state.gate_colors[index]}${state.gate_color_alpha?.[index] || ''}`)
-  add('Temperature', at('temperature'), ' °C')
-  if (at('speed_override') !== 100) add('Speed override', at('speed_override'), '%')
-  add('Spool ID', at('spool_id'))
-  add('TD', at('td'))
-  add('RFID', at('rfid'))
+    add(
+      'Spool.Color',
+      state.gate_colors?.[index] && `#${state.gate_colors[index]}${state.gate_color_alpha?.[index] || ''}`,
+    )
+  add('Spool.Temperature', at('temperature'))
+  if (at('speed_override') !== 100) add('Spool.SpeedOverride', at('speed_override'))
+  add('Spool.SpoolId', at('spool_id'))
+  add('Spool.Td', at('td'))
+  add('Spool.Rfid', at('rfid'))
   const initial = at('initial_weight'),
     remaining = at('remaining_weight'),
     percent = state.spool_percentages?.[index]
   if (!bypass)
     lines.push(
       finite(percent) && finite(initial) && finite(remaining) && initial > 0 && remaining >= 0
-        ? `Weight: ${remaining} of ${initial} g (${Math.round(percent)}%)`
-        : 'Weight: unavailable',
+        ? t('Spool.Weight', { remaining, initial, percent: Math.round(percent) })
+        : t('Spool.WeightUnavailable'),
     )
   const tools = (map.ttg_map || []).flatMap((gate, tool) => (gate === index ? [`T${tool}`] : []))
-  if (tools.length) lines.push(`Tool: ${tools.join(', ')}`)
-  add('Endless spool group', at('endless_spool_groups'))
+  if (tools.length) lines.push(t('Spool.Tool', { tools: tools.join(', ') }))
+  add('Spool.EndlessSpoolGroup', at('endless_spool_groups'))
   return lines.join('\n')
 }
 
@@ -86,15 +96,19 @@ export function spoolTooltip(
 export function selectorSummary(event: Pick<ReplayEvent, 'telemetry' | 'label'>) {
   const { start, outcome } = event.telemetry || {}
   const value = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(1))
-  const range = (from: number | undefined, to: number | undefined, unit: string) =>
-    finite(from) && finite(to) ? ` ${value(from)} → ${value(to)}${unit}` : ''
+  const range = (from: number | undefined, to: number | undefined, unit: MessageKey) =>
+    finite(from) && finite(to) ? ' ' + t(unit, { from: value(from), to: value(to) }) : ''
   const text =
-    (event.label || 'Selector movement') +
+    (event.label || t('Trace.Selector.Movement')) +
     (start?.actuator === 'servo'
-      ? range(start.position_angle_deg, outcome?.position_angle_deg ?? start.target_angle_deg, '°')
-      : range(start?.position_mm, outcome?.position_mm ?? start?.target_position_mm, ' mm'))
+      ? range(
+          start.position_angle_deg,
+          outcome?.position_angle_deg ?? start.target_angle_deg,
+          key('Trace.Selector.Angle'),
+        )
+      : range(start?.position_mm, outcome?.position_mm ?? start?.target_position_mm, key('Trace.Selector.Distance')))
   const elapsed = outcome?.elapsed_s ?? 0
-  return elapsed > 0 ? `${text} (${elapsed.toFixed(2)}s)` : text
+  return elapsed > 0 ? t('Trace.Selector.Elapsed', { text, seconds: elapsed.toFixed(2) }) : text
 }
 
 // The notice for a selector move: up from the move through the gate-selection slide that follows a
@@ -104,11 +118,14 @@ export function selectorNotice(events: ReplayEvent[], event: ReplayEvent, playin
   const index = events.indexOf(event)
   if (event.kind === 'selector_move')
     return playing || !following || events[index + 1]?.kind === 'gate_changed'
-      ? `Selector: ${selectorSummary(event)}`
+      ? t('Scene.Selector', { summary: selectorSummary(event) })
       : null
   const previous = events[index - 1]
   return event.kind === 'gate_changed' && previous?.kind === 'selector_move' && previous.actuator === 'stepper'
-    ? `Selector: ${selectorSummary(previous)} · Gate ${event.before?.gate} → ${event.state?.gate}`
+    ? [
+        t('Scene.Selector', { summary: selectorSummary(previous) }),
+        t('Common.GateChange', { from: String(event.before?.gate), to: String(event.state?.gate) }),
+      ].join(' · ')
     : null
 }
 
@@ -120,7 +137,7 @@ export function changeRows(changes: StateChange[]) {
     const heading = path.length > 2 ? `${path[0]}['${path[1]}']` : path[0]
     const fields = rows.get(heading) ?? []
     rows.set(heading, fields)
-    fields.push([path.slice(path.length > 2 ? 2 : 1).join('.'), remove ? '(removed)' : JSON.stringify(value)])
+    fields.push([path.slice(path.length > 2 ? 2 : 1).join('.'), remove ? t('Trace.Removed') : JSON.stringify(value)])
   }
   return [...rows]
 }
@@ -129,9 +146,11 @@ export function changeRows(changes: StateChange[]) {
 export function toolheadText(path: ToolheadPath) {
   const at = (point: number[]) => point.map((value) => Number(value.toFixed(2))).join(', ')
   return (
-    `TOOLHEAD: (${at(path.from)}) → (${at(path.to)})` +
-    (finite(path.speed_mm_s) ? ` · speed=${path.speed_mm_s.toFixed(1)}` : '') +
-    (finite(path.acceleration_mm_s2) ? ` · accel=${Math.round(path.acceleration_mm_s2)}` : '')
+    t('Trace.Toolhead', { from: at(path.from), to: at(path.to) }) +
+    (finite(path.speed_mm_s) ? ' · ' + t('Trace.Speed', { speed: path.speed_mm_s.toFixed(1) }) : '') +
+    (finite(path.acceleration_mm_s2)
+      ? ' · ' + t('Trace.Acceleration', { acceleration: Math.round(path.acceleration_mm_s2) })
+      : '')
   )
 }
 
@@ -149,26 +168,38 @@ export function stepHeading(step: Omit<Step, 'kind'> & Partial<Pick<Step, 'kind'
   return `${command} · ${motors}${step.toolhead ? '+TOOLHEAD' : ''}`
 }
 
-const KINDS: Record<string, string> = {
-  state: 'state changed',
-  gate_changed: 'gate changed',
-  gate_emptied: 'gate emptied',
-  move_completed: 'move completed',
-  selector_move: 'selector',
-  selector_completed: 'selector',
+// The kinds of step the trace names in its own words, each with the kind it is styled as
+const KINDS: Record<string, [kind: string, name: MessageKey]> = {
+  state: ['state', key('Trace.Kinds.State')],
+  gate_changed: ['gate_changed', key('Trace.Kinds.GateChanged')],
+  gate_emptied: ['gate_emptied', key('Trace.Kinds.GateEmptied')],
+  move_completed: ['move_completed', key('Trace.Kinds.MoveCompleted')],
+  selector_move: ['selector', key('Trace.Kinds.Selector')],
+  selector_completed: ['selector', key('Trace.Kinds.Selector')],
+  homing: ['homing', key('Trace.Kinds.Homing')],
+  move: ['move', key('Trace.Kinds.Move')],
 }
-export function traceText(event: ReplayEvent) {
-  let type = KINDS[event.kind] || event.kind
+// A step's line in the trace, in its parts: the sequence, the time, the kind of step, its name and what it did
+export function traceParts(event: ReplayEvent) {
+  let kind = event.kind,
+    type = event.kind
   if (event.kind === 'movement') {
     const source = event.source || event.telemetry?.start?.source
-    type = event.homing ? 'homing move' : source === 'mmu_gcode' ? 'G1' : 'move'
+    kind = type = event.homing ? 'homing' : source === 'mmu_gcode' ? 'G1' : 'move'
   }
-  if (event.kind === 'toolhead') type = event.command ?? ''
-  const prefix = `${event.seq} · ${event.time.toFixed(2)}s · ${type} · `
-  if (event.kind === 'config') return prefix + configurationObjects(event.changes).join(' · ')
-  if (event.kind === 'selector_move') return prefix + selectorSummary(event)
-  if (event.kind === 'toolhead' && event.toolhead) return prefix + toolheadText(event.toolhead)
-  if (event.kind !== 'movement') return prefix + event.label
+  if (event.kind === 'toolhead') kind = type = event.command ?? ''
+  if (KINDS[kind]) [kind, type] = [KINDS[kind][0], t(KINDS[kind][1])]
+  const parts = (detail: string | undefined) => ({
+    sequence: String(event.seq),
+    time: t('Trace.Time', { seconds: event.time.toFixed(2) }),
+    kind,
+    type,
+    detail: String(detail),
+  })
+  if (event.kind === 'config') return parts(configurationObjects(event.changes).join(' · '))
+  if (event.kind === 'selector_move') return parts(selectorSummary(event))
+  if (event.kind === 'toolhead' && event.toolhead) return parts(toolheadText(event.toolhead))
+  if (event.kind !== 'movement') return parts(event.label)
   const start = event.telemetry?.start
   let motor = start?.motor_mode || event.motor_mode
   if (!motor) {
@@ -182,21 +213,32 @@ export function traceText(event: ReplayEvent) {
   const distance = event.distance ?? event.requested
   let text: string
   if (event.homing) {
-    const result = event.homed === true ? 'Homed' : event.homed === false ? 'Did not home' : 'Homing result unknown'
-    text = `${name}: ${result} after ${number(event.distance)}mm`
-    if (event.requested != null) text += ` | requested: dist=${number(event.requested)}`
-  } else text = `${name}: dist=${number(distance)}mm`
-  if (Number.isFinite(event.speed)) text += ` · speed=${number(event.speed)}`
-  if (Number.isFinite(event.acceleration)) text += ` · accel=${number(event.acceleration)}`
-  if (event.homing && event.endstop) text += ` · endstop=${event.endstop}`
-  if (event.error) text += ` · error: ${event.error}`
-  return prefix + text
+    const result =
+      event.homed === true
+        ? key('Trace.Move.Homed')
+        : event.homed === false
+          ? key('Trace.Move.NotHomed')
+          : key('Trace.Move.HomingUnknown')
+    text = t(result, { motor: name, mm: number(event.distance) })
+    if (event.requested != null) text += ' | ' + t('Trace.Move.Requested', { mm: number(event.requested) })
+  } else text = t('Trace.Move.Distance', { motor: name, mm: number(distance) })
+  if (Number.isFinite(event.speed)) text += ' · ' + t('Trace.Speed', { speed: number(event.speed) })
+  if (Number.isFinite(event.acceleration))
+    text += ' · ' + t('Trace.Acceleration', { acceleration: number(event.acceleration) })
+  if (event.homing && event.endstop) text += ' · ' + t('Trace.Endstop', { name: event.endstop })
+  if (event.error) text += ' · ' + t('Trace.Error', { message: event.error })
+  return parts(text)
+}
+export function traceText(event: ReplayEvent) {
+  const { sequence, time, type, detail } = traceParts(event)
+  return `${sequence} · ${time} · ${type} · ${detail}`
 }
 
 export function configurationLabel(name: string) {
   if (name.startsWith('macros.macro:')) return name.slice(13).replace(':', '.')
-  if (name.startsWith('parameters.')) return name.replace(/^parameters\.(\d+)\./, 'Unit $1 · ')
-  if (name.startsWith('sensors.')) return name.slice(8) + ' enabled'
+  const parameter = /^parameters\.(\d+)\.(.*)$/.exec(name)
+  if (parameter) return t('Trace.Config.Unit', { unit: parameter[1], name: parameter[2] })
+  if (name.startsWith('sensors.')) return t('Trace.Config.SensorEnabled', { name: name.slice(8) })
   return name
 }
 
@@ -214,29 +256,39 @@ function configurationObjects(changes: ConfigChange[] | undefined) {
   ]
 }
 
-export function bowdenLengthLabel(
-  state: Pick<SceneState, 'gate' | 'unit'> &
-    Partial<Pick<SceneState, 'bypass_gate' | 'no_bowden_move' | 'configuration'>>,
-) {
-  if (isBypass(state, state.gate)) return 'Bowden · Bypass'
-  if (state.no_bowden_move) return 'Bowden · No fast bowden move'
+type BowdenState = Pick<SceneState, 'gate' | 'unit'> &
+  Partial<Pick<SceneState, 'bypass_gate' | 'no_bowden_move' | 'configuration'>>
+// The selected gate's calibrated Bowden length, or what stands in for one
+function bowdenLength(state: BowdenState): number | 'bypass' | 'no-move' | 'uncalibrated' {
+  if (isBypass(state, state.gate)) return 'bypass'
+  if (state.no_bowden_move) return 'no-move'
   const length = state.configuration?.calibration?.[state.unit]?.bowden_lengths?.[state.gate]
-  return state.gate >= 0 && finite(length) && length > 0
-    ? `Bowden · ${round1(length)}mm`
-    : 'Bowden · Uncalibrated length'
+  return state.gate >= 0 && finite(length) && length > 0 ? length : 'uncalibrated'
 }
+// A Bowden with no length to show: its label says why, in words
+export const bowdenUnmeasured = (state: BowdenState) =>
+  ['no-move', 'uncalibrated'].includes(String(bowdenLength(state)))
+export function bowdenLengthValue(state: BowdenState) {
+  const length = bowdenLength(state)
+  if (length === 'bypass') return t('Common.Bypass')
+  if (length === 'no-move') return t('Scene.NoBowdenMove')
+  return length === 'uncalibrated' ? t('Scene.Uncalibrated') : t('Scene.Length', { mm: round1(length) })
+}
+export const bowdenLengthLabel = (state: BowdenState) => t('Scene.Bowden', { length: bowdenLengthValue(state) })
 // Only a status subscription reports how far a Bowden move has got
 export function bowdenProgressLabel(state: { bowden_progress?: number | null }) {
   const progress = state.bowden_progress
-  return finite(progress) && progress >= 0 ? `${Math.round(progress)}% travelled` : ''
+  return finite(progress) && progress >= 0 ? t('Scene.Travelled', { percent: Math.round(progress) }) : ''
 }
 
 // The park retraction Happy Hare recorded for the extruder, or nothing when there is none
 export function retractionLabel(state: { filament?: { retracted_length?: number } }) {
   const retracted = Number(state.filament?.retracted_length)
-  return retracted > 0 ? `(Retraction · ${Math.round(retracted * 10) / 10}mm)` : ''
+  return retracted > 0 ? t('Scene.Retraction', { mm: Math.round(retracted * 10) / 10 }) : ''
 }
 
 export function excessFilamentLabel(excess: number) {
-  return `${excess > 0 ? 'compression' : 'tension'} · ${excess > 0 ? '+' : ''}${excess.toFixed(1)}mm`
+  return excess > 0
+    ? t('Scene.Buffer.ExcessCompression', { mm: '+' + excess.toFixed(1) })
+    : t('Scene.Buffer.ExcessTension', { mm: excess.toFixed(1) })
 }

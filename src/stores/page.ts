@@ -17,6 +17,7 @@
 
 // The engine's own store is not reactive; `sync` copies what the panels need.
 import { defineStore } from 'pinia'
+import { t } from '../core/i18n.ts'
 import type { Setup, Store } from '../core/store.ts'
 
 export interface Told {
@@ -58,7 +59,7 @@ export const usePage = defineStore('page', {
     message: { text: '', error: false } as Told,
     pauseLocked: false,
     // The two status lines above the scene
-    modeText: 'Live',
+    modeText: t('Status.Live'),
     positionText: '',
     alerts: { error: box(), notice: box(), warning: box() } as Record<string, AlertBox>,
   }),

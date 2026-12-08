@@ -18,6 +18,7 @@
 // validated by Happy Hare / Klipper and appears in telemetry as a configuration change. The lists below are built from
 // the same state the live view uses (configfile.settings plus mmu.config_changes).
 import { effective } from './live-config.ts'
+import { t } from './i18n.ts'
 import type { Parameters, PrinterObjects } from './types.ts'
 
 // A parameter or macro variable as the editor lists it
@@ -37,7 +38,7 @@ type Variable = [macro: string, name: string]
 
 export function parameterCommand(unit: number, name: string, value: unknown) {
   const text = String(value)
-  if (/[\r\n;"]/.test(text)) throw Error('Enter one parameter value without quotes')
+  if (/[\r\n;"]/.test(text)) throw Error(t('Editor.Errors.Quotes'))
   return `MMU_TEST_CONFIG UNIT=${unit} ${name.toUpperCase()}=${JSON.stringify(text)}`
 }
 
@@ -84,11 +85,11 @@ export function macroCommand(macro: string, name: string, text: string, current:
     kind = kindOfLiteral(typed)
   let literal
   if (kind === null) {
-    if (typeof current !== 'string') throw Error('Enter a Python literal, for example 52, True, or [1, 2]')
+    if (typeof current !== 'string') throw Error(t('Editor.Errors.Literal'))
     literal = pyString(text)
   } else {
-    if (kind !== kindOfValue(current)) throw Error('Keep the existing value type for this macro variable')
-    if (/["\r\n;]/.test(typed)) throw Error('Use single quotes and a single line')
+    if (kind !== kindOfValue(current)) throw Error(t('Editor.Errors.Type'))
+    if (/["\r\n;]/.test(typed)) throw Error(t('Editor.Errors.SingleLine'))
     literal = typed
   }
   return `SET_GCODE_VARIABLE MACRO=${macro} VARIABLE=${name} VALUE="${literal}"`
@@ -119,9 +120,9 @@ export function editorParameters(
   const toolhead = effective(objects, `mmu_unit ${name}`).toolhead || 'default'
   const groups: [string, string, Parameters, ((name: string) => boolean) | null][] = [
     ['Machine Wide', 'machine', effective(objects, 'mmu_parameters'), null],
-    [`Unit ${unitIndex}`, 'unit', effective(objects, `mmu_unit_parameters ${name}`), null],
+    [t('Editor.Groups.Unit', { unit: unitIndex }), 'unit', effective(objects, `mmu_unit_parameters ${name}`), null],
     [
-      `Toolhead '${toolhead}' · Unit ${unitIndex}`,
+      t('Editor.Groups.Toolhead', { toolhead: String(toolhead), unit: unitIndex }),
       'unit',
       effective(objects, `mmu_toolhead ${toolhead}`),
       (n) => n.startsWith('toolhead_'),
@@ -174,7 +175,7 @@ export function editorMacroParameters(
         literal: pyRepr(value),
         kind: 'macro',
         group: macro,
-        section: 'Macro variables',
+        section: t('Editor.MacroVariables'),
       }
     })
 }
@@ -184,20 +185,23 @@ export function editorMacroParameters(
 export function parameterGroups(parameters: EditorParameter[], query = '') {
   type Listed = { id: string; name: string }
   const wanted = query.trim().toLowerCase(),
-    groups = new Map<string, { label: string; macro: string; sections: Map<string, Listed[]> }>()
+    groups = new Map<string, { id: string; label: string; macro: string; sections: Map<string, Listed[]> }>()
   for (const p of parameters) {
     if (!p.name.toLowerCase().includes(wanted)) continue
     // Older servers already expose MMU_TEST_CONFIG section names, even when owner metadata is unavailable: these
     // are never "Other"
-    const label = p.macro
-      ? `Macro · ${p.macro}`
+    const named = p.group || p.section
+    const [id, label] = p.macro
+      ? [`macro:${p.macro}`, t('Editor.Groups.Macro', { macro: p.macro })]
       : p.scope === 'machine' || p.group === 'Machine Wide'
-        ? 'Machine wide'
+        ? ['machine', t('Editor.Groups.Machine')]
         : p.scope === 'other' || p.group?.startsWith('Other')
-          ? 'Other calibration'
-          : p.group || p.section || 'Parameters'
-    const group = groups.get(label) || { label, macro: p.macro || '', sections: new Map<string, Listed[]>() }
-    groups.set(label, group)
+          ? ['other', t('Editor.Groups.Other')]
+          : named
+            ? [`group:${named}`, named]
+            : ['parameters', t('Editor.Groups.Parameters')]
+    const group = groups.get(id) || { id, label, macro: p.macro || '', sections: new Map<string, Listed[]>() }
+    groups.set(id, group)
     const section = p.section || '',
       listed = group.sections.get(section) || []
     group.sections.set(section, listed)

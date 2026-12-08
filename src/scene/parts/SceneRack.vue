@@ -22,6 +22,7 @@ import { SCENE_MENU } from './keys.ts'
 import { BYPASS } from '../../core/bypass.ts'
 import { readerDrawing } from '../nfc-reader.ts'
 import type { rack } from '../model/rack.ts'
+import { t } from '../../composables/useI18n'
 
 defineProps<{ drawing: NonNullable<ReturnType<typeof rack>['rackDrawing']> }>()
 const menu = inject(SCENE_MENU, () => {})
@@ -264,7 +265,7 @@ const BODY = 'var(--scene-body, #edf2f6)',
       :font-size="pill.bypass ? 9 : 11"
       font-weight="700"
       :fill="pill.selected ? '#102514' : 'var(--scene-text, #304c65)'"
-      >{{ pill.bypass ? 'bypass' : pill.index }}</text
+      >{{ pill.bypass ? t('Scene.BypassPill') : pill.index }}</text
     >
     <g v-if="pill.tool" data-part="gate-tool">
       <rect

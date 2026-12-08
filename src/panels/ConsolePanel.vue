@@ -20,6 +20,7 @@ import { engine } from '../composables/useEngine'
 import { useConsoleLog } from '../stores/consoleLog'
 import { usePage } from '../stores/page'
 import { useSettings } from '../stores/settings'
+import { t } from '../composables/useI18n'
 
 const log = useConsoleLog(),
   page = usePage(),
@@ -60,21 +61,17 @@ function run() {
 </script>
 
 <template>
-  <Panel class="card collapsible" panel="console" name="Console" heading-class="">
+  <Panel class="card collapsible" panel="console" :name="t('Panels.Console.Title')" heading-class="">
     <template #heading
-      ><h2
-        tabindex="0"
-        data-tooltip="Live commands and responses · latest 500 lines. Independent of trace replay."
-        aria-description="Live commands and responses · latest 500 lines. Independent of trace replay."
-      >
-        Console
+      ><h2 tabindex="0" :data-tooltip="t('Panels.Console.About')" :aria-description="t('Panels.Console.About')">
+        {{ t('Panels.Console.Title') }}
       </h2>
       <label class="console-options"
-        ><input id="show-actions" v-model="showActions" type="checkbox" />Show actions</label
+        ><input id="show-actions" v-model="showActions" type="checkbox" />{{ t('Panels.Console.ShowActions') }}</label
       >
-      <button id="clear-console" type="button" @click="log.clear()">Clear</button></template
+      <button id="clear-console" type="button" @click="log.clear()">{{ t('Panels.Console.Clear') }}</button></template
     >
-    <div id="mini-console" ref="list" role="log" aria-label="Simulator console" aria-live="polite">
+    <div id="mini-console" ref="list" role="log" :aria-label="t('Panels.Console.LogLabel')" aria-live="polite">
       <div v-for="line in shown" :key="line.id" :class="`console-${line.kind}`">
         <span class="console-time">{{ line.time }}</span><span
           v-if="line.command !== undefined"
@@ -84,7 +81,7 @@ function run() {
       </div>
     </div>
     <form id="command-form" class="command-row" @submit.prevent="run">
-      <label for="command">Console command</label>
+      <label for="command">{{ t('Panels.Console.Command') }}</label>
       <div class="command-input">
         <input
           id="command"
@@ -93,7 +90,7 @@ function run() {
           spellcheck="false"
           :disabled="page.offline"
           @keydown="recall"
-        /><button id="send" type="submit" :disabled="page.offline || page.busy">Run</button>
+        /><button id="send" type="submit" :disabled="page.offline || page.busy">{{ t('Panels.Console.Run') }}</button>
       </div>
     </form>
   </Panel>

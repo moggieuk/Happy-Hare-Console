@@ -19,6 +19,7 @@
 import { liveDuration, liveFrame, gateChanged, liveTransition, purgeDuration, homedSensor } from './live-state.ts'
 import { cuts } from './live-action.ts'
 import { clamp } from './util.ts'
+import { t } from './i18n.ts'
 import type { LiveScene } from './types.ts'
 
 // One update kept: the state it left, and when
@@ -50,7 +51,7 @@ const toolchanged = (before: LiveScene | undefined, after: LiveScene) =>
   ((after.num_toolchanges ?? NaN) > (before.num_toolchanges ?? NaN) ||
     (after.tool !== before.tool && before.tool >= 0 && after.tool >= 0 && after.filament_pos !== 0))
 const busy = (state: LiveScene) => Boolean(state.action) && state.action !== 'Idle'
-const toolLabel = (state: LiveScene) => (state.tool >= 0 ? `T${state.tool}` : 'T?')
+const toolLabel = (state: LiveScene) => (state.tool >= 0 ? `T${state.tool}` : t('Trace.Marks.UnknownTool'))
 // What an operation did, labelled as the telemetry timeline labels its commands: the tool a load or a
 // toolchange ended on, or U for an unload. One that left the filament where it was is not marked.
 function operationLabel(before: LiveScene, after: LiveScene) {
@@ -58,7 +59,7 @@ function operationLabel(before: LiveScene, after: LiveScene) {
     to = after.filament_pos
   if (toolchanged(before, after)) return toolLabel(after)
   if (!(from >= 0) || !(to >= 0)) return null
-  return to < from ? 'U' : to > from ? toolLabel(after) : null
+  return to < from ? t('Trace.Marks.Unload') : to > from ? toolLabel(after) : null
 }
 // Status has no commands, so an operation is the run of updates in which Happy Hare is not idle, marked where
 // it starts. One still under way is labelled by the tool Happy Hare says it is changing to, else by how far it has

@@ -15,6 +15,7 @@
  */
 
 import { finite } from './util.ts'
+import { t } from './i18n.ts'
 import type { PrinterObjects } from './types.ts'
 
 // When the pause and the idle timeout in force were first seen
@@ -35,7 +36,6 @@ export const clock = (seconds: number) => {
     ? `${h}:${String(m).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
     : `${m}:${String(s % 60).padStart(2, '0')}`
 }
-const degrees = (value: number) => `${Math.round(value)}°C`
 
 // What an MMU pause means for the printer, from subscribed status. Klipper publishes neither timer's deadline, so the
 // countdowns run from when the pause (or a change of the idle timeout) was seen here: `memory` carries those moments,
@@ -67,41 +67,47 @@ export function pauseStatus(
     active: seen.active || idle.state !== 'Idle',
     ...(timeout === seen.timeout ? {} : { timeout, timeoutSince: now }),
   }
-  const lines = [`MMU paused: ${mmu.reason_for_pause || 'no reason given'}`]
+  const lines = [t('Scene.Pause.Paused', { reason: mmu.reason_for_pause || t('Scene.Pause.NoReason') })]
   if (mmu.pause_hint) lines.push(mmu.pause_hint)
-  lines.push(locked ? 'Locked: MMU_UNLOCK restores the extruder temperature' : 'Unlocked: RESUME continues the print')
+  lines.push(
+    locked ? t('Scene.Pause.Locked', { command: 'MMU_UNLOCK' }) : t('Scene.Pause.Unlocked', { command: 'RESUME' }),
+  )
   const target = heater.target,
     temperature = heater.temperature,
     off = Number(settings.disable_heater)
   const since = next.since ?? NaN,
     timeoutSince = next.timeoutSince ?? NaN
   if (finite(target)) {
-    const reading = finite(temperature) ? ` (now ${degrees(temperature)})` : ''
-    if (target <= 0) lines.push(`Extruder heater is off${reading}`)
+    if (target <= 0)
+      lines.push(
+        finite(temperature)
+          ? t('Scene.Pause.HeaterOffNow', { now: Math.round(temperature) })
+          : t('Scene.Pause.HeaterOff'),
+      )
     else if (!locked)
       lines.push(
         finite(temperature) && temperature < target - 2
-          ? `Extruder heating to ${degrees(target)}${reading}`
-          : `Extruder at ${degrees(target)}`,
+          ? t('Scene.Pause.Heating', { target: Math.round(target), now: Math.round(temperature) })
+          : t('Scene.Pause.AtTarget', { target: Math.round(target) }),
       )
     else if (finite(mmu.hotend_off_time) && finite(klipperNow))
-      lines.push(`Extruder heater off in ${clock(mmu.hotend_off_time - klipperNow)}`)
+      lines.push(t('Scene.Pause.HeaterOffIn', { time: clock(mmu.hotend_off_time - klipperNow) }))
     else if (finite(off))
       lines.push(
         next.observed
-          ? `Extruder heater off in ${clock(off - (now - since))}`
-          : `Extruder heater off within ${clock(off)}`,
+          ? t('Scene.Pause.HeaterOffIn', { time: clock(off - (now - since)) })
+          : t('Scene.Pause.HeaterOffWithin', { time: clock(off) }),
       )
   }
   if (finite(mmu.idle_timeout_time) && finite(klipperNow))
-    lines.push(`Idle timeout in ${clock(mmu.idle_timeout_time - klipperNow)}`)
+    lines.push(t('Scene.Pause.IdleIn', { time: clock(mmu.idle_timeout_time - klipperNow) }))
   else if (idle.state === 'Idle') {
-    if (next.active) lines.push('Idle timeout has expired')
+    if (next.active) lines.push(t('Scene.Pause.IdleExpired'))
   } else if (finite(next.timeout))
     lines.push(
       next.observed || timeoutSince > since
-        ? `Idle timeout in about ${clock(next.timeout - (now - timeoutSince))}`
-        : `Idle timeout within ${clock(next.timeout)}`,
+        ? t('Scene.Pause.IdleInAbout', { time: clock(next.timeout - (now - timeoutSince)) })
+        : t('Scene.Pause.IdleWithin', { time: clock(next.timeout) }),
     )
   return { memory: next, text: lines.join('\n'), locked }
 }

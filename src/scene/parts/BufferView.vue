@@ -16,6 +16,7 @@
 <script setup lang="ts">
 import SensorRings from './SensorRings.vue'
 import type { devices } from '../model/devices.ts'
+import { t } from '../../composables/useI18n'
 
 defineProps<{ buffer: NonNullable<ReturnType<typeof devices>['deviceDrawing']['buffer']> }>()
 const BORDER = 'var(--scene-border, #96abba)',
@@ -45,15 +46,17 @@ const BORDER = 'var(--scene-border, #96abba)',
       stroke-width="1.2"
       opacity="0.3"
     />
-    <text class="buffer-title" :x="buffer.center" y="38" text-anchor="middle" font-size="10" :fill="TEXT"
-      >Sync-feedback buffer</text
-    >
+    <text class="buffer-title" :x="buffer.center" y="38" text-anchor="middle" font-size="10" :fill="TEXT">{{
+      t('Scene.BufferTitle')
+    }}</text>
     <g v-if="buffer.dimensions" class="buffer-dimensions" font-size="9" fill="var(--scene-muted, #6e8190)">
       <template v-for="span in buffer.dimensions" :key="span.label">
         <path :d="span.d" fill="none" :stroke="BORDER" />
         <text :x="span.x" :y="span.y" text-anchor="middle">{{ span.label }}</text>
       </template>
-      <text :x="buffer.center + 48" y="46" text-anchor="start" font-size="10" :fill="TEXT">Sync-feedback buffer</text>
+      <text :x="buffer.center + 48" y="46" text-anchor="start" font-size="10" :fill="TEXT">{{
+        t('Scene.BufferTitle')
+      }}</text>
     </g>
     <g fill="none" :stroke="BORDER" stroke-width="1.5">
       <rect id="buffer-housing" :x="buffer.center - 42" y="46" width="84" height="51.88" rx="6.4" />
@@ -107,16 +110,16 @@ const BORDER = 'var(--scene-border, #96abba)',
       :d="`M${limit.x} 93.88 V101.88`"
       :stroke="BORDER"
       stroke-width="1.5"
-      :data-tooltip="`Physical travel limit · ${limit.travel}mm`"
+      :data-tooltip="t('Scene.TravelLimit', { mm: limit.travel })"
     />
-    <template v-for="(sensor, index) in buffer.sensors" :key="sensor.label">
+    <template v-for="(sensor, index) in buffer.sensors" :key="sensor.end">
       <path v-if="index" :d="`M${buffer.middle} 95.08 V101.08`" :stroke="BORDER" stroke-width="1.5" />
       <g :class="['sensor-marker', { 'sensor-disabled': sensor.disabled }]" :data-sensor="sensor.name">
         <circle :cx="sensor.x" cy="97.88" r="5" :fill="sensor.fill" stroke="#698394" />
         <text
           :x="sensor.x"
           y="116.88"
-          :text-anchor="sensor.label === 'compression' ? 'start' : 'end'"
+          :text-anchor="sensor.end === 'compression' ? 'start' : 'end'"
           font-size="9"
           :fill="TEXT"
           >{{ sensor.label }}</text

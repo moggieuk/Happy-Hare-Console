@@ -59,8 +59,11 @@ test('retained spool updates match fresh SVG without replacing geometry', async 
       pages.push(page)
       await page.route('http://spool.test/**', (route) =>
         route.fulfill(
-          /\.(js|ts)$/.test(route.request().url())
-            ? { body: script(route.request().url()), contentType: 'text/javascript' }
+          /\.(js|ts|json)$/.test(route.request().url())
+            ? {
+                body: script(route.request().url()),
+                contentType: route.request().url().endsWith('.json') ? 'application/json' : 'text/javascript',
+              }
             : {
                 body: '<body style="margin:0;background:#1b2933"><svg width="1200" height="6000"></svg>',
                 contentType: 'text/html',

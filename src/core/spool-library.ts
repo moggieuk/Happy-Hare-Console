@@ -17,6 +17,8 @@
 // Pure; the caller fetches the spools through Moonraker and puts the markup in the page.
 import { DEFAULT_COLOR, DEFAULT_ALPHA, escape, channels, finite } from './util.ts'
 import { spoolPercentage } from './scene-state.ts'
+import { key, t } from './i18n.ts'
+import type { MessageKey } from './i18n.ts'
 import { renderSpool, translucent } from '../scene/spool.ts'
 
 // A spool as Spoolman lists it
@@ -152,12 +154,26 @@ const SHADES: Record<string, string[]> = {
   Pink: ['ffc0cb', 'ff69b4', 'ff1493', 'ff80c0', 'e75480', 'db7093'],
   Brown: ['8b4513', 'a0522d', '6b4423', 'd2b48c', 'c19a6b', '5c4033'],
 }
-export const COLOR_NAMES = Object.keys(SHADES)
+// Each with the name the library lists it by
+export const COLORS = [
+  { id: 'Black', name: key('Library.Colors.Black') },
+  { id: 'White', name: key('Library.Colors.White') },
+  { id: 'Gray', name: key('Library.Colors.Gray') },
+  { id: 'Red', name: key('Library.Colors.Red') },
+  { id: 'Orange', name: key('Library.Colors.Orange') },
+  { id: 'Yellow', name: key('Library.Colors.Yellow') },
+  { id: 'Green', name: key('Library.Colors.Green') },
+  { id: 'Teal', name: key('Library.Colors.Teal') },
+  { id: 'Blue', name: key('Library.Colors.Blue') },
+  { id: 'Purple', name: key('Library.Colors.Purple') },
+  { id: 'Pink', name: key('Library.Colors.Pink') },
+  { id: 'Brown', name: key('Library.Colors.Brown') },
+]
 const NEAR = 40 ** 2
-export function colorIsNear(color: string, name: string) {
-  if (!name) return true
+export function colorIsNear(color: string, id: string) {
+  if (!id) return true
   const rgb = channels(color)
-  return (SHADES[name] || []).some(
+  return (SHADES[id] || []).some(
     (shade) => channels(shade).reduce((sum, value, at) => sum + (value - rgb[at]) ** 2 / 3, 0) <= NEAR,
   )
 }
@@ -176,28 +192,33 @@ export function filterEntries<E extends Pick<LibraryEntry, 'material' | 'name' |
 }
 
 export const locatorLines = (place: Pick<Place, 'printer' | 'unit' | 'gate'> | null | undefined) =>
-  place ? [place.printer, place.unit, `Gate ${place.gate}`].filter(Boolean) : []
+  place ? [place.printer, place.unit, t('Common.Gate', { gate: place.gate })].filter(Boolean) : []
 
 export function libraryTooltip(entry: LibraryEntry) {
-  const lines = [`Spool ID: ${entry.id}`]
-  const add = (label: string, value: unknown, unit = '') => {
-    if (value !== '' && value !== null && value !== undefined) lines.push(`${label}: ${value}${unit}`)
+  const lines = [t('Spool.SpoolId', { value: entry.id })]
+  // i18n: every message of Spool
+  const add = (label: MessageKey, value: unknown) => {
+    if (value !== '' && value !== null && value !== undefined) lines.push(t(label, { value: String(value) }))
   }
-  add('Material', entry.material)
-  add('Filament', entry.name)
-  add('Vendor', entry.vendor)
-  add('Color', `#${translucent(entry.color, entry.alpha)}`)
-  add('Temperature', entry.temperature, ' °C')
+  add('Spool.Material', entry.material)
+  add('Spool.Filament', entry.name)
+  add('Spool.Vendor', entry.vendor)
+  add('Spool.Color', `#${translucent(entry.color, entry.alpha)}`)
+  add('Spool.Temperature', entry.temperature)
   lines.push(
     finite(entry.percent)
-      ? `Weight: ${entry.remaining} of ${entry.initial} g (${Math.round(entry.percent)}%)`
-      : 'Weight: unavailable',
+      ? t('Spool.Weight', {
+          remaining: String(entry.remaining),
+          initial: String(entry.initial),
+          percent: Math.round(entry.percent),
+        })
+      : t('Spool.WeightUnavailable'),
   )
-  if (entry.place)
-    lines.push(
-      `In ${locatorLines(entry.place).slice(0, -1).join(', ')}, gate ${entry.place.gate}${entry.place.stored ? '' : ' (stored locally only)'}`,
-    )
-  if (entry.rfids?.length) lines.push(`RFID: ${entry.rfids.join(', ')}`)
+  if (entry.place) {
+    const place = { place: locatorLines(entry.place).slice(0, -1).join(', '), gate: entry.place.gate }
+    lines.push(entry.place.stored ? t('Library.Place', place) : t('Library.PlaceLocal', place))
+  }
+  if (entry.rfids?.length) lines.push(t('Spool.Rfid', { value: entry.rfids.join(', ') }))
   return lines.join('\n')
 }
 

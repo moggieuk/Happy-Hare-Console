@@ -22,14 +22,14 @@ import { engine } from '../composables/useEngine'
 import { useCapture } from '../stores/capture'
 import { usePage } from '../stores/page'
 import { useSettings } from '../stores/settings'
+import { t } from '../composables/useI18n'
 
 const page = usePage(),
   capture = useCapture(),
   settings = useSettings()
 const list = ref<HTMLElement | null>(null)
-const about = computed(
-  () =>
-    `Every change the status subscription reports for the mmu objects, as it arrives · the latest 500 rows are listed, and the latest ${settings.values.statusHistory.toLocaleString('en-US')} updates are kept for replay, the Event window size in Settings.`,
+const about = computed(() =>
+  t('Panels.StatusCapture.About', { count: settings.values.statusHistory.toLocaleString('en-US') }),
 )
 // A list already at its end follows the updates added to it
 watch(
@@ -67,14 +67,17 @@ function chosen(event: MouseEvent, seq: number | null) {
     id="status-capture-card"
     class="card collapsible"
     panel="trace"
-    name="Status capture"
+    view="status-capture"
+    :name="t('Panels.StatusCapture.Title')"
     heading-class="trace-heading"
     :hidden="!page.ready || page.viewMode !== 'live'"
   >
     <template #heading
-      ><h2 id="capture-title" tabindex="0" :data-tooltip="about" :aria-description="about">Status capture</h2></template
+      ><h2 id="capture-title" tabindex="0" :data-tooltip="about" :aria-description="about">
+        {{ t('Panels.StatusCapture.Title') }}
+      </h2></template
     >
-    <div id="status-capture" ref="list" role="log" aria-label="Status capture">
+    <div id="status-capture" ref="list" role="log" :aria-label="t('Panels.StatusCapture.Title')">
       <div
         v-for="(group, at) in capture.groups"
         :key="group.seq ?? `at-${at}`"
@@ -104,7 +107,7 @@ function chosen(event: MouseEvent, seq: number | null) {
       <div class="controls timeline-control" :class="{ 'has-labels': capture.ticks.some((tick) => tick.label) }">
         <input
           id="status-timeline"
-          aria-label="Status update position"
+          :aria-label="t('Panels.StatusCapture.Position')"
           type="range"
           min="0"
           :max="capture.last"
@@ -116,11 +119,11 @@ function chosen(event: MouseEvent, seq: number | null) {
       <button
         id="save-status"
         type="button"
-        aria-label="Save capture"
+        :aria-label="t('Panels.StatusCapture.SaveLabel')"
         :disabled="!capture.count"
         @click="engine().saveStatus()"
       >
-        Save
+        {{ t('Common.Save') }}
       </button>
     </div>
   </Panel>

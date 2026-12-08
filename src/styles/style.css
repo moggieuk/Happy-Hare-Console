@@ -767,11 +767,11 @@ h2[data-tooltip] {
   color: #17558a;
   background: #d8ecff;
 }
-.trace-type[data-type='homing move'] {
+.trace-type[data-type='homing'] {
   color: #89500c;
   background: #ffebc2;
 }
-.trace-type[data-type='state changed'] {
+.trace-type[data-type='state'] {
   color: #216342;
   background: #d8f2e2;
 }
@@ -787,11 +787,11 @@ h2[data-tooltip] {
   color: #d8edff;
   background: #24557d;
 }
-[data-theme='dark'] .trace-type[data-type='homing move'] {
+[data-theme='dark'] .trace-type[data-type='homing'] {
   color: #ffe7bb;
   background: #785119;
 }
-[data-theme='dark'] .trace-type[data-type='state changed'] {
+[data-theme='dark'] .trace-type[data-type='state'] {
   color: #d6f6e2;
   background: #2a6247;
 }
@@ -955,11 +955,11 @@ select option:disabled,
   overflow-wrap: anywhere;
 }
 
-.trace-type:is([data-type='gate changed'], [data-type='gate emptied']) {
+.trace-type:is([data-type='gate_changed'], [data-type='gate_emptied']) {
   color: #216342;
   background: #d8f2e2;
 }
-[data-theme='dark'] .trace-type:is([data-type='gate changed'], [data-type='gate emptied']) {
+[data-theme='dark'] .trace-type:is([data-type='gate_changed'], [data-type='gate_emptied']) {
   color: #d6f6e2;
   background: #2a6247;
 }

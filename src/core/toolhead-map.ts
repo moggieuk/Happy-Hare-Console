@@ -16,6 +16,8 @@
  */
 
 import { escape, finite, number } from './util.ts'
+import { key, t } from './i18n.ts'
+import type { MessageKey } from './i18n.ts'
 
 // A macro's variables, and every macro's by its name
 type Variables = Record<string, unknown>
@@ -73,15 +75,15 @@ const LETTER = 2.7,
   ROW = 5.5,
   NAME_GAP = 2
 
-const PARKS: [string, string][] = [
-  ['park_toolchange', 'Toolchange'],
-  ['park_runout', 'Runout'],
-  ['park_pause', 'Pause'],
-  ['park_cancel', 'Cancel'],
-  ['park_complete', 'Complete'],
-  ['pre_unload_position', 'Pre-unload'],
-  ['post_form_tip_position', 'Post tip'],
-  ['pre_load_position', 'Pre-load'],
+const PARKS: [string, MessageKey][] = [
+  ['park_toolchange', key('Toolhead.Parks.Toolchange')],
+  ['park_runout', key('Toolhead.Parks.Runout')],
+  ['park_pause', key('Toolhead.Parks.Pause')],
+  ['park_cancel', key('Toolhead.Parks.Cancel')],
+  ['park_complete', key('Toolhead.Parks.Complete')],
+  ['pre_unload_position', key('Toolhead.Parks.PreUnload')],
+  ['post_form_tip_position', key('Toolhead.Parks.PostTip')],
+  ['pre_load_position', key('Toolhead.Parks.PreLoad')],
 ]
 const text1 = (value: number) => (Math.round(value * 10) / 10 || 0).toFixed(1)
 const pair = (value: unknown): number[] | null =>
@@ -101,9 +103,10 @@ export function keyPositions(macros: Macros = {}, limits?: Partial<Limits> | nul
       else markers.push(marker)
     }
   const sequence = macros._MMU_SEQUENCE_VARS || {}
-  for (const [name, label] of PARKS) {
+  for (const [name, message] of PARKS) {
     const at = pair(sequence[name])
     if (!at) continue
+    const label = t(message)
     const [x, y] = at,
       moves = [x !== NO_MOVE, y !== NO_MOVE]
     // -999 leaves an axis where it is
@@ -118,7 +121,7 @@ export function keyPositions(macros: Macros = {}, limits?: Partial<Limits> | nul
   if (pin) {
     add({
       id: 'pin',
-      label: 'Cutter pin',
+      label: t('Toolhead.Markers.CutterPin'),
       kind: 'pin',
       x: pin[0],
       y: pin[1],
@@ -132,7 +135,7 @@ export function keyPositions(macros: Macros = {}, limits?: Partial<Limits> | nul
     if (start)
       add({
         id: 'pin_park',
-        label: 'Cut start',
+        label: t('Toolhead.Markers.CutStart'),
         kind: 'park',
         param: 'macro:_MMU_CUT_TIP_VARS:pin_park_dist',
         ...start,
@@ -142,7 +145,7 @@ export function keyPositions(macros: Macros = {}, limits?: Partial<Limits> | nul
     if (start && margin)
       add({
         id: 'pin_approach',
-        label: 'Cut approach',
+        label: t('Toolhead.Markers.CutApproach'),
         kind: 'park',
         param: 'macro:_MMU_CUT_TIP_VARS:safe_margin_xy',
         x: Math.max(limits?.min?.[0] ?? -Infinity, Math.min(limits?.max?.[0] ?? Infinity, start.x + margin[0])),
@@ -152,7 +155,7 @@ export function keyPositions(macros: Macros = {}, limits?: Partial<Limits> | nul
   if (compressed)
     add({
       id: 'pin_compressed',
-      label: 'Pin compressed',
+      label: t('Toolhead.Markers.PinCompressed'),
       kind: 'pin',
       x: compressed[0],
       y: compressed[1],
@@ -166,7 +169,7 @@ export function keyPositions(macros: Macros = {}, limits?: Partial<Limits> | nul
   if (finite(purgeX) && finite(back))
     add({
       id: 'blobifier',
-      label: 'Blobifier',
+      label: t('Toolhead.Markers.Blobifier'),
       kind: 'purge',
       x: purgeX,
       y: back - number(blob.y_offset),
@@ -176,7 +179,7 @@ export function keyPositions(macros: Macros = {}, limits?: Partial<Limits> | nul
   if (finite(brushStart) && finite(brushClearance) && finite(back))
     add({
       id: 'brush_approach',
-      label: 'Brush approach',
+      label: t('Toolhead.Markers.BrushApproach'),
       kind: 'park',
       x: Math.max(brushStart - brushClearance, 30),
       y: back - number(blob.y_offset),
@@ -185,7 +188,7 @@ export function keyPositions(macros: Macros = {}, limits?: Partial<Limits> | nul
   if (blob.enable_shaker && finite(shakerX) && finite(back))
     add({
       id: 'shaker',
-      label: 'Shaker',
+      label: t('Toolhead.Markers.Shaker'),
       kind: 'park',
       x: shakerX,
       y: back - number(blob.y_offset),
@@ -194,7 +197,7 @@ export function keyPositions(macros: Macros = {}, limits?: Partial<Limits> | nul
   if (finite(brushStart) && finite(brushWidth) && finite(back))
     add({
       id: 'brush',
-      label: 'Brush',
+      label: t('Toolhead.Markers.Brush'),
       kind: 'span',
       x: brushStart,
       x2: brushStart + brushWidth,
@@ -207,12 +210,13 @@ export function keyPositions(macros: Macros = {}, limits?: Partial<Limits> | nul
   if (park.saved_pos && saved)
     add({
       id: 'saved',
-      label: finite(saved[2]) ? `Saved position · Z ${text1(saved[2])}` : 'Saved position',
+      label: finite(saved[2]) ? t('Toolhead.Markers.SavedAt', { z: text1(saved[2]) }) : t('Toolhead.Markers.Saved'),
       kind: 'saved',
       x: saved[0],
       y: saved[1],
     })
-  if (park.next_pos && next) add({ id: 'next', label: 'Next position', kind: 'saved', x: next[0], y: next[1] })
+  if (park.next_pos && next)
+    add({ id: 'next', label: t('Toolhead.Markers.Next'), kind: 'saved', x: next[0], y: next[1] })
   return markers
 }
 
@@ -229,15 +233,16 @@ export function heightMarks(macros: Macros = {}) {
   const plane = macros._MMU_PARK?.toolchange_z,
     floor = macros._MMU_SEQUENCE_VARS?.min_toolchange_z,
     blob = macros._BLOBIFIER_VARS || {}
-  if (finite(plane) && plane >= 0) add('Park', plane)
-  if (finite(floor)) add('Min', floor, 'macro:_MMU_SEQUENCE_VARS:min_toolchange_z')
+  if (finite(plane) && plane >= 0) add(t('Toolhead.Heights.Park'), plane)
+  if (finite(floor)) add(t('Toolhead.Heights.Min'), floor, 'macro:_MMU_SEQUENCE_VARS:min_toolchange_z')
   const saved = macros._MMU_PARK?.saved_pos ? pair(macros._MMU_PARK.saved_xyz) : null
-  if (saved && finite(saved[2])) add('Saved', saved[2])
+  if (saved && finite(saved[2])) add(t('Toolhead.Heights.Saved'), saved[2])
   const { tray_top: tray, purge_start: purge, brush_top: brush, shaker_arm_z: shaker } = blob
-  if (finite(tray)) add('Tray', tray, 'macro:_BLOBIFIER_VARS:tray_top')
-  if (finite(tray) && finite(purge)) add('Purge', tray + purge, 'macro:_BLOBIFIER_VARS:purge_start')
-  if (finite(brush)) add('Brush', brush, 'macro:_BLOBIFIER_VARS:brush_top')
-  if (blob.enable_shaker && finite(shaker)) add('Shaker', shaker, 'macro:_BLOBIFIER_VARS:shaker_arm_z')
+  if (finite(tray)) add(t('Toolhead.Heights.Tray'), tray, 'macro:_BLOBIFIER_VARS:tray_top')
+  if (finite(tray) && finite(purge)) add(t('Toolhead.Heights.Purge'), tray + purge, 'macro:_BLOBIFIER_VARS:purge_start')
+  if (finite(brush)) add(t('Toolhead.Heights.Brush'), brush, 'macro:_BLOBIFIER_VARS:brush_top')
+  if (blob.enable_shaker && finite(shaker))
+    add(t('Toolhead.Heights.Shaker'), shaker, 'macro:_BLOBIFIER_VARS:shaker_arm_z')
   return marks
 }
 
@@ -332,9 +337,12 @@ const plateHeight = (limits: Limits) =>
   )
 // The room kept right of the height strip, at the usual text size: for the strip's scale and the longest name beside
 // it. The park height comes and goes with each park, so its room is kept whether it is there or not
-const PARK_NAME = 'Park · 000.0mm'
+const heightName = (name: string, mm: string) => t('Toolhead.HeightName', { name, mm })
 export function nameRoom(zMarks: HeightMark[] = []) {
-  const longest = Math.max(PARK_NAME.length, ...zMarks.map((mark) => `${mark.label} · ${text1(mark.z)}mm`.length))
+  const longest = Math.max(
+    heightName(t('Toolhead.Heights.Park'), '000.0').length,
+    ...zMarks.map((mark) => heightName(mark.label, text1(mark.z)).length),
+  )
   return Math.min(RIGHT, Math.max(3 + 5 * LETTER, longest ? 6 + longest * LETTER : 0) + 2)
 }
 // `room` is that kept right of the strip
@@ -349,7 +357,7 @@ export function textScale(width: number, height: number, limits?: Limits | null,
 }
 
 export const positionText = (at?: number[] | null) =>
-  at ? `X ${text1(at[0])}  Y ${text1(at[1])}  Z ${text1(at[2])}` : ''
+  at ? t('Toolhead.Position', { x: text1(at[0]), y: text1(at[1]), z: text1(at[2]) }) : ''
 
 // {viewBox, markup}: the chart's contents for an <svg>. `limits` is {min: [x,y,z], max: [x,y,z]} in the toolhead's
 // own coordinates, which the plate is drawn in; `origin` is added to gcode coordinates to reach them. `path` is the
@@ -361,8 +369,8 @@ export const positionText = (at?: number[] | null) =>
 export function parkStatus(macros: Macros = {}, operation = '', retracted = 0) {
   if (!macros._MMU_PARK?.saved_pos) return ''
   return [
-    operation ? `Parked for ${operation}` : 'Parked',
-    retracted > 0 ? `retracted ${Number(retracted.toFixed(1))} mm` : '',
+    operation ? t('Toolhead.ParkedFor', { operation }) : t('Toolhead.Parked'),
+    retracted > 0 ? t('Toolhead.Retracted', { mm: Number(retracted.toFixed(1)) }) : '',
   ]
     .filter(Boolean)
     .join(' · ')
@@ -537,14 +545,18 @@ export function toolheadMapChart({
     })
   }
   for (const marker of markers) {
-    const title = `<title>${escape(marker.label)}${
+    const title = `<title>${escape(
       marker.kind === 'line'
-        ? ` · ${marker.axis.toUpperCase()} ${text1(marker.value)}`
-        : ` · X ${text1(marker.x)} Y ${text1(marker.y)}`
-    }</title>`
+        ? t('Toolhead.LineTitle', {
+            name: marker.label,
+            axis: marker.axis.toUpperCase(),
+            value: text1(marker.value),
+          })
+        : t('Toolhead.PointTitle', { name: marker.label, x: text1(marker.x), y: text1(marker.y) }),
+    )}</title>`
     // One set from a macro variable opens that variable in the runtime parameters
     const link = marker.param
-      ? ` class="scene-link" role="button" tabindex="0" data-parameter="${escape(marker.param)}" aria-label="Edit ${escape(marker.label)}"`
+      ? ` class="scene-link" role="button" tabindex="0" data-parameter="${escape(marker.param)}" aria-label="${escape(t('Toolhead.Edit', { name: marker.label }))}"`
       : ''
     const open = `<g data-part="thm-marker" data-kind="${marker.kind}" data-id="${escape(marker.id)}"${link}>${title}`
     if (marker.kind === 'line') {
@@ -618,7 +630,7 @@ export function toolheadMapChart({
     const x = px(head[0]),
       y = py(head[1])
     out.push(
-      `<g data-part="thm-head" stroke="${CURRENT}"><title>Toolhead · ${positionText(head)}</title><circle cx="${x}" cy="${y}" r="4.5"/>`,
+      `<g data-part="thm-head" stroke="${CURRENT}"><title>${escape(t('Toolhead.HeadTitle', { position: positionText(head) }))}</title><circle cx="${x}" cy="${y}" r="4.5"/>`,
       `<path d="M ${x - 8} ${y} L ${x + 8} ${y} M ${x} ${y - 8} L ${x} ${y + 8}"/></g>`,
     )
   }
@@ -638,7 +650,9 @@ export function toolheadMapChart({
     `<text data-part="thm-caption" x="${stripX + STRIP / 2}" y="${readoutY}" text-anchor="middle">Z</text>`,
   )
   if (readout)
-    out.push(`<text data-part="thm-position" x="${middle}" y="${readoutY}" text-anchor="middle">${readout}</text>`)
+    out.push(
+      `<text data-part="thm-position" x="${middle}" y="${readoutY}" text-anchor="middle">${escape(readout)}</text>`,
+    )
   // Names of heights that are close are spread down the strip's side, each joined to its line
   const named = zMarks.map((mark) => ({ mark, y: pz(mark.z + origin[2]), row: 0 })).sort((a, b) => a.y - b.y)
   const lowest = TOP + height - pitch
@@ -649,15 +663,15 @@ export function toolheadMapChart({
     named[i].row = Math.min(named[i].row, i === named.length - 1 ? lowest : named[i + 1].row - pitch)
   for (const { mark, y, row } of named) {
     const link = mark.param
-      ? ` class="scene-link" role="button" tabindex="0" data-parameter="${escape(mark.param)}" aria-label="Edit ${escape(mark.label)}"`
+      ? ` class="scene-link" role="button" tabindex="0" data-parameter="${escape(mark.param)}" aria-label="${escape(t('Toolhead.Edit', { name: mark.label }))}"`
       : ''
     const edge = stripX + STRIP,
       at = Number(row.toFixed(1))
     out.push(
-      `<g data-part="thm-zmark"${link}><title>${escape(mark.label)} · Z ${text1(mark.z)}</title><path d="M ${stripX} ${y} L ${edge} ${y}"/>`,
+      `<g data-part="thm-zmark"${link}><title>${escape(t('Toolhead.HeightTitle', { name: mark.label, z: text1(mark.z) }))}</title><path d="M ${stripX} ${y} L ${edge} ${y}"/>`,
       // Every name starts at the same place, joined to its line: on a diagonal where it was moved, then level
       `<path data-part="thm-pointer" d="M ${edge} ${y}${at === y ? '' : ` L ${Number((edge + Math.min(Math.abs(at - y), 3)).toFixed(1))} ${at}`} L ${edge + 5} ${at}"/>`,
-      `<text x="${edge + 6}" y="${Number((at + baseline).toFixed(1))}">${escape(mark.label)} · ${text1(mark.z)}mm</text></g>`,
+      `<text x="${edge + 6}" y="${Number((at + baseline).toFixed(1))}">${escape(heightName(mark.label, text1(mark.z)))}</text></g>`,
     )
   }
   if (moves.length) {

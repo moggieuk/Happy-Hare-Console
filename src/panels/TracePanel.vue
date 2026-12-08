@@ -24,16 +24,14 @@ import { connectionControls } from '../core/telemetry-stream.ts'
 import { usePage } from '../stores/page'
 import { useSettings } from '../stores/settings'
 import { useTrace } from '../stores/trace'
+import { t } from '../composables/useI18n'
 
 const page = usePage(),
   trace = useTrace(),
   settings = useSettings(),
   frame = useFrame()
 const list = ref<HTMLElement | null>(null)
-const about = computed(
-  () =>
-    `Replay inspects history without rewinding the running simulator. Up to ${settings.values.statusHistory.toLocaleString('en-US')} events are kept, the Event window size in Settings: past that the capture starts again from the current state. A restart begins a new capture.`,
-)
+const about = computed(() => t('Panels.Trace.About', { count: settings.values.statusHistory.toLocaleString('en-US') }))
 const save = computed(() =>
   connectionControls({
     kind: page.kind,
@@ -64,21 +62,27 @@ watch(
   <Panel
     class="card collapsible"
     panel="trace"
-    name="Movement trace"
+    :name="t('Panels.Trace.Title')"
     heading-class="trace-heading"
     :hidden="page.ready && page.viewMode === 'live'"
   >
     <template #heading>
-      <h2 id="trace-title" tabindex="0" data-short="Trace" :data-tooltip="about" :aria-description="about">
-        Movement trace
+      <h2
+        id="trace-title"
+        tabindex="0"
+        :data-short="t('Panels.Trace.Short')"
+        :data-tooltip="about"
+        :aria-description="about"
+      >
+        {{ t('Panels.Trace.Title') }}
       </h2>
       <label class="trace-options"
         ><input
           id="show-internal"
           v-model="trace.showDetails"
           type="checkbox"
-          data-tooltip="Show diagnostic updates; playback skips these rows"
-        />Show internal updates</label
+          :data-tooltip="t('Panels.Trace.ShowInternalTooltip')"
+        />{{ t('Panels.Trace.ShowInternal') }}</label
       >
     </template>
     <div id="trace" ref="list" role="log">
@@ -93,7 +97,8 @@ watch(
       >
         <template v-if="row.internal">
           <summary :data-tooltip="row.tooltip">
-            {{ row.lead }}<span class="trace-type" data-type="internal">internal</span>{{ row.text }}
+            {{ row.lead }}<span class="trace-type" data-type="internal">{{ t('Panels.Trace.Internal') }}</span
+            >{{ row.text }}
           </summary>
           <div v-if="row.body?.changes" class="capture-body trace-changes">
             <StatusRow
@@ -107,14 +112,14 @@ watch(
         </template>
         <template v-else>
           <button :data-tooltip="row.tooltip" @click="engine().seekStep(row.seq)">
-            {{ row.lead }}<span class="trace-type" :data-type="row.type">{{ row.type }}</span
+            {{ row.lead }}<span class="trace-type" :data-type="row.kind">{{ row.type }}</span
             ><template v-if="row.heading !== undefined">
               · <strong>{{ row.heading }}</strong><span class="trace-details">{{ row.details }}</span
               ><span v-if="row.toolhead" class="trace-toolhead">{{ row.toolhead }}</span></template
             ><template v-else>{{ row.text }}</template>
           </button>
           <details v-if="row.telemetry" class="trace-telemetry" :data-seq="row.seq">
-            <summary>Telemetry details</summary>
+            <summary>{{ t('Panels.Trace.TelemetryDetails') }}</summary>
             <div v-if="row.telemetry.changes" class="capture-body trace-changes">
               <StatusRow
                 v-for="[heading, fields] in row.telemetry.changes"
@@ -132,7 +137,7 @@ watch(
       <div class="controls timeline-control" :class="{ 'has-labels': trace.ticks.some((tick) => tick.label) }">
         <input
           id="timeline"
-          aria-label="Trace position"
+          :aria-label="t('Panels.Trace.Position')"
           type="range"
           min="0"
           :max="Math.max(0, (frame?.count ?? 1) - 1)"
@@ -144,12 +149,12 @@ watch(
       <button
         id="save-motion"
         type="button"
-        aria-label="Save telemetry"
+        :aria-label="t('Panels.Trace.SaveLabel')"
         :hidden="!save.save"
         :disabled="!save.saveEnabled"
         @click="engine().saveTelemetry()"
       >
-        Save
+        {{ t('Common.Save') }}
       </button>
     </div>
   </Panel>

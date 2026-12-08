@@ -15,6 +15,7 @@
  */
 
 import { shallowRef } from 'vue'
+import { t } from './useI18n'
 
 export interface Question {
   message: string
@@ -30,7 +31,7 @@ export function confirmAction(
   message: string,
   label: string,
   action: () => void,
-  { cancel = 'Cancel', cancelled }: { cancel?: string; cancelled?: () => void } = {},
+  { cancel = t('Common.Cancel'), cancelled }: { cancel?: string; cancelled?: () => void } = {},
 ) {
   waiting.value = { message, label, cancel, action, cancelled }
 }

@@ -16,6 +16,7 @@
 
 // App state (the homing rings and the sensor pulse) is passed in.
 import { round1 } from '../core/util.ts'
+import { t } from '../core/i18n.ts'
 import { SCENE_WIDTH, BUFFER_CENTER_X as CENTER, bufferPiston, bufferSpringPath } from '../core/scene-geometry.ts'
 import type { PistonDevice } from '../core/scene-geometry.ts'
 import type { SceneState } from '../core/types.ts'
@@ -66,7 +67,8 @@ export function bufferDrawing<Ring>(
     const name = bufferSensors.find(([n]) => n.endsWith(label))?.[0]
     return {
       x,
-      label,
+      end: label,
+      label: label === 'tension' ? t('Scene.Buffer.Tension') : t('Scene.Buffer.Compression'),
       name: name || '',
       disabled: on === null,
       fill: sensorFill(on),
@@ -83,8 +85,13 @@ export function bufferDrawing<Ring>(
     dimensions:
       piston.maximum > 0
         ? [
-            span(tick(0), tick(piston.maximum), 21, `Max range · ${round1(piston.maximum)}mm`),
-            span(tick(piston.low), tick(piston.high), 39, `Range · ${round1(piston.high - piston.low)}mm`),
+            span(tick(0), tick(piston.maximum), 21, t('Scene.Buffer.MaxRange', { mm: round1(piston.maximum) })),
+            span(
+              tick(piston.low),
+              tick(piston.high),
+              39,
+              t('Scene.Buffer.Range', { mm: round1(piston.high - piston.low) }),
+            ),
           ]
         : null,
     springs: springSides.map((side) => {

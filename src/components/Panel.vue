@@ -17,12 +17,15 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, onUpdated, ref, watchEffect } from 'vue'
 import { useUi } from '../stores/ui'
+import { t } from '../composables/useI18n'
 
 defineOptions({ inheritAttrs: false })
 const props = withDefaults(
   defineProps<{
     panel: string
     name: string
+    // Its own id, for one of two panels that share a place in the layout
+    view?: string
     tag?: string
     collapsible?: boolean
     startCollapsed?: boolean
@@ -31,14 +34,14 @@ const props = withDefaults(
     // Held in another panel, so with no place of its own in the layout
     drawer?: boolean
   }>(),
-  { tag: 'div', collapsible: true, startCollapsed: false, headingClass: 'panel-heading' },
+  { view: '', tag: 'div', collapsible: true, startCollapsed: false, headingClass: 'panel-heading' },
 )
 
 const ui = useUi()
 const root = ref<HTMLElement | null>(null)
 const { entry, remove } = ui.register({
   panel: props.panel,
-  name: props.name,
+  id: props.view || props.panel,
   startCollapsed: props.startCollapsed,
   present: true,
   drawer: false,
@@ -76,7 +79,7 @@ defineExpose({ expand: () => ui.expand(entry), toggle: () => ui.toggle(entry), c
         type="button"
         class="collapse-toggle"
         :aria-expanded="!collapsed"
-        :aria-label="(collapsed ? 'Expand ' : 'Collapse ') + name"
+        :aria-label="collapsed ? t('Common.ExpandPanel', { name }) : t('Common.CollapsePanel', { name })"
         @click="ui.toggle(entry)"
       >
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6" /></svg>

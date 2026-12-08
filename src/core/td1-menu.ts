@@ -16,6 +16,7 @@
 
 // The scanner measures by itself; these ask Happy Hare to use what it reads.
 import { canSend, unitOf } from './gate-menu.ts'
+import { t } from './i18n.ts'
 import { FILAMENT_POS_UNLOADED, FILAMENT_POS_LOADED, GATE_EMPTY } from './constants.ts'
 import type { MenuObjects } from './gate-menu.ts'
 
@@ -62,17 +63,17 @@ export function td1Menu(objects: Objects | null | undefined, target: Target, con
     return [
       item(
         'apply',
-        selected >= 0 ? `Apply waiting reading to gate ${selected}` : 'Apply waiting reading',
+        selected >= 0 ? t('Scene.Td1.ApplyToGate', { gate: selected }) : t('Scene.Td1.Apply'),
         `MMU_TD1 GATE=${selected} REGISTER=1`,
         !mmu.pending_td1 || selected < 0 || own,
       ),
-      item('discard', 'Discard waiting reading', 'MMU_TD1 CLEAR_PENDING=1', !mmu.pending_td1),
-      item('measure', 'Read now', `MMU_TD1 OFFPATH=1 UNIT=${target.offpath} READ=1`),
+      item('discard', t('Scene.Td1.Discard'), 'MMU_TD1 CLEAR_PENDING=1', !mmu.pending_td1),
+      item('measure', t('Scene.Td1.ReadNow'), `MMU_TD1 OFFPATH=1 UNIT=${target.offpath} READ=1`),
     ]
   }
   const gate = target.gate as number,
     mode = mmu.td1?.[gate]
-  if (mode === 'disabled') return [item('power', 'Enable scanner', `MMU_TD1 GATE=${gate} ENABLE=1`)]
+  if (mode === 'disabled') return [item('power', t('Scene.Td1.Enable'), `MMU_TD1 GATE=${gate} ENABLE=1`)]
   // A loaded gate's filament is in the scanner already; any other is driven down the Bowden past it and back
   const loaded = gate === selected && position === FILAMENT_POS_LOADED
   const blocked =
@@ -83,12 +84,12 @@ export function td1Menu(objects: Objects | null | undefined, target: Target, con
     (gate === selected && position !== FILAMENT_POS_UNLOADED)
   return [
     loaded
-      ? item('measure', 'Measure', `MMU_TD1 GATE=${gate} REGISTER=1`)
-      : item('measure', 'Measure · moves filament', `MMU_CHECK_GATE GATE=${gate} TD1_UPDATE=1`, blocked),
-    item('color', 'Apply measured color', `MMU_TD1 GATE=${gate} SET_COLOR=1`, !mmu.gate_td1_color?.[gate]),
+      ? item('measure', t('Scene.Td1.Measure'), `MMU_TD1 GATE=${gate} REGISTER=1`)
+      : item('measure', t('Scene.Td1.MeasureMoves'), `MMU_CHECK_GATE GATE=${gate} TD1_UPDATE=1`, blocked),
+    item('color', t('Scene.Td1.ApplyColor'), `MMU_TD1 GATE=${gate} SET_COLOR=1`, !mmu.gate_td1_color?.[gate]),
     mode === 'auto'
-      ? item('auto', 'Scan on every load: off', `MMU_TD1 GATE=${gate} AUTO=0`)
-      : item('auto', 'Scan on every load: on', `MMU_TD1 GATE=${gate} AUTO=1`),
-    item('power', 'Disable scanner', `MMU_TD1 GATE=${gate} ENABLE=0`),
+      ? item('auto', t('Scene.Td1.AutoOff'), `MMU_TD1 GATE=${gate} AUTO=0`)
+      : item('auto', t('Scene.Td1.AutoOn'), `MMU_TD1 GATE=${gate} AUTO=1`),
+    item('power', t('Scene.Td1.Disable'), `MMU_TD1 GATE=${gate} ENABLE=0`),
   ]
 }

@@ -31,6 +31,7 @@ import {
 import type { OriginCorner } from '../core/settings.ts'
 import { toolheadSource } from '../core/view-model.ts'
 import { useSettings } from '../stores/settings'
+import { t } from '../composables/useI18n'
 
 const settings = useSettings(),
   frame = useFrame()
@@ -91,26 +92,26 @@ onBeforeUnmount(() => resized?.disconnect())
     id="toolhead-movement"
     class="card collapsible"
     panel="toolhead-movement"
-    name="Toolhead movement"
+    :name="t('Panels.Toolhead.Title')"
     start-collapsed
     heading-class=""
     :hidden="!shown.present"
   >
     <template #heading>
-      <h2 data-short="Toolhead">Toolhead movement</h2>
+      <h2 :data-short="t('Panels.Toolhead.Short')">{{ t('Panels.Toolhead.Title') }}</h2>
       <span id="thm-status" class="thm-status" role="status">{{ shown.status }}</span>
       <label class="thm-corner"
-        >Origin
+        >{{ t('Panels.Toolhead.Origin') }}
         <select
           id="thm-corner"
           :value="settings.values.originCorner"
-          aria-label="The corner of the build plate that X 0, Y 0 is at"
+          :aria-label="t('Panels.Toolhead.OriginLabel')"
           @change="settings.set('originCorner', ($event.target as HTMLSelectElement).value as OriginCorner)"
         >
-          <option value="front-left">Front left</option>
-          <option value="front-right">Front right</option>
-          <option value="rear-left">Rear left</option>
-          <option value="rear-right">Rear right</option>
+          <option value="front-left">{{ t('Panels.Toolhead.FrontLeft') }}</option>
+          <option value="front-right">{{ t('Panels.Toolhead.FrontRight') }}</option>
+          <option value="rear-left">{{ t('Panels.Toolhead.RearLeft') }}</option>
+          <option value="rear-right">{{ t('Panels.Toolhead.RearRight') }}</option>
         </select>
       </label>
     </template>
@@ -120,7 +121,7 @@ onBeforeUnmount(() => resized?.disconnect())
       id="thm-map"
       ref="map"
       role="img"
-      aria-label="The build plate from above, with the toolhead's path and its height beside it"
+      :aria-label="t('Panels.Toolhead.MapLabel')"
       :viewBox="shown.viewBox"
       :style="{ '--thm-text': shown.text }"
       @click="followParameterLink"

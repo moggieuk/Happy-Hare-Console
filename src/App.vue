@@ -14,7 +14,7 @@
   This file may be distributed under the terms of the GNU GPLv3 license.
 -->
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, watchEffect } from 'vue'
+import { onBeforeUnmount, onMounted, watch, watchEffect } from 'vue'
 import ConfirmDialog from './components/ConfirmDialog.vue'
 import ActionPrompt from './components/ActionPrompt.vue'
 import SettingsMenu from './components/SettingsMenu.vue'
@@ -33,6 +33,7 @@ import { publishFrame } from './composables/useFrame'
 import { installPressFeedback } from './composables/usePressFeedback'
 import { installTooltip } from './composables/useTooltip'
 import { startEngine } from './engine.ts'
+import { engine } from './composables/useEngine'
 import { useConnection } from './stores/connection'
 import { useSettings } from './stores/settings'
 import { useCapture } from './stores/capture'
@@ -43,12 +44,17 @@ import { useLibrary } from './stores/library'
 import { usePage } from './stores/page'
 import { useTrace } from './stores/trace'
 import { useUi } from './stores/ui'
+import { localeVersion, t } from './composables/useI18n'
+import { chosenLocale, loadLocale, locale } from './core/i18n.ts'
 
 const settings = useSettings(),
   connection = useConnection(),
   ui = useUi()
 watchEffect(() => {
   document.documentElement.dataset.theme = settings.values.theme
+})
+watchEffect(() => {
+  loadLocale(chosenLocale(settings.values.language, navigator.languages))
 })
 
 const stops: Array<() => void> = []
@@ -67,13 +73,22 @@ onMounted(() => {
     editor: useEditor(),
     library: useLibrary(),
   })
+  // The scene's text is worked out with each frame, so a frame is all it needs
+  stops.push(
+    watch(localeVersion, () => {
+      document.documentElement.lang = locale().replace('_', '-')
+      engine().redraw()
+    }),
+  )
 })
 onBeforeUnmount(() => stops.forEach((stop) => stop()))
 </script>
 
 <template>
   <header>
-    <h1>Happy Hare Console <span class="beta">Beta</span></h1>
+    <h1>
+      Happy Hare Console <span class="beta">{{ t('App.Beta') }}</span>
+    </h1>
     <div class="header-actions">
       <span id="connection" class="connection-status" role="status" :data-state="connection.state">{{
         connection.text

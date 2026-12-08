@@ -8,7 +8,7 @@
 # make test          run the JavaScript tests, the type check and the installer tests
 # make test-browser  build, then run the browser tests (needs a Chromium: make test-browser-setup)
 # make lint          check the Python files with ruff and the JavaScript, TypeScript and Vue files with ESLint,
-#                    that the code is formatted and that every file has the header
+#                    that the code is formatted, that every file has the header and that the code and the locales agree
 # make format        format the code with Prettier
 # make format-check  report the files Prettier would change
 # make spellcheck    check US English spelling with CSpell
@@ -70,6 +70,7 @@ lint: node_modules
 	npm run lint
 	npm run format:check
 	npm run headers
+	npm run locale
 
 format: node_modules
 	npm run format
@@ -80,6 +81,6 @@ format-check: node_modules
 # Pass additional CSpell options through ARGS, e.g. make spellcheck ARGS='--no-summary'.
 spellcheck:
 	@command -v npx >/dev/null 2>&1 || { echo "Node.js/npm is required to run CSpell"; exit 1; }
-	@git ls-files -- '*.py' '*.md' '*.yml' '*.toml' '*.sh' '*.conf' 'Makefile' \
+	@git ls-files -- '*.py' '*.md' '*.yml' '*.toml' '*.sh' '*.conf' 'Makefile' 'src/locales/en.json' \
 		':(exclude).cspell.config.yml' | \
 		npx --yes cspell@$(CSPELL_VERSION) lint --no-progress --file-list stdin $(ARGS)

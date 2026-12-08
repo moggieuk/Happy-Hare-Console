@@ -17,6 +17,8 @@
 
 // The geometry is Mainsail Happy Hare Edition's (MmuTtgMap.vue).
 import { GATE_EMPTY } from './constants.ts'
+import { t } from './i18n.ts'
+import { escape } from './util.ts'
 
 const START_X = 8,
   START_Y = 8,
@@ -221,7 +223,7 @@ export function ttgMapChart({
     )
     .join('')
   const caption = drawn.length
-    ? `<text x="${width}" y="${bottom + 12}" text-anchor="end" font-size="7" fill="${REGULAR}" opacity="0.8">Endless spool groups</text>`
+    ? `<text x="${width}" y="${bottom + 12}" text-anchor="end" font-size="7" fill="${REGULAR}" opacity="0.8">${escape(t('Panels.ToolMapping.Groups'))}</text>`
     : ''
   return {
     viewBox: `0 0 ${width} ${bottom + (drawn.length ? 15 : 6)}`,

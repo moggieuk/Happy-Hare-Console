@@ -16,6 +16,7 @@
  */
 
 import { clamp01, finite, short as sensorName } from './util.ts'
+import { t } from './i18n.ts'
 import { purgeColor, purgeOutletColor } from './purge.ts'
 import { bufferPiston, tweenTo, type Tween } from './scene-geometry.ts'
 import type {
@@ -289,12 +290,12 @@ export function constrainFilament(
       // The tip is still pulled back to the sensor, but an encoder-derived estimate within the
       // sensor's tolerance (the encoder resolution) of it is not a disagreement worth reporting.
       if (tip > position + (sensor.tolerance || 0) || fragment)
-        warnings.push(`${name}: estimated tip is beyond a clear sensor`)
+        warnings.push(t('Scene.Warnings.TipBeyondSensor', { sensor: name }))
     } else if (state && !fragment && (tail === null || tail <= position)) {
       lower = Math.max(lower, position)
     }
   }
-  if (lower > upper) warnings.push('Presence sensors disagree')
+  if (lower > upper) warnings.push(t('Scene.Warnings.TipSensorsDisagree'))
   const bounded = (value: number) => Math.max(0, Math.min(upper, Math.max(lower, value)))
   return { tip: bounded(tip), warnings: [...new Set(warnings)] }
 }

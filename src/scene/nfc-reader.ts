@@ -17,6 +17,7 @@
 // A tag shown to it is kept for the gate loaded next, until Happy Hare's pending timer runs out. A reading from the
 // unit's off-path TD-1 scanner waits on the same timer and is drawn with it.
 import { finite } from '../core/util.ts'
+import { t } from '../core/i18n.ts'
 import { PULSE_RINGS, pulseRing } from './spool.ts'
 import { clock } from '../core/pause-status.ts'
 import { libraryTooltip } from '../core/spool-library.ts'
@@ -125,20 +126,27 @@ export const READER_PULSE_MS = 1600
 // `scanner` is the unit's off-path TD-1 scanner, shown idle where the unit has no reader
 export function readerTooltip(name: Name, status: Held, spool: LibraryEntry | null = null, scanner: Name = null) {
   if (!status)
-    return name ? `Shared NFC reader ${name}\nNo tag held` : `Off-path TD-1 scanner ${scanner}\nNo reading waiting`
+    return name
+      ? `${t('Scene.Nfc.Reader', { name })}\n${t('Scene.Nfc.NoTag')}`
+      : `${t('Scene.Td1.OffPath', { name: String(scanner) })}\n${t('Scene.Td1.NoReadingWaiting')}`
   const lines =
     status.uid !== null
-      ? [`Shared NFC reader ${name}`, `Tag: ${status.uid}`]
-      : [`${status.spoolId ? 'Spool' : 'TD-1 reading'} waiting for the next gate loaded`]
-  if (status.deepRead !== null) lines.push(status.deepRead ? 'Read: tag memory (deep read)' : 'Read: uid only')
+      ? [t('Scene.Nfc.Reader', { name: String(name) }), t('Scene.Nfc.Tag', { uid: status.uid })]
+      : [status.spoolId ? t('Scene.Nfc.SpoolWaiting') : t('Scene.Nfc.Td1Waiting')]
+  if (status.deepRead !== null) lines.push(status.deepRead ? t('Scene.Nfc.DeepRead') : t('Scene.Nfc.UidOnly'))
   if (status.onReader !== null && status.remaining !== null)
-    lines.push(status.onReader ? 'Tag is on the reader' : 'Tag has been taken away')
+    lines.push(status.onReader ? t('Scene.Nfc.TagPresent') : t('Scene.Nfc.TagTaken'))
   if (spool) lines.push(libraryTooltip(spool))
-  else if (status.spoolId) lines.push(`Spool ID: ${status.spoolId}`)
-  else if (status.remaining !== null && status.uid !== null) lines.push('Spool: not resolved')
-  if (status.td1) lines.push(`TD-1: TD ${status.td1.td}${status.td1.color ? `, color #${status.td1.color}` : ''}`)
-  if (status.remaining !== null) lines.push(`Discarded in ${clock(status.remaining)} unless a gate is loaded`)
-  else if (status.uid !== null) lines.push('On the reader')
+  else if (status.spoolId) lines.push(t('Scene.Nfc.SpoolId', { id: status.spoolId }))
+  else if (status.remaining !== null && status.uid !== null) lines.push(t('Scene.Nfc.NotResolved'))
+  if (status.td1)
+    lines.push(
+      status.td1.color
+        ? t('Scene.Nfc.Td1Color', { td: status.td1.td, color: status.td1.color })
+        : t('Scene.Nfc.Td1', { td: status.td1.td }),
+    )
+  if (status.remaining !== null) lines.push(t('Scene.Nfc.Discarded', { time: clock(status.remaining) }))
+  else if (status.uid !== null) lines.push(t('Scene.Nfc.OnReader'))
   return lines.join('\n')
 }
 
@@ -146,16 +154,16 @@ const detailOf = (status: ReaderStatus) =>
   [
     status.uid === null
       ? status.spoolId
-        ? `next spool ${status.spoolId}`
+        ? t('Scene.Nfc.NextSpool', { id: status.spoolId })
         : ''
       : status.spoolId
-        ? `Spool ${status.spoolId}`
+        ? t('Scene.Nfc.Spool', { id: status.spoolId })
         : status.deepRead
-          ? 'deep read'
+          ? t('Scene.Nfc.DeepReadShort')
           : status.deepRead === false
-            ? 'uid only'
+            ? t('Scene.Nfc.UidOnlyShort')
             : '',
-    status.td1 ? `TD ${status.td1.td}` : '',
+    status.td1 ? t('Scene.Td1.Value', { td: status.td1.td }) : '',
   ]
     .filter(Boolean)
     .join(' · ')

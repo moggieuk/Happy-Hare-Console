@@ -24,11 +24,12 @@ import { followParameterLink } from '../composables/useParameterLink'
 import { createSpoolDrag } from '../composables/spool-drag.js'
 import { sceneLinksActive } from '../core/parking.ts'
 import { canAssign, dragRefusal, dropAction, spoolmanModeLine, spoolmanModeParts } from '../core/spool-drop.ts'
-import { COLOR_NAMES, rackLayout, spoolGhostMarkup, spoolLibraryMarkup } from '../core/spool-library.ts'
+import { COLORS, rackLayout, spoolGhostMarkup, spoolLibraryMarkup } from '../core/spool-library.ts'
 import { useLibrary } from '../stores/library'
 import { usePage } from '../stores/page'
 import { useSettings } from '../stores/settings'
 import type { LiveMmu } from '../core/types.ts'
+import { t, tc } from '../composables/useI18n'
 
 // What is being carried: a spool, and the gate it was taken from where it was in one
 type Dragged = NonNullable<ReturnType<typeof draggedSpool>>
@@ -50,7 +51,11 @@ const linked = computed(() => sceneLinksActive({ offline: page.offline, connecte
 const count = computed(() => {
   const all = library.entries.length,
     shown = library.shown.length
-  return !library.spools ? '' : shown === all ? `${all} spool${all === 1 ? '' : 's'}` : `${shown} of ${all} spools`
+  return !library.spools
+    ? ''
+    : shown === all
+      ? tc('Panels.Library.Count', all)
+      : tc('Panels.Library.CountShown', all, { shown })
 })
 watchEffect(() => {
   library.opened = !panel.value?.collapsed
@@ -165,7 +170,7 @@ onBeforeUnmount(() => resized?.disconnect())
       class="collapsible"
       :class="drawer ? 'library-drawer' : 'card'"
       panel="library"
-      name="Spoolman library"
+      :name="t('Panels.Library.Title')"
       start-collapsed
       heading-class="library-heading"
       :drawer="drawer"
@@ -173,18 +178,20 @@ onBeforeUnmount(() => resized?.disconnect())
     >
       <template #heading>
         <!-- As a drawer its title opens and shuts it, as its arrow does -->
-        <h2 data-short="Spoolman" @click="drawer && panel?.toggle()">Spoolman library</h2>
+        <h2 :data-short="t('Panels.Library.Short')" @click="drawer && panel?.toggle()">
+          {{ t('Panels.Library.Title') }}
+        </h2>
         <div class="library-search">
           <input
             id="library-filter"
             v-model="library.filter"
             type="search"
-            placeholder="Material, filament, vendor"
-            aria-label="Show spools whose material, filament name or vendor has this"
+            :placeholder="t('Panels.Library.FilterPlaceholder')"
+            :aria-label="t('Panels.Library.FilterLabel')"
           />
-          <select id="library-color" v-model="library.color" aria-label="Show spools of about this color">
-            <option value="">Any color</option>
-            <option v-for="name in COLOR_NAMES" :key="name" :value="name">{{ name }}</option>
+          <select id="library-color" v-model="library.color" :aria-label="t('Panels.Library.ColorLabel')">
+            <option value="">{{ t('Panels.Library.AnyColor') }}</option>
+            <option v-for="color in COLORS" :key="color.id" :value="color.id">{{ t(color.name) }}</option>
           </select>
         </div>
         <div class="library-tools">
@@ -192,10 +199,10 @@ onBeforeUnmount(() => resized?.disconnect())
           <button
             id="library-refresh"
             type="button"
-            data-tooltip="Read the spools from Spoolman again"
+            :data-tooltip="t('Panels.Library.RefreshTooltip')"
             @click="library.read()"
           >
-            Refresh
+            {{ t('Panels.Library.Refresh') }}
           </button>
         </div>
       </template>
@@ -208,7 +215,7 @@ onBeforeUnmount(() => resized?.disconnect())
             role="button"
             tabindex="0"
             data-parameter="spoolman_support"
-            aria-label="Edit spoolman_support"
+            :aria-label="t('Panels.Library.EditMode')"
             >{{ parts.label }}</span
           >
           · {{ parts.note }}

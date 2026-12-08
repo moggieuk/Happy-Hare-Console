@@ -17,11 +17,15 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { PANELS, DEFAULT_LAYOUT, moveTile, toggleHalf, mainRows, canHalve } from '../core/layout.ts'
+import type { MessageKey } from '../core/i18n.ts'
 import { useUi } from '../stores/ui'
+import { t } from '../composables/useI18n'
 
 const START_PX = 5
-const NAMES: Record<string, string> = Object.fromEntries([...PANELS.side, ...PANELS.main])
-const LONG_NAMES: Record<string, string> = Object.fromEntries(PANELS.main.map(([id, name, long]) => [id, long || name]))
+const NAMES: Record<string, MessageKey> = Object.fromEntries([...PANELS.side, ...PANELS.main])
+const LONG_NAMES: Record<string, MessageKey> = Object.fromEntries(
+  PANELS.main.map(([id, name, long]) => [id, long || name]),
+)
 
 const ui = useUi()
 const editor = ref<HTMLElement | null>(null)
@@ -32,17 +36,19 @@ function tile(id: string) {
   const main = ui.layout.main.find((item) => item.id === id),
     half = main ? Boolean(main.half) : undefined
   const drawer = ui.isDrawer(id)
-  const hint = drawer
-    ? ' · shown as a drawer'
-    : canHalve(id)
-      ? ` · ${half ? 'half' : 'full'} width, click to change`
-      : ''
+  const name = t(LONG_NAMES[id] || NAMES[id])
   return {
     id,
     drawer,
     absent: !ui.onPage(id),
-    tooltip: (LONG_NAMES[id] || NAMES[id]) + hint,
-    label: half === false ? LONG_NAMES[id] : NAMES[id],
+    tooltip: drawer
+      ? t('Layout.TileDrawer', { name })
+      : canHalve(id)
+        ? half
+          ? t('Layout.TileHalf', { name })
+          : t('Layout.TileFull', { name })
+        : name,
+    label: t(half === false ? LONG_NAMES[id] : NAMES[id]),
   }
 }
 const side = computed(() => ui.layout.side.map(tile))
@@ -135,8 +141,8 @@ onBeforeUnmount(end)
       </div>
     </div>
     <div class="layout-help">
-      <span class="note">Drag to reorder · click for half width</span>
-      <button type="button" class="layout-reset" @click="ui.setLayout(DEFAULT_LAYOUT)">Reset</button>
+      <span class="note">{{ t('Layout.Help') }}</span>
+      <button type="button" class="layout-reset" @click="ui.setLayout(DEFAULT_LAYOUT)">{{ t('Common.Reset') }}</button>
     </div>
   </div>
 </template>

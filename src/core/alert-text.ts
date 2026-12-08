@@ -15,6 +15,7 @@
  */
 
 // `now` is in milliseconds.
+import { t } from './i18n.ts'
 import type { Store } from './store.ts'
 
 const NOTE_MS = 10000
@@ -29,9 +30,9 @@ export function warningBoxes(
   const warning = !warnings.length
     ? ''
     : store.viewMode === 'live'
-      ? 'Status is ambiguous: ' + warnings.join('; ')
+      ? t('Scene.Warnings.Ambiguous', { warnings: warnings.join('; ') })
       : playback
-        ? 'Displayed tip adjusted to sensor readings: ' + warnings.join('; ')
+        ? t('Scene.Warnings.Adjusted', { warnings: warnings.join('; ') })
         : ''
   // The subscription note is a reminder on connecting: it goes after a while, or sooner if two other boxes need the space
   store.alertArguments = [warnings, notice]
@@ -39,11 +40,7 @@ export function warningBoxes(
   else if (store.noteSince == null) store.noteSince = now
   else if (warning && store.pauseShown) store.noteSince = -Infinity
   const note = subscribed && now - (store.noteSince ?? 0) < NOTE_MS
-  const info = note
-    ? 'Status subscriptions may skip movement updates. Select Telemetry stream for complete movement animation.'
-    : playback && notice
-      ? notice
-      : ''
+  const info = note ? t('Scene.Warnings.SubscriptionNote') : playback && notice ? notice : ''
   // A recording is stepped through: its boxes belong to the step shown, so they do not stay behind
   return { info, warning, linger: subscribed }
 }

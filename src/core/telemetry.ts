@@ -19,6 +19,7 @@ import { purgeColor } from './purge.ts'
 import { bufferDevice, encoderDevice, shortenedHair } from './filament-motion.ts'
 import { finite, number, short, positions } from './util.ts'
 import { BYPASS, gateChange } from './bypass.ts'
+import { t } from './i18n.ts'
 
 import type { Facts, ReplayEvent, SceneState, StateChange, TelemetryRecord, ToolheadPath } from './types.ts'
 
@@ -60,7 +61,7 @@ function validateFacts(facts: Facts | undefined): asserts facts is Facts {
     !Array.isArray(mmu.drive_motors?.gear) ||
     !Array.isArray(mmu.drive_motors?.extruder)
   )
-    throw Error('Telemetry is missing valid MMU/machine configuration')
+    throw Error(t('Errors.Telemetry.MissingConfiguration'))
   for (const unit of Object.values(machine.units)) {
     // Gate numbers are drawn into attributes and ids, so only integers are acceptable.
     if (
@@ -72,22 +73,22 @@ function validateFacts(facts: Facts | undefined): asserts facts is Facts {
       !unit.extruder ||
       !unit.bowden_lengths
     )
-      throw Error('Telemetry is missing unit configuration')
+      throw Error(t('Errors.Telemetry.MissingUnit'))
   }
-  for (const name of mmu.active_sensors) if (!mmu.sensors[name]) throw Error('Telemetry is missing an active sensor')
+  for (const name of mmu.active_sensors) if (!mmu.sensors[name]) throw Error(t('Errors.Telemetry.MissingSensor'))
 }
 
 export function applyDelta(state: object, changes: StateChange[] | undefined) {
-  if (!Array.isArray(changes)) throw Error('Invalid telemetry state delta')
+  if (!Array.isArray(changes)) throw Error(t('Errors.Telemetry.InvalidDelta'))
   for (const change of changes) {
     const path = change.path
     if (!Array.isArray(path) || !path.length || path.some((k) => typeof k !== 'string' || forbidden.has(k)))
-      throw Error('Invalid telemetry state path')
+      throw Error(t('Errors.Telemetry.InvalidPath'))
     let target = state as Record<string, unknown>
     for (const key of path.slice(0, -1)) {
       if (!Object.hasOwn(target, key)) target[key] = {}
       const next = target[key]
-      if (!next || typeof next !== 'object' || Array.isArray(next)) throw Error('Invalid telemetry state path')
+      if (!next || typeof next !== 'object' || Array.isArray(next)) throw Error(t('Errors.Telemetry.InvalidPath'))
       target = next as Record<string, unknown>
     }
     const key = path[path.length - 1]
@@ -98,7 +99,7 @@ export function applyDelta(state: object, changes: StateChange[] | undefined) {
 
 // A recording file as its records: one JSON document, or one per line
 export function parseRecords(text: string): TelemetryRecord[] {
-  if (text.length > 32 * 1024 * 1024) throw Error('Telemetry file exceeds 32 MB')
+  if (text.length > 32 * 1024 * 1024) throw Error(t('Errors.Telemetry.TooLarge'))
   let records: TelemetryRecord[] | null
   try {
     const value = JSON.parse(text)
@@ -111,18 +112,17 @@ export function parseRecords(text: string): TelemetryRecord[] {
         try {
           return JSON.parse(line)
         } catch {
-          throw Error(`Invalid JSON on line ${i + 1}`)
+          throw Error(t('Errors.Telemetry.InvalidJson', { line: i + 1 }))
         }
       })
   }
   if (!Array.isArray(records) || !records.length || records.length > 20000)
-    throw Error('Expected a telemetry JSONL file or an array of telemetry records')
+    throw Error(t('Errors.Telemetry.NotTelemetry'))
   return records
 }
 export function checkTelemetry(records: TelemetryRecord[]) {
-  if (records[0]?.event !== 'session')
-    throw Error('This recording has no session snapshot. Save a new telemetry capture.')
-  if (records.slice(1).some((r) => r.event === 'session')) throw Error('Load one telemetry session at a time')
+  if (records[0]?.event !== 'session') throw Error(t('Errors.Telemetry.NoSession'))
+  if (records.slice(1).some((r) => r.event === 'session')) throw Error(t('Errors.Telemetry.OneSession'))
   return records
 }
 export const parseTelemetry = (text: string) => checkTelemetry(parseRecords(text))
@@ -149,7 +149,7 @@ export class TelemetryReplay extends SceneModel {
 
   feed(record: TelemetryRecord) {
     if (!record || !Number.isSafeInteger(record.sequence) || record.sequence < 0 || !finite(record.timestamp))
-      throw Error('Invalid telemetry sequence or timestamp')
+      throw Error(t('Errors.Telemetry.InvalidSequence'))
     if (record.event === 'session') {
       if (
         record.schema !== 'happy_hare.motion' ||
@@ -157,7 +157,7 @@ export class TelemetryReplay extends SceneModel {
         typeof record.session_id !== 'string' ||
         !record.session_id
       )
-        throw Error('Unsupported telemetry format; expected happy_hare.motion version 1')
+        throw Error(t('Errors.Telemetry.UnsupportedFormat'))
       const f = record.state
       validateFacts(f)
       const { mmu_machine: machine, mmu } = f.printer
@@ -184,15 +184,11 @@ export class TelemetryReplay extends SceneModel {
       this.tips[machine.num_gates] = -20
       if (this.slot(mmu.gate) >= 0) this.tips[this.slot(mmu.gate)] = this.logicalTip(state, mmu.filament_pos, true)
       noteFilamentPos(this, mmu.gate, undefined, mmu.filament_pos)
-      this.emit(
-        record,
-        'session',
-        this.checkpoint ? 'Recording checkpoint · earlier motion unavailable' : 'Session ready',
-      )
+      this.emit(record, 'session', this.checkpoint ? t('Trace.Steps.Checkpoint') : t('Trace.Steps.SessionReady'))
       return
     }
-    if (!this.facts) throw Error('Telemetry must begin with a session snapshot')
-    if (record.sequence !== this.sequence + 1) throw Error('Telemetry has a sequence gap; reload a complete capture')
+    if (!this.facts) throw Error(t('Errors.Telemetry.NoSnapshot'))
+    if (record.sequence !== this.sequence + 1) throw Error(t('Errors.Telemetry.SequenceGap'))
     this.sequence = record.sequence
     if (record.event === 'state_delta') {
       const before = this.snapshot(),
@@ -235,7 +231,7 @@ export class TelemetryReplay extends SceneModel {
         this.emit(
           record,
           'config',
-          'Configuration changed',
+          t('Trace.Steps.ConfigurationChanged'),
           { before, changes: configuration.map((c) => ({ name: c.path.join('.'), after: c.remove ? null : c.value })) },
           state,
         )
@@ -243,7 +239,7 @@ export class TelemetryReplay extends SceneModel {
         this.emit(
           record,
           'state',
-          'State changed',
+          t('Trace.Steps.StateChanged'),
           { internal: true, during_move: this.pending.size > 0, telemetry: record },
           state,
         )
@@ -251,7 +247,7 @@ export class TelemetryReplay extends SceneModel {
     }
     if (record.event === 'selector_movement_start') {
       this.pendingSelectors.set(record.move_id, { start: copy(record), before: this.snapshot() })
-      this.emit(record, 'selector', record.label || 'Selector movement', { internal: true, telemetry: record })
+      this.emit(record, 'selector', record.label || t('Trace.Selector.Movement'), { internal: true, telemetry: record })
       return
     }
     if (record.event === 'selector_movement_outcome') {
@@ -259,12 +255,12 @@ export class TelemetryReplay extends SceneModel {
       this.pendingSelectors.delete(record.move_id)
       if (!pair) {
         // A rolling capture may begin inside a selector move
-        this.emit(record, 'selector', 'Selector movement result', { internal: true, telemetry: record })
+        this.emit(record, 'selector', t('Trace.Steps.SelectorResult'), { internal: true, telemetry: record })
         return
       }
       // Inside a filament move the pair stays bookkeeping, so that move's animation is not interrupted
       const inMove = this.pending.size > 0
-      this.emit(record, 'selector_move', pair.start.label || 'Selector movement', {
+      this.emit(record, 'selector_move', pair.start.label || t('Trace.Selector.Movement'), {
         before: pair.before,
         actuator: pair.start.actuator,
         internal: inMove,
@@ -282,14 +278,17 @@ export class TelemetryReplay extends SceneModel {
         if ((this.tips[slot] ?? NaN) < gears) this.tips[slot] = gears
       }
       this.pending.set(record.move_id, { start: copy(record), before: this.snapshot() })
-      this.emit(record, 'pending_move', record.label || 'Movement', { internal: true, telemetry: record })
+      this.emit(record, 'pending_move', record.label || t('Trace.Steps.Movement'), {
+        internal: true,
+        telemetry: record,
+      })
       return
     }
     if (record.event === 'movement_outcome') {
       const pair = this.pending.get(record.move_id)
       if (!pair) {
         if (this.checkpoint) return // A rolling capture may begin inside a move.
-        throw Error(`Movement ${record.move_id} has no start record`)
+        throw Error(t('Errors.Telemetry.NoStart', { move: String(record.move_id) }))
       }
       this.pending.delete(record.move_id)
       this.drivePosition(pair.start, record)
@@ -353,7 +352,7 @@ export class TelemetryReplay extends SceneModel {
       this.emit(
         record,
         'espooler',
-        `Gate ${record.gate} · ${record.direction}`,
+        t('Trace.Steps.Espooler', { gate: String(record.gate), direction: String(record.direction) }),
         { before, telemetry: record, internal: Boolean(pending), during_move: Boolean(pending) },
         state,
       )
@@ -369,7 +368,7 @@ export class TelemetryReplay extends SceneModel {
       // The record is its own path
       const path = record as TelemetryRecord & ToolheadPath
       const move = this.toolheadMove(path, record.context)
-      this.emit(record, 'toolhead', record.commandline || 'Toolhead move', {
+      this.emit(record, 'toolhead', record.commandline || t('Trace.Steps.ToolheadMove'), {
         telemetry: record,
         move,
         toolhead: path,
@@ -377,9 +376,12 @@ export class TelemetryReplay extends SceneModel {
         duration: record.estimated_duration_s,
       })
     } else if (record.event === 'toolchange_end') {
-      this.emit(record, 'state', 'Toolchange ended', { internal: true, telemetry: record })
+      this.emit(record, 'state', t('Trace.Steps.ToolchangeEnded'), { internal: true, telemetry: record })
     } else if (record.event === 'record_mode') {
-      this.emit(record, 'state', 'Recording ' + record.mode, { internal: true, telemetry: record })
+      this.emit(record, 'state', t('Trace.Steps.Recording', { mode: String(record.mode) }), {
+        internal: true,
+        telemetry: record,
+      })
     } else if (record.event === 'cut' && record.cutter === 'mmu') {
       // The offcut stays in the bowden, slid aside with it, until the release drops it
       const gate = mmu.gate,
@@ -396,7 +398,7 @@ export class TelemetryReplay extends SceneModel {
               length: tip - blade,
             }
           : null
-      this.emit(record, 'cut', 'MMU filament cut', { before, cutter: 'mmu', telemetry: record })
+      this.emit(record, 'cut', t('Trace.Steps.MmuCut'), { before, cutter: 'mmu', telemetry: record })
     } else if (record.event === 'release' && record.cutter === 'mmu') {
       const gate = this.mmuOffcut?.gate,
         blade = before.cutters.find((c) => c.kind === 'mmu')?.blade
@@ -406,7 +408,7 @@ export class TelemetryReplay extends SceneModel {
       }
       this.mmuCutter = false
       this.mmuOffcut = null
-      this.emit(record, 'release', 'MMU cutter release', { before, cutter: 'mmu', telemetry: record })
+      this.emit(record, 'release', t('Trace.Steps.MmuRelease'), { before, cutter: 'mmu', telemetry: record })
     } else if (record.event === 'cut' || record.event === 'filament_cut') {
       const gate = this.slot(mmu.gate),
         nozzle = before.layout.nozzle,
@@ -427,21 +429,21 @@ export class TelemetryReplay extends SceneModel {
         this.tips[gate] = blade
         this.shapes[gate] = 'square'
       }
-      this.emit(record, 'cut', 'Toolhead filament cut', {
+      this.emit(record, 'cut', t('Trace.Steps.ToolheadCut'), {
         before,
         cutter: record.cutter || 'toolhead',
         telemetry: record,
       })
     } else if (record.event === 'release') {
       this.cutter = false
-      this.emit(record, 'release', 'Toolhead cutter release', {
+      this.emit(record, 'release', t('Trace.Steps.ToolheadRelease'), {
         before,
         cutter: record.cutter || 'toolhead',
         telemetry: record,
       })
     } else {
       // Retain diagnostics without folding in-move observations into the prior step.
-      this.emit(record, 'state', 'State changed', {
+      this.emit(record, 'state', t('Trace.Steps.StateChanged'), {
         internal: true,
         during_move: this.pending.size > 0,
         telemetry: record,
@@ -683,7 +685,7 @@ export class TelemetryReplay extends SceneModel {
     for (const [name, value] of Object.entries(outcome.sensors || {}))
       if (after.sensors[name] && !(start.homing && outcome.homed && name === start.endstop))
         after.sensors[name].state = value
-    this.emit(outcome, 'movement', start.label || start.commandline || 'Movement', details, after)
+    this.emit(outcome, 'movement', start.label || start.commandline || t('Trace.Steps.Movement'), details, after)
   }
 
   // Adds a move to the session's path and returns its index

@@ -16,6 +16,7 @@
  */
 
 import { gateTransition, withGate } from './filament-motion.ts'
+import { t } from './i18n.ts'
 import type { ReplayEvent, SceneState } from './types.ts'
 
 // An eject may report its gate empty only once its move is over: the update that follows the move at once
@@ -36,7 +37,7 @@ const emptiedStep = (
   seq: record.seq,
   time: record.time,
   kind: 'gate_emptied',
-  label: `Gate ${gate} emptied`,
+  label: t('Trace.Steps.GateEmptied', { gate }),
   gate_transition: { gate, kind: 'ejected' },
   before,
   state,
@@ -78,10 +79,10 @@ export function timelineMarkers(events: ReplayEvent[]) {
     if (command.startsWith('MMU_CHANGE_TOOL') && !requested)
       tool = events[(markers[i + 1]?.index ?? events.length) - 1]?.state?.tool ?? tool
     const label = command.startsWith('MMU_UNLOAD')
-      ? 'U'
+      ? t('Trace.Marks.Unload')
       : tool !== undefined && Number.isInteger(tool) && tool >= 0
         ? `T${tool}`
-        : 'T?'
+        : t('Trace.Marks.UnknownTool')
     return { index, label: markers.length < 30 ? label : '' }
   })
 }
@@ -99,9 +100,7 @@ export function annotatedStep(events: ReplayEvent[], event: ReplayEvent, navigat
   return animated(event) ? event : events.findLast((item) => item.seq <= event.seq && animated(item)) || event
 }
 
-export function isInternalUpdate(record: Pick<ReplayEvent, 'internal' | 'kind' | 'label' | 'telemetry'>) {
-  return Boolean(record.internal || (record.kind === 'state' && record.label === 'State changed' && !record.telemetry))
-}
+export const isInternalUpdate = (record: Pick<ReplayEvent, 'internal'>) => Boolean(record.internal)
 
 // Resolve a move before exposing its start, so live playback cannot pass an unfinished pair.
 // The result supplies travel once; callbacks retain their original sequence and activity state.
@@ -137,7 +136,7 @@ export function orderedSteps(records: ReplayEvent[]) {
         kind: 'selector_completed',
         internal: true,
         during_move: true,
-        label: 'Selector move completed',
+        label: t('Trace.Steps.SelectorCompleted'),
         state: record.state,
         telemetry: record.telemetry?.outcome,
       })
@@ -167,7 +166,11 @@ export function orderedSteps(records: ReplayEvent[]) {
         kind: 'move_completed',
         internal: true,
         during_move: true,
-        label: motion.homing ? (motion.homed ? 'Homing completed' : 'Homing did not trigger') : 'Move completed',
+        label: motion.homing
+          ? motion.homed
+            ? t('Trace.Steps.HomingCompleted')
+            : t('Trace.Steps.HomingNotTriggered')
+          : t('Trace.Steps.MoveCompleted'),
         state: motion.state,
         telemetry: motion.telemetry?.outcome,
       }

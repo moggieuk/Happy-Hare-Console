@@ -20,11 +20,12 @@ import { engine } from '../composables/useEngine'
 import { useFrame } from '../composables/useFrame'
 import { ARROWS, ARROWS_BACK } from '../core/playback-timing.ts'
 import { usePage } from '../stores/page'
+import { t } from '../composables/useI18n'
 
 const page = usePage(),
   frame = useFrame()
 const live = computed(() => page.viewMode === 'live')
-const title = computed(() => (live.value ? 'Status playback' : 'Telemetry playback'))
+const title = computed(() => (live.value ? t('Panels.Playback.StatusTitle') : t('Panels.Playback.Title')))
 const busy = computed(() => Boolean(frame.value?.running || frame.value?.stepping))
 const first = computed(() => (frame.value?.index ?? 0) <= 0)
 const last = computed(() => !frame.value || frame.value.index >= frame.value.count - 1)
@@ -44,12 +45,12 @@ const off = computed<Record<string, boolean>>(() => ({
 }))
 const playLabel = computed(() =>
   frame.value?.running
-    ? 'Pause after current step'
+    ? t('Panels.Playback.Pause')
     : page.offline
-      ? 'Play recording'
-      : 'Play continuously — follow stream when caught up',
+      ? t('Panels.Playback.PlayRecording')
+      : t('Panels.Playback.PlayStream'),
 )
-const endLabel = computed(() => (page.offline ? 'End of recording' : 'End, follow stream'))
+const endLabel = computed(() => (page.offline ? t('Panels.Playback.EndOfRecording') : t('Panels.Playback.EndOfStream')))
 
 // An arrow key steps, with Shift it plays the step, and with Ctrl it goes to the next toolchange that way
 function arrows(event: KeyboardEvent) {
@@ -94,7 +95,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', arrows))
     tag="section"
     class="card"
     panel="playback"
-    name="Telemetry playback"
+    :name="t('Panels.Playback.Title')"
     :aria-label="title"
     :hidden="!page.ready"
   >
@@ -104,8 +105,8 @@ onBeforeUnmount(() => document.removeEventListener('keydown', arrows))
     <div class="playback-row">
       <button
         id="beginning"
-        data-tooltip="Beginning"
-        aria-label="Beginning"
+        :data-tooltip="t('Panels.Playback.Beginning')"
+        :aria-label="t('Panels.Playback.Beginning')"
         :disabled="off.beginning"
         @click="engine().press('beginning')"
       >
@@ -115,8 +116,8 @@ onBeforeUnmount(() => document.removeEventListener('keydown', arrows))
       </button>
       <button
         id="previous-toolchange"
-        data-tooltip="Previous toolchange (Ctrl+Left or Up)"
-        aria-label="Previous toolchange (Ctrl+Left or Up)"
+        :data-tooltip="t('Panels.Playback.PreviousToolchange')"
+        :aria-label="t('Panels.Playback.PreviousToolchange')"
         :disabled="off['previous-toolchange']"
         @click="engine().press('previous-toolchange')"
       >
@@ -137,8 +138,8 @@ onBeforeUnmount(() => document.removeEventListener('keydown', arrows))
       </button>
       <button
         id="next-toolchange"
-        data-tooltip="Next toolchange (Ctrl+Right or Down)"
-        aria-label="Next toolchange (Ctrl+Right or Down)"
+        :data-tooltip="t('Panels.Playback.NextToolchange')"
+        :aria-label="t('Panels.Playback.NextToolchange')"
         :disabled="off['next-toolchange']"
         @click="engine().press('next-toolchange')"
       >
@@ -161,8 +162,8 @@ onBeforeUnmount(() => document.removeEventListener('keydown', arrows))
     <div class="playback-row">
       <button
         id="previous"
-        data-tooltip="Previous step (Left or Up Arrow)"
-        aria-label="Previous step (Left or Up Arrow)"
+        :data-tooltip="t('Panels.Playback.PreviousStep')"
+        :aria-label="t('Panels.Playback.PreviousStep')"
         :disabled="off.previous"
         @click="engine().press('previous')"
       >
@@ -172,8 +173,8 @@ onBeforeUnmount(() => document.removeEventListener('keydown', arrows))
       </button>
       <button
         id="play-previous"
-        data-tooltip="Play previous step in reverse (Shift+Left or Up)"
-        aria-label="Play previous step in reverse"
+        :data-tooltip="t('Panels.Playback.PlayPreviousKeys')"
+        :aria-label="t('Panels.Playback.PlayPrevious')"
         :disabled="off['play-previous']"
         @click="engine().press('play-previous')"
       >
@@ -194,8 +195,8 @@ onBeforeUnmount(() => document.removeEventListener('keydown', arrows))
       </button>
       <button
         id="play-step"
-        data-tooltip="Play one step (Shift+Right or Down)"
-        aria-label="Play one step"
+        :data-tooltip="t('Panels.Playback.PlayStepKeys')"
+        :aria-label="t('Panels.Playback.PlayStep')"
         :disabled="off['play-step']"
         @click="engine().press('play-step')"
       >
@@ -216,8 +217,8 @@ onBeforeUnmount(() => document.removeEventListener('keydown', arrows))
       </button>
       <button
         id="next"
-        data-tooltip="Next step (Right or Down Arrow)"
-        aria-label="Next step (Right or Down Arrow)"
+        :data-tooltip="t('Panels.Playback.NextStep')"
+        :aria-label="t('Panels.Playback.NextStep')"
         :disabled="off.next"
         @click="engine().press('next')"
       >

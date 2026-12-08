@@ -20,6 +20,7 @@ import { defineStore } from 'pinia'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { engine } from '../composables/useEngine'
 import { useFrame } from '../composables/useFrame'
+import { t } from '../core/i18n.ts'
 import { libraryEntries, filterEntries, spoolsQuery } from '../core/spool-library.ts'
 import { usePage } from './page'
 import type { Frame } from '../composables/useFrame'
@@ -65,9 +66,9 @@ export const useLibrary = defineStore('library', () => {
       const status = await rpc<{ spoolman_connected?: boolean } | null>('server.spoolman.status')
       const reply = status?.spoolman_connected ? await rpc<Reply>('server.spoolman.proxy', spoolsQuery) : null
       error.value = !reply
-        ? 'Spoolman is not connected.'
+        ? t('Library.NotConnected')
         : reply.error
-          ? `Spoolman: ${reply.error.message || reply.error.status_code}`
+          ? t('Library.Failed', { message: String(reply.error.message || reply.error.status_code) })
           : ''
       spools.value = reply && !reply.error && Array.isArray(reply.response) ? (reply.response as Spool[]) : []
     } catch (problem) {

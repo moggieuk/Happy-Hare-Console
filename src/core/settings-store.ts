@@ -17,6 +17,7 @@
 
 // The printer's copy wins when the Console connects.
 import { normalizeSettings } from './settings.ts'
+import { t } from './i18n.ts'
 import type { Settings } from './settings.ts'
 import type { Rpc } from './transport.ts'
 
@@ -69,7 +70,7 @@ export function createSettings(
         // Told once: the browser still has them
         if (rpc === to) {
           rpc = null
-          report(`Settings are not being saved on the printer: ${error.message}`)
+          report(t('Errors.SettingsNotSaved', { message: error.message }))
         }
       },
     )
@@ -103,7 +104,7 @@ export function createSettings(
           .value
       } catch (error) {
         const message = (error as Error).message
-        if (!/not found/i.test(message)) return report(`Settings were not read from the printer: ${message}`)
+        if (!/not found/i.test(message)) return report(t('Errors.SettingsNotRead', { message }))
       }
       rpc = call
       live = connected

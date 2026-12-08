@@ -24,6 +24,7 @@ import { homingPulse } from './filament-motion.ts'
 import type { Motion } from './live-action.ts'
 import type { SettingsStore } from './settings-store.ts'
 import { finite } from './util.ts'
+import { t } from './i18n.ts'
 import type { Playing, Store } from './store.ts'
 import type { LiveScene } from './types.ts'
 
@@ -214,7 +215,7 @@ export function createFrameLoop(
       const message = (error as Error).message
       if (message !== lastFrameError) {
         lastFrameError = message
-        report(`Drawing failed: ${message}`)
+        report(t('Errors.DrawingFailed', { message }))
       }
       console.error(error)
     } finally {

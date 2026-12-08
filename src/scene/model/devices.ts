@@ -17,6 +17,7 @@
 import { bufferFade, gearAngle } from '../../core/scene-geometry.ts'
 import { lastEncoderReading } from '../../core/parking.ts'
 import { finite, round1, dimensionArrow } from '../../core/util.ts'
+import { t } from '../../core/i18n.ts'
 import type { BufferDevice, EncoderDevice } from '../../core/types.ts'
 import { bufferDrawing } from '../buffer-view.ts'
 import type { Frame, Memory } from './context.ts'
@@ -55,10 +56,12 @@ export function devices(m: Memory, c: Context) {
         if (Object.hasOwn(s.configuration?.parameters?.[unitIndex] || {}, 'gate_endstop_to_encoder'))
           offset = {
             d: `M${pt.x - 106} ${anchor.y} H${pt.x - 94} M${pt.x - 106} ${pt.y} H${pt.x - 94} ${dimensionArrow(pt.x - 100, top + 2, bottom - 2)}`,
-            link: dimensionLink('Encoder offset'),
+            link: dimensionLink('encoder-offset', t('Scene.Dimensions.EncoderOffset')),
             x: pt.x - 108,
             y: (top + bottom) / 2 - 6.5,
-            value: `encoder · ${encoderAnchor.offset > 0 ? '+' : ''}${round1(encoderAnchor.offset)}mm`,
+            value: t('Scene.EncoderOffsetValue', {
+              mm: `${encoderAnchor.offset > 0 ? '+' : ''}${round1(encoderAnchor.offset)}`,
+            }),
           }
       }
       // Device positions are interpolated alongside each captured move.
@@ -72,7 +75,7 @@ export function devices(m: Memory, c: Context) {
         x: pt.x,
         y: pt.y,
         angle: gearAngle(device.rotation ?? device.encoder_pos ?? 0, 1, 11),
-        label: `Encoder${finite(reading) ? ` · ${reading.toFixed(1)}mm` : ''}`,
+        label: finite(reading) ? t('Scene.EncoderReading', { mm: reading.toFixed(1) }) : t('Scene.Encoder'),
       }
     }
     if (name.endsWith(':buffer')) {

@@ -20,6 +20,7 @@ import { engine } from '../composables/useEngine'
 import { connectionControls, recordControl, connectIdle } from '../core/telemetry-stream.ts'
 import { recordingFile } from '../core/util.ts'
 import { usePage } from '../stores/page'
+import { t } from '../composables/useI18n'
 
 const page = usePage()
 const typed = ref('')
@@ -102,71 +103,88 @@ function configChosen() {
     tag="section"
     class="card"
     panel="connection"
-    name="Connection"
+    :name="t('Panels.Connection.Title')"
     heading-class=""
-    aria-label="Connection"
+    :aria-label="t('Panels.Connection.Title')"
     @dragover="dragOver"
     @dragleave="dragLeave"
     @drop="dropped"
   >
     <template #heading
-      ><h2>Connection</h2>
+      ><h2>{{ t('Panels.Connection.Title') }}</h2>
       <span
         id="console-live"
         class="console-live"
         :class="{ active: page.live }"
         role="status"
-        :aria-label="page.live ? 'Live' : 'Not live'"
-        ><span aria-hidden="true" />Live</span
+        :aria-label="page.live ? t('Panels.Connection.Live') : t('Panels.Connection.NotLive')"
+        ><span aria-hidden="true" />{{ t('Panels.Connection.Live') }}</span
       ></template
     >
     <label
-      >Printer / simulator URL<input id="printer-url" v-model="typed" type="text" aria-label="Printer or simulator URL"
+      >{{ t('Panels.Connection.Url')
+      }}<input id="printer-url" v-model="typed" type="text" :aria-label="t('Panels.Connection.UrlLabel')"
     /></label>
     <div class="connect-row">
       <button id="connect-printer" type="button" :disabled="idle" @click="engine().connect(typed)">
-        {{ page.offline ? 'Reconnect' : 'Connect' }}</button><span>or</span
-      ><button id="load-telemetry" type="button" @click="recording?.click()">Load telemetry</button>
+        {{ page.offline ? t('Panels.Connection.Reconnect') : t('Panels.Connection.Connect') }}</button><span>{{
+        t('Panels.Connection.Or')
+      }}</span
+      ><button id="load-telemetry" type="button" @click="recording?.click()">
+        {{ t('Panels.Connection.LoadTelemetry') }}
+      </button>
     </div>
     <p id="connection-error" class="note error" role="alert" :hidden="!page.connectionError">
       {{ page.connectionError }}
     </p>
     <label id="source-row" :hidden="!controls.sourceRow"
-      >Data source<select id="view-mode" :value="page.viewMode" @change="viewChosen">
-        <option value="live">Live status subscription</option>
-        <option id="telemetry-option" value="playback" :disabled="!controls.telemetryOption">Telemetry stream</option>
+      >{{ t('Panels.Connection.DataSource')
+      }}<select id="view-mode" :value="page.viewMode" @change="viewChosen">
+        <option value="live">{{ t('Panels.Connection.SourceLive') }}</option>
+        <option id="telemetry-option" value="playback" :disabled="!controls.telemetryOption">
+          {{ t('Panels.Connection.SourceTelemetry') }}
+        </option>
       </select></label
     >
     <p id="telemetry-hint" class="note" :hidden="!controls.hint">
-      Add [mmu_telemetry] to moonraker.conf to enable the telemetry stream.
+      {{ t('Panels.Connection.TelemetryHint') }}
     </p>
     <label id="record-row" :hidden="!record.visible"
-      >Record to log<select id="record-mode" :value="record.value" @change="recordChosen">
-        <option value="off">Off</option>
-        <option value="on">On</option>
-        <option value="toolchange">Next toolchange only</option>
+      >{{ t('Panels.Connection.RecordToLog')
+      }}<select id="record-mode" :value="record.value" @change="recordChosen">
+        <option value="off">{{ t('Panels.Connection.RecordOff') }}</option>
+        <option value="on">{{ t('Panels.Connection.RecordOn') }}</option>
+        <option value="toolchange">{{ t('Panels.Connection.RecordToolchange') }}</option>
       </select></label
     >
     <input id="telemetry-file" ref="recording" type="file" accept=".jsonl,.ndjson,.json" hidden @change="chosen" />
     <p id="recording-name" class="note" :hidden="!page.offline">{{ page.recordingName }}</p>
     <div id="simulator-controls" :hidden="!controls.simulator">
       <div id="profile" class="settings-divider" role="separator">
-        {{ page.running ? `Simulator: Running ${page.running}` : 'Simulator' }}
+        {{
+          page.running
+            ? t('Panels.Connection.SimulatorRunning', { profile: page.running })
+            : t('Panels.Connection.Simulator')
+        }}
       </div>
       <label
-        >Choose simulator profile<span class="profile-choice"
+        >{{ t('Panels.Connection.ChooseProfile')
+        }}<span class="profile-choice"
           ><select id="profiles" v-model="page.profile" :disabled="held">
             <option v-for="profile in page.profiles" :key="profile.name" :value="profile.name">
               {{ profile.name }} · {{ profile.description }}
             </option></select
-          ><span id="profile-name" aria-hidden="true">{{ page.profile || 'Choose…' }}</span></span
+          ><span id="profile-name" aria-hidden="true">{{
+            page.profile || t('Panels.Connection.NoProfile')
+          }}</span></span
         ></label
       >
       <div class="connect-row">
         <button id="restart" type="button" :disabled="held" @click="engine().restartProfile(page.profile)">
-          Restart profile</button
-        ><span>or</span
-        ><button id="load-config" type="button" :disabled="held" @click="folder?.click()">Load config</button>
+          {{ t('Panels.Connection.RestartProfile') }}</button><span>{{ t('Panels.Connection.Or') }}</span
+        ><button id="load-config" type="button" :disabled="held" @click="folder?.click()">
+          {{ t('Panels.Connection.LoadConfig') }}
+        </button>
       </div>
       <p
         id="simulator-message"

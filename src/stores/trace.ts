@@ -30,6 +30,7 @@ export interface TraceRow {
   seq: number
   internal: boolean
   lead: string
+  kind: string
   type: string
   tooltip: string
   heading?: string

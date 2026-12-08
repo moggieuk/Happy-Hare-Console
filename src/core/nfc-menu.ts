@@ -15,6 +15,7 @@
  */
 
 import { canSend } from './gate-menu.ts'
+import { t } from './i18n.ts'
 import type { MenuObjects } from './gate-menu.ts'
 
 // A reader as `printer.mmu.nfc` lists it, and what else the menu reads
@@ -52,11 +53,11 @@ export function nfcMenu(objects: Objects | null | undefined, unit: number, conne
   const name = objects?.mmu_machine?.[`unit_${unit}`]?.name,
     reader = `MMU_NFC SHARED=1 UNIT=${unit}`
   const shared = (mmu.nfc || []).find((status) => status.unit === name)?.shared
-  if (shared?.enabled === false) return [item('power', 'Enable reader', `${reader} ENABLE=1`)]
+  if (shared?.enabled === false) return [item('power', t('Scene.Nfc.Enable'), `${reader} ENABLE=1`)]
   return [
-    item('read', 'Read tag', `${reader} READ=1 DEEP=1`),
-    item('lookup', 'Look up tag in Spoolman', `${reader} REGISTER=1`, !(shared?.present && shared.uid)),
-    item('discard', 'Discard waiting tag', 'MMU_NFC CLEAR_PENDING=1', !mmu.pending_nfc_tag),
-    item('power', 'Disable reader', `${reader} ENABLE=0`),
+    item('read', t('Scene.Nfc.ReadTag'), `${reader} READ=1 DEEP=1`),
+    item('lookup', t('Scene.Nfc.LookUp'), `${reader} REGISTER=1`, !(shared?.present && shared.uid)),
+    item('discard', t('Scene.Nfc.Discard'), 'MMU_NFC CLEAR_PENDING=1', !mmu.pending_nfc_tag),
+    item('power', t('Scene.Nfc.Disable'), `${reader} ENABLE=0`),
   ]
 }

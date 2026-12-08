@@ -16,12 +16,13 @@
  */
 
 // Nothing here touches the page or writes to the store.
-import { streamLabel, WAITING } from './telemetry-stream.ts'
+import { streamLabel, streamMode } from './telemetry-stream.ts'
 import { annotatedStep, toolchangeIndex } from './steps.ts'
 import { stepHeading } from './trace-text.ts'
 import { unitInfo, recordedUnitInfo, extruderTarget } from './unit-info.ts'
 import { gateName } from './bypass.ts'
 import { positionLabel } from './util.ts'
+import { key, t } from './i18n.ts'
 import { liveToolhead, pathShown } from './toolhead-map.ts'
 import type { Move } from './toolhead-map.ts'
 import { finite } from './util.ts'
@@ -69,18 +70,19 @@ export function viewModel(
     eventsBehind = store.events.length - 1 - eventIndex
   // A move that has started is not drawn until its outcome arrives: say so, and which move it is
   const awaited = store.viewMode === 'live' ? null : [...(store.sourceReplay?.pending.values() || [])].at(-1)?.start
-  const modeLabel = streamLabel({
+  const stream = {
     paused: store.paused,
     live: store.live,
     playing: Boolean(store.playing),
     behind: eventsBehind,
     offline: store.offline,
     awaiting: Boolean(awaited),
-  })
+  }
+  const modeLabel = streamLabel(stream)
   // Bookkeeping events must not clear the last animated movement's annotation.
   const annotatedEvent =
     store.viewMode === 'live' ? e : annotatedStep(store.events, e as ReplayEvent, !store.live || store.paused)
-  const moveReason = stepHeading(modeLabel === WAITING && awaited ? awaited : annotatedEvent)
+  const moveReason = stepHeading(streamMode(stream) === 'waiting' && awaited ? awaited : annotatedEvent)
   const connected = store.socketOpen
   return {
     viewMode: store.viewMode,
@@ -111,9 +113,10 @@ export function viewModel(
     nextToolchange: toolchangeIndex(store.events, index, 1) >= 0,
     modeText:
       store.viewMode === 'live'
-        ? `Live view · ${connected ? s.action || s.filament_pos_name : 'Disconnected'}`
-        : `Telemetry playback · ${modeLabel} · event ${annotatedEvent.seq}` + (moveReason ? ` · ${moveReason}` : ''),
-    positionText: [gateName(s, gate), s.filament_pos_name || 'Unknown state', positionLabel(s)]
+        ? t('Status.LiveView', { status: connected ? s.action || s.filament_pos_name : t('Status.Disconnected') })
+        : t('Status.TelemetryPlayback', { mode: modeLabel, seq: annotatedEvent.seq }) +
+          (moveReason ? ` · ${moveReason}` : ''),
+    positionText: [gateName(s, gate), s.filament_pos_name || t('Status.UnknownState'), positionLabel(s)]
       .filter(Boolean)
       .join(' · '),
     timelineValue: store.live ? eventIndex : store.cursor,
@@ -126,8 +129,12 @@ export function viewModel(
 // The same controls replay the status updates the capture panel lists
 function statusControls(store: Pick<Store, 'replay' | 'offline'>, s: LiveScene, connected: boolean) {
   const replay = store.replay,
-    what = connected || store.offline ? s.action || s.filament_pos_name : 'Disconnected'
-  const mode = replay.playing ? 'Playing' : replay.following ? 'End of recording ·' : 'Paused at'
+    status = connected || store.offline ? s.action || s.filament_pos_name : t('Status.Disconnected')
+  const mode = replay.playing
+    ? key('Status.StatusPlaying')
+    : replay.following
+      ? key('Status.StatusEnded')
+      : key('Status.StatusPaused')
   return {
     running: !!replay.playing && !replay.playing.once,
     stepping: replay.stepping,
@@ -139,8 +146,12 @@ function statusControls(store: Pick<Store, 'replay' | 'offline'>, s: LiveScene, 
     timelineValue: replay.index,
     modeText:
       replay.following && !store.offline
-        ? `Live view · ${what}`
-        : `Status playback · ${mode} update ${replay.entries[replay.applying]?.seq ?? 0} of ${replay.entries.at(-1)?.seq ?? 0} · ${what}`,
+        ? t('Status.LiveView', { status })
+        : t(mode, {
+            seq: replay.entries[replay.applying]?.seq ?? 0,
+            last: replay.entries.at(-1)?.seq ?? 0,
+            status,
+          }),
   }
 }
 // The macros' variables as a recording's state holds them, by macro
@@ -172,7 +183,7 @@ export function toolheadSource(
   if (store.viewMode === 'live') return status && { ...status, path: trail.path }
   const travel = (store.sourceReplay?.facts?.printer as { toolhead?: Travel } | undefined)?.toolhead
   // A Happy Hare that records no toolhead moves still has its plate, positions and toolhead from status
-  if (!travel) return status && { ...status, path: [], note: 'This Happy Hare does not record toolhead moves' }
+  if (!travel) return status && { ...status, path: [], note: t('Toolhead.NotRecorded') }
   const playing = store.playing?.event === view.event
   const shown = pathShown(view.event, store.sourceReplay.moves, playing ? (store.playing?.fraction ?? 0) : 1)
   // Caught up with an idle printer, the toolhead is where status has it rather than at the end of the last recorded move
@@ -184,6 +195,6 @@ export function toolheadSource(
     macros: recordedMacros(view.state),
     path: shown.path,
     head,
-    note: store.sourceReplay.moves.length ? '' : store.offline ? 'This recording has no toolhead moves' : '',
+    note: store.sourceReplay.moves.length ? '' : store.offline ? t('Toolhead.NoMoves') : '',
   }
 }

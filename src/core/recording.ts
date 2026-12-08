@@ -20,6 +20,7 @@ import { LiveState } from './live-state.ts'
 import { StatusLog, isStatusCapture, mergeStatus } from './status-log.ts'
 import type { CaptureLine } from './status-log.ts'
 import { motorsFrom } from './session.ts'
+import { t } from './i18n.ts'
 import type { TelemetryReplay as Replay } from './telemetry.ts'
 import type { Store } from './store.ts'
 import type { LiveScene, PrinterObjects, TelemetryRecord } from './types.ts'
@@ -42,7 +43,7 @@ function statusCapture(log: StatusLog) {
     }
     return { status, eventtime, state, memory: liveState.memory() }
   })
-  if (!previous) throw Error('This status capture holds no MMU status to show')
+  if (!previous) throw Error(t('Errors.CaptureNoStatus'))
   return { liveState, objects, steps, last: previous, config: log.config, start: log.start }
 }
 

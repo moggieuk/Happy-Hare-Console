@@ -18,6 +18,8 @@
 // Pure; the pointer handling is in spool-drag.js.
 import { GATE_EMPTY } from './constants.ts'
 import { finite } from './util.ts'
+import { key, t } from './i18n.ts'
+import type { MessageKey } from './i18n.ts'
 
 // The printer's spoolman_support
 type SpoolmanMode = string | null | undefined
@@ -123,17 +125,22 @@ export function dropAction(
       : {
           kind: 'clear',
           gate: from,
-          hint: `Clear #${spool.id} from Gate ${from}`,
+          hint: t('Library.Drop.Clear', { id: spool.id, gate: from }),
           commands: clearCommands({ mode, gate: from, loaded: from === loadedGate }),
         }
   }
   const gate = target.gate
   if (gate === undefined || !Number.isInteger(gate) || gate < 0 || gateSpoolIds[gate] === spool.id) return null
-  const replaced = (gateSpoolIds[gate] ?? 0) > 0 ? ` · replaces #${gateSpoolIds[gate]}` : ''
+  const replaced = gateSpoolIds[gate] ?? 0
   return {
     kind: from === null ? 'assign' : 'move',
     gate,
-    hint: `Gate ${gate} ← #${spool.id}${spool.material ? ` ${spool.material}` : ''}${replaced}`,
+    hint: [
+      spool.material
+        ? t('Library.Drop.AssignMaterial', { gate, id: spool.id, material: spool.material })
+        : t('Library.Drop.Assign', { gate, id: spool.id }),
+      ...(replaced > 0 ? [t('Library.Drop.Replaces', { id: replaced })] : []),
+    ].join(' · '),
     commands: assignCommands({ mode, gate, spool, empty: gateStatus[gate] === GATE_EMPTY }),
   }
 }
@@ -154,22 +161,19 @@ export function dragRefusal({
   place?: DroppedSpool['place']
 }) {
   if (!connected || !mode) return ''
-  if (!canAssign(mode)) return 'Spoolman mode is off: spools cannot be assigned'
-  if (Number.isInteger(gate)) return (spoolId ?? 0) > 0 ? '' : `Gate ${gate} has no spool id to move`
-  return place && !place.here ? `In use by ${place.printer}` : ''
+  if (!canAssign(mode)) return t('Library.Refusal.Off')
+  if (Number.isInteger(gate)) return (spoolId ?? 0) > 0 ? '' : t('Library.Refusal.NoSpoolId', { gate: Number(gate) })
+  return place && !place.here ? t('Library.Refusal.InUse', { printer: String(place.printer) }) : ''
 }
 
-const MODES: Record<string, [string, string]> = {
-  off: ['off', 'cannot assign spools from spoolman'],
-  readonly: [
-    'read only',
-    'filament details are read from Spoolman; gate assignments are not written to it (just stored locally)',
-  ],
-  push: ['push', 'filament details are read from Spoolman; the spool gate location is written to Spoolman'],
-  pull: ['pull', 'filament details are read from Spoolman; Spoolman decides what is in each gate'],
+const MODES: Record<string, [label: MessageKey, note: MessageKey]> = {
+  off: [key('Library.Modes.Off'), key('Library.Modes.OffNote')],
+  readonly: [key('Library.Modes.ReadOnly'), key('Library.Modes.ReadOnlyNote')],
+  push: [key('Library.Modes.Push'), key('Library.Modes.PushNote')],
+  pull: [key('Library.Modes.Pull'), key('Library.Modes.PullNote')],
 }
 export const spoolmanModeParts = (mode: SpoolmanMode) =>
-  mode && MODES[mode] ? { label: `Spoolman mode: ${MODES[mode][0]}`, note: MODES[mode][1] } : null
+  mode && MODES[mode] ? { label: t(MODES[mode][0]), note: t(MODES[mode][1]) } : null
 export function spoolmanModeLine(mode: SpoolmanMode) {
   const parts = spoolmanModeParts(mode)
   return parts ? `${parts.label} · ${parts.note}` : ''

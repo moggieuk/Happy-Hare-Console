@@ -26,7 +26,7 @@ import {
   rackLayout,
   filterEntries,
   colorIsNear,
-  COLOR_NAMES,
+  COLORS,
 } from './spool-library.ts'
 import { renderSpool } from '../scene/spool.ts'
 
@@ -260,7 +260,7 @@ test('the text filter finds spools by material, filament name or vendor, every w
 })
 
 test('the colour filter takes a spool whose colour is near any shade of the name, and names overlap', () => {
-  assert.ok(COLOR_NAMES.includes('Red') && COLOR_NAMES.includes('Gray'))
+  assert.ok(['Red', 'Gray'].every((color) => COLORS.some(({ id }) => id === color)))
   const near = (hex, name) => colorIsNear(hex, name)
   for (const [hex, name] of [
     ['ff0000', 'Red'],

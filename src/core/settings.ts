@@ -16,6 +16,7 @@
 
 // One object, kept by the browser and, once connected, by the printer's Moonraker database.
 import { DEFAULT_LAYOUT, normalizeLayout, type Layout } from './layout.ts'
+import { LOCALES } from './i18n.ts'
 
 export type SpoolStyle = 'cardboard-windowed' | 'dark-windowed' | 'cardboard-solid' | 'dark-solid'
 export type OriginCorner = 'front-left' | 'front-right' | 'rear-left' | 'rear-right'
@@ -36,6 +37,8 @@ interface Choices {
   purgeSpeed: number
   originCorner: OriginCorner
   showActions: boolean
+  // A language's code, or '' for the browser's own
+  language: string
 }
 export interface Settings extends Choices {
   layout: Layout
@@ -70,10 +73,11 @@ const SETTINGS: { [K in keyof Choices]: [usual: Choices[K], valid: Valid] } = {
   purgeSpeed: [1, oneOf(1, 4, 8)],
   originCorner: ['front-left', oneOf('front-left', 'front-right', 'rear-left', 'rear-right')],
   showActions: [false, flag],
+  language: ['', (value) => value === '' || (typeof value === 'string' && Object.hasOwn(LOCALES, value))],
 }
 const MAX_PANELS = 64
 
-// Which panels are shut, by title; one never opened or shut is not listed
+// Which panels are shut, by id; one never opened or shut is not listed
 function normalizeCollapsed(saved: unknown): Record<string, boolean> {
   if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return {}
   return Object.fromEntries(

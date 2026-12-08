@@ -16,6 +16,8 @@
 
 import { BUFFER_CENTER_X } from '../../core/scene-geometry.ts'
 import { short as sensorName } from '../../core/util.ts'
+import { key, t } from '../../core/i18n.ts'
+import type { MessageKey } from '../../core/i18n.ts'
 import type { Frame, Memory } from './context.ts'
 import { homingRing, sensorPulseRing } from './rings.ts'
 import type { pathLayout } from './path.ts'
@@ -23,6 +25,15 @@ import type { pathSensors } from './sensors.ts'
 import type { selectedTip } from './tip.ts'
 
 type Context = Frame & ReturnType<typeof pathLayout> & ReturnType<typeof pathSensors> & ReturnType<typeof selectedTip>
+
+// The MMU's own sensors are labeled by what they are; any other keeps the name the printer gives it
+const SENSOR_LABELS: Record<string, MessageKey> = {
+  touch: key('Scene.Sensors.Touch'),
+  entry: key('Scene.Sensors.Entry'),
+  exit: key('Scene.Sensors.Exit'),
+  'shared exit': key('Scene.Sensors.SharedExit'),
+}
+const labelText = (label: string) => (Object.hasOwn(SENSOR_LABELS, label) ? t(SENSOR_LABELS[label]) : label)
 
 export function sensorMarkers(m: Memory, c: Context) {
   const { viewMode, sensorPulse, gate, virtual, selectionLit, isTouchSensor, sensorPoint, isBufferSensor } = c
@@ -63,7 +74,7 @@ export function sensorMarkers(m: Memory, c: Context) {
       disabled: d.state === null,
       label:
         !branchLabel || branchGate === merged.branches[0].gate
-          ? { x: mmuSide ? pt.x - 29 : pt.x + 29, anchor: mmuSide ? 'end' : 'start', text: sensorLabel }
+          ? { x: mmuSide ? pt.x - 29 : pt.x + 29, anchor: mmuSide ? 'end' : 'start', text: labelText(sensorLabel) }
           : null,
       x: sensorX,
       y: pt.y,
@@ -82,7 +93,7 @@ export function sensorMarkers(m: Memory, c: Context) {
         unreported.push({
           gate: branch.gate,
           lit: selectionLit(branch.gate),
-          label: branch === virtual.branches[0] ? label : null,
+          label: branch === virtual.branches[0] ? labelText(label) : null,
           x,
           y,
         })

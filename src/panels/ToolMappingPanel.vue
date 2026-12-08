@@ -24,6 +24,7 @@ import { realGates } from '../core/bypass.ts'
 import { ttgMapChart, mappedWith } from '../core/ttg-map.ts'
 import { usePage } from '../stores/page'
 import type { Frame } from '../composables/useFrame'
+import { t } from '../composables/useI18n'
 
 type Shown = Frame['state'] | null | undefined
 
@@ -93,8 +94,8 @@ onMounted(() => {
     redraw: () => render(state),
     run: (commands: string[]) => commands.forEach((command) => engine().send(command)),
     ask: (apply: () => void, keep: () => void) =>
-      confirmAction('Apply the changes to the tool map and endless spool groups?', 'Apply', apply, {
-        cancel: 'Keep editing',
+      confirmAction(t('Panels.ToolMapping.ApplyQuestion'), t('Panels.ToolMapping.Apply'), apply, {
+        cancel: t('Panels.ToolMapping.KeepEditing'),
         cancelled: keep,
       }),
   })
@@ -104,10 +105,7 @@ watch(
   () => page.commandable,
   () => render(state),
 )
-const reset = () =>
-  confirmAction('Reset the tool to gate map and the endless spool groups to their configured defaults?', 'Reset', () =>
-    edit?.reset(),
-  )
+const reset = () => confirmAction(t('Panels.ToolMapping.ResetQuestion'), t('Common.Reset'), () => edit?.reset())
 </script>
 
 <template>
@@ -117,41 +115,36 @@ const reset = () =>
     tag="section"
     class="card"
     panel="tool-mapping"
-    name="Tool mapping"
+    :name="t('Panels.ToolMapping.Title')"
     heading-class=""
-    aria-label="Tool mapping"
+    :aria-label="t('Panels.ToolMapping.Title')"
     :hidden="!shown.present"
   >
     <template #heading
-      ><h2>Tool mapping</h2>
+      ><h2>{{ t('Panels.ToolMapping.Title') }}</h2>
       <span class="ttg-tools"
         ><button
           id="ttg-undo"
           type="button"
-          data-tooltip="Undo the last change"
+          :data-tooltip="t('Panels.ToolMapping.UndoTooltip')"
           :hidden="!shown.edited"
           @click="edit?.undo()"
         >
-          Undo</button
+          {{ t('Panels.ToolMapping.Undo') }}</button
         ><span id="ttg-editing" class="console-live editing" role="status" :hidden="!shown.editing"
-          ><span aria-hidden="true" />Edit</span
+          ><span aria-hidden="true" />{{ t('Panels.ToolMapping.Editing') }}</span
         ><button
           id="ttg-reset"
           type="button"
-          data-tooltip="Reset the map and the endless spool groups to their configured defaults"
+          :data-tooltip="t('Panels.ToolMapping.ResetTooltip')"
           :hidden="shown.editing"
           :disabled="!shown.interactive"
           @click="reset"
         >
-          Reset
+          {{ t('Common.Reset') }}
         </button></span
       ></template
     >
-    <svg
-      id="ttg-map"
-      ref="svg"
-      role="img"
-      aria-label="Tools and the gates they are mapped to, with endless spool groups"
-    />
+    <svg id="ttg-map" ref="svg" role="img" :aria-label="t('Panels.ToolMapping.MapLabel')" />
   </Panel>
 </template>

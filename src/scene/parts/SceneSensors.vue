@@ -17,6 +17,7 @@
 <script setup lang="ts">
 import SensorRings from './SensorRings.vue'
 import type { sensorMarkers } from '../model/markers.ts'
+import { t } from '../../composables/useI18n'
 
 defineProps<{ drawing: ReturnType<typeof sensorMarkers>['sensorDrawing'] }>()
 </script>
@@ -49,7 +50,7 @@ defineProps<{ drawing: ReturnType<typeof sensorMarkers>['sensorDrawing'] }>()
     data-part="sensor-unreported"
     :data-gate="marker.gate"
     :style="`--sensor-lit:${marker.lit}`"
-    data-tooltip="Not reported for a gate that is not selected"
+    :data-tooltip="t('Scene.Unreported')"
   >
     <text
       v-if="marker.label"
