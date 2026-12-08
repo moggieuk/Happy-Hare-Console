@@ -17,7 +17,7 @@
 // Everything is applied by sending MMU_TEST_CONFIG / SET_GCODE_VARIABLE through printer.gcode.script, so each edit is
 // validated by Happy Hare / Klipper and appears in telemetry as a configuration change. The lists below are built from
 // the same state the live view uses (configfile.settings plus mmu.config_changes).
-import { effective } from './live-config.js'
+import { effective } from './live-config.ts'
 
 export function parameterCommand(unit, name, value) {
   const text = String(value)

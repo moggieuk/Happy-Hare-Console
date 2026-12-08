@@ -16,8 +16,8 @@
  */
 
 // The store says what is playing; the page's own parts (the scene, the trace, the Live indicator) are handed in.
-import { liveFrame, liveProgress } from './live-state.js'
-import { actionMotion, actionProgress, settleMotion, withMotion, motionActive, offcutHeld } from './live-action.js'
+import { liveFrame, liveProgress } from './live-state.ts'
+import { actionMotion, actionProgress, settleMotion, withMotion, motionActive, offcutHeld } from './live-action.ts'
 import { scanMove } from './steps.ts'
 import { homingHold, holdsAfterStep, nozzleArrivalTime, playbackFrame, duration } from './playback-timing.ts'
 import { homingPulse } from './filament-motion.ts'

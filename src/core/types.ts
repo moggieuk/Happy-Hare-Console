@@ -96,7 +96,7 @@ export interface MachineBuffer {
   buffer_range?: number
   buffer_spring_state?: string
   proportional?: boolean
-  value?: number
+  value?: number | null
 }
 // One MMU unit of `printer.mmu_machine`
 export interface MachineUnit {
@@ -107,12 +107,13 @@ export interface MachineUnit {
   require_bowden_move?: boolean
   has_per_gate_heaters?: boolean
   has_bypass?: boolean
-  bowden_lengths: number[]
+  // By the unit's gates in order, or by gate number
+  bowden_lengths: number[] | Record<number, number>
   parameters: Parameters
-  toolhead: { parameters: Parameters }
+  toolhead: { name?: string; parameters: Parameters }
   extruder: MachineExtruder
-  encoder?: MachineEncoder
-  buffer?: MachineBuffer
+  encoder?: MachineEncoder | null
+  buffer?: MachineBuffer | null
   espooler?: { operations?: Record<string, unknown> }
   td1_devices?: string[]
 }
@@ -122,7 +123,8 @@ export interface Machine {
   units: Record<string, MachineUnit>
   form_tip_macro: string
   purge_macro?: string
-  mmu_cutter?: { blade_pos?: number }
+  park_macro?: string
+  mmu_cutter?: { blade_pos?: number | null } | null
   parameters?: Parameters
 }
 // What a scene state is made from: the two printer objects and the macros' variables
@@ -170,7 +172,9 @@ export interface Offcut {
   tip_shape?: TipShape
   hair_length?: number
   color?: string
-  length: number
+  length?: number
+  // How far down the blade got, where a live view holds the piece
+  peak?: number
 }
 // One filament giving way to the next in the hotend
 export interface PurgePlan {
@@ -202,7 +206,7 @@ export interface BufferDevice {
   spring?: string
   occupied: boolean
   proportional?: boolean
-  value?: number
+  value?: number | null
   travel: number
   displacement: number
   modeled_displacement: number
@@ -249,7 +253,7 @@ export interface SceneState {
   tool: number
   gate: number
   filament_pos: number
-  filament_position: number | null
+  filament_position: number | null | undefined
   filament_pos_name: string
   // By gate, with the bypass in the slot after the last
   tips: (number | undefined)[]
@@ -270,7 +274,7 @@ export interface SceneState {
   object_status: Record<string, Record<string, unknown> | null>
   configuration: {
     parameters: Record<number, Parameters>
-    calibration: Record<string, { bowden_lengths: number[] }>
+    calibration: Record<string, { bowden_lengths: number[] | Record<number, number> }>
     macros: Record<string, unknown>
     sensors: Record<string, boolean>
   }
@@ -474,4 +478,75 @@ export interface ReplayEvent {
   raw_state?: SceneState
   gate_transition?: GateTransition
   gate_preloading?: number
+}
+
+// A homing move under way, as status reports it
+export interface Homing {
+  endstops: string[]
+  triggered: boolean
+}
+// `printer.mmu` as a status subscription reports it
+export interface LiveMmu {
+  gate: number
+  tool: number
+  filament_pos: number
+  unit?: number
+  filament_position?: number
+  filament_position_live?: number
+  filament_direction?: number
+  bowden_progress?: number
+  sync_mode?: number
+  sync_drive?: boolean
+  homing?: Homing | null
+  action?: string
+  print_state?: string
+  num_toolchanges?: number
+  next_tool?: number
+  toolchange_purge_volume?: number
+  sensors?: Record<string, boolean | null>
+  gate_color?: string[]
+  gate_color_rgb?: number[][]
+  espooler?: string[]
+  config_changes?: Record<string, Parameters | undefined>
+  reason_for_pause?: string
+  pause_hint?: string
+  hotend_off_time?: number
+  idle_timeout_time?: number
+  [field: string]: unknown
+}
+// The printer objects a subscription has reported, by name
+export interface PrinterObjects {
+  mmu?: LiveMmu
+  configfile?: { settings?: Record<string, Parameters | undefined> }
+  save_variables?: { variables?: Record<string, unknown> }
+  [name: string]: Record<string, unknown> | undefined
+}
+// Where the Live view last put the selected gate's tip, and how it is following the reported position
+export interface TipMemory {
+  unit: string
+  gate: number
+  pos: number
+  filamentPosition: number | undefined
+  tip: number
+  frame?: 'anchor' | 'nozzle'
+  anchor?: number
+  ceiling?: number
+  direction?: 1 | -1
+  cutting?: boolean
+  ahead?: number
+  slack?: number
+}
+// A scene state made from status, with what only status reports
+export interface LiveScene extends SceneFrame {
+  homing?: Homing | null
+  bowden_progress?: number
+  action?: string
+  num_toolchanges?: number
+  next_tool?: number
+  filament_position_live?: number
+  tip_resolved?: boolean
+  tip_followed?: boolean
+  live_warnings?: string[]
+  cutter_stroke?: { toolhead: number; mmu: number }
+  cutter_release?: number
 }

@@ -16,8 +16,8 @@
 
 import { TelemetryReplay, parseRecords, checkTelemetry } from './telemetry.ts'
 import { visibleSteps } from './steps.ts'
-import { LiveState } from './live-state.js'
-import { StatusLog, isStatusCapture, mergeStatus } from './status-log.js'
+import { LiveState } from './live-state.ts'
+import { StatusLog, isStatusCapture, mergeStatus } from './status-log.ts'
 import { motorsFrom } from './session.js'
 
 export const RECORDING_LIMIT = 32 * 1024 * 1024

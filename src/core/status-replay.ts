@@ -16,21 +16,44 @@
  */
 
 // Nothing is recorded by the printer; this is only what this page has seen.
-import { liveDuration, liveFrame, gateChanged, liveTransition, purgeDuration, homedSensor } from './live-state.js'
-import { cuts } from './live-action.js'
+import { liveDuration, liveFrame, gateChanged, liveTransition, purgeDuration, homedSensor } from './live-state.ts'
+import { cuts } from './live-action.ts'
 import { clamp } from './util.ts'
+import type { LiveScene } from './types.ts'
+
+// One update kept: the state it left, and when
+export interface ReplayEntry {
+  seq: number
+  time: number
+  state: LiveScene
+}
+interface Marker {
+  index: number
+  label: string
+}
+// A step being played from one update to the next, or back
+interface Step {
+  from: number
+  to: number
+  start: number
+  once: boolean
+  duration: number
+  hold: number
+  rested: boolean
+  held?: boolean
+}
 
 // A toolchange as status shows it: Happy Hare counts one, or the selected tool changes. Selecting another tool with
 // nothing loaded only moves the selector
-const toolchanged = (before, after) =>
-  Boolean(before) &&
-  (after.num_toolchanges > before.num_toolchanges ||
+const toolchanged = (before: LiveScene | undefined, after: LiveScene) =>
+  !!before &&
+  ((after.num_toolchanges ?? NaN) > (before.num_toolchanges ?? NaN) ||
     (after.tool !== before.tool && before.tool >= 0 && after.tool >= 0 && after.filament_pos !== 0))
-const busy = (state) => Boolean(state.action) && state.action !== 'Idle'
-const toolLabel = (state) => (state.tool >= 0 ? `T${state.tool}` : 'T?')
+const busy = (state: LiveScene) => Boolean(state.action) && state.action !== 'Idle'
+const toolLabel = (state: LiveScene) => (state.tool >= 0 ? `T${state.tool}` : 'T?')
 // What an operation did, labelled as the telemetry timeline labels its commands: the tool a load or a
 // toolchange ended on, or U for an unload. One that left the filament where it was is not marked.
-function operationLabel(before, after) {
+function operationLabel(before: LiveScene, after: LiveScene) {
   const from = before.filament_pos,
     to = after.filament_pos
   if (toolchanged(before, after)) return toolLabel(after)
@@ -40,8 +63,8 @@ function operationLabel(before, after) {
 // Status has no commands, so an operation is the run of updates in which Happy Hare is not idle, marked where
 // it starts. One still under way is labelled by the tool Happy Hare says it is changing to, else by how far it has
 // got. A toolchange reported with no such run is marked too.
-function operationMarkers(entries) {
-  const markers = []
+function operationMarkers(entries: ReplayEntry[]) {
+  const markers: Marker[] = []
   for (let i = 1; i < entries.length; i++) {
     const before = entries[i - 1].state,
       state = entries[i].state
@@ -53,7 +76,8 @@ function operationMarkers(entries) {
     let end = i
     while (end + 1 < entries.length && busy(entries[end + 1].state)) end++
     const latest = (entries[end + 1] || entries[end]).state
-    const label = !entries[end + 1] && latest.next_tool >= 0 ? `T${latest.next_tool}` : operationLabel(before, latest)
+    const label =
+      !entries[end + 1] && (latest.next_tool ?? NaN) >= 0 ? `T${latest.next_tool}` : operationLabel(before, latest)
     if (label) markers.push({ index: i, label })
     i = end
   }
@@ -61,14 +85,16 @@ function operationMarkers(entries) {
 }
 
 export class StatusReplay {
+  limit: number
+  entries: ReplayEntry[] = []
+  sequence = 0
+  following = true
+  cursor = 0
+  playing: Step | null = null
+  homed: ReturnType<typeof homedSensor> = null
+  marked?: { key: string; markers: Marker[] }
   constructor(limit = 5000) {
     this.limit = limit
-    this.entries = []
-    this.sequence = 0
-    this.following = true
-    this.cursor = 0
-    this.playing = null
-    this.homed = null
   }
   get count() {
     return this.entries.length
@@ -84,17 +110,18 @@ export class StatusReplay {
   get stepping() {
     return Boolean(this.playing) && !this.following
   }
-  record(state, time) {
-    const entry = { seq: ++this.sequence, time, state }
+  record(state: LiveScene, time: number) {
+    const entry: ReplayEntry = { seq: ++this.sequence, time, state }
     this.entries.push(entry)
     this.resize(this.limit)
     return entry
   }
-  resize(limit) {
+  resize(limit: number) {
     this.limit = limit
-    if (this.count > limit) this.trim(this.entries.at(-limit).seq)
+    const first = this.entries.at(-limit)
+    if (first && this.count > limit) this.trim(first.seq)
   }
-  trim(oldest) {
+  trim(oldest: number) {
     const dropped = this.entries.findIndex((entry) => entry.seq >= oldest)
     if (dropped <= 0) return
     this.entries.splice(0, dropped)
@@ -106,7 +133,7 @@ export class StatusReplay {
         to: Math.max(0, this.playing.to - dropped),
       }
   }
-  toolchange(direction) {
+  toolchange(direction: number) {
     const at = this.index,
       marks = this.markers().map((marker) => marker.index)
     return (direction > 0 ? marks.find((index) => index > at) : marks.findLast((index) => index < at)) ?? -1
@@ -117,7 +144,7 @@ export class StatusReplay {
     if (this.marked?.key !== key) this.marked = { key, markers: operationMarkers(this.entries) }
     return this.marked.markers
   }
-  seek(index) {
+  seek(index: number) {
     if (!this.count) return
     const at = clamp(index, 0, this.count - 1)
     if (at === this.count - 1) return this.follow() // The end is the printer as it is now
@@ -130,7 +157,7 @@ export class StatusReplay {
     this.playing = null
   }
   // One step from the cursor, forwards or back; `once` stops after it, otherwise forward play carries on (`through`)
-  play(now, { reverse = false, once = false, through = false } = {}) {
+  play(now: number, { reverse = false, once = false, through = false } = {}) {
     const from = this.index,
       to = from + (reverse ? -1 : 1)
     if (to < 0) return
@@ -159,9 +186,9 @@ export class StatusReplay {
     this.following = false
   }
   // Whether the filament had already been moved by the action an update reports, in the updates before it
-  moved(index) {
+  moved(index: number) {
     const action = this.entries[index].state.action,
-      reported = (i) => this.entries[i].state.filament_position_live
+      reported = (i: number) => this.entries[i].state.filament_position_live
     for (let i = index; i > 0 && this.entries[i - 1].state.action === action; i--)
       if (reported(i) !== reported(i - 1)) return true
     return false
@@ -190,7 +217,7 @@ export class StatusReplay {
   // For the step being played: whether its action had already moved the filament in the updates before it, and
   // how long the filament has been at rest in it. Read from the updates, so a step played by itself knows as much
   // as one reached by playing through
-  still(now) {
+  still(now: number) {
     const step = this.playing
     if (!step) return this.cutAt() ? { moved: true, ms: Infinity } : null
     const first = Math.min(step.from, step.to),
@@ -204,7 +231,7 @@ export class StatusReplay {
     return { moved, ms: at < hold ? (step.rested ? Infinity : step.to < step.from ? hold - at : at) : 0 }
   }
   // The scene to draw at `now`, advancing the replay as steps finish
-  frame(now) {
+  frame(now: number): LiveScene | null {
     if (this.following || !this.count) return null
     const step = this.playing
     if (!step) return this.entries[this.cursor].state
@@ -229,7 +256,7 @@ export class StatusReplay {
   }
 }
 // As long as the updates were apart, within what is watchable, and long enough for a purge to come out and fall
-export const stepDuration = (a, b) =>
+export const stepDuration = (a: ReplayEntry, b: ReplayEntry) =>
   gateChanged(a.state, b.state) || liveTransition(a.state, b.state)
     ? liveDuration(a.state, b.state)
     : Math.max(clamp((b.time - a.time) * 1000, 150, 1500), purgeDuration(a.state, b.state))
@@ -237,7 +264,7 @@ export const stepDuration = (a, b) =>
 // how much of the step is that pause, before what the later update reports is played
 const GAP_MS = 600,
   MOVE_MS = 300
-const stepHold = (a, b) => {
+const stepHold = (a: ReplayEntry, b: ReplayEntry) => {
   const gap = (b.time - a.time) * 1000
   if (
     gap <= GAP_MS ||

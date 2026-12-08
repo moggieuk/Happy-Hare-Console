@@ -15,40 +15,68 @@
  */
 
 import { short, positions, clamp, finite } from './util.ts'
+import type { LiveMmu, SceneState, TipMemory } from './types.ts'
+
+// Lowest, highest, reference
+type Range = [number, number, number]
+type Place = (pos: number) => number
+type Status = Pick<
+  LiveMmu,
+  | 'filament_pos'
+  | 'filament_position'
+  | 'filament_position_live'
+  | 'filament_direction'
+  | 'bowden_progress'
+  | 'sync_mode'
+  | 'sync_drive'
+  | 'homing'
+  | 'action'
+>
+// What places a tip along a calibrated path
+interface TipFrame {
+  calibrated?: boolean
+  directFeed?: boolean
+  bufferSlack?: number
+  encoder?: number
+  nozzle: number
+  mmuBlade?: number
+}
+type Scene = Pick<SceneState, 'unit' | 'gate' | 'sensors'> &
+  Partial<Pick<SceneState, 'retained_segment' | 'encoder_reference' | 'gate_status'>>
 
 const PRESENCE = /^(mmu_exit(_\d+)?|mmu_shared_exit|extruder|toolhead)$/
 const REPORTED = /^(mmu_entry(_\d+)?|mmu_exit(_\d+)?|mmu_shared_exit|extruder|toolhead)$/
 
 // Where a filament_pos state allows the tip to be: [lowest, highest, reference]. A state at one place has no span.
-export function tipRange(pos, at) {
+export function tipRange(pos: number, at: Place): Range | null {
   const home = at(1),
     gears = at(6),
     toolhead = at(8),
     nozzle = at(10)
   if ([0, 1, 5, 6, 8, 10].includes(pos)) return [at(pos), at(pos), at(pos)]
-  return (
-    {
-      2: [home, gears, home],
-      3: [home, gears, at(3)],
-      4: [home, gears, at(4)],
-      7: [gears, toolhead, at(7)],
-      9: [toolhead, nozzle, at(9)],
-    }[pos] || null
-  )
+  const spans: Record<number, Range> = {
+    2: [home, gears, home],
+    3: [home, gears, at(3)],
+    4: [home, gears, at(4)],
+    7: [gears, toolhead, at(7)],
+    9: [toolhead, nozzle, at(9)],
+  }
+  return spans[pos] || null
 }
 
 // A state that says the filament has homed to a place still sees it fed on from there before the next state is
 // reported: the place it may reach by then. Only the live position can show that travel.
-const FED_ON = { 5: 6, 6: 8, 8: 10 }
+const FED_ON: Record<number, number> = { 5: 6, 6: 8, 8: 10 }
 
 // With a calibrated Bowden the live position places the tip, so it may also carry a parked or gate-homed filament
 // on, and an unloading one back, before the next state is reported: a loaded filament is drawn back as its tip is
 // formed or cut. The extruder alone cannot move it out of its own gears: only the MMU's gear, driving or homing it,
 // draws it back from them to the extruder's entry
-const FED_FROM = { 0: 6, 1: 6, ...FED_ON },
-  FED_BACK = { 10: 6, 8: 6, 6: 5 },
-  DRAWN_BACK = { 10: 5, 8: 5, 6: 5 }
-const gearDriven = (status) => [1, 3].includes(status.sync_mode) || Boolean(status.sync_drive) || Boolean(status.homing)
+const FED_FROM: Record<number, number> = { 0: 6, 1: 6, ...FED_ON },
+  FED_BACK: Record<number, number> = { 10: 6, 8: 6, 6: 5 },
+  DRAWN_BACK: Record<number, number> = { 10: 5, 8: 5, 6: 5 }
+const gearDriven = (status: Status) =>
+  [1, 3].includes(status.sync_mode ?? NaN) || Boolean(status.sync_drive) || Boolean(status.homing)
 // Happy Hare restarts the position from zero at the start of a load or unload without saying so: landing on zero, or
 // a step against the direction of travel larger than any tightening move, is taken to be that. It also re-sets it
 // part way through a load, as the filament homes in the extruder
@@ -57,23 +85,23 @@ const RESET_MM = 25
 // A load counts on from where it began. An unload that began in the extruder is re-set by Happy Hare to the distance
 // back from the nozzle wherever it learns where the end is, so that is read from the nozzle.
 function positionedTip(
-  memory,
-  status,
-  pos,
-  [lo, hi, reference],
-  at,
-  nozzle,
-  blade,
+  memory: TipMemory | null,
+  status: Status,
+  pos: number,
+  [lo, hi, reference]: Range,
+  at: Place,
+  nozzle: number,
+  blade: number | undefined,
   bufferSlack = 0,
   directFeed = false,
 ) {
-  const p = status.filament_position_live,
+  const p = status.filament_position_live ?? NaN,
     direction = status.filament_direction === -1 ? -1 : 1
-  let frame = 'anchor',
-    anchor,
+  let frame: 'anchor' | 'nozzle' = 'anchor',
+    anchor: number,
     ceiling = Infinity,
     tip = reference,
-    slack = null
+    slack: number | null = null
   if (memory) {
     const last = memory.filamentPosition
     frame = memory.frame || 'anchor'
@@ -106,14 +134,17 @@ function positionedTip(
   // start of the Bowden: it is followed from the park by what it moves, whatever the position is counted from
   const cutting =
     status.action === 'Cutting Filament' &&
-    finite(memory?.filamentPosition) &&
+    !!memory &&
+    finite(memory.filamentPosition) &&
     (memory.pos === 0 || Boolean(memory.cutting))
   // What was fed past the blade is cut off: it is gone when the filament is first drawn back from where it had come
   // to rest. A homing move that stopped short of its target only brings the live position back to where the filament is
   const ahead = finite(status.filament_position) ? p - status.filament_position : 0
+  const held = cutting ? memory : null,
+    was = held?.filamentPosition ?? NaN
   const trimmed =
-    cutting && finite(blade) && p < memory.filamentPosition && memory.tip > blade && !(Math.abs(memory.ahead) > 0.05)
-  if (cutting) tip = (trimmed ? blade : memory.tip) + p - memory.filamentPosition
+    !!held && finite(blade) && p < was && held.tip > blade && !(Math.abs(held.ahead ?? NaN) > 0.05) ? blade : null
+  if (held) tip = (trimmed ?? held.tip) + p - was
   else if (pos === 0 && !(loading && memory?.pos === 0)) tip = reference
   const back = gearDriven(status) ? DRAWN_BACK : FED_BACK
   // With no bowden move the filament is drawn back to its park while still reported homed at the extruder sensor
@@ -124,18 +155,35 @@ function positionedTip(
         ? Math.min(lo, at(back[pos]))
         : lo
   const high = FED_FROM[pos] !== undefined && (pos > 1 || loading || cutting) ? Math.max(hi, at(FED_FROM[pos])) : hi
-  return { tip: clamp(tip, low, high), frame, ceiling, direction, cutting, trimmed, slack, ahead }
+  return {
+    tip: clamp(tip, low, high),
+    frame,
+    ceiling,
+    direction: direction as 1 | -1,
+    cutting,
+    trimmed: trimmed !== null,
+    slack,
+    ahead,
+  }
 }
 
 // The selected gate's tip from status alone. filament_position is the commanded position: it steps to a move's
 // target and restarts from a different zero on unload, so it only moves the tip within a state.
 // filament_position_live, where Happy Hare reports it, is where the stepper has got to: it is used in its place,
 // and is true during a homing move, which the commanded position is not.
-export function resolveTip(memory, status, s, at, bowdenStart, frame) {
+export function resolveTip(
+  memory: TipMemory | null | undefined,
+  status: Status,
+  s: Scene,
+  at: Place,
+  bowdenStart: number,
+  frame?: TipFrame,
+) {
   const pos = status.filament_pos,
     range = tipRange(pos, at),
     name = positions[pos] || 'UNKNOWN'
-  const same = Boolean(memory) && memory.unit === s.unit && memory.gate === s.gate
+  // What is remembered, where it is of this gate
+  const known = memory && memory.unit === s.unit && memory.gate === s.gate ? memory : null
   const progress =
     finite(status.bowden_progress) && status.bowden_progress >= 0 ? Math.min(100, status.bowden_progress) : null
   const homing = Boolean(status.homing)
@@ -145,13 +193,14 @@ export function resolveTip(memory, status, s, at, bowdenStart, frame) {
     : finite(status.filament_position)
       ? status.filament_position
       : undefined
-  const last = same ? memory.filamentPosition : undefined
+  const last = known?.filamentPosition
   const held = homing && !live
   const filamentPosition = held ? last : reported
-  const warnings = []
+  const warnings: string[] = []
   if (!range) {
     if (s.gate >= 0) warnings.push('filament position is unknown')
-    return { tip: at(pos), warnings, memory: { unit: s.unit, gate: s.gate, pos, filamentPosition, tip: at(pos) } }
+    const remembered: TipMemory = { unit: s.unit, gate: s.gate, pos, filamentPosition, tip: at(pos) }
+    return { tip: at(pos), warnings, memory: remembered }
   }
   const [lo, hi, reference] = range
   const fed = live && FED_ON[pos] !== undefined,
@@ -159,7 +208,7 @@ export function resolveTip(memory, status, s, at, bowdenStart, frame) {
   const followed =
     frame?.calibrated && live
       ? positionedTip(
-          same && finite(memory.tip) ? memory : null,
+          known && finite(known.tip) ? known : null,
           status,
           pos,
           range,
@@ -170,13 +219,13 @@ export function resolveTip(memory, status, s, at, bowdenStart, frame) {
           frame.directFeed,
         )
       : null
-  let tip
+  let tip: number
   if (followed) tip = followed.tip
   else if (progress !== null && lo < hi) tip = clamp(bowdenStart + ((at(6) - bowdenStart) * progress) / 100, lo, hi)
-  else if (same && memory.pos === pos) {
+  else if (known && known.pos === pos) {
     const moved = !held && finite(reported) && finite(last) ? reported - last : 0
-    tip = clamp(memory.tip + moved, lo, reach)
-  } else tip = !fed && same && memory.tip > lo && memory.tip < hi ? memory.tip : reference
+    tip = clamp(known.tip + moved, lo, reach)
+  } else tip = !fed && known && known.tip > lo && known.tip < hi ? known.tip : reference
 
   const kept = s.retained_segment,
     endstop = short(s.encoder_reference?.endstop || '').replace(/_\d+$/, '')
@@ -192,7 +241,7 @@ export function resolveTip(memory, status, s, at, bowdenStart, frame) {
       !finite(d.position)
     )
       continue
-    const fragment = Boolean(kept) && kept.start <= d.position && kept.end >= d.position
+    const fragment = !!kept && kept.start <= d.position && kept.end >= d.position
     // A gate sensor the gate does not home on is drawn at a nominal place: a parked filament may well reach it
     const placed = PRESENCE.test(short(sensor)) && (!label.startsWith('mmu_') || label === endstop)
     if (placed) {
@@ -207,8 +256,9 @@ export function resolveTip(memory, status, s, at, bowdenStart, frame) {
       warnings.push(`${name} but the ${label} sensor is clear`)
   }
   // Drawn back, a filament the encoder still measures has not left it, wherever the position puts the tip
-  if (finite(frame?.encoder) && status.filament_direction === -1 && same && memory.tip >= frame.encoder)
-    lower = Math.max(lower, frame.encoder)
+  const encoder = frame?.encoder
+  if (finite(encoder) && status.filament_direction === -1 && known && known.tip >= encoder)
+    lower = Math.max(lower, encoder)
   if (lower > upper) warnings.push('presence sensors disagree')
   else tip = clamp(tip, lower, upper)
   if (pos > 0 && s.gate_status?.[s.gate] === 0) warnings.push(`${name} but the gate is marked empty`)
@@ -221,20 +271,22 @@ export function resolveTip(memory, status, s, at, bowdenStart, frame) {
         cutting: followed.cutting,
         ahead: followed.ahead,
         ...(followed.slack === null ? {} : { slack: followed.slack }),
-        ...(followed.frame === 'anchor' ? { anchor: tip - filamentPosition } : {}),
+        ...(followed.frame === 'anchor' ? { anchor: tip - (filamentPosition ?? NaN) } : {}),
       }
     : {}
-  return {
-    tip,
-    warnings,
-    ...(followed?.trimmed ? { trimmed: true } : {}),
-    memory: { unit: s.unit, gate: s.gate, pos, filamentPosition, tip, ...frameMemory },
-  }
+  const remembered: TipMemory = { unit: s.unit, gate: s.gate, pos, filamentPosition, tip, ...frameMemory }
+  return { tip, warnings, ...(followed?.trimmed ? { trimmed: true } : {}), memory: remembered }
 }
 
 // Sensor and state changes arrive in separate updates, so a disagreement counts only once it has lasted
-export function lastingWarnings(seen, warnings, now, idle, hold = 1000) {
+export function lastingWarnings(
+  seen: Map<string, number>,
+  warnings: string[],
+  now: number,
+  idle: boolean,
+  hold = 1000,
+) {
   for (const text of [...seen.keys()]) if (!warnings.includes(text)) seen.delete(text)
   for (const text of warnings) if (!seen.has(text)) seen.set(text, now)
-  return warnings.filter((text) => idle || now - seen.get(text) >= hold)
+  return warnings.filter((text) => idle || now - (seen.get(text) ?? now) >= hold)
 }

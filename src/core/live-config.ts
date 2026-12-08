@@ -16,47 +16,63 @@
  */
 
 // No Happy Hare specific configuration object is needed.
+import type { Machine, MachineBuffer, MachineEncoder, MachineUnit, Parameters, PrinterObjects } from './types.ts'
+
+// A unit as it is made here: its encoder's reading comes with the status
+export interface LiveUnit extends Omit<MachineUnit, 'toolhead' | 'encoder' | 'buffer'> {
+  heaters: unknown[]
+  toolhead: { name: string; parameters: Parameters }
+  encoder: (Omit<MachineEncoder, 'distance'> & { distance?: number }) | null
+  buffer: MachineBuffer | null
+}
+export interface LiveMachine extends Omit<Machine, 'units'> {
+  units: Record<string, LiveUnit>
+  park_macro: string
+}
 
 const GATE_SENSOR = /^mmu_(entry|exit)$/
 const SHARED_SENSOR = /^(extruder|toolhead)$/
 const BUFFER_SENSOR = /^filament_(compression|tension|proportional)$/
 const UNREGISTERED = /^mmu_(pre_gate|gate|gear)$/ // Reported as active but never part of the sensor map
-const list = (value) => (Array.isArray(value) ? value : value ? [value] : [])
+const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : value ? [value] : [])
 // A list option as Klipper reports it, or as it was written
-const listed = (value) =>
+const listed = (value: unknown) =>
   (Array.isArray(value) ? value : String(value ?? '').split(',')).map((name) => String(name).trim())
-const first = (name) =>
+// A setting that is text where it is set
+const text = (value: unknown) => value as string | undefined
+const first = (name: unknown) =>
   String(name || '')
     .trim()
     .split(/\s+/)[0]
 
-export function effective(objects, section) {
+export function effective(objects: PrinterObjects, section: string): Parameters {
   const key = section.toLowerCase() // Klipper keys settings by lower-case section name
   return { ...objects.configfile?.settings?.[key], ...objects.mmu?.config_changes?.[key] }
 }
 
-export function liveMachine(objects) {
+export function liveMachine(objects: PrinterObjects): LiveMachine | null {
   const settings = objects.configfile?.settings,
     names = list(settings?.mmu_machine?.units)
-  if (!names.length) return null
+  if (!settings || !names.length) return null
   const variables = objects.save_variables?.variables || {}
   const machineParameters = effective(objects, 'mmu_parameters')
-  const units = {}
+  const units: Record<string, LiveUnit> = {}
   let gate = 0
-  for (const name of names) {
+  for (const name of names.map(String)) {
     const unit = effective(objects, `mmu_unit ${name}`),
       count = Number(unit.num_gates) || 0
     const gates = Array.from({ length: count }, (_, i) => gate + i)
     const heaters = list(unit.filament_heaters).filter(Boolean)
-    const toolhead = unit.toolhead || 'default',
-      bufferName = unit.buffer || (unit.filament_buffer ? name : '')
+    const toolhead = text(unit.toolhead) || 'default',
+      bufferName = text(unit.buffer) || (unit.filament_buffer ? name : ''),
+      encoderName = text(unit.encoder) || name
     const buffer = settings[`mmu_buffer ${bufferName}`.toLowerCase()]
       ? effective(objects, `mmu_buffer ${bufferName}`)
       : null
     const lengths = list(variables[`mmu_${name}_bowden_lengths`])
     units[name] = {
       gates,
-      selector_type: unit.selector_type,
+      selector_type: text(unit.selector_type),
       has_bypass: !!Number(unit.show_bypass),
       td1_devices: listed(unit.td1_devices),
       filament_always_gripped: !!Number(unit.filament_always_gripped),
@@ -65,26 +81,25 @@ export function liveMachine(objects) {
       heaters: heaters.length ? heaters : [unit.filament_heater || ''],
       parameters: { ...unit, ...effective(objects, `mmu_unit_parameters ${name}`) },
       toolhead: { name: toolhead, parameters: effective(objects, `mmu_toolhead ${toolhead}`) },
-      extruder: { name: unit.extruder_name || 'extruder' },
-      bowden_lengths: Object.fromEntries(gates.map((g, i) => [String(g), lengths[i] ?? -1])),
+      extruder: { name: text(unit.extruder_name) || 'extruder' },
+      bowden_lengths: Object.fromEntries(gates.map((g, i) => [String(g), (lengths[i] as number | undefined) ?? -1])),
       sensors: [],
-      encoder: settings[`mmu_encoder ${unit.encoder || name}`.toLowerCase()]
+      encoder: settings[`mmu_encoder ${encoderName}`.toLowerCase()]
         ? {
-            name: unit.encoder || name,
+            name: encoderName,
             // The calibrated resolution is saved; the configured one is only the starting point
             parameters: {
-              resolution:
-                variables[`mmu_${name}_encoder_resolution`] ??
-                effective(objects, `mmu_encoder ${unit.encoder || name}`).encoder_resolution,
+              resolution: (variables[`mmu_${name}_encoder_resolution`] ??
+                effective(objects, `mmu_encoder ${encoderName}`).encoder_resolution) as number | undefined,
             },
           }
         : null,
       buffer: buffer && {
         name: bufferName,
         proportional: 'analog_pin' in buffer,
-        buffer_range: buffer.buffer_range,
-        buffer_maxrange: buffer.buffer_maxrange,
-        buffer_spring_state: buffer.buffer_spring_state,
+        buffer_range: buffer.buffer_range as number | undefined,
+        buffer_maxrange: buffer.buffer_maxrange as number | undefined,
+        buffer_spring_state: text(buffer.buffer_spring_state),
       },
     }
     gate += count
@@ -115,8 +130,14 @@ export function liveMachine(objects) {
 // The active sensor map is keyed by short names for the selected gate. Rebuild the
 // qualified names the scene uses: shared toolhead sensors, per-gate switches, buffer sensors
 // (named for the buffer, which units may share) and per-unit devices.
-export function qualifySensors(sensors, unit, gate, buffer, toolhead = 'default') {
-  const result = {}
+export function qualifySensors(
+  sensors: Record<string, boolean | null> | null | undefined,
+  unit: string,
+  gate: number,
+  buffer?: string,
+  toolhead = 'default',
+) {
+  const result: Record<string, { triggered: boolean | null; enabled: boolean }> = {}
   for (const [name, value] of Object.entries(sensors || {})) {
     if (UNREGISTERED.test(name)) continue
     const key = SHARED_SENSOR.test(name)

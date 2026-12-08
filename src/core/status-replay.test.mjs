@@ -16,7 +16,7 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { StatusReplay, stepDuration } from './status-replay.js'
+import { StatusReplay, stepDuration } from './status-replay.ts'
 
 const state = (tip, extra = {}) => ({
   unit: 'u',

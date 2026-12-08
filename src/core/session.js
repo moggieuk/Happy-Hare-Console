@@ -23,11 +23,11 @@
 //   showLatest(), showStream()   the view changed to is already being fed
 //   identify()                   the source is not known yet
 import { streamKept } from './telemetry-stream.js'
-import { liveDuration, liveSteady, liveTransition, gateChanged, liveMmuFields, homedSensor } from './live-state.js'
-import { liveMachine } from './live-config.js'
+import { liveDuration, liveSteady, liveTransition, gateChanged, liveMmuFields, homedSensor } from './live-state.ts'
+import { liveMachine } from './live-config.ts'
 import { unitObjectFields } from './unit-info.ts'
 import { GATE_MENU_OBJECTS } from './gate-menu.ts'
-import { captureConfig } from './status-log.js'
+import { captureConfig } from './status-log.ts'
 
 const TOOLHEAD_OBJECTS = {
   toolhead: ['position', 'axis_minimum', 'axis_maximum'],

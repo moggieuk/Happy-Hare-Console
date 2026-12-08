@@ -371,7 +371,7 @@ interface PistonDevice {
   travel?: number
   occupied?: boolean
   proportional?: boolean
-  value?: number
+  value?: number | null
   displacement?: number
 }
 export function bufferPiston(device: PistonDevice, tension = false, compression = false) {
