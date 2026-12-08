@@ -19,7 +19,7 @@
 import { escape } from '../core/util.ts'
 import { PULSE_RINGS, pulseRing } from './spool.js'
 import { clock } from '../core/pause-status.ts'
-import { libraryTooltip } from '../core/spool-library.js'
+import { libraryTooltip } from '../core/spool-library.ts'
 import { td1Lens, td1Reading } from './td1.js'
 
 const WARNING = 5 // Seconds, as Happy Hare's LED warning: never more than half the wait

@@ -16,7 +16,7 @@
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { nfcMenu } from './nfc-menu.js'
+import { nfcMenu } from './nfc-menu.ts'
 
 const objects = (mmu = {}) => ({
   mmu: { enabled: true, pending_nfc_tag: null, nfc: [{ unit: 'unit0', shared: { enabled: true } }], ...mmu },

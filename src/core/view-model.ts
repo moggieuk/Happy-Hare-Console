@@ -23,32 +23,48 @@ import { unitInfo, recordedUnitInfo, extruderTarget } from './unit-info.ts'
 import { gateName } from './bypass.ts'
 import { positionLabel } from './util.ts'
 import { liveToolhead, pathShown } from './toolhead-map.ts'
+import { finite } from './util.ts'
+import type { Store } from './store.ts'
+import type { LiveScene, ReplayEvent, SceneState } from './types.ts'
+
+// The step a view shows: in the Live view, the state on screen as a step of no recording
+type Shown = Pick<ReplayEvent, 'state' | 'seq' | 'kind'> & Partial<ReplayEvent>
+type Travel = { axis_minimum: number[]; axis_maximum: number[] }
 
 // Klipper's time for the state drawn, for a countdown to a deadline it carries: now where the printer's present state
 // is shown, else the moment of the recorded step, or of the last update folded into it
-export function sceneClock(store, event, now) {
-  const connected = store.connected && Number.isFinite(store.liveState.eventtime)
+export function sceneClock(
+  store: Pick<Store, 'connected' | 'liveState' | 'atLatest' | 'liveReceived'>,
+  event: Partial<Pick<ReplayEvent, 'settled_state' | 'settled_time' | 'time'>> | null | undefined,
+  now: number,
+) {
+  const connected = store.connected && finite(store.liveState.eventtime)
   return connected && store.atLatest
     ? { now: store.liveState.eventtime + now - store.liveReceived, running: true }
     : { now: (event?.settled_state ? event.settled_time : null) ?? event?.time ?? null, running: false }
 }
 // `overlay` is the idle sensor overlay where one applies, `spools` the Spoolman library and `now` the time in seconds
-export function viewModel(store, { overlay = null, spools = null, now }) {
+export function viewModel(
+  store: Store,
+  { overlay = null, spools = null, now }: { overlay?: SceneState | null; spools?: unknown; now: number },
+) {
   const running =
     store.viewMode === 'playback' &&
     store.live &&
     !store.paused &&
-    (store.playing || store.played < store.events.at(-1).seq)
+    (store.playing || store.played < (store.events.at(-1) as ReplayEvent).seq)
   const index = store.currentIndex
-  const e =
+  // A view is only made once there is a state to show
+  const e = (
     store.viewMode === 'live'
       ? { state: store.displayed, seq: 0, kind: 'state' }
       : store.live
         ? store.playing?.event || store.events.find((e) => e.seq === store.played) || store.events.at(-1)
         : store.events[store.cursor]
-  const s = overlay || (store.live && store.displayed ? store.displayed : e.settled_state || e.state),
+  ) as Shown
+  const s: LiveScene = overlay || (store.live && store.displayed ? store.displayed : e.settled_state || e.state),
     gate = s.gate >= 0 ? s.gate : 0
-  const eventIndex = store.events.indexOf(e),
+  const eventIndex = store.events.indexOf(e as ReplayEvent),
     eventsBehind = store.events.length - 1 - eventIndex
   // A move that has started is not drawn until its outcome arrives: say so, and which move it is
   const awaited = store.viewMode === 'live' ? null : [...(store.sourceReplay?.pending.values() || [])].at(-1)?.start
@@ -61,8 +77,9 @@ export function viewModel(store, { overlay = null, spools = null, now }) {
     awaiting: Boolean(awaited),
   })
   // Bookkeeping events must not clear the last animated movement's annotation.
-  const annotatedEvent = store.viewMode === 'live' ? e : annotatedStep(store.events, e, !store.live || store.paused)
-  const moveReason = stepHeading(modeLabel === WAITING ? awaited : annotatedEvent)
+  const annotatedEvent =
+    store.viewMode === 'live' ? e : annotatedStep(store.events, e as ReplayEvent, !store.live || store.paused)
+  const moveReason = stepHeading(modeLabel === WAITING && awaited ? awaited : annotatedEvent)
   const connected = store.socketOpen
   return {
     viewMode: store.viewMode,
@@ -80,8 +97,8 @@ export function viewModel(store, { overlay = null, spools = null, now }) {
     spools: store.offline ? null : spools,
     unitInfo:
       store.offline && store.viewMode === 'playback'
-        ? recordedUnitInfo(store.sourceRecords[0], s.gate)
-        : unitInfo(store.unitObjects, s.gate),
+        ? recordedUnitInfo(store.sourceRecords[0] as Parameters<typeof recordedUnitInfo>[0], s.gate)
+        : unitInfo(store.unitObjects as Parameters<typeof unitInfo>[0], s.gate),
     homing: store.viewMode === 'live' && !store.replay.following ? s.homing : store.liveTarget?.homing,
     simulator: store.simulator,
     connected: store.identified,
@@ -106,12 +123,12 @@ export function viewModel(store, { overlay = null, spools = null, now }) {
   }
 }
 // The same controls replay the status updates the capture panel lists
-function statusControls(store, s, connected) {
+function statusControls(store: Pick<Store, 'replay' | 'offline'>, s: LiveScene, connected: boolean) {
   const replay = store.replay,
     what = connected || store.offline ? s.action || s.filament_pos_name : 'Disconnected'
   const mode = replay.playing ? 'Playing' : replay.following ? 'End of recording ·' : 'Paused at'
   return {
-    running: Boolean(replay.playing) && !replay.playing.once,
+    running: !!replay.playing && !replay.playing.once,
     stepping: replay.stepping,
     index: replay.index,
     count: replay.count,
@@ -126,8 +143,8 @@ function statusControls(store, s, connected) {
   }
 }
 // The macros' variables as a recording's state holds them, by macro
-function recordedMacros(state) {
-  const macros = {}
+function recordedMacros(state: Pick<SceneState, 'configuration'> | null | undefined) {
+  const macros: Record<string, Record<string, unknown>> = {}
   for (const [key, value] of Object.entries(state?.configuration?.macros || {})) {
     const [, name, variable] = key.split(':')
     ;(macros[name] ||= {})[variable] = value
@@ -135,14 +152,18 @@ function recordedMacros(state) {
   return macros
 }
 // What the panel draws: the printer as its status has it in the Live view, the recording's moves in the Telemetry view
-export function toolheadSource(store, view, trail) {
+export function toolheadSource(
+  store: Pick<Store, 'offline' | 'liveState' | 'viewMode' | 'sourceReplay' | 'playing'>,
+  view: { event?: Shown; state?: SceneState; atLatest?: boolean },
+  trail: { path: unknown[] },
+) {
   const status = store.offline ? null : liveToolhead(store.liveState.objects)
   if (store.viewMode === 'live') return status && { ...status, path: trail.path }
-  const travel = store.sourceReplay?.facts?.printer?.toolhead
+  const travel = (store.sourceReplay?.facts?.printer as { toolhead?: Travel } | undefined)?.toolhead
   // A Happy Hare that records no toolhead moves still has its plate, positions and toolhead from status
   if (!travel) return status && { ...status, path: [], note: 'This Happy Hare does not record toolhead moves' }
   const playing = store.playing?.event === view.event
-  const shown = pathShown(view.event, store.sourceReplay.moves, playing ? (store.playing.fraction ?? 0) : 1)
+  const shown = pathShown(view.event, store.sourceReplay.moves, playing ? (store.playing?.fraction ?? 0) : 1)
   // Caught up with an idle printer, the toolhead is where status has it rather than at the end of the last recorded move
   const head =
     view.atLatest && status?.head && !status.active && !store.sourceReplay.pending.size ? status.head : shown.head

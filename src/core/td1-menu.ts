@@ -17,6 +17,16 @@
 // The scanner measures by itself; these ask Happy Hare to use what it reads.
 import { canSend, unitOf } from './gate-menu.ts'
 import { FILAMENT_POS_UNLOADED, FILAMENT_POS_LOADED, GATE_EMPTY } from './constants.ts'
+import type { MenuObjects } from './gate-menu.ts'
+
+type Objects = Omit<MenuObjects, 'mmu'> & {
+  mmu?: MenuObjects['mmu'] & { td1?: (string | undefined)[]; pending_td1?: unknown; gate_td1_color?: string[] }
+}
+// A scanner in the filament path, by its gate, or a unit's off-path scanner
+interface Target {
+  gate?: number
+  offpath?: number
+}
 
 // Material Design Icons (Apache 2.0), 24x24
 const ICONS = {
@@ -34,10 +44,10 @@ const ICONS = {
 
 // `target` is a scanner in the filament path, by the gate it serves ({gate}), or a unit's off-path scanner
 // ({offpath: unit index}). The menu: [{id, label, icon, command, disabled}], in display order
-export function td1Menu(objects, target, connected) {
-  const mmu = objects?.mmu || {},
+export function td1Menu(objects: Objects | null | undefined, target: Target, connected: boolean) {
+  const mmu: NonNullable<Objects['mmu']> = objects?.mmu || {},
     send = canSend(objects || {}, connected)
-  const item = (id, label, command, disabled = false) => ({
+  const item = (id: keyof typeof ICONS, label: string, command: string, disabled = false) => ({
     id,
     label,
     icon: ICONS[id],
@@ -60,7 +70,7 @@ export function td1Menu(objects, target, connected) {
       item('measure', 'Read now', `MMU_TD1 OFFPATH=1 UNIT=${target.offpath} READ=1`),
     ]
   }
-  const gate = target.gate,
+  const gate = target.gate as number,
     mode = mmu.td1?.[gate]
   if (mode === 'disabled') return [item('power', 'Enable scanner', `MMU_TD1 GATE=${gate} ENABLE=1`)]
   // A loaded gate's filament is in the scanner already; any other is driven down the Bowden past it and back

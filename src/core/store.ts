@@ -80,7 +80,7 @@ interface Fields {
   unitObjects: PrinterObjects
   unitObjectsChanged: (() => void) | null
   overlayCache: { key: string; state: LiveScene | null }
-  sensorsSwitched: { at: string; sensors: Record<string, unknown> }
+  sensorsSwitched: { at: string; sensors: Record<string, boolean> }
   // The Live view's move from one status to the next, and the reported action shown as motion
   liveTarget: LiveScene | null
   liveFrom: LiveScene | null

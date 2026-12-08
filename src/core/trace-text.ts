@@ -137,7 +137,7 @@ export function toolheadText(path: ToolheadPath) {
 
 // What a step is called in the header. A G0 or G1 is named by what it moved: the trace has the line itself.
 // `step` is a replayed event, or the start record of a move still under way
-export function stepHeading(step: Step) {
+export function stepHeading(step: Omit<Step, 'kind'> & Partial<Pick<Step, 'kind'>>) {
   const label = step.label || step.telemetry?.start?.label || '',
     start: Pick<Step, 'source' | 'motor_mode'> = step.telemetry?.start || step
   const command = /^G[01]\b/i.test(label) ? label.slice(0, 2).toUpperCase() : null

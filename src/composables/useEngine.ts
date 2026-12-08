@@ -23,7 +23,7 @@ export interface Engine {
   redraw(): void
   // The animation clock, in milliseconds
   now(): number
-  toolheadTrail(): unknown
+  toolheadTrail(): { path: unknown[] }
   connect(url: string): void
   loadRecording(file: File | null | undefined): Promise<void>
   changeView(mode: string): void

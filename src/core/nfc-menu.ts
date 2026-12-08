@@ -15,6 +15,17 @@
  */
 
 import { canSend } from './gate-menu.ts'
+import type { MenuObjects } from './gate-menu.ts'
+
+// A reader as `printer.mmu.nfc` lists it, and what else the menu reads
+interface Reader {
+  unit?: string
+  shared?: { enabled?: boolean; present?: boolean; uid?: string }
+}
+type Objects = Omit<MenuObjects, 'mmu' | 'mmu_machine'> & {
+  mmu?: { enabled?: boolean; nfc?: Reader[]; pending_nfc_tag?: unknown }
+  mmu_machine?: { [unit: `unit_${number}`]: { name?: string } | undefined }
+}
 
 // Material Design Icons (Apache 2.0), 24x24
 const ICONS = {
@@ -28,10 +39,10 @@ const ICONS = {
 }
 
 // The menu for the shared reader of unit `unit` (its index): [{id, label, icon, command, disabled}], in display order
-export function nfcMenu(objects, unit, connected) {
+export function nfcMenu(objects: Objects | null | undefined, unit: number, connected: boolean) {
   const mmu = objects?.mmu || {},
     send = canSend(objects || {}, connected)
-  const item = (id, label, command, disabled = false) => ({
+  const item = (id: keyof typeof ICONS, label: string, command: string, disabled = false) => ({
     id,
     label,
     icon: ICONS[id],
