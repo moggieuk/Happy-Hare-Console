@@ -18,3 +18,12 @@ test('the arrow beside the title shuts the panel and opens it again', async () =
   expect(wrapper.classes()).toEqual(['card', 'drop-target']);
   wrapper.unmount();
 });
+
+test('a shut panel stays shut when its own class changes', async () => {
+  const wrapper = mount(Panel, {attachTo: document.body, global: {plugins: [createPinia()]},
+    props: {panel: 'library', name: 'Library test'}, attrs: {class: 'library-drawer'}, slots: {heading: '<h2>Library</h2>'}});
+  await wrapper.get('.collapse-toggle').trigger('click');
+  await wrapper.setProps({class: 'card'});
+  expect(wrapper.classes()).toEqual(['card', 'collapsed']);
+  wrapper.unmount();
+});

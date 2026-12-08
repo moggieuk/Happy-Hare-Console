@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // A panel of the page: placed and sized as the layout says, and opened and shut by the arrow beside its title.
-import {computed, onBeforeUnmount, onMounted, ref, watchEffect} from 'vue';
+import {computed, onBeforeUnmount, onMounted, onUpdated, ref, watchEffect} from 'vue';
 import {useUi} from '../stores/ui';
 
 defineOptions({inheritAttrs: false});
@@ -23,10 +23,13 @@ const collapsed = computed(() => props.collapsible && ui.collapsed(entry));
 
 watchEffect(() => { entry.present = !props.hidden; entry.drawer = props.drawer; });
 // The classes are set one at a time: a spool being dragged gives the library's element one of its own
-onMounted(() => watchEffect(() => {
+function classes() {
   root.value?.classList.toggle('collapsed', collapsed.value);
   root.value?.classList.toggle('half', ui.half(props.panel));
-}));
+}
+onMounted(() => watchEffect(classes));
+// A change to the panel's own class replaces them all
+onUpdated(classes);
 onBeforeUnmount(remove);
 defineExpose({expand: () => ui.expand(entry), toggle: () => ui.toggle(entry), collapsed});
 </script>
