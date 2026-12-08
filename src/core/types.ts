@@ -17,6 +17,9 @@
 // Happy Hare's values for a unit or a toolhead, by their configuration names
 export interface Parameters {
   gate_homing_endstop?: string
+  gate_parking_distance?: number
+  gate_preload_parking_distance?: number
+  form_tip_macro?: string
   gate_preload_endstop?: string
   gate_endstop_to_encoder?: number
   extruder_homing_endstop?: string

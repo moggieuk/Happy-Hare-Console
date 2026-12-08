@@ -22,7 +22,7 @@ import { stepHeading } from './trace-text.js'
 import { unitInfo, recordedUnitInfo, extruderTarget } from './unit-info.ts'
 import { gateName } from './bypass.ts'
 import { positionLabel } from './util.ts'
-import { liveToolhead, pathShown } from './toolhead-map.js'
+import { liveToolhead, pathShown } from './toolhead-map.ts'
 
 // Klipper's time for the state drawn, for a countdown to a deadline it carries: now where the printer's present state
 // is shown, else the moment of the recorded step, or of the last update folded into it

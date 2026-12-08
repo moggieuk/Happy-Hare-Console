@@ -38,7 +38,7 @@ import {
   filamentAbsent,
   sceneLinksActive,
   directFeedDistance,
-} from './parking.js'
+} from './parking.ts'
 import { timelineMarkers, nfcScan, scanMove } from './steps.js'
 import { homingHold } from './playback-timing.js'
 import { spoolTooltip } from './trace-text.js'
@@ -114,7 +114,7 @@ import {
   gateDevicePositions,
   mergedDevicePositions,
   exitReference,
-} from './parking.js'
+} from './parking.ts'
 import { changeRows, stepHeading, excessFilamentLabel, traceText, bowdenLengthLabel } from './trace-text.js'
 import {
   virtualSelectorLayout,

@@ -27,7 +27,7 @@ import {
   nameRoom,
   positionText,
   parkStatus,
-} from '../core/toolhead-map.js'
+} from '../core/toolhead-map.ts'
 import type { OriginCorner } from '../core/settings.ts'
 import { toolheadSource } from '../core/view-model.js'
 import { useSettings } from '../stores/settings'

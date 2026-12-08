@@ -15,46 +15,91 @@
  * This file may be distributed under the terms of the GNU GPLv3 license.
  */
 
-import { clamp01, short as sensorName } from './util.ts'
+import { clamp01, finite, short as sensorName } from './util.ts'
 import { td1Scanner } from '../scene/td1.js'
+import type { Cutter, GateReference, Parameters, PathLayout } from './types.ts'
 
-export function toolheadReferences(state) {
+// What these read of a scene state
+interface Configured {
+  units?: string[]
+  unit?: string
+  configuration?: { parameters?: Record<number, Parameters>; macros?: Record<string, unknown> }
+  layout?: Partial<PathLayout>
+}
+interface References {
+  encoder_reference?: GateReference | null
+  preload_reference?: GateReference | null
+}
+type Sensors = [string, { position: number | null }][]
+// A place on the path: a filament position, and how far along the drawn path it is
+interface Place {
+  position: number
+  distance: number
+}
+interface Reference {
+  label: string
+  position: number
+  gap?: number | null
+}
+// The state a parked filament is measured from
+interface Anchor {
+  filament_pos: number
+  tips: (number | undefined)[]
+  encoder_reference?: GateReference
+}
+interface ParkEvent {
+  seq: number
+  kind?: string
+  state?: Anchor & { gate?: number; unit?: string }
+  encoder_rehome?: boolean
+  telemetry?: { source?: string }
+}
+
+const unitIndex = (state: Configured) => state.units?.indexOf(state.unit ?? '') ?? 0
+const endstopName = (endstop?: string | null) => sensorName(String(endstop || '')).replace(/_\d+$/, '')
+
+export function toolheadReferences(state: {
+  layout?: Partial<PathLayout>
+  cutters?: Cutter[]
+  sensors?: Record<string, { position: number | null }>
+  active_sensors?: string[]
+}) {
   const { nozzle, extruder_gears: gears } = state.layout || {}
-  if (!Number.isFinite(nozzle)) return []
-  const refs = [{ label: 'Nozzle', position: nozzle }]
-  if (Number.isFinite(gears)) refs.push({ label: 'Extruder entry', position: gears })
+  if (!finite(nozzle)) return []
+  const refs: Reference[] = [{ label: 'Nozzle', position: nozzle }]
+  if (finite(gears)) refs.push({ label: 'Extruder entry', position: gears })
   for (const cutter of state.cutters || []) {
     if (cutter.kind === 'toolhead') refs.push({ label: 'Blade', position: cutter.position })
   }
   for (const [name, sensor] of Object.entries(state.sensors || {})) {
     if (state.active_sensors && !state.active_sensors.includes(name)) continue
-    const short = name.split(':').at(-1)
+    const short = sensorName(name)
     if (!['extruder', 'toolhead'].includes(short)) continue
-    if (Number.isFinite(sensor.position))
+    if (finite(sensor.position))
       refs.push({
         label: short === 'extruder' ? 'Extruder sensor' : 'Toolhead sensor',
         position: sensor.position,
-        gap: short === 'extruder' && Number.isFinite(gears) ? gears - sensor.position : null,
+        gap: short === 'extruder' && finite(gears) ? gears - sensor.position : null,
       })
   }
   return refs.filter((r) => Number.isFinite(r.position)).map((r) => ({ ...r, distance: nozzle - r.position }))
 }
 
-export function coolingTubeMeasurements(state) {
-  const unit = state.units?.indexOf(state.unit) ?? 0
-  const params = state.configuration?.parameters?.[unit]
+export function coolingTubeMeasurements(state: Configured) {
+  const params = state.configuration?.parameters?.[unitIndex(state)]
   const macro = params?.form_tip_macro?.trim().split(/\s+/)[0]
   const vars = state.configuration?.macros || {}
-  if (!macro || !Number.isFinite(state.layout?.nozzle)) return null
-  const get = (name) => vars[`macro:${macro}_VARS:${name}`] ?? vars[`macro:${macro}:${name}`]
+  const nozzle = state.layout?.nozzle
+  if (!macro || !finite(nozzle)) return null
+  const get = (name: string) => vars[`macro:${macro}_VARS:${name}`] ?? vars[`macro:${macro}:${name}`]
   const position = get('cooling_tube_position'),
     length = get('cooling_tube_length')
-  if (!Number.isFinite(position) || !Number.isFinite(length) || position < 0 || length <= 0) return null
-  return { position, length, start: state.layout.nozzle - position, end: state.layout.nozzle - position - length }
+  if (!finite(position) || !finite(length) || position < 0 || length <= 0) return null
+  return { position, length, start: nozzle - position, end: nozzle - position - length }
 }
 
-export function dimensionParameter(state, label) {
-  const parameters = {
+export function dimensionParameter(state: Configured, label: string) {
+  const parameters: Record<string, string> = {
     Bowden: 'calibrated_bowden_length',
     'Extruder entry': 'toolhead_extruder_to_nozzle',
     'Extruder sensor': 'toolhead_entry_to_extruder',
@@ -71,14 +116,14 @@ export function dimensionParameter(state, label) {
       ['macro:_MMU_SERVO_CUTTER_VARS:blade_pos'].find((key) => Object.hasOwn(state.configuration?.macros || {}, key)) ||
       null
     )
-  const variable = {
+  const variables: Record<string, string> = {
     Blade: 'blade_pos',
     'Cooling tube': 'cooling_tube_position',
     'Cooling tube length': 'cooling_tube_length',
-  }[label]
+  }
+  const variable = variables[label]
   if (!variable) return null
-  const unit = state.units?.indexOf(state.unit) ?? 0
-  const macro = state.configuration?.parameters?.[unit]?.form_tip_macro?.trim().split(/\s+/)[0]
+  const macro = state.configuration?.parameters?.[unitIndex(state)]?.form_tip_macro?.trim().split(/\s+/)[0]
   const vars = state.configuration?.macros || {}
   return (
     [`macro:${macro}_VARS:${variable}`, `macro:${macro}:${variable}`].find((key) => Object.hasOwn(vars, key)) || null
@@ -88,21 +133,21 @@ export function dimensionParameter(state, label) {
 // Keep the encoder parking reference through bookkeeping state changes. Fade
 // its schematic offset along the Bowden so the toolhead landmarks stay exact.
 export function encoderFilamentDistance(
-  events,
-  event,
-  state,
-  tip,
-  pathDistance,
-  encoderDistance,
-  fallback = null,
-  parkOffset = () => 18,
+  events: ParkEvent[],
+  event: { seq: number },
+  state: { gate: number; unit: string; layout: Partial<PathLayout>; encoder_reference?: GateReference },
+  tip: number,
+  pathDistance: (position: number) => number,
+  encoderDistance: number,
+  fallback: Anchor | null = null,
+  parkOffset: (distance: number) => number = () => 18,
 ) {
-  let anchor = null,
+  let anchor: Anchor | null = null,
     encoderHome = false
   for (const item of events) {
     if (item.seq > event.seq) break
     const value = item.state
-    if (value?.gate !== state.gate || value.unit !== state.unit) continue
+    if (!value || value.gate !== state.gate || value.unit !== state.unit) continue
     if (item.encoder_rehome) {
       anchor = value
       encoderHome = true
@@ -118,12 +163,13 @@ export function encoderFilamentDistance(
   }
   anchor ??= fallback
   if (!anchor) return pathDistance(tip)
-  const anchorTip = anchor.tips[state.gate]
+  // One not recorded draws nowhere, as its arithmetic gives
+  const anchorTip = anchor.tips[state.gate] ?? NaN
   const encoder = state.layout.mmu_encoder ?? 20
   const overshoot = Math.max(0, anchor.encoder_reference?.overshoot || 0)
   // Homed back at the encoder, or parked its parking distance before it, the encoder is where it is drawn: what is
   // short of it is on the way to the park, drawn on the scale that puts the park where its dimension ends
-  const parking = state.encoder_reference?.parking
+  const parking = state.encoder_reference?.parking ?? NaN
   const parkedHome =
     !encoderHome && anchor.filament_pos === 0 && parking < 0 && Math.abs(anchorTip - (encoder + parking)) < 1e-6
   const homeTip = parkedHome ? encoder : anchorTip
@@ -141,30 +187,29 @@ export function encoderFilamentDistance(
         ? -parkOffset(anchorTip - encoder)
         : pathDistance(encoder + overshoot) - pathDistance(encoder))
   const start = pathDistance(homeTip),
-    end = pathDistance(state.layout.extruder_entry)
+    end = pathDistance(state.layout.extruder_entry ?? NaN)
   const position = pathDistance(tip)
   const remaining = end > start ? Math.max(0, Math.min(1, (end - position) / (end - start))) : 0
   return position + (origin - start) * remaining
 }
 
 // The anchor a view with no events draws an encoder gate from: its filament unloaded and parked
-export function parkedAnchor(state, parking = state.encoder_reference?.parking || 0) {
-  const tips = []
+export function parkedAnchor(
+  state: { gate: number; layout?: Partial<PathLayout>; encoder_reference?: GateReference },
+  parking = state.encoder_reference?.parking || 0,
+): Anchor {
+  const tips: number[] = []
   tips[state.gate] = (state.layout?.mmu_encoder ?? 20) + parking
   return { filament_pos: 0, tips, encoder_reference: state.encoder_reference }
 }
 
 // The parking distances to dimension, each from its own endstop: where an unload parks the filament, and where a
 // preload leaves it if that is another place
-export function parkingDimensions(state) {
+export function parkingDimensions(state: Configured & References) {
   const a = state.encoder_reference,
     b = state.preload_reference
-  const parameters = state.configuration?.parameters?.[state.units?.indexOf(state.unit) ?? 0] || {}
-  const name = (endstop) =>
-    String(endstop || '')
-      .split(':')
-      .at(-1)
-      .replace(/_\d+$/, '')
+  const parameters = state.configuration?.parameters?.[unitIndex(state)] || {}
+  const name = endstopName
   const dimensions = []
   if (a && Object.hasOwn(parameters, 'gate_parking_distance'))
     dimensions.push({ label: 'Gate parking', endstop: name(a.endstop), distance: a.parking, preload: false })
@@ -180,21 +225,27 @@ export function parkingDimensions(state) {
 
 // How far before the encoder a park is drawn: a nominal step for a short parking distance, more for a longer one,
 // and never beyond `room`, the space the scene has between the encoder and the gears
-export function encoderParkOffset(distance, room, nominal = 18) {
+export function encoderParkOffset(distance: number, room: number, nominal = 18) {
   return Math.max(0, Math.min(room, nominal + Math.max(0, room - nominal) * gateSpacingScale(distance)))
 }
 
 // Two parks measured from the encoder are drawn apart even where their distances would put them together: the
 // shorter one is brought that much nearer the encoder. Offsets are how far before the encoder each is drawn
-export function separatedPark(offset, distance, other, otherOffset, gap = 5) {
-  if (!Number.isFinite(other) || other === distance || Math.abs(offset - otherOffset) >= gap) return offset
+export function separatedPark(
+  offset: number,
+  distance: number,
+  other: number | null | undefined,
+  otherOffset: number,
+  gap = 5,
+) {
+  if (!finite(other) || other === distance || Math.abs(offset - otherOffset) >= gap) return offset
   return Math.abs(distance) < Math.abs(other) ? Math.max(0, otherOffset - gap) : offset
 }
 
 // Where a parking dimension ends, given the endstop's height and where the scene's scale puts the park. The gate is
 // drawn schematically and can put a park on its endstop or on the wrong side of it: the dimension is then given a
 // nominal length on the side its sign says, towards the Bowden (up) for a park past the endstop
-export function parkingSpanEnd(endstopY, scaledY, distance, nominal = 8) {
+export function parkingSpanEnd(endstopY: number, scaledY: number, distance: number, nominal = 8) {
   const way = Math.sign(distance),
     past = endstopY - scaledY
   if (!way) return endstopY
@@ -203,15 +254,23 @@ export function parkingSpanEnd(endstopY, scaledY, distance, nominal = 8) {
 
 // A playing replay redraws the scene under the pointer, so nothing in it can be clicked: no link is offered then
 // They select a runtime parameter, which a printer has as the simulator does
-export const sceneLinksActive = ({ offline, connected, running }) => !offline && Boolean(connected) && !running
+export const sceneLinksActive = ({
+  offline,
+  connected,
+  running,
+}: {
+  offline?: boolean
+  connected?: unknown
+  running?: boolean
+}) => !offline && Boolean(connected) && !running
 
 // Where along the path a parking dimension ends: where the scene's scale puts the park, or where the tip parked at that
 // distance is drawn if sensor readings hold it somewhere else
-export const parkedSpan = (position, tip, scaled, drawn) =>
-  Number.isFinite(drawn) && Math.abs(tip - position) < 1e-6 ? drawn : scaled
+export const parkedSpan = (position: number, tip: number, scaled: number, drawn: number | null | undefined) =>
+  finite(drawn) && Math.abs(tip - position) < 1e-6 ? drawn : scaled
 // Where a dimension's two-line label goes when its own place is too near the label before it: clear of that one, on
 // the side its dimension is on
-export const clearLabelY = (labelY, previous, room = 26, step = 28) =>
+export const clearLabelY = (labelY: number, previous: number, room = 26, step = 28) =>
   Math.abs(labelY - previous) < room ? previous + (labelY < previous ? -step : step) : labelY
 // Whether a dimension ends at the gate's tip: the filament is parked at that dimension's place. An empty gate has no
 // filament, and its tip is drawn withdrawn to the spool, as is any gate's while the rack slides to it
@@ -222,12 +281,23 @@ export const dimensionFollowsTip = ({
   absent = false,
   feeding = false,
   withdrawn = false,
+}: {
+  parked?: string | null
+  preload?: boolean
+  empty?: boolean
+  absent?: boolean
+  feeding?: boolean
+  withdrawn?: boolean
 }) => !feeding && !withdrawn && !empty && !absent && parked === (preload ? 'preload' : 'gate')
 // Whether the gate's own sensors show there is no filament where its status says it is parked: an entry or exit
 // sensor reading clear, other than the endstop the dimension is measured from, which a park before it leaves clear
-export function filamentAbsent(sensors, endstop, gate) {
+export function filamentAbsent(
+  sensors: { name: string; enabled?: boolean; assumed?: boolean; state?: boolean | null }[],
+  endstop: string,
+  gate: number,
+) {
   return sensors.some((sensor) => {
-    const name = String(sensor.name).split(':').at(-1)
+    const name = sensorName(String(sensor.name))
     return (
       /^mmu_(?:entry|exit)(?:_\d+)?$/.test(name) &&
       ![endstop, `${endstop}_${gate}`].includes(name) &&
@@ -240,10 +310,15 @@ export function filamentAbsent(sensors, endstop, gate) {
 }
 
 // How far from a gate sensor a park is drawn, past it for a positive parking distance and before it for a negative one
-export const sensorParkReach = (parking) => Math.sign(parking) * (8 + 24 * gateSpacingScale(parking))
+export const sensorParkReach = (parking: number) => Math.sign(parking) * (8 + 24 * gateSpacingScale(parking))
 // The same for a preload that homes on that sensor too but parks at its own distance: on the unload's side it is
 // kept apart from the unload's park, nearer the sensor if it is the shorter. `unload` is how far that park is drawn
-export function preloadReach(preloadParking, parking, unload = Math.abs(sensorParkReach(parking)), gap = 5) {
+export function preloadReach(
+  preloadParking: number,
+  parking: number,
+  unload = Math.abs(sensorParkReach(parking)),
+  gap = 5,
+) {
   const way = Math.sign(preloadParking)
   let reach = Math.abs(sensorParkReach(preloadParking))
   if (way === Math.sign(parking))
@@ -259,16 +334,18 @@ export const SHARED_PARK_ROOM = 24
 // How far from the sensor they both home on an unload and a preload park on the same side of it, where `room` is
 // as far as a park is drawn: the longer is at that place and the shorter in proportion, the two kept `gap` apart.
 // `preload` is null without a preload parking on that side at its own distance
-export function sharedParkReach(parking, preloadParking, room, gap = 5) {
-  const both =
-    Number.isFinite(preloadParking) &&
+export function sharedParkReach(parking: number, preloadParking: number | null | undefined, room: number, gap = 5) {
+  const other =
+    finite(preloadParking) &&
     preloadParking !== parking &&
     parking !== 0 &&
     Math.sign(preloadParking) === Math.sign(parking)
-  const longest = Math.max(Math.abs(parking), both ? Math.abs(preloadParking) : 0)
+      ? Math.abs(preloadParking)
+      : null
+  const longest = Math.max(Math.abs(parking), other ?? 0)
   let unload = (room * Math.abs(parking)) / longest,
-    preload = both ? (room * Math.abs(preloadParking)) / longest : null
-  if (both && Math.abs(unload - preload) < gap) {
+    preload = other === null ? null : (room * other) / longest
+  if (preload !== null && Math.abs(unload - preload) < gap) {
     if (unload < preload) unload = Math.max(0, preload - gap)
     else preload = Math.max(0, unload - gap)
   }
@@ -277,32 +354,38 @@ export function sharedParkReach(parking, preloadParking, room, gap = 5) {
 
 // Keep schematic parking and switch homing on the same continuous path.
 export function switchFilamentDistance(
-  tip,
-  home,
-  parking,
-  entry,
-  sensorDistance,
-  pathDistance,
-  encoder = null,
-  parkedDistance = null,
-  preload = null,
-  gateEntry = null,
-  preloadParking = null,
-  preloadDistance = null,
+  tip: number,
+  home: number,
+  parking: number | null | undefined,
+  entry: number,
+  sensorDistance: number,
+  pathDistance: (position: number) => number,
+  encoder: Place | null = null,
+  parkedDistance: number | null = null,
+  preload: (Place & { sensor?: Place | null }) | null = null,
+  gateEntry: Place | null = null,
+  preloadParking: number | null = null,
+  preloadDistance: number | null = null,
 ) {
-  const knots = [
+  const knots: [number, number][] = [
     [home, sensorDistance],
     [entry, pathDistance(entry)],
   ]
   if (encoder && encoder.position !== home && encoder.position < entry) knots.push([encoder.position, encoder.distance])
   if (parking && home + parking < entry) {
     const parked = home + parking
-    const both = Boolean(preloadParking) && preloadParking !== parking && home + preloadParking < entry
+    const other = preloadParking && preloadParking !== parking && home + preloadParking < entry ? preloadParking : null
     // Left to place both on one side of the sensor, the longer is where it would be alone and the shorter in proportion
-    const longer = Math.abs(preloadParking) > Math.abs(parking) ? preloadParking : parking
     const shared =
-      both && parkedDistance === null && preloadDistance === null
-        ? sharedParkReach(parking, preloadParking, Math.max(SHARED_PARK_ROOM, Math.abs(sensorParkReach(longer))))
+      other !== null && parkedDistance === null && preloadDistance === null
+        ? sharedParkReach(
+            parking,
+            other,
+            Math.max(
+              SHARED_PARK_ROOM,
+              Math.abs(sensorParkReach(Math.abs(other) > Math.abs(parking) ? other : parking)),
+            ),
+          )
         : null
     let distance =
       parkedDistance ?? sensorDistance + Math.sign(parking) * (shared?.unload ?? 8 + 24 * gateSpacingScale(parking))
@@ -313,14 +396,14 @@ export function switchFilamentDistance(
     }
     knots.push([parked, distance])
     // A preload that homes here too but parks at its own distance has its own place, apart from the unload's
-    if (both) {
+    if (other !== null) {
       knots.push([
-        home + preloadParking,
+        home + other,
         preloadDistance ??
           sensorDistance +
-            (shared?.preload !== null && shared
-              ? Math.sign(preloadParking) * shared.preload
-              : preloadReach(preloadParking, parking, Math.abs(distance - sensorDistance))),
+            (shared && shared.preload !== null
+              ? Math.sign(other) * shared.preload
+              : preloadReach(other, parking, Math.abs(distance - sensorDistance))),
       ])
     }
   }
@@ -351,28 +434,23 @@ export function switchFilamentDistance(
 // branch: the park is drawn there, the sensor where it is, and the feed between them runs evenly along the path. A
 // preload parked at another distance has its own place in the branch
 export function directFeedDistance(
-  tip,
-  home,
-  parking,
-  entry,
-  homeDistance,
-  parkDistance,
-  pathDistance,
-  preloadParking = null,
-  preloadDistance = null,
+  tip: number,
+  home: number,
+  parking: number,
+  entry: number,
+  homeDistance: number,
+  parkDistance: number,
+  pathDistance: (position: number) => number,
+  preloadParking: number | null = null,
+  preloadDistance: number | null = null,
 ) {
   if (tip >= entry) return pathDistance(tip)
-  const knots = [
+  const knots: [number, number][] = [
     [home + parking, parkDistance],
     [home, homeDistance],
     [entry, pathDistance(entry)],
   ]
-  if (
-    Number.isFinite(preloadParking) &&
-    preloadParking !== parking &&
-    preloadParking < 0 &&
-    Number.isFinite(preloadDistance)
-  )
+  if (finite(preloadParking) && preloadParking !== parking && preloadParking < 0 && finite(preloadDistance))
     knots.push([home + preloadParking, preloadDistance])
   knots.sort((a, b) => a[0] - b[0])
   if (tip <= knots[0][0]) return Math.max(0, knots[0][1] - (knots[0][0] - tip))
@@ -382,58 +460,50 @@ export function directFeedDistance(
 }
 
 // Resolve the recorded endstop, never an arbitrary nearby exit sensor.
-export function encoderReference(state, sensors) {
-  const unit = state.units?.indexOf(state.unit) ?? 0
-  const params = state.configuration?.parameters?.[unit] || {}
+export function encoderReference(state: Configured & References & { gate: number }, sensors: Sensors) {
+  const params = state.configuration?.parameters?.[unitIndex(state)] || {}
   const endstop = state.encoder_reference?.endstop ?? params.gate_homing_endstop
   const offset = state.encoder_reference?.offset ?? params.gate_endstop_to_encoder ?? 0
-  const short = (name) => name.split(':').at(-1).replace(/^mmu_/, '')
+  const short = (name: string) => sensorName(name).replace(/^mmu_/, '')
   const target = short(endstop || '')
   if (!['exit', 'shared_exit', `exit_${state.gate}`].includes(target)) return null
   const sensor = sensors.find(
     ([name, value]) =>
-      Number.isFinite(value.position) &&
-      (short(name) === target || (target === 'exit' && short(name) === `exit_${state.gate}`)),
+      finite(value.position) && (short(name) === target || (target === 'exit' && short(name) === `exit_${state.gate}`)),
   )
-  return sensor && Number.isFinite(offset) ? { name: sensor[0], offset } : null
+  return sensor && finite(offset) ? { name: sensor[0], offset } : null
 }
 
-function gateSpacingScale(distance) {
-  return Number.isFinite(distance) ? clamp01((Math.abs(distance) - 25) / 75) : 0
+function gateSpacingScale(distance: number | null | undefined) {
+  return finite(distance) ? clamp01((Math.abs(distance) - 25) / 75) : 0
 }
 
 // A merged selector's exit sensors are at A, and at B where a park measured back from them is long enough to need
 // the room: an unload's or a preload's
 const LONG_PARK = -25,
   APART = 10
-const onGateExit = (reference) =>
-  String(reference?.endstop || '')
-    .split(':')
-    .at(-1)
-    .replace(/_\d+$/, '') === 'mmu_exit'
-export const exitReference = (state) =>
+export const exitReference = (state: References) =>
   [state.encoder_reference, state.preload_reference].some(
-    (reference) => onGateExit(reference) && reference.parking <= LONG_PARK,
+    (reference) => !!reference && endstopName(reference.endstop) === 'mmu_exit' && reference.parking <= LONG_PARK,
   )
     ? 'B'
     : 'A'
 // Which reference each device on a merged selector's path takes (`bowdenDescent`'s `refs`), for those it has. The
 // shared exit and the encoder take C then D in the order the filament meets them where they are known to be `APART`
 // or more; closer, or how far not known, they are the `near` pair; one alone is at C. A shared scanner is at T.
-export function mergedDevicePositions(state, sensors) {
-  const has = (names) => sensors.some(([name, d]) => Number.isFinite(d.position) && names.includes(sensorName(name)))
-  const places = {}
+type GateState = Configured & References & { gate: number; unit: string; devices?: Record<string, unknown> }
+export function mergedDevicePositions(state: GateState, sensors: Sensors) {
+  const has = (names: string[]) => sensors.some(([name, d]) => finite(d.position) && names.includes(sensorName(name)))
+  const places: Partial<Record<'exit' | 'sharedExit' | 'encoder' | 'td1', string>> = {}
   if (has(['mmu_exit', `mmu_exit_${state.gate}`])) places.exit = exitReference(state)
   const shared = has(['mmu_shared_exit']),
     encoder = Boolean(state.devices?.[`${state.unit}:encoder`])
   if (shared && encoder) {
     const reference = state.encoder_reference,
-      known =
-        String(reference?.endstop || '')
-          .split(':')
-          .at(-1) === 'mmu_shared_exit' && Number.isFinite(reference.offset)
-    const encoderFirst = known && reference.offset < 0
-    const [first, second] = known && Math.abs(reference.offset) >= APART ? ['C', 'D'] : ['near0', 'near1']
+      recorded = reference?.offset,
+      offset = sensorName(String(reference?.endstop || '')) === 'mmu_shared_exit' && finite(recorded) ? recorded : null
+    const encoderFirst = offset !== null && offset < 0
+    const [first, second] = offset !== null && Math.abs(offset) >= APART ? ['C', 'D'] : ['near0', 'near1']
     places.sharedExit = encoderFirst ? second : first
     places.encoder = encoderFirst ? first : second
   } else if (shared) places.sharedExit = 'C'
@@ -444,15 +514,15 @@ export function mergedDevicePositions(state, sensors) {
 
 // A linear selector: expand the ordered stack for long offsets, keeping every device below the curve. A scanner is
 // not in it: it is at the top of the Bowden's straight run.
-export function gateDevicePositions(state, sensors) {
+export function gateDevicePositions(state: GateState, sensors: Sensors) {
   const hasExit = sensors.some(
-    ([name, d]) => Number.isFinite(d.position) && ['mmu_exit', `mmu_exit_${state.gate}`].includes(sensorName(name)),
+    ([name, d]) => finite(d.position) && ['mmu_exit', `mmu_exit_${state.gate}`].includes(sensorName(name)),
   )
-  const hasShared = sensors.some(([name, d]) => Number.isFinite(d.position) && sensorName(name) === 'mmu_shared_exit')
+  const hasShared = sensors.some(([name, d]) => finite(d.position) && sensorName(name) === 'mmu_shared_exit')
   const devices = [...(hasExit ? ['exit'] : []), ...(hasShared ? ['sharedExit'] : [])]
   if (state.devices?.[`${state.unit}:encoder`]) {
     const reference = encoderReference(state, sensors)
-    const target = reference?.name.split(':').at(-1) === 'mmu_shared_exit' ? 'sharedExit' : 'exit'
+    const target = reference && sensorName(reference.name) === 'mmu_shared_exit' ? 'sharedExit' : 'exit'
     const index = reference ? devices.indexOf(target) + (reference.offset < 0 ? 0 : 1) : 0
     devices.splice(index, 0, 'encoder')
   }
@@ -460,16 +530,12 @@ export function gateDevicePositions(state, sensors) {
   const available = 100 - Math.max(0, devices.length - 1) * 32
   const extra = devices.map(() => 0)
   const reference = encoderReference(state, sensors)
-  const params = state.configuration?.parameters?.[state.units?.indexOf(state.unit) ?? 0] || {}
+  const params = state.configuration?.parameters?.[unitIndex(state)] || {}
   const endstop = state.encoder_reference?.endstop ?? params.gate_homing_endstop ?? ''
   const target = endstop.includes('shared_exit') ? 'sharedExit' : endstop.includes('exit') ? 'exit' : 'encoder'
   const homeIndex = devices.indexOf(target)
   // The home rises to make room for the longest park measured from it, a preload's included
-  const name = (value) =>
-      String(value || '')
-        .split(':')
-        .at(-1)
-        .replace(/_\d+$/, ''),
+  const name = endstopName,
     preload = state.preload_reference
   const parks = [
     state.encoder_reference?.parking ?? params.gate_parking_distance,
@@ -493,17 +559,28 @@ export function gateDevicePositions(state, sensors) {
 }
 
 // A status subscription has no events to look back through: `live` is its current state, which holds the reading
-export function lastEncoderReading(events, current, unit, live = null) {
-  if (live) {
-    const value = live.devices?.[`${unit}:encoder`]?.encoder_pos
-    return Number.isFinite(value) ? value : null
-  }
+interface Measured {
+  unit?: string
+  devices?: Record<string, object | undefined>
+}
+function encoderPosition(state: Measured | null | undefined, unit: string) {
+  const device = state?.devices?.[`${unit}:encoder`]
+  const value = device && 'encoder_pos' in device ? device.encoder_pos : undefined
+  return finite(value) ? value : null
+}
+export function lastEncoderReading(
+  events: { seq?: number; state?: Measured; settled_state?: Measured }[],
+  current: { seq?: number } | null | undefined,
+  unit: string,
+  live: Measured | null = null,
+) {
+  if (live) return encoderPosition(live, unit)
   const index = events.findIndex((event) => event === current || (current?.seq != null && event.seq === current.seq))
   for (let i = index; i >= 0; --i) {
     const event = events[i]
     const state = event.settled_state || event.state
-    const value = state?.devices?.[`${unit}:encoder`]?.encoder_pos
-    if (state?.unit === unit && Number.isFinite(value)) return value
+    const value = encoderPosition(state, unit)
+    if (state?.unit === unit && value !== null) return value
   }
   return null
 }
