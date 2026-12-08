@@ -7,7 +7,9 @@
 # make zip           build the release zip Moonraker's update manager installs (VERSION=v1.2.3)
 # make test          run the JavaScript tests, the type check and the installer tests
 # make test-browser  build, then run the browser tests (needs a Chromium: make test-browser-setup)
-# make lint          check the Python files with ruff
+# make lint          check the Python files with ruff and the JavaScript, TypeScript and Vue files with ESLint
+# make format        format the code with Prettier
+# make format-check  report the files Prettier would change
 # make spellcheck    check US English spelling with CSpell
 
 PYTHON ?= python3
@@ -15,7 +17,7 @@ CSPELL_VERSION ?= 9.8.0
 VERSION ?= $(shell git describe --tags --always)
 ZIP = happy-hare-console.zip
 
-.PHONY: setup dev build serve zip test test-js test-unit typecheck test-browser test-browser-setup test-install lint spellcheck
+.PHONY: setup dev build serve zip test test-js test-unit typecheck test-browser test-browser-setup test-install lint format format-check spellcheck
 
 node_modules: package-lock.json
 	npm ci
@@ -62,8 +64,15 @@ test-browser-setup: node_modules
 test-install:
 	$(PYTHON) -m unittest discover -s tests/install
 
-lint:
+lint: node_modules
 	ruff check
+	npm run lint
+
+format: node_modules
+	npm run format
+
+format-check: node_modules
+	npm run format:check
 
 # Pass additional CSpell options through ARGS, e.g. make spellcheck ARGS='--no-summary'.
 spellcheck:

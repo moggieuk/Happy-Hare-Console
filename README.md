@@ -118,7 +118,8 @@ make dev          # the Console from source at http://127.0.0.1:8000/, reloading
 make build        # the site, built into dist/
 make test         # JavaScript and component tests, the type check and the installer tests
 make test-browser # the browser tests, against the built site
-make lint         # ruff
+make lint         # ruff and ESLint
+make format       # Prettier
 make spellcheck   # CSpell
 ```
 

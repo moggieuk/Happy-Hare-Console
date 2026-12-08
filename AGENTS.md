@@ -31,12 +31,20 @@ make dev          # serve from source, reloading as files change
 make build        # build dist/
 make test         # JavaScript and component tests, the type check, then the installer tests
 make test-browser # the browser tests, against the built site
-make lint         # ruff
+make lint         # ruff and ESLint
+make format       # Prettier
 make spellcheck   # CSpell, US English; add real project terms to .project-words.txt
 ```
 
 If you fix a bug, write a test that fails before the fix and passes after. One basic test per fix is
 enough.
+
+## Code style
+
+`make lint` must pass: ESLint with the recommended JavaScript, TypeScript and Vue rules
+(`eslint.config.js`), with no warnings. Fix what it reports rather than turning a rule off; the few
+rules that are off say why in the config. Layout belongs to Prettier (`.prettierrc.json`: single
+quotes, no semicolons, two spaces, 120 columns), run with `make format`.
 
 ## Rules that are easy to break
 
