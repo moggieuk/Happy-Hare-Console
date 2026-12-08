@@ -23,7 +23,7 @@ import {
   editorParameters,
   macroCatalog,
   editorMacroParameters,
-} from './editor.js'
+} from './editor.ts'
 import { liveObjects } from './live-fixture.mjs'
 import { liveMachine } from './live-config.ts'
 
@@ -95,7 +95,7 @@ test('encoder resolution comes from the saved calibration, else the configured v
 })
 
 test('the parameter list is grouped by owner and section, and filtered by name', async () => {
-  const { parameterGroups, parameterText } = await import('./editor.js')
+  const { parameterGroups, parameterText } = await import('./editor.ts')
   const parameters = [
     { name: 'gear_speed', section: 'Speeds', group: 'Unit' },
     { name: 'gate_speed', section: 'Speeds', group: 'Unit' },

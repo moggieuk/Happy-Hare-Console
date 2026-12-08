@@ -15,28 +15,65 @@
  */
 
 // Pure; the caller fetches the spools through Moonraker and puts the markup in the page.
-import { DEFAULT_COLOR, DEFAULT_ALPHA, escape, channels } from './util.ts'
+import { DEFAULT_COLOR, DEFAULT_ALPHA, escape, channels, finite } from './util.ts'
 import { spoolPercentage } from './scene-state.ts'
 import { renderSpool, translucent } from '../scene/spool.js'
+
+// A spool as Spoolman lists it
+export interface Spool {
+  id: number
+  filament?: {
+    material?: string
+    name?: string
+    vendor?: { name?: string }
+    color_hex?: string
+    multi_color_hexes?: string
+    weight?: number
+    settings_extruder_temp?: number
+  }
+  initial_weight?: number
+  remaining_weight?: number
+  tags?: (string | { uid?: string } | null)[]
+  extra?: Record<string, string>
+}
+// What is known of this printer, to say where a spool is
+interface Where {
+  gateSpoolIds?: (number | undefined)[]
+  units?: { gates?: number[]; display_name?: string }[]
+  hostname?: string
+}
+export interface Place {
+  here: boolean
+  stored: boolean
+  printer: string
+  unit?: string
+  gate: number
+}
+export type LibraryEntry = ReturnType<typeof libraryEntries>[number]
+interface Drawing {
+  style: string
+  realism: boolean
+}
 
 // Moonraker's pass-through to Spoolman: every spool that is not archived, in one reply
 export const spoolsQuery = { request_method: 'GET', path: '/v1/spool', query: 'sort=id:asc', use_v2_response: true }
 
 // Spoolman keeps each extra field as a JSON-encoded string
-function extraValue(extra, key) {
+function extraValue(extra: Spool['extra'], key: string): unknown {
   try {
-    return JSON.parse(extra?.[key])
+    return JSON.parse(extra?.[key] as string)
   } catch {
     return undefined
   }
 }
 
-const hex = (value) => (/^[0-9a-f]{6}/i.test(value || '') ? value.slice(0, 6).toLowerCase() : null)
+const hex = (value: string | undefined) =>
+  value && /^[0-9a-f]{6}/i.test(value) ? value.slice(0, 6).toLowerCase() : null
 
 // Where a spool is. One in a gate of this printer is known from its gate map, which is current whatever Happy Hare has
 // written to Spoolman; one in another printer's MMU only from the fields Happy Hare keeps on the spool, which name the
 // printer and the gate but not the MMU unit. `stored` is whether Spoolman has the place too
-function placeOf(spool, { gateSpoolIds = [], units = [], hostname = '' }) {
+function placeOf(spool: Spool, { gateSpoolIds = [], units = [], hostname = '' }: Where): Place | null {
   const gate = gateSpoolIds.indexOf(spool.id)
   const printer = extraValue(spool.extra, 'printer_name'),
     recorded = Number(extraValue(spool.extra, 'mmu_gate_map'))
@@ -55,7 +92,7 @@ function placeOf(spool, { gateSpoolIds = [], units = [], hostname = '' }) {
 
 // The RFIDs Spoolman has for a spool: in the extra field Happy Hare keeps, and as its own tags. The rack marks the
 // spools that have one; in a gate the mark is drawn where the gate has a reader of its own
-const rfids = (spool) => [
+const rfids = (spool: Spool) => [
   ...new Set(
     [
       ...(spool.tags || []).map((tag) => (typeof tag === 'string' ? tag : tag?.uid)),
@@ -66,7 +103,7 @@ const rfids = (spool) => [
   ),
 ]
 
-export function libraryEntries(spools, where = {}) {
+export function libraryEntries(spools: Spool[] | null | undefined, where: Where = {}) {
   return [...(spools || [])]
     .sort((a, b) => a.id - b.id)
     .map((spool) => {
@@ -79,7 +116,7 @@ export function libraryEntries(spools, where = {}) {
         color: hex(filament.color_hex) || hex(filament.multi_color_hexes) || DEFAULT_COLOR,
         colored: Boolean(hex(filament.color_hex) || hex(filament.multi_color_hexes)),
         alpha: /^[0-9a-f]{8}$/i.test(filament.color_hex || '')
-          ? filament.color_hex.slice(6).toLowerCase()
+          ? (filament.color_hex || '').slice(6).toLowerCase()
           : hex(filament.color_hex) || hex(filament.multi_color_hexes)
             ? 'ff'
             : DEFAULT_ALPHA,
@@ -101,7 +138,7 @@ export function libraryEntries(spools, where = {}) {
 // is near any of them, by distance in RGB as Happy Hare matches colours (MmuColorUtils.find_closest_color), though with
 // the three channels weighed alike: its weights, which favour green, let a green pass for a blue. The shades are
 // spread widely, so a colour between two names is found under both
-const SHADES = {
+const SHADES: Record<string, string[]> = {
   Black: ['000000', '1c1c1c', '303030'],
   White: ['ffffff', 'f2f2f2', 'e4e4e4'],
   Gray: ['808080', 'a0a0a0', '606060', 'c0c0c0', '484848'],
@@ -117,7 +154,7 @@ const SHADES = {
 }
 export const COLOR_NAMES = Object.keys(SHADES)
 const NEAR = 40 ** 2
-export function colorIsNear(color, name) {
+export function colorIsNear(color: string, name: string) {
   if (!name) return true
   const rgb = channels(color)
   return (SHADES[name] || []).some(
@@ -127,7 +164,10 @@ export function colorIsNear(color, name) {
 
 // The spools a search leaves: every word of the text is in the material, filament name or vendor, and the colour is
 // near the one named. A spool with no colour is of no colour
-export function filterEntries(entries, { text = '', color = '' } = {}) {
+export function filterEntries<E extends Pick<LibraryEntry, 'material' | 'name' | 'vendor' | 'colored' | 'color'>>(
+  entries: E[],
+  { text = '', color = '' } = {},
+) {
   const words = text.toLowerCase().split(/\s+/).filter(Boolean)
   return entries.filter((entry) => {
     const about = `${entry.material} ${entry.name} ${entry.vendor}`.toLowerCase()
@@ -135,11 +175,12 @@ export function filterEntries(entries, { text = '', color = '' } = {}) {
   })
 }
 
-export const locatorLines = (place) => (place ? [place.printer, place.unit, `Gate ${place.gate}`].filter(Boolean) : [])
+export const locatorLines = (place: Pick<Place, 'printer' | 'unit' | 'gate'> | null | undefined) =>
+  place ? [place.printer, place.unit, `Gate ${place.gate}`].filter(Boolean) : []
 
-export function libraryTooltip(entry) {
+export function libraryTooltip(entry: LibraryEntry) {
   const lines = [`Spool ID: ${entry.id}`]
-  const add = (label, value, unit = '') => {
+  const add = (label: string, value: unknown, unit = '') => {
     if (value !== '' && value !== null && value !== undefined) lines.push(`${label}: ${value}${unit}`)
   }
   add('Material', entry.material)
@@ -148,7 +189,7 @@ export function libraryTooltip(entry) {
   add('Color', `#${translucent(entry.color, entry.alpha)}`)
   add('Temperature', entry.temperature, ' °C')
   lines.push(
-    Number.isFinite(entry.percent)
+    finite(entry.percent)
       ? `Weight: ${entry.remaining} of ${entry.initial} g (${Math.round(entry.percent)}%)`
       : 'Weight: unavailable',
   )
@@ -170,7 +211,7 @@ const LIBRARY_PITCH = 22.5
 // How large the spools are drawn, in pixels to a unit, and how many stand on a shelf. A wall as wide as the page allows
 // holds sixteen to a shelf. Narrower, they stay that size and fewer fit, down to ten; narrower still, ten are kept and
 // the spools are drawn smaller. A panel at half width asks for eight exactly
-export function rackLayout(width, fullWidth, most = 16, fewest = 10) {
+export function rackLayout(width: number, fullWidth: number, most = 16, fewest = 10) {
   const full = fullWidth / (most * LIBRARY_PITCH),
     unit = Math.min(full, width / (fewest * LIBRARY_PITCH))
   return { unit, perRow: Math.max(fewest, Math.min(most, Math.floor(width / (LIBRARY_PITCH * unit) + 1e-6))) }
@@ -178,7 +219,7 @@ export function rackLayout(width, fullWidth, most = 16, fewest = 10) {
 
 // One cell for each spool, on a shelf: the spool as the MMU draws it. The cell carries the spool's id for whatever is
 // later done to it
-export function spoolLibraryMarkup(entries, { style, realism }) {
+export function spoolLibraryMarkup(entries: LibraryEntry[], { style, realism }: Drawing) {
   const viewAngle = LIBRARY_VIEW_ANGLE
   return entries
     .map((entry) => {
@@ -188,7 +229,7 @@ export function spoolLibraryMarkup(entries, { style, realism }) {
         style,
         color: translucent(entry.color, entry.alpha),
         fillPercent: entry.percent ?? 100,
-        showFillPercent: !entry.place && Number.isFinite(entry.percent),
+        showFillPercent: !entry.place && finite(entry.percent),
         tag: entry.tagged,
         viewAngle,
         shadowStyle: realism ? 'blur' : 'crisp',
@@ -208,7 +249,10 @@ export function spoolLibraryMarkup(entries, { style, realism }) {
 }
 
 // The picture of a spool being carried between the rack and a gate
-export function spoolGhostMarkup(entry, { style, realism }) {
+export function spoolGhostMarkup(
+  entry: Pick<LibraryEntry, 'color' | 'alpha' | 'percent'> & { tagged?: boolean },
+  { style, realism }: Drawing,
+) {
   return `<svg viewBox="${LIBRARY_CELL.x} ${LIBRARY_CELL.y} ${LIBRARY_CELL.width} ${LIBRARY_CELL.height}" aria-hidden="true">${renderSpool(
     {
       idPrefix: 'spool-ghost',

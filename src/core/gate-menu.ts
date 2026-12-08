@@ -39,8 +39,8 @@ interface MenuUnit {
   can_crossload?: boolean
   nfc_readers?: unknown[]
 }
-type MenuMachine = { num_units?: number } & { [unit: `unit_${number}`]: MenuUnit | undefined }
-interface MenuObjects {
+export type MenuMachine = { num_units?: number } & { [unit: `unit_${number}`]: MenuUnit | undefined }
+export interface MenuObjects {
   print_stats?: { state?: string }
   idle_timeout?: { state?: string }
   mmu?: {
@@ -65,7 +65,10 @@ export function unitOf(machine: MenuMachine | null | undefined, gate: number) {
 }
 
 // Commands can be sent when connected to an enabled MMU that is not printing
-export function canSend(objects: MenuObjects, connected: boolean) {
+export function canSend(
+  objects: Pick<MenuObjects, 'print_stats' | 'idle_timeout'> & { mmu?: { enabled?: boolean } },
+  connected: boolean,
+) {
   const printing =
     (objects.print_stats?.state ?? objects.idle_timeout?.state ?? '') === 'printing' ||
     objects.idle_timeout?.state === 'Printing'

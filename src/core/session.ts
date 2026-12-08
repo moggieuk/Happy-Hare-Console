@@ -28,6 +28,35 @@ import { liveMachine } from './live-config.ts'
 import { unitObjectFields } from './unit-info.ts'
 import { GATE_MENU_OBJECTS } from './gate-menu.ts'
 import { captureConfig } from './status-log.ts'
+import { finite } from './util.ts'
+import type { Store } from './store.ts'
+import type { TelemetryStream } from './telemetry-stream.ts'
+import type { Rpc } from './transport.ts'
+import type { LiveScene, PrinterObjects } from './types.ts'
+
+type Mode = Store['viewMode']
+// What a query or a subscription answers with
+interface Answer {
+  status: PrinterObjects
+  eventtime: number
+}
+interface Page {
+  status(delta: PrinterObjects, time: number, state: LiveScene | undefined, initial: boolean): void
+  leaving(): void
+  viewChanged(mode: Mode, streaming: boolean): void
+  showStreamStatus(): void
+  showLatest(): void
+  showStream(): void
+  identify(): unknown
+}
+interface Parts {
+  rpc: Rpc
+  stream: Pick<TelemetryStream, 'active' | 'start' | 'stop'>
+  now(): number
+  page: Page
+}
+// The fields wanted of each object: null for all of them
+type Wanted = Record<string, string[] | null>
 
 const TOOLHEAD_OBJECTS = {
   toolhead: ['position', 'axis_minimum', 'axis_maximum'],
@@ -68,27 +97,28 @@ const TOOLHEAD_MACRO_FIELDS = [
   'toolchange_z',
 ]
 
-const liveMotors = (from, next, distance) => ({
+const liveMotors = (from: LiveScene | null | undefined, next: LiveScene, distance: number) => ({
   gear: (from?.motors.gear || 0) + (next.mmu_gripped || next.synced ? distance : 0),
   extruder: (from?.motors.extruder || 0) + (next.synced || next.filament_pos >= 6 ? distance : 0),
 })
 // How far the motors have turned by `next`: filament moved at the same gate is taken to have been driven
-export function motorsFrom(from, next) {
+export function motorsFrom(from: LiveScene | null | undefined, next: LiveScene) {
   const sameGate = from?.unit === next.unit && from?.gate === next.gate && next.gate >= 0
-  return liveMotors(from, next, sameGate ? next.tips[next.gate] - from.tips[next.gate] : 0)
+  return liveMotors(from, next, from && sameGate ? (next.tips[next.gate] ?? NaN) - (from.tips[next.gate] ?? NaN) : 0)
 }
 
-export function createSession(store, { rpc, stream, now, page }) {
+export function createSession(store: Store, { rpc, stream, now, page }: Parts) {
+  const query = (objects: Wanted) => rpc<Answer>('printer.objects.query', { objects })
   // The unit footers read the machine's units and their heaters and climate sensors, in either connected mode
-  async function unitObjectsWanted(available) {
+  async function unitObjectsWanted(available: string[]): Promise<Wanted> {
     const menu = Object.fromEntries(Object.entries(GATE_MENU_OBJECTS).filter(([name]) => available.includes(name)))
     if (!available.includes('mmu_machine')) return menu
-    const machine = (await rpc('printer.objects.query', { objects: { mmu_machine: null } })).status.mmu_machine
-    return { ...menu, ...unitObjectFields(machine, available) }
+    const machine = (await query({ mmu_machine: null })).status.mmu_machine
+    return { ...menu, ...unitObjectFields(machine as Parameters<typeof unitObjectFields>[0], available) }
   }
-  function acceptUnitObjects(status) {
-    for (const [name, fields] of Object.entries(status || {}))
-      store.unitObjects[name] = { ...store.unitObjects[name], ...fields }
+  function acceptUnitObjects(status: PrinterObjects | null | undefined) {
+    const objects = store.unitObjects as Record<string, object | undefined>
+    for (const [name, fields] of Object.entries(status || {})) objects[name] = { ...objects[name], ...fields }
     store.unitObjectsChanged?.()
   }
   // One status subscription serves both views: a connection has only one, and each request replaces the last
@@ -96,18 +126,16 @@ export function createSession(store, { rpc, stream, now, page }) {
     const generation = ++store.subscriptionGeneration
     const stale = () => generation !== store.subscriptionGeneration // Replaced while a reply was awaited
     store.liveSubscribed = false // Status capture starts from the subscription's first status
-    const { objects } = await rpc('printer.objects.list')
+    const { objects } = await rpc<{ objects: string[] }>('printer.objects.list')
     if (stale()) return
     // Startup configuration and calibration come from Klipper itself; later edits arrive in mmu.config_changes.
-    const startup = (
-      await rpc('printer.objects.query', { objects: { configfile: ['settings'], save_variables: ['variables'] } })
-    ).status
+    const startup = (await query({ configfile: ['settings'], save_variables: ['variables'] })).status
     if (stale()) return
     const config = liveMachine(startup)
     const references = new Set(
       Object.values(config?.units || {}).flatMap((u) => [u.extruder.name, ...(u.heaters || [])]),
     )
-    const wanted = Object.fromEntries(
+    const wanted: Wanted = Object.fromEntries(
       objects
         .filter(
           (n) =>
@@ -144,9 +172,9 @@ export function createSession(store, { rpc, stream, now, page }) {
     Object.assign(wanted, await unitObjectsWanted(objects))
     if (stale()) return
     // Everything else in mmu, so Status capture shows every change
-    wanted.mmu = liveMmuFields((await rpc('printer.objects.query', { objects: { mmu: null } })).status.mmu)
+    wanted.mmu = liveMmuFields((await query({ mmu: null })).status.mmu)
     if (stale()) return
-    const initial = await rpc('printer.objects.subscribe', { objects: wanted })
+    const initial = await rpc<Answer>('printer.objects.subscribe', { objects: wanted })
     if (stale()) return
     store.liveSubscribed = true
     acceptUnitObjects(initial.status)
@@ -162,7 +190,7 @@ export function createSession(store, { rpc, stream, now, page }) {
     await subscribe()
     if (generation === store.viewGeneration && store.viewMode === 'playback') await startStream()
   }
-  function advance(delta, time) {
+  function advance(delta: PrinterObjects, time: number) {
     const previous = store.liveLatest,
       next = store.liveState.accept(delta, time)
     if (!next) return
@@ -171,20 +199,20 @@ export function createSession(store, { rpc, stream, now, page }) {
     return (store.liveLatest = next)
   }
   // The update the Live view moves to next, from what is on screen now. Gives back the one it replaces
-  function present(next) {
+  function present(next: LiveScene) {
     const previous = store.liveTarget
     const homed = homedSensor(previous, next)
     if (homed) store.sensorPulse = { ...homed, start: now() }
     // Updates that arrive while the rack is sliding to this gate must not restart the slide
     // nor one that arrives while a gate's eject or preload is playing
-    const playing = liveTransition(store.liveFrom, previous),
+    const playing = previous ? liveTransition(store.liveFrom, previous) : null,
       still = playing && liveTransition(store.liveFrom, next)
     const sliding =
-      Boolean(previous) &&
+      !!previous &&
       !store.liveSettled &&
       (liveSteady(previous, next) ||
         (gateChanged(store.liveFrom, previous) && previous.gate === next.gate && previous.unit === next.unit) ||
-        (Boolean(still) && still.gate === playing.gate && still.kind === playing.kind))
+        (!!still && !!playing && still.gate === playing.gate && still.kind === playing.kind))
     if (!sliding) store.liveFrom = store.displayed
     next.motors = motorsFrom(store.liveFrom, next)
     store.liveTarget = next
@@ -205,11 +233,11 @@ export function createSession(store, { rpc, stream, now, page }) {
     if (store.viewMode !== 'playback' || store.offline) return
     page.showStreamStatus()
     // The status subscription's clock is the stream's: what was recorded before now is history
-    store.historyUntil = Number.isFinite(store.liveState.eventtime) ? store.liveState.eventtime : null
+    store.historyUntil = finite(store.liveState.eventtime) ? store.liveState.eventtime : null
     store.historyPending = false
     await stream.start()
   }
-  async function changeView(mode) {
+  async function changeView(mode: Mode) {
     const generation = ++store.viewGeneration
     // The status subscription and what it has captured carry over from one view to the other
     const kept = store.liveSubscribed && !store.offline

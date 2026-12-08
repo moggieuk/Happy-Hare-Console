@@ -18,17 +18,38 @@
 // toggle, a filament inserted by hand). Status already reports them, so those readings are shown until the next event
 // carries the same values.
 import { qualifySensors } from './live-config.ts'
+import type { Store } from './store.ts'
+import type { TelemetryReplay } from './telemetry.ts'
 
 // Only when the scene would otherwise show the live end of the stream, at rest.
-export const overlayAllowed = ({ viewMode, offline, live, paused, playing, caughtUp, pendingMoves }) =>
-  viewMode === 'playback' && !offline && live && !paused && !playing && caughtUp && pendingMoves === 0
+export const overlayAllowed = ({
+  viewMode,
+  offline,
+  live,
+  paused,
+  playing,
+  caughtUp,
+  pendingMoves,
+}: {
+  viewMode: string
+  offline?: boolean
+  live?: boolean
+  paused?: boolean
+  playing?: unknown
+  caughtUp?: boolean
+  pendingMoves: number
+}) => viewMode === 'playback' && !offline && live && !paused && !playing && caughtUp && pendingMoves === 0
 
 // The replay's current scene with the reported sensor readings applied, and those `switched` on or off from this
 // page, {name: enabled}. The replay's own facts are left exactly as they were.
-export function overlaySnapshot(replay, sensors, switched = {}) {
+export function overlaySnapshot(
+  replay: Pick<TelemetryReplay, 'facts' | 'snapshot'>,
+  sensors: Record<string, boolean | null> | null | undefined,
+  switched: Record<string, boolean> = {},
+) {
   const mmu = replay.facts?.printer?.mmu,
     machine = replay.facts?.printer?.mmu_machine
-  if (!mmu || !sensors) return null
+  if (!mmu || !machine || !sensors) return null
   const reported = qualifySensors(
     sensors,
     mmu.unit,
@@ -52,13 +73,13 @@ export function overlaySnapshot(replay, sensors, switched = {}) {
 }
 
 // What was switched from this page holds until the stream's next record, which says how every sensor is
-export function sensorsSwitched(store) {
+export function sensorsSwitched(store: Pick<Store, 'sourceReplay' | 'sensorsSwitched'>) {
   const at = `${store.sourceReplay.session}:${store.sourceReplay.sequence}`
   if (store.sensorsSwitched.at !== at) store.sensorsSwitched = { at, sensors: {} }
   return store.sensorsSwitched
 }
 // The overlay for the frame about to be drawn, or null where the recorded state stands as it is
-export function idleOverlay(store) {
+export function idleOverlay(store: Store) {
   const last = store.events.at(-1)
   if (
     !store.statusSensors ||

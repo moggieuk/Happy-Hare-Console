@@ -85,7 +85,7 @@ Give a module's shapes real types: no `any`, and `unknown` for what arrives from
 - **Keep `dist/` flat.** The Happy Hare simulator serves only `index.html` and `<name>.js` /
   `<name>.css` directly inside the built folder (`assetsDir: ''` in `vite.config.ts`). An image or
   font file, or a second folder, loads from nginx but 404s under the simulator. Artwork is inline
-  SVG paths (`unit-icons.js`).
+  SVG paths (`unit-icons.ts`).
 - **Relative URLs only.** The page is served from a port's root by nginx and from `/sim/console/` by
   the simulator. `tests/install/test_install.py` fails on a root-absolute `src`, `href`, `import` or `url()`.
 - **`src/core/` has no DOM access and no Vue.** It is what the JavaScript tests cover, with plain

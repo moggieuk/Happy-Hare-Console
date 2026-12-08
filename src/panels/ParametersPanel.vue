@@ -18,7 +18,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import Panel from '../components/Panel.vue'
 import { engine } from '../composables/useEngine'
 import { onParameterLink, type LinkData } from '../composables/useParameterLink'
-import { parameterGroups, parameterText } from '../core/editor.js'
+import { parameterGroups, parameterText } from '../core/editor.ts'
 import { useEditor, type Parameter } from '../stores/editor'
 import { usePage } from '../stores/page'
 

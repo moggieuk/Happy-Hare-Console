@@ -19,7 +19,7 @@ on the simulator.
 | `src/styles/style.css` | The one stylesheet |
 
 The engine's store is plain and is written many times a frame. Each drawn frame is worked out from it
-by `view-model.js`, drawn by the scene and then published as one `shallowRef`; the panels are computed
+by `view-model.ts`, drawn by the scene and then published as one `shallowRef`; the panels are computed
 from that and from the stores, and ask the engine to act through `engine()`.
 
 ## Modules
@@ -27,50 +27,50 @@ The logic modules, in `src/core/` unless a folder is given:
 
 | Module | Holds |
 |---|---|
-| `status-view.js` | Status capture: each update kept as a replay step, and the way back to the printer from one |
-| `editor-control.js` | Runtime parameters: parameters and macro variables read and applied, and the unit they are for |
-| `playback-control.js`, `commands.js`, `source.js`, `recording.js` | Seeking and playing steps and following the stream; G-code sent and its failures; the telemetry source's records; a loaded recording or status capture read and shown |
-| `trace-rows.js` | The rows of the Movement trace and Status capture panels and their timeline marks |
-| `connection.js` | The printer's socket opened, kept and retried, and the source behind it identified |
-| `session.js` | The one status subscription, the updates that arrive on it and the change from one view to the other |
-| `transport.js` | JSON-RPC over the printer's websocket: requests, their replies and timeouts, and the addresses they go to |
-| `frame.js` | The frame loop: what is on screen is moved on each frame and drawn again only when asked, and the animation clock |
-| `store.js` | Everything the app knows, in one object: its fields, what is worked out from them (`connected`, `atLatest`) and the resets several places share |
-| `view-model.js` | Everything one frame draws from, worked out from the store: the step shown, the mode line, the controls and what the toolhead chart draws |
+| `status-view.ts` | Status capture: each update kept as a replay step, and the way back to the printer from one |
+| `editor-control.ts` | Runtime parameters: parameters and macro variables read and applied, and the unit they are for |
+| `playback-control.ts`, `commands.ts`, `source.ts`, `recording.ts` | Seeking and playing steps and following the stream; G-code sent and its failures; the telemetry source's records; a loaded recording or status capture read and shown |
+| `trace-rows.ts` | The rows of the Movement trace and Status capture panels and their timeline marks |
+| `connection.ts` | The printer's socket opened, kept and retried, and the source behind it identified |
+| `session.ts` | The one status subscription, the updates that arrive on it and the change from one view to the other |
+| `transport.ts` | JSON-RPC over the printer's websocket: requests, their replies and timeouts, and the addresses they go to |
+| `frame.ts` | The frame loop: what is on screen is moved on each frame and drawn again only when asked, and the animation clock |
+| `store.ts` | Everything the app knows, in one object: its fields, what is worked out from them (`connected`, `atLatest`) and the resets several places share |
+| `view-model.ts` | Everything one frame draws from, worked out from the store: the step shown, the mode line, the controls and what the toolhead chart draws |
 | `scene/scene.js` | The main view: `createScene(host, hooks).render(view, settings)` draws one scene state. It reads no sidebar input and writes no control. The render is a sequence of named parts (`measure`, `rack`, `tips`, `sensors`, `gears`, `nozzle` and others) sharing one frame context |
-| `readout.js` | The macro names and the sensor and device chips |
-| `telemetry-stream.js` | The stream transport: subscribe, acknowledge, and never replay a repeated batch |
-| `telemetry.js`, `live-state.js`, `live-config.js`, `scene-state.js` | Telemetry replay and live status, both reduced to the same scene state |
-| `live-tip.js`, `live-action.js` | Where a status update allows the filament tip to be, and the reported action shown as a repeating motion |
-| `status-replay.js`, `status-log.js` | The status updates a subscription has delivered: their replay steps, and the file they are saved to and loaded from |
-| `pause-status.js` | What an MMU pause means for the printer: the reason, the heater and the idle timeout countdowns |
-| `alerts.js`, `alert-text.js` | The alert boxes beside the scene: their order, how long one that no longer applies stays, and what the notice and warning say |
-| `scene-geometry.js`, `parking.js` | The scene's fixed geometry (the Bowden's path, the selector's lanes, the rack, the toolhead's range) and `sceneLayout()`, where a state's path is drawn and the scale along it, and where filament parks and the dimensions are placed |
-| `filament-motion.js`, `purge.js` | Where the filament is drawn between two states, and the purge's color and pile |
-| `steps.js`, `playback-timing.js` | Telemetry records made into the steps that are played, and how long each plays and what is drawn at each moment of it |
-| `trace-text.js`, `command-history.js` | The words for a step and the scene's labels, and the console's recalled commands |
-| `overlay.js`, `editor.js` | Pure helpers: the idle sensor overlay, editor commands |
-| `path-measure.js` | Length and point-at-length of the scene's paths, computed without the page |
-| `unit-info.js` | What the footer under each unit shows, worked out from live printer objects |
-| `unit-icons.js` | The vendor logos and climate glyphs, as SVG paths |
+| `readout.ts` | The macro names and the sensor and device chips |
+| `telemetry-stream.ts` | The stream transport: subscribe, acknowledge, and never replay a repeated batch |
+| `telemetry.ts`, `live-state.ts`, `live-config.ts`, `scene-state.ts` | Telemetry replay and live status, both reduced to the same scene state |
+| `live-tip.ts`, `live-action.ts` | Where a status update allows the filament tip to be, and the reported action shown as a repeating motion |
+| `status-replay.ts`, `status-log.ts` | The status updates a subscription has delivered: their replay steps, and the file they are saved to and loaded from |
+| `pause-status.ts` | What an MMU pause means for the printer: the reason, the heater and the idle timeout countdowns |
+| `alerts.ts`, `alert-text.ts` | The alert boxes beside the scene: their order, how long one that no longer applies stays, and what the notice and warning say |
+| `scene-geometry.ts`, `parking.ts` | The scene's fixed geometry (the Bowden's path, the selector's lanes, the rack, the toolhead's range) and `sceneLayout()`, where a state's path is drawn and the scale along it, and where filament parks and the dimensions are placed |
+| `filament-motion.ts`, `purge.ts` | Where the filament is drawn between two states, and the purge's color and pile |
+| `steps.ts`, `playback-timing.ts` | Telemetry records made into the steps that are played, and how long each plays and what is drawn at each moment of it |
+| `trace-text.ts`, `command-history.ts` | The words for a step and the scene's labels, and the console's recalled commands |
+| `overlay.ts`, `editor.ts` | Pure helpers: the idle sensor overlay, editor commands |
+| `path-measure.ts` | Length and point-at-length of the scene's paths, computed without the page |
+| `unit-info.ts` | What the footer under each unit shows, worked out from live printer objects |
+| `unit-icons.ts` | The vendor logos and climate glyphs, as SVG paths |
 | `scene/nfc-reader.js` | A unit's shared NFC reader: the tag it holds, its countdown and how it is drawn |
 | `scene/td1.js` | The TD-1 scanner: which gates pass through one, the color it last measured, and how it is drawn |
-| `gate-menu.js` | The action menu on a gate or the bypass: its commands and when each can be sent |
-| `td1-menu.js` | The action menu on a TD-1 scanner: its commands and when each can be sent |
-| `nfc-menu.js` | The action menu on a unit's shared NFC reader: its commands and when each can be sent |
-| `bypass.js` | The bypass's place in the scene state (the slot after the last gate) and its names |
-| `ttg-map.js` | The tool-to-gate mapping chart, as SVG markup |
+| `gate-menu.ts` | The action menu on a gate or the bypass: its commands and when each can be sent |
+| `td1-menu.ts` | The action menu on a TD-1 scanner: its commands and when each can be sent |
+| `nfc-menu.ts` | The action menu on a unit's shared NFC reader: its commands and when each can be sent |
+| `bypass.ts` | The bypass's place in the scene state (the slot after the last gate) and its names |
+| `ttg-map.ts` | The tool-to-gate mapping chart, as SVG markup |
 | `composables/ttg-edit.js` | Editing the tool-to-gate map and the endless-spool groups in that chart |
-| `spool-library.js` | The Spoolman library: every spool Spoolman knows and where each one is, as markup |
-| `spool-drop.js`, `composables/spool-drag.js` | What dropping a spool on a gate or the library does, as G-code; and the pointer handling of the drag |
-| `layout.js` | Where the page's panels go: their order, and which main panels are half width |
-| `settings.js` | What the Console remembers: each setting's usual value and what it may hold |
-| `settings-store.js` | Those settings kept in the browser and in the printer's Moonraker database |
-| `toolhead-map.js` | The toolhead movement chart: the build plate, the macros' positions, the path and its height, as SVG markup |
-| `scene/spool.js`, `scene/buffer-view.js`, `simulator.js` | Spool and buffer drawing, simulator calls |
+| `spool-library.ts` | The Spoolman library: every spool Spoolman knows and where each one is, as markup |
+| `spool-drop.ts`, `composables/spool-drag.js` | What dropping a spool on a gate or the library does, as G-code; and the pointer handling of the drag |
+| `layout.ts` | Where the page's panels go: their order, and which main panels are half width |
+| `settings.ts` | What the Console remembers: each setting's usual value and what it may hold |
+| `settings-store.ts` | Those settings kept in the browser and in the printer's Moonraker database |
+| `toolhead-map.ts` | The toolhead movement chart: the build plate, the macros' positions, the path and its height, as SVG markup |
+| `scene/spool.js`, `scene/buffer-view.js`, `simulator.ts` | Spool and buffer drawing, simulator calls |
 | `composables/consoleMarkup.ts` | The mini console's lines: Happy Hare's output, with a small allowlist of markup |
-| `live-indicator.js` | The Live lamp, lit while what is shown is the printer as it is now |
-| `util.js`, `constants.js` | Shared helpers, all pure, and Happy Hare's own values |
+| `live-indicator.ts` | The Live lamp, lit while what is shown is the printer as it is now |
+| `util.ts`, `constants.ts` | Shared helpers, all pure, and Happy Hare's own values |
 
 Everything in `src/core/` has no DOM access and is covered by the JavaScript tests.
 
@@ -82,7 +82,7 @@ Everything in `src/core/` has no DOM access and is covered by the JavaScript tes
   switching between the two views keeps it. Telemetry's own history is read again from the stream.
 - **Loaded telemetry recording**: plays a saved recording (`.jsonl`) offline.
 
-The Console needs Happy Hare 4.3.0 or later (`REQUIRED_VERSION` in `simulator.js`). On connect it reads
+The Console needs Happy Hare 4.3.0 or later (`REQUIRED_VERSION` in `simulator.ts`). On connect it reads
 `mmu_machine.happy_hare_version`; an older printer or simulator, or one without Happy Hare, is refused with the
 reason shown in the Connection panel and is not retried until **Connect** is pressed. Loading a recording still works.
 
@@ -166,7 +166,7 @@ tests, `tests/browser/*.browser.mjs`, are apart and run against the built site: 
 The diagram follows the console session, including commands typed at the terminal
 or sent from the browser. It shows the MMU and extruder gears, a compressed Bowden
 path, configured switches and encoder/buffer state. Animation is reconstructed
-from Happy Hare source telemetry in `src/core/telemetry.js`; it never reads the
+from Happy Hare source telemetry in `src/core/telemetry.ts`; it never reads the
 simulator's filament coordinates or stepper-observer hooks. This is a schematic
 interpretation of commanded motion and sensor observations, not a melt simulation.
 Most macro bodies retain the harness's recorded-only behavior described below.
@@ -535,7 +535,7 @@ playback and use **Load telemetry**:
   While following the stream at rest (not paused, not animating, no move in
   progress) the Console also subscribes to `mmu.sensors` and shows those readings
   on the live end, so a sensor toggled or triggered while idle appears at once
-  instead of when the capture's next read records it (`overlay.js`). Nothing else is
+  instead of when the capture's next read records it (`overlay.ts`). Nothing else is
   overlaid, and the recorded state carries the same values.
 
 The Settings panel accepts a printer/simulator URL (default: the server hosting
@@ -543,12 +543,12 @@ this Console). The parameter editor and Toolhead Config panel work on a real pri
 because they only send `MMU_TEST_CONFIG` and `SET_GCODE_VARIABLE`; the Buffer and Encoder
 panels, which set object attributes directly, are simulator-only.
 
-Live view needs no Happy Hare specific configuration object. `live-config.js`
+Live view needs no Happy Hare specific configuration object. `live-config.ts`
 builds the machine description from state Klipper already publishes (see
 `extras/mmu/telemetry/README.md`).
 
-`live-state.js` adapts subscriptions without retaining history; `telemetry.js`
-reduces recordings. Both use `scene-state.js` for scene geometry and share the SVG
+`live-state.ts` adapts subscriptions without retaining history; `telemetry.ts`
+reduces recordings. Both use `scene-state.ts` for scene geometry and share the SVG
 components. New movement recordings omit heater target changes; old recordings
 containing these fields remain readable. Run the live browser regression with
 `node --test tests/browser/live.browser.mjs` (after `make build`) using the same Playwright/Chrome

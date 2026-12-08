@@ -20,7 +20,7 @@ import { defineStore } from 'pinia'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { engine } from '../composables/useEngine'
 import { useFrame } from '../composables/useFrame'
-import { libraryEntries, filterEntries, spoolsQuery } from '../core/spool-library.js'
+import { libraryEntries, filterEntries, spoolsQuery } from '../core/spool-library.ts'
 import { usePage } from './page'
 
 export const useLibrary = defineStore('library', () => {

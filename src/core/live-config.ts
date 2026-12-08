@@ -45,7 +45,7 @@ const first = (name: unknown) =>
     .trim()
     .split(/\s+/)[0]
 
-export function effective(objects: PrinterObjects, section: string): Parameters {
+export function effective(objects: Pick<PrinterObjects, 'configfile' | 'mmu'>, section: string): Parameters {
   const key = section.toLowerCase() // Klipper keys settings by lower-case section name
   return { ...objects.configfile?.settings?.[key], ...objects.mmu?.config_changes?.[key] }
 }

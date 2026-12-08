@@ -16,7 +16,7 @@
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { td1Menu } from './td1-menu.js'
+import { td1Menu } from './td1-menu.ts'
 
 const objects = (mmu = {}) => ({
   mmu: {

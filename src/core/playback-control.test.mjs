@@ -17,7 +17,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createStore } from './store.ts'
-import { createPlayback } from './playback-control.js'
+import { createPlayback } from './playback-control.ts'
 
 const step = (seq) => ({ seq, state: { tip: seq } })
 function playing(fields) {

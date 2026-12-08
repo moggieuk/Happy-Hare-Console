@@ -1,6 +1,6 @@
 ---
 name: telemetry-playback
-description: Explains how the Happy Hare Console turns Happy Hare motion telemetry into animation steps — the happy_hare.motion record format, what a movement event's time, duration and requested fields mean, and the inferences the Console makes where telemetry is silent (NFC scan moves, an empty selected gate, sensor limits on the drawn tip). Use this whenever touching src/core/telemetry.js, src/core/steps.js, src/core/playback-timing.js, src/core/scene-state.js, src/core/overlay.js or the fixtures, adding an animation that depends on a kind of move, debugging a tip that jumps, stalls or lands in the wrong place, or changing what the Console expects from Happy Hare's telemetry — even if the request only says "the filament jumps" or "the spool turns the wrong way".
+description: Explains how the Happy Hare Console turns Happy Hare motion telemetry into animation steps — the happy_hare.motion record format, what a movement event's time, duration and requested fields mean, and the inferences the Console makes where telemetry is silent (NFC scan moves, an empty selected gate, sensor limits on the drawn tip). Use this whenever touching src/core/telemetry.ts, src/core/steps.ts, src/core/playback-timing.ts, src/core/scene-state.ts, src/core/overlay.ts or the fixtures, adding an animation that depends on a kind of move, debugging a tip that jumps, stalls or lands in the wrong place, or changing what the Console expects from Happy Hare's telemetry — even if the request only says "the filament jumps" or "the spool turns the wrong way".
 ---
 
 # Telemetry playback
@@ -12,7 +12,7 @@ is easy to get wrong.
 
 ## The record format is a contract with another repository
 
-`TelemetryReplay` (`src/core/telemetry.js`) accepts only records with `schema: happy_hare.motion` and
+`TelemetryReplay` (`src/core/telemetry.ts`) accepts only records with `schema: happy_hare.motion` and
 `version: 1`, and a loaded file must begin with a session snapshot. The producer is Happy Hare
 (`extras/mmu/telemetry/`, documented in its `extras/mmu/telemetry/README.md`). Nothing in this
 repository tests the producer, so:
@@ -38,7 +38,7 @@ After reduction, a movement event has:
 
 ## Inferences, because telemetry does not say
 
-**NFC scan.** There is no scan marker. `nfcScan` in `steps.js` recognizes a scan move by a label
+**NFC scan.** There is no scan marker. `nfcScan` in `steps.ts` recognizes a scan move by a label
 containing the word `NFC` or an endstop name containing `nfc`. `scanMove` extends this to the moves
 that park the filament straight after a scan: same gate, each starting less than one second after
 the previous move ended, traced back to a scan move. Only true scan moves pulse the tag rings; the
@@ -62,6 +62,6 @@ passed to `scene.advanceSpools`.
 
 ## Tests
 
-Pure logic belongs in the `src/core/` module for its job (`steps.js`, `playback-timing.js`, `telemetry.js`,
-`scene-state.js` and the like) with a test beside it. A
+Pure logic belongs in the `src/core/` module for its job (`steps.ts`, `playback-timing.ts`, `telemetry.ts`,
+`scene-state.ts` and the like) with a test beside it. A
 test that needs a realistic history should reduce one of the fixtures rather than hand-build events.

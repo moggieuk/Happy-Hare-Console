@@ -20,13 +20,30 @@
 import { interpolate } from './filament-motion.ts'
 import { toolchangeIndex } from './steps.ts'
 import { historyEnd } from './telemetry-stream.ts'
+import type { StatusReplay } from './status-replay.ts'
+import type { Store } from './store.ts'
+import type { ReplayEvent } from './types.ts'
 
-export function createPlayback(store, { now, page }) {
+export type Control =
+  | 'beginning'
+  | 'previous'
+  | 'next'
+  | 'previous-toolchange'
+  | 'next-toolchange'
+  | 'play-previous'
+  | 'play-step'
+  | 'replay'
+  | 'live'
+interface Parts {
+  now(): number
+  page: { draw(): void; follow(): void; followStatus(): void; resetSpoolArrows(): void }
+}
+export function createPlayback(store: Store, { now, page }: Parts) {
   const shown = () => {
     page.draw()
     page.follow()
   }
-  const settled = (event) => event?.settled_state || event?.state
+  const settled = (event: ReplayEvent | undefined) => event?.settled_state || event?.state || null
 
   function followLive() {
     store.pauseAfterStep = false
@@ -39,7 +56,7 @@ export function createPlayback(store, { now, page }) {
     store.displayed = settled(store.events.at(-1))
     shown()
   }
-  function seek(index) {
+  function seek(index: number) {
     store.pauseAfterStep = false
     store.nextStepAt = 0
     page.resetSpoolArrows()
@@ -51,7 +68,7 @@ export function createPlayback(store, { now, page }) {
     store.stopMotion()
     shown()
   }
-  function toolchange(direction) {
+  function toolchange(direction: number) {
     const index = toolchangeIndex(store.events, store.currentIndex, direction)
     if (index >= 0) seek(index)
   }
@@ -71,15 +88,16 @@ export function createPlayback(store, { now, page }) {
   }
   function playPrevious() {
     const index = store.currentIndex
+    const event = store.events[index]
     store.playing = {
-      event: store.events[index],
+      event,
       start: now(),
       reverse: true,
       targetSeq: store.events[index - 1].seq,
       fraction: 1,
-      selectionGrip: (store.live && store.displayed ? store.displayed : settled(store.events[index])).mmu_gripped,
+      selectionGrip: (store.live && store.displayed ? store.displayed : event.settled_state || event.state).mmu_gripped,
     }
-    store.displayed = interpolate(store.playing.event, 1)
+    store.displayed = interpolate(event, 1)
     store.live = true
     store.paused = false
     store.pauseAfterStep = true
@@ -117,7 +135,7 @@ export function createPlayback(store, { now, page }) {
     shown()
   }
   // In the Live view the same controls work on the recorded status updates. Each is safe at either end of them
-  const STATUS = {
+  const STATUS: Record<Control, (replay: StatusReplay) => void> = {
     beginning: (replay) => replay.seek(0),
     previous: (replay) => replay.seek(replay.index - 1),
     next: (replay) => replay.seek(replay.index + 1),
@@ -135,13 +153,13 @@ export function createPlayback(store, { now, page }) {
       replay.following || (replay.playing && !replay.playing.once) ? replay.pause() : replay.play(now()),
     live: () => page.followStatus(),
   }
-  function status(control) {
+  function status(control: Control) {
     STATUS[control](store.replay)
     if (store.replay.following && control !== 'live') page.followStatus() // Played off the end
     page.draw()
   }
   // What each control does in the Telemetry view
-  const TELEMETRY = {
+  const TELEMETRY: Record<Control, () => void> = {
     beginning: () => seek(0),
     previous: () => seek(store.currentIndex - 1),
     next: () => seek(store.currentIndex + 1),
@@ -152,6 +170,6 @@ export function createPlayback(store, { now, page }) {
     replay: toggle,
     live: followLive,
   }
-  const press = (control) => (store.viewMode === 'live' ? status(control) : TELEMETRY[control]())
-  return { seek, followLive, start, skipHistory, press, controls: Object.keys(TELEMETRY) }
+  const press = (control: Control) => (store.viewMode === 'live' ? status(control) : TELEMETRY[control]())
+  return { seek, followLive, start, skipHistory, press, controls: Object.keys(TELEMETRY) as Control[] }
 }
