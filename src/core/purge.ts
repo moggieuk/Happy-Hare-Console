@@ -15,10 +15,21 @@
  */
 
 import { DEFAULT_COLOR, channels } from './util.ts'
-import { EXTRUDER_X } from './scene-geometry.js'
+import { EXTRUDER_X } from './scene-geometry.ts'
+import type { PurgePlan } from './types.ts'
+
+// What these read of a scene state
+interface PurgeState {
+  purge_transition?: PurgePlan | null
+  nozzle_color?: string
+  filament?: { retained_color?: string }
+  extruded_mm?: number
+  purge_base_mm?: number
+  purge_drop?: number
+}
 
 // Blend through the last retained melt, finishing when its volume has cleared.
-export function purgeColor(state, deposited) {
+export function purgeColor(state: PurgeState, deposited: number) {
   const plan = state.purge_transition
   if (!plan) return state.nozzle_color || state.filament?.retained_color || DEFAULT_COLOR
   let fraction =
@@ -37,7 +48,7 @@ export function purgeColor(state, deposited) {
 }
 
 // The melt left at the nozzle keeps its colour until the incoming filament has pushed all of it out.
-export function meltColor(state) {
+export function meltColor(state: PurgeState) {
   const plan = state.purge_transition
   return plan && (state.extruded_mm || 0) < plan.start_mm + plan.retained_mm - 1e-6
     ? plan.old_color
@@ -47,7 +58,7 @@ export function meltColor(state) {
 // Deposited strand color depends only on extrusion, never the timed nozzle fill.
 // Purged past the nozzle's melt, the new colour takes this much more to clear the outlet
 const OUTLET_FLUSH_MM = 2
-export function purgeOutletColor(state, deposited) {
+export function purgeOutletColor(state: PurgeState, deposited: number): string {
   const plan = state.purge_transition
   if (!plan) return purgeColor(state, deposited)
   const arrival = plan.nozzle_arrival_mm ?? plan.start_mm + plan.retained_mm
@@ -61,14 +72,14 @@ export function purgeOutletColor(state, deposited) {
 }
 
 // Equal volume of round 1.75mm feedstock and a round nozzle-sized strand.
-export function purgeStrandLength(feedLength, nozzleDiameter = 0.4) {
+export function purgeStrandLength(feedLength: number, nozzleDiameter = 0.4) {
   return Math.max(0, feedLength) * (1.75 / nozzleDiameter) ** 2
 }
 
 // Strand drawn per unit of pile: the pile builds at half the strand's rate, so it falls away half as often
 const PILE_STRAND = 2
 
-export function purgeCoils(state, nozzleDiameter = 0.4) {
+export function purgeCoils(state: PurgeState, nozzleDiameter = 0.4) {
   const ratio = purgeStrandLength(1, nozzleDiameter)
   const total = purgeStrandLength((state.extruded_mm || 0) - (state.purge_base_mm || 0), nozzleDiameter)
   const amount = (total % (36 * PILE_STRAND)) / PILE_STRAND

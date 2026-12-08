@@ -14,7 +14,7 @@
  * This file may be distributed under the terms of the GNU GPLv3 license.
  */
 
-import { mergedSelector } from './scene-geometry.js'
+import { mergedSelector } from './scene-geometry.ts'
 import {
   gateTransitionMs,
   gripChanges,

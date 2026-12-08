@@ -19,7 +19,7 @@ import { BYPASS } from './bypass.ts'
 import { liveMachine, qualifySensors } from './live-config.js'
 import { short as sensorName, DEFAULT_COLOR, clamp } from './util.ts'
 import { duration, playbackFrame } from './playback-timing.js'
-import { purgeColor, purgeOutletColor } from './purge.js'
+import { purgeColor, purgeOutletColor } from './purge.ts'
 import { gateTransition, gateTransitionMs, gateTransitionFrame, withGate } from './filament-motion.js'
 import { resolveTip } from './live-tip.js'
 const clone = (value) => structuredClone(value)

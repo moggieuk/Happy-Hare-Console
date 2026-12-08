@@ -16,8 +16,8 @@
  */
 
 import { clamp01, short as sensorName } from './util.ts'
-import { purgeColor, purgeOutletColor } from './purge.js'
-import { bufferPiston, tweenTo } from './scene-geometry.js'
+import { purgeColor, purgeOutletColor } from './purge.ts'
+import { bufferPiston, tweenTo } from './scene-geometry.ts'
 
 // Residual contact melts only the immersed hair; retain at least 5mm.
 export function shortenedHair(length, tip, residualTop) {
