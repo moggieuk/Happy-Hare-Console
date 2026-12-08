@@ -32,7 +32,7 @@ interface CaptureRecord {
   status: PrinterObjects
 }
 // A line of a capture file as it was read: the header, or an update
-interface CaptureLine extends CaptureConfig {
+export interface CaptureLine extends CaptureConfig {
   event?: string
   version?: number
   eventtime?: number

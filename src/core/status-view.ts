@@ -18,11 +18,29 @@
 import { captureRows } from './trace-rows.ts'
 import { StatusLog } from './status-log.ts'
 import { liveDuration } from './live-state.ts'
+import type { LiveMemory } from './live-state.ts'
+import type { StatusReplay } from './status-replay.ts'
+import type { Store } from './store.ts'
+import type { LiveScene, PrinterObjects } from './types.ts'
+
+interface Page {
+  capture(delta: PrinterObjects, time: number, initial: boolean, seq: number | null): void
+  clear(): void
+  timeline(): void
+  show(seq: number | undefined, reveal: boolean): void
+}
+interface Parts {
+  store: Store
+  newReplay(): StatusReplay
+  now(): number
+  redraw(): void
+}
+type Rows = Parameters<typeof captureRows>[0]
 
 // `page` shows it: `capture(delta, time, initial, seq)` lists an update, `clear()` empties the list, `timeline()` is
 // told when the steps kept have changed and `show(seq, reveal)` which one is on screen. `newReplay()` makes an empty
 // set of steps, `now()` is the animation clock and `redraw()` asks for another frame
-export function createStatusView(page, { store, newReplay, now, redraw }) {
+export function createStatusView(page: Page, { store, newReplay, now, redraw }: Parts) {
   // The Live view opened on a capture already under way: the printer as last reported, with nothing to animate from
   // Gives back whether there is anything to show yet
   function showLatest() {
@@ -41,8 +59,14 @@ export function createStatusView(page, { store, newReplay, now, redraw }) {
     return true
   }
   // Each update the capture panel lists is a step the playback controls can return to, kept after its rows have gone
-  function record(delta, time, state, initial = false, memory = store.liveState.memory()) {
-    const listed = captureRows(delta).length > 0,
+  function record(
+    delta: PrinterObjects,
+    time: number,
+    state: LiveScene | null,
+    initial = false,
+    memory: LiveMemory | null = store.liveState.memory(),
+  ) {
+    const listed = captureRows(delta as Rows).length > 0,
       seq = listed && state ? store.replay.record(state, time).seq : null
     store.statusLog.add(delta, time, seq, memory)
     if (!listed) return
@@ -78,7 +102,7 @@ export function createStatusView(page, { store, newReplay, now, redraw }) {
     redraw()
   }
   // A step of the capture shown, from the timeline or from its row in the list
-  const seek = (index) => {
+  const seek = (index: number) => {
     store.replay.seek(index)
     if (store.replay.following) follow()
     redraw()

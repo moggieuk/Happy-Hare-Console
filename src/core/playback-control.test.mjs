@@ -16,7 +16,7 @@
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createStore } from './store.js'
+import { createStore } from './store.ts'
 import { createPlayback } from './playback-control.js'
 
 const step = (seq) => ({ seq, state: { tip: seq } })

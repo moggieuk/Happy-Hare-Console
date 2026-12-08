@@ -16,8 +16,8 @@
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createStore } from './store.js'
-import { createCommands } from './commands.js'
+import { createStore } from './store.ts'
+import { createCommands } from './commands.ts'
 
 test('a command sent from the console takes a paused telemetry view back to the stream; the Live view has none to follow', () => {
   const calls = []

@@ -16,8 +16,8 @@
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createStore } from './store.js'
-import { warningBoxes } from './alert-text.js'
+import { createStore } from './store.ts'
+import { warningBoxes } from './alert-text.ts'
 
 test('the subscription note is information that gives way, the amber box is for ambiguous status, and both clear on mode and connection changes', () => {
   const store = createStore({

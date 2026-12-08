@@ -17,12 +17,50 @@
 // Transport only: replay state and rendering belong to the caller.
 // Recording is decided by Klipper (MMU_TELEMETRY) and published as the mmu.telemetry_mode status variable, so the
 // control only shows on a printer's stream and reflects that variable. The simulator and loaded files have none.
-export const recordControl = ({ viewMode, offline, simulator, connected, mode }) => ({
+import type { Rpc } from './transport.ts'
+import type { ReplayEvent, TelemetryRecord } from './types.ts'
+
+// What the sender delivers at a time, to be acknowledged
+export interface Batch {
+  stream_id: string
+  delivery_id: number
+  more?: boolean
+  records?: TelemetryRecord[]
+}
+type History = string
+
+export const recordControl = ({
+  viewMode,
+  offline,
+  simulator,
+  connected,
+  mode,
+}: {
+  viewMode: string
+  offline?: boolean
+  simulator?: boolean
+  connected?: boolean
+  mode?: string | null
+}) => ({
   visible: viewMode === 'playback' && !offline && !simulator && Boolean(connected),
   value: mode || 'off',
 })
 // What the Connection panel shows for the source in use: a printer, the simulator or a loaded file.
-export function connectionControls({ kind, offline, connected, viewMode, telemetryAvailable, records }) {
+export function connectionControls({
+  kind,
+  offline,
+  connected,
+  viewMode,
+  telemetryAvailable,
+  records,
+}: {
+  kind?: string | null
+  offline?: boolean
+  connected?: boolean
+  viewMode: string
+  telemetryAvailable?: boolean
+  records: number
+}) {
   const identified = !offline && Boolean(connected) && (kind === 'simulator' || kind === 'live_machine')
   const telemetry = offline || (identified && viewMode === 'playback')
   return {
@@ -36,20 +74,35 @@ export function connectionControls({ kind, offline, connected, viewMode, telemet
 }
 // History sent as a stream opens is not replayed. The last step from before it was opened, and whether a later
 // one has arrived: only then is the history known to be complete
-export function historyEnd(events, until) {
+export function historyEnd(events: ReplayEvent[], until: number) {
   const at = events.findLastIndex((event) => event.time <= until)
   return { event: at >= 0 ? events[at] : null, complete: at < events.length - 1 }
 }
 // A batch cut short by the sender's limit while the history is still arriving: the rest is on its way, so what
 // has come so far is not yet where the printer is
-export const historyPending = (batch, until) => Boolean(batch.more) && until != null
+export const historyPending = (batch: Pick<Batch, 'more'>, until: number | null | undefined) =>
+  Boolean(batch.more) && until != null
 // A view switch keeps an open stream, and what it has delivered, while the connection it runs on is kept
-export const streamKept = ({ subscribed, active }) => Boolean(subscribed && active)
+export const streamKept = ({ subscribed, active }: { subscribed?: boolean; active?: boolean }) =>
+  Boolean(subscribed && active)
 export class TelemetryStream {
-  constructor(rpc, accept, error) {
-    Object.assign(this, { rpc, accept, error, generation: 0, active: false })
+  rpc: Rpc
+  // Takes a batch in; true asks for the stream to be renewed
+  accept: (batch: Batch) => unknown
+  error: (error: unknown) => void
+  generation = 0
+  active = false
+  ready?: boolean
+  history?: History
+  stream?: string | null
+  delivery?: number
+  acknowledged?: number
+  constructor(rpc: Rpc, accept: (batch: Batch) => unknown, error: (error: unknown) => void) {
+    this.rpc = rpc
+    this.accept = accept
+    this.error = error
   }
-  async start(history = this.history || 'start', checkpoint = false) {
+  async start(history: History = this.history || 'start', checkpoint = false) {
     this.history = history
     const generation = ++this.generation
     this.active = true
@@ -57,7 +110,9 @@ export class TelemetryStream {
     this.stream = null
     this.delivery = this.acknowledged = 0
     try {
-      const batch = await this.rpc('server.mmu.telemetry.subscribe', { history: checkpoint ? 'current' : history })
+      const batch = await this.rpc<Batch>('server.mmu.telemetry.subscribe', {
+        history: checkpoint ? 'current' : history,
+      })
       if (this.active && generation === this.generation) {
         this.ready = true
         await this.receive(batch, generation)
@@ -69,14 +124,14 @@ export class TelemetryStream {
       }
     }
   }
-  async receive(batch, generation = this.generation) {
+  async receive(batch: Batch, generation = this.generation): Promise<void> {
     if (!this.active || !this.ready || generation !== this.generation) return
     const ack = () =>
       this.rpc('server.mmu.telemetry.ack', { stream_id: batch.stream_id, delivery_id: batch.delivery_id })
     try {
       // The sender repeats a batch whose acknowledgement is late or lost: never replay it twice
-      if (batch.stream_id === this.stream && batch.delivery_id <= this.delivery) {
-        if (batch.delivery_id <= this.acknowledged) await ack()
+      if (batch.stream_id === this.stream && batch.delivery_id <= (this.delivery ?? NaN)) {
+        if (batch.delivery_id <= (this.acknowledged ?? NaN)) await ack()
         return
       }
       this.stream = batch.stream_id
@@ -104,7 +159,21 @@ export class TelemetryStream {
 // What the Telemetry header says the view is doing. Caught up with a stream whose last move has started but not
 // yet reported its outcome, it is waiting: the move is drawn once that arrives
 export const WAITING = 'WAITING'
-export const streamLabel = ({ paused, live, playing, behind, offline, awaiting }) =>
+export const streamLabel = ({
+  paused,
+  live,
+  playing,
+  behind,
+  offline,
+  awaiting,
+}: {
+  paused?: boolean
+  live?: boolean
+  playing?: unknown
+  behind: number
+  offline?: boolean
+  awaiting?: boolean
+}) =>
   paused || !live
     ? 'Paused'
     : playing || behind > 0
@@ -116,7 +185,7 @@ export const streamLabel = ({ paused, live, playing, behind, offline, awaiting }
           : 'Following stream'
 
 // The address a typed printer URL names, as the connection keeps it; null where it is not one
-function printerAddress(text) {
+function printerAddress(text: unknown) {
   const value = String(text || '').trim()
   try {
     return new URL(value.includes('://') ? value : 'http://' + value).href
@@ -126,5 +195,14 @@ function printerAddress(text) {
 }
 // Connect has nothing to do while the connection is open to the address in the box: it waits for the address to
 // change, or for the connection to go
-export const connectIdle = ({ offline, connected, typed, url }) =>
-  !offline && Boolean(connected) && printerAddress(typed) !== null && printerAddress(typed) === printerAddress(url)
+export const connectIdle = ({
+  offline,
+  connected,
+  typed,
+  url,
+}: {
+  offline?: boolean
+  connected?: boolean
+  typed?: string | null
+  url?: string | null
+}) => !offline && Boolean(connected) && printerAddress(typed) !== null && printerAddress(typed) === printerAddress(url)

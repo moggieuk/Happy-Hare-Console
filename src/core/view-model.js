@@ -16,7 +16,7 @@
  */
 
 // Nothing here touches the page or writes to the store.
-import { streamLabel, WAITING } from './telemetry-stream.js'
+import { streamLabel, WAITING } from './telemetry-stream.ts'
 import { annotatedStep, toolchangeIndex } from './steps.ts'
 import { stepHeading } from './trace-text.ts'
 import { unitInfo, recordedUnitInfo, extruderTarget } from './unit-info.ts'

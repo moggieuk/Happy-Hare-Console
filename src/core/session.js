@@ -22,7 +22,7 @@
 //   showStreamStatus()           the event stream is about to be shown
 //   showLatest(), showStream()   the view changed to is already being fed
 //   identify()                   the source is not known yet
-import { streamKept } from './telemetry-stream.js'
+import { streamKept } from './telemetry-stream.ts'
 import { liveDuration, liveSteady, liveTransition, gateChanged, liveMmuFields, homedSensor } from './live-state.ts'
 import { liveMachine } from './live-config.ts'
 import { unitObjectFields } from './unit-info.ts'

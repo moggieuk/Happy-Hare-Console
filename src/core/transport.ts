@@ -16,11 +16,23 @@
 
 // The socket and what is awaited on it are held in the store; opening it and what its notifications mean belong to the
 // caller.
+import type { Store } from './store.ts'
 
 const RPC_TIMEOUT_MS = 15000
+// A request to the printer: the caller says what it expects back
+export type Rpc = <T = unknown>(method: string, params?: object) => Promise<T>
+// A message from the socket: the answer to a request, or a notification
+export interface Message {
+  id?: number
+  result?: unknown
+  error?: { message: string }
+  method?: string
+  params?: unknown[]
+}
+export type Transport = ReturnType<typeof createTransport>
 
 // What was typed in the printer box, as the address to remember
-export function printerUrl(text) {
+export function printerUrl(text: string) {
   const value = text.trim()
   const endpoint = new URL(value.includes('://') ? value : 'http://' + value)
   if (!['http:', 'https:', 'ws:', 'wss:'].includes(endpoint.protocol))
@@ -29,7 +41,7 @@ export function printerUrl(text) {
 }
 
 // Moonraker's websocket at a printer's address
-export function websocketUrl(url) {
+export function websocketUrl(url: string) {
   const endpoint = new URL(url)
   endpoint.protocol = endpoint.protocol === 'https:' || endpoint.protocol === 'wss:' ? 'wss:' : 'ws:'
   endpoint.pathname = '/websocket'
@@ -38,11 +50,12 @@ export function websocketUrl(url) {
   return endpoint
 }
 
-export function createTransport(store) {
-  function rpc(method, params = {}) {
-    return new Promise((resolve, reject) => {
+export function createTransport(store: Store) {
+  const rpc: Rpc = <T>(method: string, params: object = {}) =>
+    new Promise<T>((resolve, reject) => {
+      const socket = store.socket
       if (store.offline) return reject(Error('Select a live source before changing the printer'))
-      if (!store.socketOpen) return reject(Error('Console disconnected'))
+      if (!socket || !store.socketOpen) return reject(Error('Console disconnected'))
       const id = ++store.serial
       // A lost reply must not hold the console forever; only G-code is allowed to take as long as it takes.
       const timer =
@@ -51,25 +64,26 @@ export function createTransport(store) {
           : setTimeout(() => {
               if (store.pending.delete(id)) reject(Error(`${method} timed out`))
             }, RPC_TIMEOUT_MS)
-      const done = (settle) => (value) => {
-        clearTimeout(timer)
-        settle(value)
-      }
-      store.pending.set(id, { resolve: done(resolve), reject: done(reject) })
-      store.socket.send(JSON.stringify({ jsonrpc: '2.0', id, method, params }))
+      const done =
+        <V>(settle: (value: V) => void) =>
+        (value: V) => {
+          clearTimeout(timer ?? undefined)
+          settle(value)
+        }
+      store.pending.set(id, { resolve: done((value: unknown) => resolve(value as T)), reject: done(reject) })
+      socket.send(JSON.stringify({ jsonrpc: '2.0', id, method, params }))
     })
-  }
   // A message that answers a request settles it; anything else is left to the caller
-  function settle(data) {
-    const waiting = store.pending.get(data.id)
+  function settle(data: Message) {
+    const waiting = store.pending.get(data.id ?? NaN)
     if (!waiting) return false
-    store.pending.delete(data.id)
+    store.pending.delete(data.id ?? NaN)
     if (data.error) waiting.reject(Error(data.error.message))
     else waiting.resolve(data.result)
     return true
   }
   // Nothing sent before now will be answered
-  function abandon(reason) {
+  function abandon(reason: string) {
     store.pending.forEach((waiting) => waiting.reject(Error(reason)))
     store.pending.clear()
   }

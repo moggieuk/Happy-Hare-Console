@@ -17,12 +17,21 @@
 // A command sent from here is watched: a view paused in the recording goes back to the stream. Commands from elsewhere
 // never move a paused view. `page.sending(script)` is told before it goes, `page.failed(message)` if the printer
 // refuses it.
-export function createCommands(store, { rpc, history, followLive, page }) {
-  function send(script) {
+import type { Store } from './store.ts'
+import type { Rpc } from './transport.ts'
+
+interface Parts {
+  rpc: Rpc
+  history: { add(script: string): void }
+  followLive(): void
+  page: { sending(script: string): void; failed(message: string): void; draw(): void }
+}
+export function createCommands(store: Store, { rpc, history, followLive, page }: Parts) {
+  function send(script: string) {
     if (store.viewMode === 'playback') followLive()
     page.sending(script)
     // Not under the busy lock: a second command (a pause, an emergency stop) must go through while the first runs.
-    rpc('printer.gcode.script', { script }).catch((error) => page.failed(error.message))
+    rpc('printer.gcode.script', { script }).catch((error: Error) => page.failed(error.message))
     if (store.socketOpen) history.add(script)
     page.draw()
   }

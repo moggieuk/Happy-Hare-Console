@@ -20,9 +20,18 @@
 import { TelemetryReplay } from './telemetry.ts'
 import { visibleSteps } from './steps.ts'
 import { savedUnits } from './unit-info.ts'
+import type { Store } from './store.ts'
+import type { TelemetryRecord } from './types.ts'
 
-export function createSource(store, { followLive, page }) {
-  function update(records, reset = false) {
+interface Parts {
+  followLive(): void
+  page: { changed(): void; sessionChanged(): void; draw(): void; render(): void }
+}
+type Units = TelemetryRecord['console_units']
+export function createSource(store: Store, { followLive, page }: Parts) {
+  // The units the Console knows of the printer
+  const known = () => savedUnits(store.unitObjects.mmu_machine as Parameters<typeof savedUnits>[0]) as Units | null
+  function update(records: TelemetryRecord[], reset = false) {
     const selectedSeq = store.events[store.currentIndex]?.seq
     const newSession = reset || records.some((r) => r.event === 'session')
     if (newSession) {
@@ -30,7 +39,7 @@ export function createSource(store, { followLive, page }) {
       store.sourceRecords = []
     }
     // A session from the printer is given the units the Console knows of it, as a saved recording is
-    const units = store.offline ? null : savedUnits(store.unitObjects.mmu_machine)
+    const units = store.offline ? null : known()
     if (units)
       records = records.map((r) => (r.event === 'session' && !r.console_units ? { ...r, console_units: units } : r))
     store.sourceReplay.accept(records)
@@ -51,14 +60,14 @@ export function createSource(store, { followLive, page }) {
       store.cursor = 0
       store.stopMotion()
       store.played = store.events.at(-1)?.seq || 0
-      store.displayed = store.events.at(-1)?.settled_state || store.events.at(-1)?.state
+      store.displayed = store.events.at(-1)?.settled_state || store.events.at(-1)?.state || null
     } else {
       store.cursor = Math.max(
         0,
         store.events.findIndex((e) => e.seq === selectedSeq),
       )
-      if (store.playing)
-        store.playing.event = store.events.find((e) => e.seq === store.playing.event.seq) || store.playing.event
+      const playing = store.playing
+      if (playing) playing.event = store.events.find((e) => e.seq === playing.event.seq) || playing.event
       else if (store.live) {
         const current = store.events.find((e) => e.seq === store.played)
         if (current) store.displayed = current.settled_state || current.state
@@ -71,7 +80,7 @@ export function createSource(store, { followLive, page }) {
   // The records as saved, with the units the Console knows of the printer in the first
   function saved() {
     const records = store.sourceRecords
-    const units = records[0]?.console_units || savedUnits(store.unitObjects.mmu_machine)
+    const units = records[0]?.console_units || known()
     return (
       records.map((r, i) => JSON.stringify(i === 0 && units ? { ...r, console_units: units } : r)).join('\n') + '\n'
     )
