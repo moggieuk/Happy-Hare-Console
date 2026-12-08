@@ -1,6 +1,6 @@
 # Happy Hare Console internals
 
-![The Console connected to the simulator (boxturtle2_ercf profile), mid-load on a BoxTurtle gate with its espooler assisting](boxturtle2-ercf-load.jpg)
+![The Console connected to the simulator (boxturtle2_ercf profile), mid-load on a BoxTurtle gate with its espooler assisting](console.jpg)
 
 A standalone web application that animates Happy Hare's filament movement. It is a Vue 3 application
 built by Vite into a flat `dist/` folder; it talks to a Moonraker-compatible API and has no dependency
