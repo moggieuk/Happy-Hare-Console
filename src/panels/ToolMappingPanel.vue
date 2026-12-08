@@ -21,7 +21,7 @@ import { engine } from '../composables/useEngine'
 import { useFrame } from '../composables/useFrame'
 import { createTtgEdit } from '../composables/ttg-edit.js'
 import { realGates } from '../core/bypass.ts'
-import { ttgMapChart, mappedWith } from '../core/ttg-map.js'
+import { ttgMapChart, mappedWith } from '../core/ttg-map.ts'
 
 const frame = useFrame()
 const panel = ref<InstanceType<typeof Panel> | null>(null),

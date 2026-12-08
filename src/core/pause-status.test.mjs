@@ -17,7 +17,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { pauseStatus } from './pause-status.js'
-import { GATE_MENU_OBJECTS } from './gate-menu.js'
+import { GATE_MENU_OBJECTS } from './gate-menu.ts'
 
 const objects = (mmu, extra = {}) => ({
   configfile: { settings: { mmu_parameters: { disable_heater: 600, timeout_pause: 72000 } } },

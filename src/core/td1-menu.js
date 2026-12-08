@@ -15,7 +15,7 @@
  */
 
 // The scanner measures by itself; these ask Happy Hare to use what it reads.
-import { canSend, unitOf } from './gate-menu.js'
+import { canSend, unitOf } from './gate-menu.ts'
 import { FILAMENT_POS_UNLOADED, FILAMENT_POS_LOADED, GATE_EMPTY } from './constants.ts'
 
 // Material Design Icons (Apache 2.0), 24x24

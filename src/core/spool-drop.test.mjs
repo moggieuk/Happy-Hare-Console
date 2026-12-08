@@ -24,7 +24,7 @@ import {
   dragRefusal,
   spoolmanModeLine,
   spoolmanModeParts,
-} from './spool-drop.js'
+} from './spool-drop.ts'
 
 const spool = {
   id: 12,

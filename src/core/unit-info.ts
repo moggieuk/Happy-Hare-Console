@@ -19,18 +19,49 @@ import { finite } from './util.ts'
 
 // Klipper sections that report humidity and temperature, tried when a sensor is named without its type
 const SENSOR_TYPES = ['aht10', 'aht1x', 'aht2x', 'aht3x', 'bme280', 'htu21d', 'sgp40', 'sht3x', 'temperature_combined']
-const DRYING_TEXT = { queued: 'Drying queued', complete: 'Drying complete', cancelled: 'Drying cancelled' }
+const DRYING_TEXT: Record<string, string> = {
+  queued: 'Drying queued',
+  complete: 'Drying complete',
+  cancelled: 'Drying cancelled',
+}
 
-const stripQuotes = (name) => (typeof name === 'string' ? name.replace(/^"(.*)"$/, '$1') : name)
-const reading = (value, suffix) => (finite(value) ? `${value.toFixed(0)}${suffix}` : undefined)
+// One unit of `printer.mmu_machine`, as the footers read it
+interface UnitObject {
+  name: string
+  display_name?: string
+  vendor?: string
+  first_gate: number
+  num_gates: number
+  filament_heater?: string
+  filament_heaters?: string[]
+  environment_sensor?: string
+  environment_sensors?: string[]
+  nfc_reader?: string
+  nfc_readers?: (string | null | undefined)[]
+  td1_device?: string
+  require_bowden_move?: boolean
+}
+type UnitMachine = { num_units?: number } & { [unit: `unit_${number}`]: UnitObject | undefined }
+type Objects = Record<string, unknown> & { mmu_machine?: UnitMachine; mmu?: { drying_state?: string[] } }
+// A heater or a sensor's own object
+interface Climate {
+  target?: number
+  temperature?: number
+  humidity?: number
+}
+
+const stripQuotes = (name: string | null | undefined) => name?.replace(/^"(.*)"$/, '$1')
+const reading = (value: unknown, suffix: string) => (finite(value) ? `${value.toFixed(0)}${suffix}` : undefined)
+const objectOf = (objects: Objects, name: string | undefined) =>
+  name === undefined ? undefined : (objects[name] as Climate | undefined)
 
 // Happy Hare names the sensor as a [temperature_sensor], which reports no humidity: the chip's own object of the
 // same name does
-function sensorObject(objects, name) {
+function sensorObject(objects: Objects, name: string | undefined) {
   if (!name) return undefined
   const bare = name.split(' ').pop()
-  const typed = SENSOR_TYPES.map((type) => objects[`${type} ${bare}`]).filter(Boolean)
-  return typed.find((sensor) => finite(sensor.humidity)) ?? objects[name] ?? typed[0]
+  const typed = SENSOR_TYPES.flatMap((type) => objectOf(objects, `${type} ${bare}`) ?? [])
+  return typed.find((sensor) => finite(sensor.humidity)) ?? objectOf(objects, name) ?? typed[0]
 }
 
 // The footer's climate row: how wide a character of a reading is drawn, the gap after a reading, and the room an
@@ -39,9 +70,14 @@ export const CLIMATE = { character: 5.7, gap: 6, icon: 11, heaterIcon: 18, name:
 // What a footer `width` wide keeps beside its name (`name`, where shown) and readings. Until both fit it gives up,
 // in order, whichever of these makes room: the readings' icons, an idle NFC reader (`reader` is the room it takes;
 // an `active` one stays), the logo, the heater, and last, for an active reader only, the readings and the name (`text`)
-export function footerFit(info, width, { logo = true, reader = 0, active = false, name = true } = {}) {
+type UnitInfo = NonNullable<ReturnType<typeof unitInfo>>[number]
+export function footerFit(
+  info: Partial<Pick<UnitInfo, 'temperature' | 'humidity' | 'heater' | 'heaterIcon' | 'display_name'>>,
+  width: number,
+  { logo = true, reader = 0, active = false, name = true } = {},
+) {
   const keep = { icons: true, reader: reader > 0, logo, heater: Boolean(info.heaterIcon), text: true }
-  const readings = [info.temperature, info.humidity].filter(Boolean)
+  const readings = [info.temperature, info.humidity].flatMap((text) => text || [])
   // How far the wider of the two rows overruns; a row with nothing in it has nothing to make room for
   const over = () => {
     const room = width - 20 - (keep.logo ? 48 : 2) - (keep.reader ? reader + 8 : 0)
@@ -53,7 +89,10 @@ export function footerFit(info, width, { logo = true, reader = 0, active = false
     const title = name && keep.text ? (info.display_name || '').length * CLIMATE.name : 0
     return Math.max(0, ...[climate, title].filter(Boolean).map((need) => need - room))
   }
-  for (const part of ['icons', ...(active ? [] : ['reader']), 'logo', 'heater', ...(active ? ['text'] : [])]) {
+  const parts: (keyof typeof keep)[] = active
+    ? ['icons', 'logo', 'heater', 'text']
+    : ['icons', 'reader', 'logo', 'heater']
+  for (const part of parts) {
     const before = over()
     if (!before) break
     if (!keep[part]) continue
@@ -64,7 +103,7 @@ export function footerFit(info, width, { logo = true, reader = 0, active = false
 }
 // Everything a footer would show, for one that has given something up (`fit`, of what was `asked` of footerFit); null
 // for one showing it all
-export function footerTooltip(info, fit, { logo = true, reader = 0 } = {}) {
+export function footerTooltip(info: UnitInfo, fit: ReturnType<typeof footerFit>, { logo = true, reader = 0 } = {}) {
   if (fit.text && fit.heater === Boolean(info.heaterIcon) && fit.logo === logo && fit.reader === reader > 0) return null
   const lines = [info.display_name]
   if (info.vendor && info.vendor !== 'Unknown') lines.push(`Vendor: ${info.vendor}`)
@@ -78,13 +117,9 @@ export function footerTooltip(info, fit, { logo = true, reader = 0 } = {}) {
 }
 
 // The printer objects the footers read, as a subscription: {object name: fields}
-export function unitObjectFields(machine, available) {
-  const wanted = { mmu_machine: null }
-  const names = (value) =>
-    []
-      .concat(value || [])
-      .map(stripQuotes)
-      .filter(Boolean)
+export function unitObjectFields(machine: UnitMachine | null | undefined, available: string[]) {
+  const wanted: Record<string, string[] | null> = { mmu_machine: null }
+  const names = (value?: string | string[]) => [value || []].flat().flatMap((name) => stripQuotes(name) || [])
   for (let i = 0; i < (machine?.num_units ?? 1); i++) {
     const unit = machine?.[`unit_${i}`]
     if (!unit) continue
@@ -99,38 +134,38 @@ export function unitObjectFields(machine, available) {
   return wanted
 }
 
-export function unitInfo(objects, selectedGate) {
+export function unitInfo(objects: Objects | null | undefined, selectedGate: number) {
   const machine = objects?.mmu_machine
   if (!machine) return null
   const dryingStates = objects.mmu?.drying_state || []
-  const units = Array.from({ length: machine.num_units ?? 1 }, (_, i) => machine[`unit_${i}`]).filter(Boolean)
+  const units = Array.from({ length: machine.num_units ?? 1 }, (_, i) => machine[`unit_${i}`] ?? []).flat()
   return units.map((unit, index) => {
     const start = unit.first_gate,
       count = unit.num_gates
     const gates = Array.from({ length: count }, (_, i) => start + i)
     // With one heater or sensor per gate, the unit's row shows the selected gate's
-    const selected = (perGate, single) =>
+    const selected = (perGate: string[] | undefined, single: string | undefined) =>
       perGate
         ? selectedGate >= start && selectedGate < start + count
           ? stripQuotes(perGate[selectedGate - start])
           : undefined
         : stripQuotes(single)
-    const heater = objects[selected(unit.filament_heaters, unit.filament_heater)]
+    const heater = objectOf(objects, selected(unit.filament_heaters, unit.filament_heater))
     const sensor = sensorObject(objects, selected(unit.environment_sensors, unit.environment_sensor))
     const perGateHeaters = Boolean(unit.filament_heaters),
       perGateSensors = Boolean(unit.environment_sensors)
-    const several = (text, perGate) => (text && perGate ? `${text} ...` : text)
+    const several = (text: string | undefined, perGate: boolean) => (text && perGate ? `${text} ...` : text)
     const states = dryingStates.slice(start, start + count)
     const drying = states.some((state) => state === 'active' || state === 'queued')
     const heaterTarget = heater
-      ? heater.target > 0
+      ? (heater.target ?? 0) > 0
         ? several(reading(heater.target, '°C'), perGateHeaters)
         : undefined
       : perGateHeaters
         ? '...'
         : undefined
     const heatingGates = perGateHeaters
-      ? gates.filter((_, i) => objects[stripQuotes(unit.filament_heaters[i])]?.target > 0)
+      ? gates.filter((_, i) => (objectOf(objects, stripQuotes(unit.filament_heaters?.[i]))?.target ?? 0) > 0)
       : null
     const heating = heatingGates ? heatingGates.length > 0 : Boolean(heaterTarget)
     let tooltip = null
@@ -144,9 +179,9 @@ export function unitInfo(objects, selectedGate) {
               .filter(Boolean)
               .join('/')
             if (climate) parts.push(climate)
-            const gateHeater = objects[stripQuotes(unit.filament_heaters?.[i])]
+            const gateHeater = objectOf(objects, stripQuotes(unit.filament_heaters?.[i]))
             if (gateHeater) {
-              const target = gateHeater.target > 0 ? reading(gateHeater.target, '°C') : undefined
+              const target = (gateHeater.target ?? 0) > 0 ? reading(gateHeater.target, '°C') : undefined
               const heat =
                 drying && states[i] === 'active'
                   ? target
@@ -191,10 +226,11 @@ export function unitInfo(objects, selectedGate) {
 
 // A recording carries no vendor or display name, nor whether a unit makes a bowden move, so a saved file is given
 // the units the Console knew
-export function savedUnits(machine) {
+export function savedUnits(machine: UnitMachine | null | undefined) {
   if (!machine) return null
-  const saved = { num_units: machine.num_units ?? 1 }
-  for (let i = 0; i < saved.num_units; i++) {
+  const count = machine.num_units ?? 1
+  const saved: UnitMachine = { num_units: count }
+  for (let i = 0; i < count; i++) {
     const unit = machine[`unit_${i}`]
     if (unit)
       saved[`unit_${i}`] = {
@@ -213,16 +249,28 @@ export function savedUnits(machine) {
 }
 
 // Unit footers for a loaded recording: the saved units, else the recording's own unit names under the default logo
-export function recordedUnitInfo(session, selectedGate) {
+interface RecordedUnit {
+  gates?: number[]
+  nfc_reader?: string
+  td1_device?: string
+}
+export function recordedUnitInfo(
+  session:
+    | { console_units?: UnitMachine; state?: { printer?: { mmu_machine?: { units?: Record<string, RecordedUnit> } } } }
+    | null
+    | undefined,
+  selectedGate: number,
+) {
   let machine = session?.console_units
   const recorded = session?.state?.printer?.mmu_machine?.units || {}
   if (!machine) {
     const units = Object.entries(recorded)
     if (!units.length) return null
-    machine = { num_units: units.length }
+    const made: UnitMachine = { num_units: units.length }
     units.forEach(([name, unit], i) => {
-      machine[`unit_${i}`] = { name, first_gate: unit.gates?.[0] ?? 0, num_gates: unit.gates?.length ?? 0 }
+      made[`unit_${i}`] = { name, first_gate: unit.gates?.[0] ?? 0, num_gates: unit.gates?.length ?? 0 }
     })
+    machine = made
   }
   // The recording says which units have a shared NFC reader or an off-path TD-1, whatever the Console knew
   return unitInfo({ mmu_machine: machine }, selectedGate)?.map((info) => ({
@@ -232,7 +280,7 @@ export function recordedUnitInfo(session, selectedGate) {
   }))
 }
 
-export function extruderTarget(objects, name) {
-  const target = objects?.[name]?.target
-  return Number.isFinite(target) ? target : null
+export function extruderTarget(objects: Record<string, unknown> | null | undefined, name: string) {
+  const target = (objects?.[name] as Climate | undefined)?.target
+  return finite(target) ? target : null
 }

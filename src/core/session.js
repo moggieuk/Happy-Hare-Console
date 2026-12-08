@@ -25,8 +25,8 @@
 import { streamKept } from './telemetry-stream.js'
 import { liveDuration, liveSteady, liveTransition, gateChanged, liveMmuFields, homedSensor } from './live-state.js'
 import { liveMachine } from './live-config.js'
-import { unitObjectFields } from './unit-info.js'
-import { GATE_MENU_OBJECTS } from './gate-menu.js'
+import { unitObjectFields } from './unit-info.ts'
+import { GATE_MENU_OBJECTS } from './gate-menu.ts'
 import { captureConfig } from './status-log.js'
 
 const TOOLHEAD_OBJECTS = {

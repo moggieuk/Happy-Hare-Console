@@ -16,7 +16,7 @@
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { gateMenu } from './gate-menu.js'
+import { gateMenu } from './gate-menu.ts'
 
 const objects = (mmu = {}, unit = {}) => ({
   mmu: { enabled: true, gate: 0, filament_pos: 0, ...mmu },

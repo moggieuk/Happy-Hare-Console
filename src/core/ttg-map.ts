@@ -39,16 +39,24 @@ const REGULAR = '#808080',
   EDITED = '#e0a030'
 const ORDER_FADE = [1, 0.55]
 
+// What is picked while the map is edited: a tool, a gate (every tool mapped to it), or some of a gate's tools
+interface Selection {
+  tool?: number
+  tools?: number[]
+  gate?: number
+}
+type Edits = Record<number, number> | null | undefined
+
 // Endless-spool groups of more than one gate: [[group id, gates in order]], by group id
-export function spoolGroups(groups) {
-  const byGroup = new Map()
+export function spoolGroups(groups: number[] | null | undefined) {
+  const byGroup = new Map<number, number[]>()
   ;(groups || []).forEach((group, gate) => byGroup.set(group, [...(byGroup.get(group) || []), gate]))
   return [...byGroup].filter(([, gates]) => gates.length > 1).sort(([a], [b]) => a - b)
 }
 
 // The other gates of `gate`'s group in the order Happy Hare takes them when it runs out: ascending, round past the
 // last gate, leaving out the empty ones (get_next_endless_spool_gate in Happy Hare)
-export function spoolOrder(groups, gate, gateStatus, numGates) {
+export function spoolOrder(groups: number[], gate: number, gateStatus: number[] | null | undefined, numGates: number) {
   return Array.from({ length: Math.max(0, numGates - 1) }, (_, i) => (gate + i + 1) % numGates).filter(
     (check) => groups[check] === groups[gate] && gateStatus?.[check] !== GATE_EMPTY,
   )
@@ -56,7 +64,7 @@ export function spoolOrder(groups, gate, gateStatus, numGates) {
 
 // The gate a group is in use on, where its order starts: the printer's gate if it is one of them, else the lowest
 // that a tool is mapped to, else the lowest
-export const groupStart = (gates, gate, ttgMap) =>
+export const groupStart = (gates: number[], gate: number, ttgMap: number[]) =>
   gates.includes(gate) ? gate : (gates.find((member) => ttgMap.includes(member)) ?? gates[0])
 
 // {viewBox, markup}: the chart's contents for an <svg>. `tool` and `gate` are the printer's selected ones (-1 for
@@ -74,6 +82,17 @@ export function ttgMapChart({
   selection = null,
   interactive = false,
   groupsEditable = false,
+}: {
+  numGates: number
+  ttgMap?: number[]
+  groups?: number[]
+  gateStatus?: number[]
+  tool?: number
+  gate?: number
+  editing?: boolean
+  selection?: Selection | null
+  interactive?: boolean
+  groupsEditable?: boolean
 }) {
   const drawn = spoolGroups(groups),
     highlight = editing ? EDITED : SELECTED
@@ -88,14 +107,20 @@ export function ttgMapChart({
         : selection?.gate !== undefined
           ? count.filter((i) => ttgMap[i] === selection.gate)
           : [])
-  const litGate = !editing ? gate : (selection?.gate ?? ttgMap[selection?.tool] ?? -1)
+  const litGate = !editing ? gate : (selection?.gate ?? ttgMap[selection?.tool ?? -1] ?? -1)
   const currentGroup = litGate >= 0 ? groups[litGate] : lit[0] >= 0 && ttgMap[lit[0]] >= 0 ? groups[ttgMap[lit[0]]] : -1
-  const y = (row) => START_Y + row * ROW + 4
-  const badge = (kind, index, { x, width }, text, selected) =>
+  const y = (row: number) => START_Y + row * ROW + 4
+  const badge = (
+    kind: 'tool' | 'gate',
+    index: number,
+    { x, width }: { x: number; width: number },
+    text: string,
+    selected: boolean,
+  ) =>
     `<g data-part="ttg-${kind}" data-${kind}="${index}" class="ttg-badge${selected ? ' lit' : ''}${interactive ? (kind === 'gate' ? ' draggable' : ' pickable') : ''}">` +
     `<rect x="${x}" y="${y(index) - BADGE_HEIGHT / 2}" width="${width}" height="${BADGE_HEIGHT}" rx="3"${selected ? ` stroke="${highlight}"` : ''}/>` +
     `<text x="${x + width / 2}" y="${y(index) + 3.5}" text-anchor="middle" font-size="10" fill="${selected ? highlight : 'currentColor'}"${selected ? ' font-weight="bold"' : ''}>${text}</text></g>`
-  const line = (from) => {
+  const line = (from: number) => {
     const selected = lit.includes(from),
       to = ttgMap[from] ?? -1
     if (to < 0) return ''
@@ -130,13 +155,13 @@ export function ttgMapChart({
       const start = groupStart(gates, editing && gates.includes(litGate) ? litGate : gate, ttgMap),
         order = spoolOrder(groups, start, gateStatus, numGates)
       // The first to be taken is bright and the rest dimmed alike, as is an empty gate, which is passed over
-      const strength = (member) =>
+      const strength = (member: number) =>
         member === start
           ? 1
           : ORDER_FADE[Math.min(order.includes(member) ? order.indexOf(member) : Infinity, ORDER_FADE.length - 1)]
-      const faded = (opacity) => (opacity < 1 ? ` opacity="${opacity}"` : '')
+      const faded = (opacity: number) => (opacity < 1 ? ` opacity="${opacity}"` : '')
       // In the picked gate's group the way to the next gate is thicker as well
-      const thick = (opacity) => (current && opacity === 1 ? 3 : 2)
+      const thick = (opacity: number) => (current && opacity === 1 ? 3 : 2)
       const spine = gates.slice(1).map((member, i) => {
         const opacity = Math.max(...(gates[i] >= start ? gates.slice(i + 1) : gates.slice(0, i + 1)).map(strength))
         return {
@@ -174,9 +199,9 @@ export function ttgMapChart({
           )
           .join('')
       : ''
-  const marker = (id, color, refX, shape) =>
+  const marker = (id: string, color: string, refX: number, shape: string) =>
     `<marker id="${id}" markerWidth="7" markerHeight="7" refX="${refX}" refY="3.5" orient="auto" markerUnits="userSpaceOnUse" fill="${color}">${shape}</marker>`
-  const smallMarker = (id, color, shape) =>
+  const smallMarker = (id: string, color: string, shape: string) =>
     `<marker id="${id}" markerWidth="5" markerHeight="5" refX="0" refY="2.5" orient="auto" markerUnits="userSpaceOnUse" fill="${color}">${shape}</marker>`
   const defs = [
     [REGULAR, ''],
@@ -201,17 +226,18 @@ export function ttgMapChart({
 
 // The map as it would be with the pending edits, {tool: gate}, made: they lie over the live map, so that a change
 // made elsewhere meanwhile is kept
-export const mappedWith = (ttgMap, edits) => (ttgMap || []).map((gate, tool) => edits?.[tool] ?? gate)
+export const mappedWith = (ttgMap: number[] | null | undefined, edits: Edits) =>
+  (ttgMap || []).map((gate, tool) => edits?.[tool] ?? gate)
 
 // What makes the pending edits: the whole map in one command, if any tool's gate is not the one it has
-export function ttgEditCommands(ttgMap, edits) {
+export function ttgEditCommands(ttgMap: number[], edits: Edits) {
   const map = mappedWith(ttgMap, edits)
   return map.some((gate, tool) => gate !== ttgMap[tool]) ? [`MMU_TTG_MAP MAP=${map.join(',')} QUIET=1`] : []
 }
 
 // The tools whose arrows go with a dragged gate: those picked that end on it, or every one that does where none
 // of them is picked
-export function movedTools(gate, ttgMap, selection) {
+export function movedTools(gate: number, ttgMap: number[], selection: Selection | null | undefined) {
   const on = ttgMap.flatMap((mapped, tool) => (mapped === gate ? [tool] : []))
   const picked = (selection?.tools || (selection?.tool !== undefined ? [selection.tool] : [])).filter((tool) =>
     on.includes(tool),
@@ -220,7 +246,7 @@ export function movedTools(gate, ttgMap, selection) {
 }
 
 // What dropping those tools' arrows on a gate changes in `ttgMap`, as {edits, selection}, or null for nothing
-export function ttgDrop(tools, gate, ttgMap) {
+export function ttgDrop(tools: number[], gate: number | undefined, ttgMap: number[]) {
   if (gate === undefined || !tools.some((tool) => ttgMap[tool] !== gate)) return null
   return { edits: Object.fromEntries(tools.map((tool) => [tool, gate])), selection: { tools, gate } }
 }
@@ -228,9 +254,9 @@ export function ttgDrop(tools, gate, ttgMap) {
 // What dropping a gate's group handle on another gate's changes in `groups`, as {edits}, or null for nothing. The two
 // are joined: one on its own joins the other's group whichever was dragged, else the dragged gate moves to the
 // other's. Where they are already together the dragged gate leaves for a group of its own, under any unused number
-export function groupDrop(gate, target, groups) {
+export function groupDrop(gate: number, target: number | undefined, groups: number[]) {
   if (target === undefined || target === gate) return null
-  const alone = (member) => groups.filter((group) => group === groups[member]).length === 1
+  const alone = (member: number) => groups.filter((group) => group === groups[member]).length === 1
   if (groups[target] !== groups[gate])
     return !alone(gate) && alone(target) ? { edits: { [target]: groups[gate] } } : { edits: { [gate]: groups[target] } }
   const used = groups.filter((_, other) => other !== gate)
@@ -238,7 +264,7 @@ export function groupDrop(gate, target, groups) {
 }
 
 // What makes pending group edits: the whole list in one command, if any gate's group is not the one it has
-export function groupEditCommands(groups, edits) {
+export function groupEditCommands(groups: number[], edits: Edits) {
   const list = mappedWith(groups, edits)
   return list.some((group, gate) => group !== groups[gate])
     ? [`MMU_ENDLESS_SPOOL GROUPS=${list.join(',')} QUIET=1`]
@@ -246,7 +272,7 @@ export function groupEditCommands(groups, edits) {
 }
 
 // The label beside a gate for the tools mapped to it: the lowest, with a + where others share the gate
-export function gateToolLabel(ttgMap, gate) {
+export function gateToolLabel(ttgMap: number[] | null | undefined, gate: number) {
   const tools = (ttgMap || []).flatMap((mapped, tool) => (mapped === gate ? [tool] : []))
   return tools.length ? `T${tools[0]}${tools.length > 1 ? '+' : ''}` : ''
 }

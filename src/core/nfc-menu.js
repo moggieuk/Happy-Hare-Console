@@ -14,7 +14,7 @@
  * This file may be distributed under the terms of the GNU GPLv3 license.
  */
 
-import { canSend } from './gate-menu.js'
+import { canSend } from './gate-menu.ts'
 
 // Material Design Icons (Apache 2.0), 24x24
 const ICONS = {

@@ -17,7 +17,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readerStatus, pendingSpool, readerMarkup, readerWidth, readerTooltip } from './nfc-reader.js'
-import { unitInfo, savedUnits, recordedUnitInfo } from '../core/unit-info.js'
+import { unitInfo, savedUnits, recordedUnitInfo } from '../core/unit-info.ts'
 import { visibleSteps } from '../core/steps.js'
 import { pendingDriver } from '../core/scene-state.ts'
 

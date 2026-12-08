@@ -28,7 +28,7 @@ import {
   groupStart,
   groupDrop,
   groupEditCommands,
-} from './ttg-map.js'
+} from './ttg-map.ts'
 
 const path = (markup, tool) => markup.match(new RegExp(`<path data-tool="${tool}"[^>]*>`))[0]
 const badge = (markup, kind, index) =>

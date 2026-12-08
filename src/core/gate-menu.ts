@@ -31,10 +31,32 @@ const ICONS = {
   nfc: 'M18,6H13A2,2 0 0,0 11,8V10.28C10.41,10.62 10,11.26 10,12A2,2 0 0,0 12,14C13.11,14 14,13.1 14,12C14,11.26 13.6,10.62 13,10.28V8H16V16H8V8H10V6H8L6,6V18H18M20,20H4V4H20M20,2H4A2,2 0 0,0 2,4V20A2,2 0 0,0 4,22H20C21.11,22 22,21.1 22,20V4C22,2.89 21.11,2 20,2Z',
 }
 
+type Icon = keyof typeof ICONS
+// One unit of `printer.mmu_machine`, as the rules read it
+interface MenuUnit {
+  first_gate: number
+  num_gates: number
+  can_crossload?: boolean
+  nfc_readers?: unknown[]
+}
+type MenuMachine = { num_units?: number } & { [unit: `unit_${number}`]: MenuUnit | undefined }
+interface MenuObjects {
+  print_stats?: { state?: string }
+  idle_timeout?: { state?: string }
+  mmu?: {
+    enabled?: boolean
+    gate?: number
+    filament_pos?: number
+    gate_status?: number[]
+    nfc?: { gates?: Record<number, { enabled?: boolean } | undefined> }[]
+  }
+  mmu_machine?: MenuMachine
+}
+
 // The printer objects the rules read, as a subscription: {object name: fields}
 export const GATE_MENU_OBJECTS = { print_stats: ['state'], idle_timeout: ['state', 'idle_timeout'] }
 
-export function unitOf(machine, gate) {
+export function unitOf(machine: MenuMachine | null | undefined, gate: number) {
   for (let i = 0; i < (machine?.num_units ?? 1); i++) {
     const unit = machine?.[`unit_${i}`]
     if (unit && gate >= unit.first_gate && gate < unit.first_gate + unit.num_gates) return unit
@@ -43,7 +65,7 @@ export function unitOf(machine, gate) {
 }
 
 // Commands can be sent when connected to an enabled MMU that is not printing
-export function canSend(objects, connected) {
+export function canSend(objects: MenuObjects, connected: boolean) {
   const printing =
     (objects.print_stats?.state ?? objects.idle_timeout?.state ?? '') === 'printing' ||
     objects.idle_timeout?.state === 'Printing'
@@ -51,25 +73,25 @@ export function canSend(objects, connected) {
 }
 
 // The menu for one gate: [{id, label, icon, command, disabled}], in display order
-export function gateMenu(objects, gate, connected) {
+export function gateMenu(objects: MenuObjects | null | undefined, gate: number, connected: boolean) {
   const mmu = objects?.mmu || {},
     unit = unitOf(objects?.mmu_machine, gate)
   const send = canSend(objects || {}, connected)
   const selected = gate === (mmu.gate ?? -1),
     position = mmu.filament_pos ?? -1
+  const item = (id: Icon, label: string, command: string, disabled: boolean) => ({
+    id,
+    label,
+    icon: ICONS[id],
+    command,
+    disabled: !send || disabled,
+  })
   // The bypass is selected by name, and loads and unloads with the extruder alone: nothing else applies to it
   if (gate === BYPASS) {
-    const entry = (id, label, command, disabled) => ({
-      id,
-      label,
-      icon: ICONS[id],
-      command,
-      disabled: !send || disabled,
-    })
     return [
-      entry('select', 'Select', 'MMU_SELECT BYPASS=1', selected || position > FILAMENT_POS_UNLOADED),
-      entry('load', 'Load', 'MMU_LOAD', !selected || position !== FILAMENT_POS_UNLOADED),
-      entry('unload', 'Unload', 'MMU_UNLOAD', !selected || position === FILAMENT_POS_UNLOADED),
+      item('select', 'Select', 'MMU_SELECT BYPASS=1', selected || position > FILAMENT_POS_UNLOADED),
+      item('load', 'Load', 'MMU_LOAD', !selected || position !== FILAMENT_POS_UNLOADED),
+      item('unload', 'Unload', 'MMU_UNLOAD', !selected || position === FILAMENT_POS_UNLOADED),
     ]
   }
   const loaded = position === FILAMENT_POS_LOADED,
@@ -79,15 +101,14 @@ export function gateMenu(objects, gate, connected) {
   // A scan jogs the gate's filament past its own reader; a reader shared by the unit cannot be scanned this way.
   // MMU_NFC_SCAN's rule: the reader is enabled, the gate holds filament and is not the loaded one, and with another gate's filament in
   // the way it is in another unit or the unit can crossload
-  const hasNfc = Boolean(unit?.nfc_readers?.[gate - unit.first_gate])
+  const hasNfc = Boolean(unit && unit.nfc_readers?.[gate - unit.first_gate])
   const readerOff = (mmu.nfc || []).some((status) => status.gates?.[gate]?.enabled === false)
   const scannable =
     !readerOff &&
     mmu.gate_status?.[gate] !== GATE_EMPTY &&
     (selected
       ? !loaded
-      : position === FILAMENT_POS_UNLOADED || unit !== unitOf(objects?.mmu_machine, mmu.gate) || crossload)
-  const item = (id, label, command, disabled) => ({ id, label, icon: ICONS[id], command, disabled: !send || disabled })
+      : position === FILAMENT_POS_UNLOADED || unit !== unitOf(objects?.mmu_machine, mmu.gate ?? -1) || crossload)
   return [
     item('select', 'Select', `MMU_SELECT GATE=${gate}`, selected || loaded),
     item('changeTool', 'Change Tool', `MMU_CHANGE_TOOL GATE=${gate}`, selected),
