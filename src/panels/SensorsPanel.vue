@@ -18,7 +18,7 @@ import { computed } from 'vue'
 import Panel from '../components/Panel.vue'
 import { engine } from '../composables/useEngine'
 import { useFrame } from '../composables/useFrame'
-import { sensorChips, deviceRows } from '../core/readout.js'
+import { sensorChips, deviceRows } from '../core/readout.ts'
 import { usePage } from '../stores/page'
 
 const page = usePage(),

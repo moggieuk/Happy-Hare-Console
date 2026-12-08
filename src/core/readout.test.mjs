@@ -16,7 +16,7 @@
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { deviceRows } from './readout.js'
+import { deviceRows } from './readout.ts'
 
 test('each Klipper object is a name beside its status, not a name inside it', () => {
   assert.deepEqual(
@@ -29,7 +29,7 @@ test('each Klipper object is a name beside its status, not a name inside it', ()
 })
 
 test('sensor chips follow the filament path, whatever order the source lists them in', async () => {
-  const { sensorOrder } = await import('./readout.js')
+  const { sensorOrder } = await import('./readout.ts')
   const sorted = [
     'unit1:mmu_entry_9',
     'unit1:mmu_exit_9',

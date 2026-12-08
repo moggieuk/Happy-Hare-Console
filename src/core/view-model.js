@@ -19,7 +19,7 @@
 import { streamLabel, WAITING } from './telemetry-stream.js'
 import { annotatedStep, toolchangeIndex } from './steps.js'
 import { stepHeading } from './trace-text.js'
-import { unitInfo, recordedUnitInfo, extruderTarget } from './unit-info.js'
+import { unitInfo, recordedUnitInfo, extruderTarget } from './unit-info.ts'
 import { gateName } from './bypass.ts'
 import { positionLabel } from './util.ts'
 import { liveToolhead, pathShown } from './toolhead-map.js'

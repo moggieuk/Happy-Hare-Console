@@ -16,7 +16,7 @@
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { unitInfo, unitObjectFields, footerFit, footerTooltip } from './unit-info.js'
+import { unitInfo, unitObjectFields, footerFit, footerTooltip } from './unit-info.ts'
 import { unitLogo } from './unit-icons.ts'
 
 const machine = (...units) => ({
@@ -197,7 +197,7 @@ test("the subscription names the machine and each unit's heaters and sensors tha
 })
 
 test('a loaded recording shows the units saved with it, or its own unit names under the default logo', async () => {
-  const { savedUnits, recordedUnitInfo } = await import('./unit-info.js')
+  const { savedUnits, recordedUnitInfo } = await import('./unit-info.ts')
   const machine = {
     num_units: 1,
     unit_0: {
@@ -237,7 +237,7 @@ test('a loaded recording shows the units saved with it, or its own unit names un
 })
 
 test('the telemetry view reads the extruder target from the printer, as telemetry carries no heater state', async () => {
-  const { extruderTarget } = await import('./unit-info.js')
+  const { extruderTarget } = await import('./unit-info.ts')
   assert.equal(extruderTarget({ extruder: { target: 215 } }, 'extruder'), 215)
   assert.equal(extruderTarget({}, 'extruder'), null)
 })

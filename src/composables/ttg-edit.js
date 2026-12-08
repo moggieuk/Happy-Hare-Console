@@ -18,7 +18,7 @@
 // gate onto another takes the picked arrows with it. Dragging a gate's group handle onto another's joins the two
 // gates, or parts them where they are already together. Edits are held until Return is pressed or nothing has been
 // done for a while, then sent together. What an edit means is in ttg-map.js; this follows the pointer.
-import { mappedWith, ttgEditCommands, movedTools, ttgDrop, groupDrop, groupEditCommands } from '../core/ttg-map.js'
+import { mappedWith, ttgEditCommands, movedTools, ttgDrop, groupDrop, groupEditCommands } from '../core/ttg-map.ts'
 
 const START_PX = 5,
   SETTLE_MS = 4000,

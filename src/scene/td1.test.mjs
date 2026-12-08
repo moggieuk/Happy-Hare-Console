@@ -21,7 +21,7 @@ import { td1Scanner, td1Tooltip, td1Markup } from './td1.js'
 import { gateDevicePositions, mergedDevicePositions } from '../core/parking.js'
 import { TelemetryReplay } from '../core/telemetry.js'
 import { liveMachine } from '../core/live-config.js'
-import { unitInfo, savedUnits, recordedUnitInfo } from '../core/unit-info.js'
+import { unitInfo, savedUnits, recordedUnitInfo } from '../core/unit-info.ts'
 
 const state = (fields = {}) => ({
   unit_layouts: [{ name: 'unit0', gates: [0, 1, 2, 3] }],

@@ -20,7 +20,7 @@ import SceneView from '../components/SceneView.vue'
 import { engine } from '../composables/useEngine'
 import { followParameterLink } from '../composables/useParameterLink'
 import { useFrame } from '../composables/useFrame'
-import { macroEntries } from '../core/readout.js'
+import { macroEntries } from '../core/readout.ts'
 import { usePage } from '../stores/page'
 
 const page = usePage(),

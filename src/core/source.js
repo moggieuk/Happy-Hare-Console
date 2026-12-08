@@ -19,7 +19,7 @@
 // `page.draw()` and `page.render()` when the steps have changed.
 import { TelemetryReplay } from './telemetry.js'
 import { visibleSteps } from './steps.js'
-import { savedUnits } from './unit-info.js'
+import { savedUnits } from './unit-info.ts'
 
 export function createSource(store, { followLive, page }) {
   function update(records, reset = false) {
