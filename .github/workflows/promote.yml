@@ -1,0 +1,64 @@
+# Makes the newest pre-release the stable release: the same commit, built again under the stable version, which is
+# what printers on the update manager's stable channel update to. Run it from the Actions tab.
+name: Promote
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Which part of the version the release raises
+        type: choice
+        options: [patch, minor, major]
+        default: patch
+
+permissions:
+  contents: write
+
+concurrency: release
+
+env:
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Find the pre-release and choose the version
+        env:
+          BUMP: ${{ inputs.bump }}
+        run: |
+          beta=$(gh release list --limit 100 --json tagName,isPrerelease --jq '[.[] | select(.isPrerelease)][0].tagName // ""')
+          [ -n "${beta}" ] || { echo "::error::There is no pre-release to promote"; exit 1; }
+          last=$(git tag --list | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -t. -k1.2,1n -k2,2n -k3,3n | tail -n 1)
+          if [ -n "${last}" ] && [ "$(git rev-parse "${last}^{commit}")" = "$(git rev-parse "${beta}^{commit}")" ]; then
+            echo "::error::${beta} is already released as ${last}"; exit 1
+          fi
+          {
+            echo "BETA=${beta}"
+            echo "LAST=${last}"
+            echo "VERSION=$(git tag --list | sh .github/scripts/next-version.sh "${BUMP}")"
+          } >> "${GITHUB_ENV}"
+
+      - name: Check out the pre-release
+        run: git checkout -q "${BETA}"
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install Node packages
+        run: npm ci
+
+      - name: Build the release zip
+        run: make zip VERSION="${VERSION}"
+
+      - name: Publish the release
+        run: |
+          gh release create "${VERSION}" happy-hare-console.zip --latest --target "$(git rev-parse HEAD)" --generate-notes \
+            ${LAST:+--notes-start-tag "${LAST}"} --title "${VERSION}"

@@ -101,6 +101,10 @@ class TestInstall(unittest.TestCase):
         self.assertEqual(self.moonraker.read_text(), before)
         self.assertFalse(self.console.exists())
 
+    def test_the_beta_option_follows_the_beta_channel(self):
+        self.run_script("-b")
+        self.assertIn("type: web\nchannel: beta\n", self.moonraker.read_text())
+
     def test_an_installed_release_is_left_for_the_update_manager(self):
         self.run_script()
         (self.console / "index.html").write_text("updated")

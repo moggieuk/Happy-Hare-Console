@@ -16,8 +16,9 @@ listed at the end.
   - `src/styles/style.css`: the one stylesheet.
 - `docs/README.md` is the technical reference (modules, data sources, how telemetry is drawn); read
   it before changing behavior.
-- `install.sh` and `nginx/happy-hare-console.conf` install a release on a printer; the Release
-  workflow builds the zip it downloads.
+- `install.sh` and `nginx/happy-hare-console.conf` install a release on a printer. The Pre-release
+  workflow publishes one for every merge that changes the site, and the Promote workflow makes the
+  newest of them the stable release; nobody pushes a tag.
 - `test/test_install.py` tests the installer, `src/**/*.spec.ts` are the component tests and
   `tests/browser/` the browser tests, which run against `dist/`.
 

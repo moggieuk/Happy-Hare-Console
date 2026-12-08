@@ -1,0 +1,48 @@
+# Every change to the site merged to main is published as a pre-release, which printers on the update manager's
+# beta channel update to. The Promote workflow makes the newest of them the stable release.
+name: Pre-release
+
+on:
+  push:
+    branches: [main]
+    paths: ['src/**', 'index.html', 'package.json', 'package-lock.json', 'vite.config.ts', 'tsconfig.json']
+
+permissions:
+  contents: write
+
+concurrency: release
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  KEPT: 5
+
+jobs:
+  prerelease:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Choose the version
+        run: echo "VERSION=$(git tag --list | sh .github/scripts/next-version.sh beta)" >> "${GITHUB_ENV}"
+
+      - name: Install Node packages
+        run: npm ci
+
+      - name: Build the release zip
+        run: make zip VERSION="${VERSION}"
+
+      - name: Publish the pre-release
+        run: gh release create "${VERSION}" happy-hare-console.zip --prerelease --target "${GITHUB_SHA}" --generate-notes --title "${VERSION}"
+
+      - name: Remove all but the newest pre-releases
+        run: |
+          gh release list --limit 100 --json tagName,isPrerelease --jq "[.[] | select(.isPrerelease)][${KEPT}:][].tagName" |
+            while read -r tag; do gh release delete "${tag}" --cleanup-tag --yes; done
