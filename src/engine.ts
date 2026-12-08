@@ -245,11 +245,13 @@ export function startEngine(shell: Shell) {
       }
     } else if (['notify_active_spool_set', 'notify_spoolman_status_changed'].includes(method)) {
       libraryView.read()
+    } else if (typeof params[0] !== 'string') {
+      return
     } else if (method === 'notify_gcode_command') {
-      consoleLog.line(params[0] as string, 'command')
+      consoleLog.line(params[0], 'command')
     } else if (method === 'notify_gcode_response') {
       // A macro's prompt is a dialog; its lines are console text too, drawn where host actions are asked for
-      const text = params[0] as string
+      const text = params[0]
       for (const line of text.split('\n')) shell.prompt.accept(line)
       consoleLog.line(text)
     }

@@ -67,7 +67,12 @@ export function createConnection(
     }
     opened.onmessage = (e) => {
       if (!current() || store.offline) return
-      const data: Message = JSON.parse(e.data)
+      let data: Message
+      try {
+        data = JSON.parse(e.data)
+      } catch {
+        return
+      }
       if (!transport.settle(data)) page.notified(data.method, data.params)
     }
     opened.onclose = () => {

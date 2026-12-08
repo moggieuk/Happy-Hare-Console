@@ -45,3 +45,16 @@ test('a printer address is completed as typed and its websocket is found from it
   assert.equal(websocketUrl('https://printer.local/fluidd?x=1#top').href, 'wss://printer.local/websocket')
   assert.equal(websocketUrl('http://printer.local:7125/').href, 'ws://printer.local:7125/websocket')
 })
+
+test('a request that could not be sent is refused and not kept', async () => {
+  const store = createStore({
+    socket: {
+      readyState: 1,
+      send() {
+        throw Error('The socket is closing')
+      },
+    },
+  })
+  await assert.rejects(createTransport(store).rpc('printer.gcode.script', { script: 'MMU_HOME' }), /closing/)
+  assert.equal(store.pending.size, 0)
+})

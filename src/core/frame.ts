@@ -216,8 +216,8 @@ export function createFrameLoop(
       if (message !== lastFrameError) {
         lastFrameError = message
         report(t('Errors.DrawingFailed', { message }))
+        console.error(error)
       }
-      console.error(error)
     } finally {
       schedule(animate)
     }
