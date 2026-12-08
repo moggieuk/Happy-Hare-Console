@@ -14,12 +14,15 @@
   This file may be distributed under the terms of the GNU GPLv3 license.
 -->
 <script setup lang="ts">
+import { inject } from 'vue'
 import Td1Label from './Td1Label.vue'
 import Td1Lens from './Td1Lens.vue'
+import { SCENE_MENU } from './keys.ts'
 import { td1Opacity, td1Tooltip } from '../td1.ts'
 import type { devices } from '../model/devices.ts'
 
 defineProps<{ place: ReturnType<typeof devices>['deviceDrawing']['scanners'][number] }>()
+const menu = inject(SCENE_MENU, () => {})
 </script>
 
 <template>
@@ -30,6 +33,7 @@ defineProps<{ place: ReturnType<typeof devices>['deviceDrawing']['scanners'][num
     :data-tooltip="td1Tooltip(place.scanner)"
     :opacity="td1Opacity(place.scanner, place.lit)"
     font-size="10"
+    @click="menu({ gate: place.scanner.gate }, $event)"
   >
     <g :transform="place.angle ? `rotate(${place.angle.toFixed(1)} ${place.x} ${place.y})` : undefined">
       <rect :x="place.x - 14" :y="place.y - 9" width="28" height="18" rx="4" fill="#34424e" stroke="#698394" />

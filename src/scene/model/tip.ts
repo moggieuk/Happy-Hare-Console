@@ -163,7 +163,7 @@ export function selectedTip(m: Memory, c: Context) {
   const tail = s.tails[gate] === null ? null : pathDistance(s.tails[gate] as number)
   // A tip resolved from status has already been held to the sensors; holding it again here would make it jump.
   // Parked, only the gate's own sensors are left to hold it
-  const constrained: { tip: number; warnings: unknown[] } = s.tip_resolved
+  const constrained: { tip: number; warnings: string[] } = s.tip_resolved
     ? {
         tip:
           s.filament_pos === 0

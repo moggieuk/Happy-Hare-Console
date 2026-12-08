@@ -1737,7 +1737,7 @@ test('filament that homes forward onto a sensor is drawn starting that far short
   assert.equal(interpolate(e, 0.5).tips[0], e.state.tips[0] - 20)
 })
 test('an eject from the preload park only ever draws the filament back, and leaves an empty spool', async () => {
-  const { spoolFill } = await import('../scene/scene.js')
+  const { spoolFill } = await import('../scene/model/context.ts')
   const r = new TelemetryReplay()
   r.accept(fixture('boxturtle-eject'))
   const moves = r.events.filter((e) => e.kind === 'movement')

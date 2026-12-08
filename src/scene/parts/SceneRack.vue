@@ -14,13 +14,17 @@
   This file may be distributed under the terms of the GNU GPLv3 license.
 -->
 <script setup lang="ts">
+import { inject } from 'vue'
 import NfcReader from './NfcReader.vue'
 import SpoolMount from './SpoolMount.vue'
 import UnitFooter from './UnitFooter.vue'
+import { SCENE_MENU } from './keys.ts'
+import { BYPASS } from '../../core/bypass.ts'
 import { readerDrawing } from '../nfc-reader.ts'
 import type { rack } from '../model/rack.ts'
 
 defineProps<{ drawing: NonNullable<ReturnType<typeof rack>['rackDrawing']> }>()
+const menu = inject(SCENE_MENU, () => {})
 const BODY = 'var(--scene-body, #edf2f6)',
   BORDER = 'var(--scene-border, #96abba)'
 </script>
@@ -240,6 +244,7 @@ const BODY = 'var(--scene-body, #edf2f6)',
     :data-gate="pill.index"
     :data-bypass="pill.bypass ? '' : undefined"
     :data-tooltip="pill.tooltip"
+    @click="menu(pill.bypass ? BYPASS : pill.index, $event)"
   >
     <rect
       :x="pill.x - pill.half"

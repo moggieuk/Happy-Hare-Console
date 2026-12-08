@@ -14,10 +14,19 @@
   This file may be distributed under the terms of the GNU GPLv3 license.
 -->
 <script setup lang="ts">
+import { inject } from 'vue'
 import Td1Lens from './Td1Lens.vue'
+import { SCENE_MENU } from './keys.ts'
 import type { readerDrawing } from '../nfc-reader.ts'
 
-defineProps<{ reader: ReturnType<typeof readerDrawing> }>()
+const props = defineProps<{ reader: ReturnType<typeof readerDrawing> }>()
+const menu = inject(SCENE_MENU, () => {})
+// The reader has its own menu; a scanner's lens, in it or in its place, has the off-path scanner's
+const unit = () => Number(props.reader.unit)
+function clicked(event: MouseEvent) {
+  if (props.reader.part === 'nfc-reader') menu({ nfc: unit() }, event)
+  else if (props.reader.part !== 'next-spool') menu({ offpath: unit() }, event)
+}
 </script>
 
 <template>
@@ -27,6 +36,7 @@ defineProps<{ reader: ReturnType<typeof readerDrawing> }>()
     :data-captured="String(reader.captured)"
     :data-tooltip="reader.tooltip"
     font-size="10"
+    @click="clicked"
   >
     <g v-if="reader.pulse" data-part="nfc-reader-pulse" pointer-events="none">
       <circle
@@ -69,7 +79,7 @@ defineProps<{ reader: ReturnType<typeof readerDrawing> }>()
       <circle :cx="reader.target" :cy="reader.y" r="5" fill="#fff" stroke="#698394" />
       <circle :cx="reader.target" :cy="reader.y" r="2.2" fill="#c62828" />
     </template>
-    <g v-if="reader.lens" data-part="td1-waiting">
+    <g v-if="reader.lens" data-part="td1-waiting" @click.stop="menu({ offpath: unit() }, $event)">
       <Td1Lens :x="reader.lens.x" :y="reader.y" :color="reader.lens.color" :scale="reader.lens.scale" />
     </g>
     <g text-anchor="end">

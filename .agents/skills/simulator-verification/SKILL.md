@@ -51,7 +51,7 @@ Animation bugs here are jumps, stalls and wrong directions between frames, which
 not show. To verify a fix:
 
 1. Capture a recording that shows the problem.
-2. Replay it with a clock you control. `createScene` takes `now` and `requestFrame` hooks, so a page
+2. Replay it with a clock you control. `createSceneModel` takes `now` and `requestFrame` hooks, so a page
    served with a manual clock can be advanced one frame at a time.
 3. At each frame read the value in question from the SVG (the tip position, a spool's rotation, an
    element's opacity) and look at the differences between consecutive frames.

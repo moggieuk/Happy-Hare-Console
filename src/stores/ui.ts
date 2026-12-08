@@ -92,8 +92,6 @@ export const useUi = defineStore('ui', () => {
     previewGateCount: 0,
     heatingPreview: false,
     slowAnimation: false,
-    // The scene as scene.js drew it, to compare with its Vue components
-    classicScene: false,
   })
 
   return {

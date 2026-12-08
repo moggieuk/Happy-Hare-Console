@@ -16,14 +16,16 @@
 -->
 <script setup lang="ts">
 import { inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { BYPASS } from '../../core/bypass.ts'
 import { SpoolRenderer } from '../spool.ts'
 import type { rack } from '../model/rack.ts'
-import { SPOOL_RENDERERS } from './keys.ts'
+import { SCENE_MENU, SPOOL_RENDERERS } from './keys.ts'
 
 type Spool = NonNullable<ReturnType<typeof rack>['rackDrawing']>['spools'][number]
 const props = defineProps<{ spool: Spool }>()
 // The scene turns the spools between drawings, through the renderers kept here
 const renderers = inject(SPOOL_RENDERERS)!
+const menu = inject(SCENE_MENU, () => {})
 const host = ref<SVGGElement | null>(null)
 let renderer: SpoolRenderer | null = null
 onMounted(() => {
@@ -53,5 +55,6 @@ onBeforeUnmount(() => {
     :data-tooltip="spool.tooltip"
     :transform="`translate(${spool.x} ${spool.y}) scale(${spool.scale})`"
     filter="url(#spool-separation-shadow)"
+    @click="menu(spool.bypass ? BYPASS : spool.index, $event)"
   />
 </template>

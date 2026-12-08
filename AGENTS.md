@@ -10,7 +10,8 @@ listed at the end.
 - The application is Vue 3 with Pinia, built by Vite into `dist/` (not committed). New code is
   TypeScript and `<script setup>` components; the logic that predates the build is plain JavaScript.
   - `src/core/`: the logic, with no DOM access, and its tests (`*.test.mjs`).
-  - `src/scene/`: the drawn scene (`scene.js`, `spool.ts`), which builds its own SVG.
+  - `src/scene/`: the drawn scene: `model/` works a frame out into a drawing, `parts/` are the Vue
+    components that render it.
   - `src/engine.ts`: the session: connection, source, playback and the frame loop, wired to the stores.
   - `src/stores/`, `src/composables/`, `src/components/`, `src/panels/`: the page, one component a panel.
   - `src/styles/style.css`: the one stylesheet.
@@ -93,8 +94,9 @@ Give a module's shapes real types: no `any`, and `unknown` for what arrives from
 - **The engine's store is not reactive.** It is written many times a frame. Panels draw from the
   frame the loop publishes (`useFrame`) and from the Pinia stores, and ask the engine to act through
   `engine()` (`src/composables/useEngine.ts`).
-- **Vue renders nothing inside the scene's `<svg>`.** `scene.js` owns its children, and the spools
-  keep their nodes between frames.
+- **The scene's components only draw.** What is drawn, and where, is worked out in `src/scene/model/`;
+  a part's template renders the drawing it is given. The spools are the exception: `SpoolMount.vue`
+  holds a `SpoolRenderer`, which keeps its own nodes between frames.
 - **Happy Hare is a separate repository.** The telemetry stream, the `mmu_machine` object and the
   simulator's `sim.console.*` calls are a contract with it. A change to what the Console expects
   usually needs a matching change there, and nothing here tests that side.
@@ -120,7 +122,7 @@ before touching that area.
 
 - **`telemetry-playback`**: what a telemetry record means, how moves become animation steps, and the
   inferences the Console makes because telemetry does not say (NFC scans, empty gates, sensor limits).
-- **`scene-and-frame-loop`**: how the engine, the published frame and `scene.js` divide the work,
+- **`scene-and-frame-loop`**: how the engine, the published frame and the scene's model and components divide the work,
   the frame loop and spool rotation conventions.
 - **`simulator-verification`**: running the Console against the Happy Hare simulator, capturing a
   recording, and checking an animation frame by frame instead of by eye.

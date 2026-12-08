@@ -5,8 +5,8 @@
  * Copyright (C) 2022-2026  moggieuk#6538 (discord)
  *                          moggieuk@hotmail.com
  *
- * Goal: The scene's Vue components draw every step of the recorded fixtures as scene.js does: the same nodes, with
- *       the same attributes and text, in the same order
+ * Goal: The scene's Vue components draw every step of the recorded fixtures as they did: the same nodes, with the
+ *       same attributes and text, in the same order. A part that is pressed opens its menu
  *
  * (\_/)
  * ( *,*)
@@ -18,11 +18,13 @@
 import { expect, test } from 'vitest'
 import { createApp, h, nextTick, shallowRef } from 'vue'
 import SceneDrawing from './SceneDrawing.vue'
+import { SCENE_MENU } from './keys.ts'
+import type { MenuSubject } from './keys.ts'
 import { createSceneModel } from '../model/scene.ts'
 import type { Drawing } from '../model/scene.ts'
 import type { Settings, View } from '../model/context.ts'
-import { createScene } from '../scene.js'
 import { SETTINGS } from '../scene-fixture.mjs'
+import { BYPASS } from '../../core/bypass.ts'
 import { createStore } from '../../core/store.ts'
 import { TelemetryReplay } from '../../core/telemetry.ts'
 import type { TelemetryRecord } from '../../core/types.ts'
@@ -38,7 +40,6 @@ const VARIATIONS: Record<string, Partial<Settings>> = {
   gates: { previewGateCount: 12 },
   nozzle: { nozzleDiameter: 0.8 },
 }
-const SVG = 'http://www.w3.org/2000/svg'
 const HOOKS = { now: () => 0, requestFrame() {}, rackHeld: () => false, rackMoved() {} }
 
 // jsdom lays nothing out: every label measures the same
@@ -98,19 +99,25 @@ function show(store: Store, cursor: number, midway: boolean) {
   return viewModel(store, { now: 0 }) as View
 }
 
-// Each renderer in a page of its own <svg>, kept from one drawing to the next as the page keeps it
-function classicScene() {
-  const host = document.body.appendChild(document.createElementNS(SVG, 'svg'))
-  const scene = createScene(host, HOOKS)
-  return {
-    draw(view: View, settings: Settings) {
-      const result = scene.render(view, settings)
-      return { drawn: lines(host), result }
-    },
-    remove: () => host.remove(),
+// A change that is meant to alter the drawing rewrites what is held of it: npx vitest run -u
+// The digest of a drawing: what is held of each, in fixtures/scene-golden
+function digest(drawn: unknown) {
+  let high = 0xdeadbeef,
+    low = 0x41c6ce57
+  for (const character of JSON.stringify(drawn)) {
+    const code = character.codePointAt(0)!
+    high = Math.imul(high ^ code, 2654435761)
+    low = Math.imul(low ^ code, 1597334677)
   }
+  high = Math.imul(high ^ (high >>> 16), 2246822507) ^ Math.imul(low ^ (low >>> 13), 3266489909)
+  low = Math.imul(low ^ (low >>> 16), 2246822507) ^ Math.imul(high ^ (high >>> 13), 3266489909)
+  return (high >>> 0).toString(16).padStart(8, '0') + (low >>> 0).toString(16).padStart(8, '0')
 }
-function componentScene() {
+const held = (fixture: string) => `../../fixtures/scene-golden/${fixture}.json`
+const written = (digests: Record<string, string>) => JSON.stringify(digests, null, 1) + '\n'
+
+// The scene in a page of its own <svg>, kept from one drawing to the next as the page keeps it
+function scene(menu: (subject: MenuSubject, event: MouseEvent) => void = () => {}) {
   const model = createSceneModel(HOOKS)
   const drawing = shallowRef<Drawing | null>(null)
   const app = createApp({
@@ -121,9 +128,11 @@ function componentScene() {
         drawing.value ? [h(SceneDrawing, { drawing: drawing.value, renderers: model.spoolRenderers })] : [],
       ),
   })
+  app.provide(SCENE_MENU, menu)
   const page = document.body.appendChild(document.createElement('div'))
   app.mount(page)
   return {
+    page,
     async draw(view: View, settings: Settings) {
       const drawn = (drawing.value = model.render(view, settings))
       // The labels are measured once they are in the page, and placed in the drawing after it
@@ -140,74 +149,37 @@ function componentScene() {
     },
   }
 }
-type Scene = ReturnType<typeof classicScene> | ReturnType<typeof componentScene>
 // One view drawn by a scene that is then taken away
-async function once(scene: Scene, view: View, settings: Settings) {
-  const drawn = await scene.draw(view, settings)
-  scene.remove()
+async function once(view: View, settings: Settings) {
+  const drawer = scene()
+  const drawn = await drawer.draw(view, settings)
+  drawer.remove()
   return drawn
 }
 
-// The two drawings of one view, and where they first differ: null where they are the same
-async function compared(make: () => View, settings: Settings) {
-  return difference(await once(classicScene(), make(), settings), await once(componentScene(), make(), settings))
-}
-type Drawn = Awaited<ReturnType<Scene['draw']>>
-function difference(before: Drawn, after: Drawn) {
-  const at = before.drawn.findIndex((line, index) => line !== after.drawn[index])
-  const same =
-    at < 0 &&
-    before.drawn.length === after.drawn.length &&
-    JSON.stringify(before.result) === JSON.stringify(after.result)
-  return {
-    before,
-    after,
-    difference: same ? null : `line ${at}\n  scene.js   ${before.drawn[at]}\n  components ${after.drawn[at]}`,
-  }
-}
 for (const fixture of FIXTURES)
-  test(`the components draw ${fixture} as scene.js does`, { timeout: 600_000 }, async () => {
+  test(`${fixture} is drawn as it was`, { timeout: 600_000 }, async () => {
     const store = await recordedStore(fixture),
       count = store.events.length,
-      differing: string[] = []
-    const cases: [string, number, boolean, Partial<Settings>][] = []
+      digests: Record<string, string> = {}
     for (let step = 0; step < count; step++) {
-      cases.push([`${step}`, step, false, {}])
-      if (step) cases.push([`${step} midway`, step, true, {}])
+      digests[`${step}`] = digest(await once(show(store, step, false), SETTINGS))
+      if (step) digests[`${step} midway`] = digest(await once(show(store, step, true), SETTINGS))
     }
     for (const [name, settings] of Object.entries(VARIATIONS))
-      cases.push([`${count >> 1} ${name}`, count >> 1, false, settings])
-    for (const [name, step, midway, changed] of cases) {
-      const result = await compared(() => show(store, step, midway), { ...SETTINGS, ...changed })
-      if (!result.difference) continue
-      differing.push(`${name}: ${result.difference}`)
+      digests[`${count >> 1} ${name}`] = digest(
+        await once(show(store, count >> 1, false), { ...SETTINGS, ...settings }),
+      )
+    // The page keeps one scene and redraws it: forward through every step and the middle of it, then back again
+    const kept = scene()
+    for (let step = 0; step < count; step++) {
+      if (step) digests[`then ${step} midway`] = digest(await kept.draw(show(store, step, true), SETTINGS))
+      digests[`then ${step}`] = digest(await kept.draw(show(store, step, false), SETTINGS))
     }
-    expect(differing.slice(0, 5).join('\n'), `${differing.length} of ${cases.length} drawings differ`).toBe('')
-  })
-
-// The page keeps one scene and redraws it: the components are patched from each drawing to the next
-for (const fixture of FIXTURES)
-  test(`the components follow ${fixture} from step to step as scene.js does`, { timeout: 600_000 }, async () => {
-    const store = await recordedStore(fixture),
-      differing: string[] = []
-    const classic = classicScene(),
-      components = componentScene()
-    const steps = store.events.map((_, step) => step)
-    // Forward through every step and the middle of it, then back again
-    const order = [
-      ...steps.flatMap((step) => (step ? [[step, true] as const, [step, false] as const] : [[step, false] as const])),
-      ...steps.reverse().map((step) => [step, false] as const),
-    ]
-    for (const [step, midway] of order) {
-      const found = difference(
-        classic.draw(show(store, step, midway), SETTINGS),
-        await components.draw(show(store, step, midway), SETTINGS),
-      ).difference
-      if (found) differing.push(`${step}${midway ? ' midway' : ''}: ${found}`)
-    }
-    classic.remove()
-    components.remove()
-    expect(differing.slice(0, 5).join('\n'), `${differing.length} of ${order.length} drawings differ`).toBe('')
+    for (let step = count - 1; step >= 0; step--)
+      digests[`back to ${step}`] = digest(await kept.draw(show(store, step, false), SETTINGS))
+    kept.remove()
+    await expect(written(digests)).toMatchFileSnapshot(held(fixture))
   })
 
 // What the recordings do not hold, put into one of their steps. Each names what it must bring into the drawing
@@ -279,7 +251,6 @@ const EXTRAS: [fixture: string, name: string, change: (parts: Parts) => void, sh
     'a cutter at the MMU, pressed',
     ({ s }) => {
       Object.assign(s, {
-        // The state is the step's own, changed once for each drawing
         cutters: [
           ...(s.cutters as Loose[]).filter((cutter) => cutter.kind !== 'mmu'),
           { kind: 'mmu', position: 30, blade_pos: 12 },
@@ -337,22 +308,41 @@ const EXTRAS: [fixture: string, name: string, change: (parts: Parts) => void, sh
   ['ercf-vvd', 'reduced motion', () => {}, ['espooler'], { reducedMotion: true }],
 ]
 
-test('the components draw what the recordings do not hold as scene.js does', { timeout: 600_000 }, async () => {
-  const differing: string[] = [],
+test('what the recordings do not hold is drawn as it was', { timeout: 600_000 }, async () => {
+  const digests: Record<string, string> = {},
     missing: string[] = []
   for (const [fixture, name, change, shows, changed] of EXTRAS) {
     const store = await recordedStore(fixture)
-    const make = () => {
-      const view = show(store, store.events.length >> 1, false)
-      change({ view: view as Loose, s: view.state as unknown as Loose, units: (view.unitInfo ?? []) as Loose[] })
-      return view
-    }
-    const result = await compared(make, { ...SETTINGS, ...changed })
-    const drawn = result.after.drawn.join('\n')
-    missing.push(...shows.filter((part) => !drawn.includes(part)).map((part) => `${name}: no ${part}`))
-    if (!result.difference) continue
-    differing.push(`${name}: ${result.difference}`)
+    const view = show(store, store.events.length >> 1, false)
+    change({ view: view as Loose, s: view.state as unknown as Loose, units: (view.unitInfo ?? []) as Loose[] })
+    const drawn = await once(view, { ...SETTINGS, ...changed })
+    const markup = drawn.drawn.join('\n')
+    missing.push(...shows.filter((part) => !markup.includes(part)).map((part) => `${name}: no ${part}`))
+    digests[name] = digest(drawn)
   }
   expect(missing).toEqual([])
-  expect(differing.join('\n')).toBe('')
+  await expect(written(digests)).toMatchFileSnapshot(held('extras'))
+})
+
+test('a gate, a scanner and a reader that is clicked opens its menu', async () => {
+  const opened: MenuSubject[] = []
+  const store = await recordedStore('ercf-vvd')
+  const view = show(store, 0, false)
+  const units = (view.unitInfo ?? []) as Loose[],
+    td1 = (view.state as unknown as Loose).td1 as { devices: string[] }
+  units[0].nfcReader = 'nfc0'
+  td1.devices = td1.devices.map(() => 'TD1-A')
+  const drawer = scene((subject) => opened.push(subject))
+  await drawer.draw(view, SETTINGS)
+  const click = (selector: string) => {
+    const element = drawer.page.querySelector<SVGElement>(selector)!
+    element.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    return Number(element.dataset.gate)
+  }
+  const pill = click('[data-part="gate-status-pill"]:not([data-bypass])')
+  click('[data-part="espooler"][data-bypass]')
+  const scanner = click('[data-part="td1"]')
+  click('[data-part="nfc-reader"]')
+  drawer.remove()
+  expect(opened).toEqual([pill, BYPASS, { gate: scanner }, { nfc: 0 }])
 })

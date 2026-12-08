@@ -17,5 +17,11 @@
 import type { InjectionKey } from 'vue'
 import type { SpoolRenderer } from '../spool.ts'
 
+// What has a menu: a gate (or the bypass) by its number, a TD-1 scanner in the path by its gate, the off-path one by
+// the unit it shows on, and a unit's shared NFC reader by its unit
+export type MenuSubject = number | { gate: number } | { offpath: number } | { nfc: number }
+// Opens the menu of the part that is clicked, where the click was
+export const SCENE_MENU: InjectionKey<(subject: MenuSubject, event: MouseEvent) => void> = Symbol('scene menu')
+
 // The spool renderers by gate, which the scene turns between drawings
 export const SPOOL_RENDERERS: InjectionKey<Map<number, SpoolRenderer>> = Symbol('spool renderers')

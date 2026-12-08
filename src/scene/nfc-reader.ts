@@ -16,11 +16,11 @@
 
 // A tag shown to it is kept for the gate loaded next, until Happy Hare's pending timer runs out. A reading from the
 // unit's off-path TD-1 scanner waits on the same timer and is drawn with it.
-import { escape, finite } from '../core/util.ts'
+import { finite } from '../core/util.ts'
 import { PULSE_RINGS, pulseRing } from './spool.ts'
 import { clock } from '../core/pause-status.ts'
 import { libraryTooltip } from '../core/spool-library.ts'
-import { td1Lens, td1Reading } from './td1.ts'
+import { td1Reading } from './td1.ts'
 import type { Reading } from './td1.ts'
 import type { LibraryEntry } from '../core/spool-library.ts'
 
@@ -191,79 +191,12 @@ export const readerWidth = (status: Held, name: Name) =>
     status ? detailOf(status).length * 5.2 - detailEnd : 0,
   )
 
-// The reader's text followed by its target, which ends at `right`, centered on `y`, and what was read under both.
+const LENS_SCALE = 0.78
+// What the reader is drawn from: its text followed by its target, which ends at `right`, centered on `y`, and what was read under both.
 // `phase` is the pulse rings' place in their period, null for none. Whatever waits is in its countdown ring: the
 // target for a tag, or for a spool where the unit has a reader (`name`), and the TD-1 lens for a reading, with the
 // time to its left and what it is under them. Where both wait, the one that set the timer going is in the ring and
 // the other is beside it. A unit with an off-path scanner (`scanner`) and no reader shows its empty lens when idle.
-const LENS_SCALE = 0.78
-export function readerMarkup({
-  name,
-  scanner = null,
-  unit,
-  status,
-  spool = null,
-  right,
-  y,
-  phase = null,
-}: {
-  name?: Name
-  scanner?: Name
-  unit: number
-  status: Held
-  spool?: LibraryEntry | null
-  right: number
-  y: number
-  phase?: number | null
-}) {
-  const text = 'var(--scene-text, #304c65)',
-    muted = 'var(--scene-muted, #6e8190)',
-    x = right - TARGET_INSET,
-    end = x - textGap(status, name)
-  const tagless = status?.uid === null,
-    byLens = status?.driver === 'td1',
-    next = x - RING - BESIDE + 6
-  const part =
-    !status && !name ? 'td1-reader' : tagless ? (status?.spoolId ? 'next-spool' : 'td1-pending') : 'nfc-reader'
-  let svg = `<g data-part="${part}" data-unit="${unit}" data-captured="${Boolean(status)}" data-tooltip="${escape(readerTooltip(name, status, spool, scanner))}" font-size="10">`
-  if (status && !tagless && !byLens && phase !== null)
-    svg += `<g data-part="nfc-reader-pulse" pointer-events="none">${PULSE_RINGS.map((color, index) => {
-      const { radius, opacity } = pulseRing(phase, index)
-      return `<circle cx="${x}" cy="${y}" r="${(radius * 1.3).toFixed(2)}" fill="none" stroke="${color}" stroke-width="1.4" opacity="${opacity.toFixed(2)}"/>`
-    }).join('')}</g>`
-  if (status?.fraction !== null && status?.fraction !== undefined) {
-    // A dark edge under the arc keeps it distinct from the rings pulsing through it
-    const color = status.expiring ? '#e8590c' : '#399b64'
-    const arc = `cx="${x}" cy="${y}" r="${RING}" fill="none" stroke-dasharray="${(CIRCUMFERENCE * status.fraction).toFixed(2)} ${CIRCUMFERENCE.toFixed(2)}" transform="rotate(-90 ${x} ${y})"`
-    svg += `<circle data-part="nfc-reader-countdown-edge" ${arc} stroke="color-mix(in srgb, ${color}, black 60%)" stroke-width="5"/><circle data-part="nfc-reader-countdown" ${arc} stroke="${color}" stroke-width="3.2"/>`
-  }
-  const target = (at: number) =>
-    `<circle cx="${at}" cy="${y}" r="5" fill="#fff" stroke="#698394"/><circle cx="${at}" cy="${y}" r="2.2" fill="#c62828"/>`
-  const lens = (at: number) =>
-    `<g data-part="td1-waiting">${td1Lens(at, y, status?.td1?.color, { scale: LENS_SCALE })}</g>`
-  if (!status) svg += name ? target(x) : lens(x)
-  else {
-    if (targeted(status, name)) svg += target(byLens ? next : x)
-    if (status.td1) svg += lens(byLens ? x : next)
-  }
-  svg += `<g text-anchor="end">`
-  if (!status)
-    svg += `<text x="${end}" y="${y}" dominant-baseline="central" fill="${muted}">${name ? 'NFC' : 'TD-1'}</text>`
-  else if (!timed(status))
-    svg += `<text data-part="nfc-reader-uid" x="${end}" y="${y}" dominant-baseline="central" font-weight="600" fill="${text}">${escape(status.uid)}</text>`
-  else {
-    const detail = detailOf(status),
-      counting = status.remaining !== null
-    if (counting)
-      svg += `<text data-part="nfc-reader-time" x="${end}" y="${y}" dominant-baseline="central" font-weight="600" fill="${status.expiring ? '#e8590c' : text}">${clock(status.remaining ?? 0)}</text>`
-    else svg += `<text x="${end}" y="${y}" dominant-baseline="central" fill="${muted}">NFC</text>`
-    if (detail)
-      svg += `<text data-part="nfc-reader-detail" x="${right + detailEnd}" y="${y + DETAIL_DROP}" dominant-baseline="central" font-size="9" fill="${muted}">${escape(detail)}</text>`
-  }
-  return svg + '</g></g>'
-}
-
-// The same reader as `readerMarkup` draws, as what its template needs
 export function readerDrawing({
   name,
   scanner = null,
