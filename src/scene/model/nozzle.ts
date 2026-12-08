@@ -16,7 +16,7 @@
  */
 
 import { EXTRUDER_X as E, BOWDEN_EXIT_X as EXIT } from '../../core/scene-geometry.ts'
-import { excessFilamentLabel, bowdenLengthLabel, retractionLabel } from '../../core/trace-text.ts'
+import { excessFilamentLabel, bowdenUnmeasured, retractionLabel } from '../../core/trace-text.ts'
 import { fragmentTipShape } from '../../core/filament-motion.ts'
 import { purgeOutletColor, purgeCoils, purgeStrandLength, meltColor } from '../../core/purge.ts'
 import { finite, round1 } from '../../core/util.ts'
@@ -37,7 +37,7 @@ export function nozzle(c: Context) {
     finite(unabsorbed) && unabsorbed !== 0
       ? {
           x: E + 16,
-          y: /Uncalibrated|No fast/.test(bowdenLengthLabel(s)) ? 14 : 30,
+          y: bowdenUnmeasured(s) ? 14 : 30,
           lineX: EXIT - 20,
           text: excessFilamentLabel(unabsorbed),
         }
@@ -113,7 +113,9 @@ export function nozzle(c: Context) {
       excess,
       // The melt goes down first: a cut fragment passing through it keeps its own color
       residual:
-        residual > 0 ? { top: residualTop, color: retainedColor, link: dimensionLink('Residual'), mm: residual } : null,
+        residual > 0
+          ? { top: residualTop, color: retainedColor, link: dimensionLink('residual', 'Residual'), mm: residual }
+          : null,
       retraction: retractionLabel(s),
       nozzleZero,
       retained,

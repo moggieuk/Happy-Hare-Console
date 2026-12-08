@@ -55,7 +55,7 @@ export function devices(m: Memory, c: Context) {
         if (Object.hasOwn(s.configuration?.parameters?.[unitIndex] || {}, 'gate_endstop_to_encoder'))
           offset = {
             d: `M${pt.x - 106} ${anchor.y} H${pt.x - 94} M${pt.x - 106} ${pt.y} H${pt.x - 94} ${dimensionArrow(pt.x - 100, top + 2, bottom - 2)}`,
-            link: dimensionLink('Encoder offset'),
+            link: dimensionLink('encoder-offset', 'Encoder offset'),
             x: pt.x - 108,
             y: (top + bottom) / 2 - 6.5,
             value: `encoder · ${encoderAnchor.offset > 0 ? '+' : ''}${round1(encoderAnchor.offset)}mm`,

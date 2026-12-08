@@ -37,7 +37,24 @@ interface Place {
   position: number
   distance: number
 }
+// What a dimension of the scene measures
+export type Dimension =
+  | 'nozzle'
+  | 'bowden'
+  | 'extruder-entry'
+  | 'extruder-sensor'
+  | 'extruder-to-entry'
+  | 'toolhead-sensor'
+  | 'encoder-offset'
+  | 'gate-parking'
+  | 'preload-parking'
+  | 'residual'
+  | 'blade'
+  | 'blade-position'
+  | 'cooling-tube'
+  | 'cooling-tube-length'
 interface Reference {
+  kind: Dimension
   label: string
   position: number
   gap?: number | null
@@ -67,10 +84,10 @@ export function toolheadReferences(state: {
 }) {
   const { nozzle, extruder_gears: gears } = state.layout || {}
   if (!finite(nozzle)) return []
-  const refs: Reference[] = [{ label: 'Nozzle', position: nozzle }]
-  if (finite(gears)) refs.push({ label: 'Extruder entry', position: gears })
+  const refs: Reference[] = [{ kind: 'nozzle', label: 'Nozzle', position: nozzle }]
+  if (finite(gears)) refs.push({ kind: 'extruder-entry', label: 'Extruder entry', position: gears })
   for (const cutter of state.cutters || []) {
-    if (cutter.kind === 'toolhead') refs.push({ label: 'Blade', position: cutter.position })
+    if (cutter.kind === 'toolhead') refs.push({ kind: 'blade', label: 'Blade', position: cutter.position })
   }
   for (const [name, sensor] of Object.entries(state.sensors || {})) {
     if (state.active_sensors && !state.active_sensors.includes(name)) continue
@@ -78,6 +95,7 @@ export function toolheadReferences(state: {
     if (!['extruder', 'toolhead'].includes(short)) continue
     if (finite(sensor.position))
       refs.push({
+        kind: short === 'extruder' ? 'extruder-sensor' : 'toolhead-sensor',
         label: short === 'extruder' ? 'Extruder sensor' : 'Toolhead sensor',
         position: sensor.position,
         gap: short === 'extruder' && finite(gears) ? gears - sensor.position : null,
@@ -99,30 +117,30 @@ export function coolingTubeMeasurements(state: Configured) {
   return { position, length, start: nozzle - position, end: nozzle - position - length }
 }
 
-export function dimensionParameter(state: Configured, label: string) {
-  const parameters: Record<string, string> = {
-    Bowden: 'calibrated_bowden_length',
-    'Extruder entry': 'toolhead_extruder_to_nozzle',
-    'Extruder sensor': 'toolhead_entry_to_extruder',
-    'Extruder to entry': 'toolhead_entry_to_extruder',
-    'Toolhead sensor': 'toolhead_sensor_to_nozzle',
-    'Encoder offset': 'gate_endstop_to_encoder',
-    'Gate parking': 'gate_parking_distance',
-    'Preload parking': 'gate_preload_parking_distance',
-    Residual: 'toolhead_residual_filament',
+export function dimensionParameter(state: Configured, dimension: Dimension) {
+  const parameters: Partial<Record<Dimension, string>> = {
+    bowden: 'calibrated_bowden_length',
+    'extruder-entry': 'toolhead_extruder_to_nozzle',
+    'extruder-sensor': 'toolhead_entry_to_extruder',
+    'extruder-to-entry': 'toolhead_entry_to_extruder',
+    'toolhead-sensor': 'toolhead_sensor_to_nozzle',
+    'encoder-offset': 'gate_endstop_to_encoder',
+    'gate-parking': 'gate_parking_distance',
+    'preload-parking': 'gate_preload_parking_distance',
+    residual: 'toolhead_residual_filament',
   }
-  if (parameters[label]) return parameters[label]
-  if (label === 'Blade position')
+  if (parameters[dimension]) return parameters[dimension]
+  if (dimension === 'blade-position')
     return (
       ['macro:_MMU_SERVO_CUTTER_VARS:blade_pos'].find((key) => Object.hasOwn(state.configuration?.macros || {}, key)) ||
       null
     )
-  const variables: Record<string, string> = {
-    Blade: 'blade_pos',
-    'Cooling tube': 'cooling_tube_position',
-    'Cooling tube length': 'cooling_tube_length',
+  const variables: Partial<Record<Dimension, string>> = {
+    blade: 'blade_pos',
+    'cooling-tube': 'cooling_tube_position',
+    'cooling-tube-length': 'cooling_tube_length',
   }
-  const variable = variables[label]
+  const variable = variables[dimension]
   if (!variable) return null
   const macro = state.configuration?.parameters?.[unitIndex(state)]?.form_tip_macro?.trim().split(/\s+/)[0]
   const vars = state.configuration?.macros || {}

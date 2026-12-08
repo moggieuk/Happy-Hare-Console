@@ -418,18 +418,18 @@ test('dimension shortcuts select the parameter or configured macro variable', ()
       },
     },
   }
-  assert.equal(dimensionParameter(s, 'Cooling tube length'), 'macro:_MMU_FORM_TIP_VARS:cooling_tube_length')
-  assert.equal(dimensionParameter(s, 'Cooling tube'), 'macro:_MMU_FORM_TIP_VARS:cooling_tube_position')
-  assert.equal(dimensionParameter(s, 'Extruder sensor'), 'toolhead_entry_to_extruder')
-  assert.equal(dimensionParameter(s, 'Bowden'), 'calibrated_bowden_length')
-  assert.equal(dimensionParameter(s, 'Nozzle'), null)
+  assert.equal(dimensionParameter(s, 'cooling-tube-length'), 'macro:_MMU_FORM_TIP_VARS:cooling_tube_length')
+  assert.equal(dimensionParameter(s, 'cooling-tube'), 'macro:_MMU_FORM_TIP_VARS:cooling_tube_position')
+  assert.equal(dimensionParameter(s, 'extruder-sensor'), 'toolhead_entry_to_extruder')
+  assert.equal(dimensionParameter(s, 'bowden'), 'calibrated_bowden_length')
+  assert.equal(dimensionParameter(s, 'nozzle'), null)
   s.configuration.parameters[0].form_tip_macro = '_MMU_CUT_TIP'
   s.configuration.macros['macro:_MMU_CUT_TIP:blade_pos'] = 52
-  assert.equal(dimensionParameter(s, 'Blade'), 'macro:_MMU_CUT_TIP:blade_pos')
-  assert.equal(dimensionParameter(s, 'Blade position'), null)
+  assert.equal(dimensionParameter(s, 'blade'), 'macro:_MMU_CUT_TIP:blade_pos')
+  assert.equal(dimensionParameter(s, 'blade-position'), null)
   s.configuration.macros['macro:_MMU_SERVO_CUTTER_VARS:blade_pos'] = 35
-  assert.equal(dimensionParameter(s, 'Blade position'), 'macro:_MMU_SERVO_CUTTER_VARS:blade_pos')
-  assert.equal(dimensionParameter(s, 'Cooling tube length'), null)
+  assert.equal(dimensionParameter(s, 'blade-position'), 'macro:_MMU_SERVO_CUTTER_VARS:blade_pos')
+  assert.equal(dimensionParameter(s, 'cooling-tube-length'), null)
 })
 
 test('encoder reading persists through states and respects replay and unit', () => {
@@ -671,7 +671,7 @@ test('encoder reference follows configured endstop and signed offset', () => {
   assert.equal(encoderReference(state, sensors.slice(0, 1)), null)
   state.encoder_reference.endstop = 'encoder'
   assert.equal(encoderReference(state, sensors), null)
-  assert.equal(dimensionParameter(state, 'Encoder offset'), 'gate_endstop_to_encoder')
+  assert.equal(dimensionParameter(state, 'encoder-offset'), 'gate_endstop_to_encoder')
 })
 
 test('device stack collapses absent sensors and keeps signed encoder ordering', () => {
@@ -767,7 +767,13 @@ test('movement sync indication follows commanded motors from the first frame', (
 
 test('internal snapshots settle visible steps without changing animated travel', () => {
   const move = { seq: 1, kind: 'movement', label: 'Load', before: state(0, false), state: state(10, true) }
-  const hidden = { seq: 2, kind: 'state', label: 'State changed', state: { ...state(10, true), synced: false } }
+  const hidden = {
+    seq: 2,
+    kind: 'state',
+    label: 'State changed',
+    internal: true,
+    state: { ...state(10, true), synced: false },
+  }
   const next = {
     seq: 3,
     kind: 'state',
@@ -869,8 +875,8 @@ test('the parking dimensions are the gate park from its homing endstop, and the 
     parkingDimensions(state({ endstop: 'encoder', parking: -23 }, { endstop: 'encoder', parking: -5 }, {})),
     [],
   ) // Not reported, not drawn
-  assert.equal(dimensionParameter({}, 'Gate parking'), 'gate_parking_distance')
-  assert.equal(dimensionParameter({}, 'Preload parking'), 'gate_preload_parking_distance')
+  assert.equal(dimensionParameter({}, 'gate-parking'), 'gate_parking_distance')
+  assert.equal(dimensionParameter({}, 'preload-parking'), 'gate_preload_parking_distance')
 })
 test('a parking dimension lies past its endstop for a positive distance and before it for a negative one', () => {
   assert.equal(parkingSpanEnd(450, 430, 10), 430) // The scale agrees: drawn to where the park is

@@ -24,7 +24,7 @@ import { followParameterLink } from '../composables/useParameterLink'
 import { createSpoolDrag } from '../composables/spool-drag.js'
 import { sceneLinksActive } from '../core/parking.ts'
 import { canAssign, dragRefusal, dropAction, spoolmanModeLine, spoolmanModeParts } from '../core/spool-drop.ts'
-import { COLOR_NAMES, rackLayout, spoolGhostMarkup, spoolLibraryMarkup } from '../core/spool-library.ts'
+import { COLORS, rackLayout, spoolGhostMarkup, spoolLibraryMarkup } from '../core/spool-library.ts'
 import { useLibrary } from '../stores/library'
 import { usePage } from '../stores/page'
 import { useSettings } from '../stores/settings'
@@ -184,7 +184,7 @@ onBeforeUnmount(() => resized?.disconnect())
           />
           <select id="library-color" v-model="library.color" aria-label="Show spools of about this color">
             <option value="">Any color</option>
-            <option v-for="name in COLOR_NAMES" :key="name" :value="name">{{ name }}</option>
+            <option v-for="color in COLORS" :key="color.id" :value="color.id">{{ color.name }}</option>
           </select>
         </div>
         <div class="library-tools">

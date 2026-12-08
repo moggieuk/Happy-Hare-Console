@@ -66,6 +66,7 @@ export function bufferDrawing<Ring>(
     const name = bufferSensors.find(([n]) => n.endsWith(label))?.[0]
     return {
       x,
+      end: label,
       label,
       name: name || '',
       disabled: on === null,

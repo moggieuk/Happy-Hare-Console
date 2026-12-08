@@ -61,10 +61,10 @@ export function references(c: Context) {
   let previousLabelY = -Infinity
   const lines: Reference[] = []
   for (const ref of refs) {
-    if (ref.label === 'Blade' && ref.y < extruderGearY) {
+    if (ref.kind === 'blade' && ref.y < extruderGearY) {
       lines.push({
         d: null,
-        link: dimensionLink('Blade'),
+        link: dimensionLink('blade', 'Blade'),
         x: E + 86,
         y: ref.y,
         text: `Blade · ${round1(ref.distance)}mm`,
@@ -72,13 +72,13 @@ export function references(c: Context) {
       })
       continue
     }
-    if (ref.label === 'Extruder sensor' && ref.gap != null) {
-      const gearY = (refs.find((item) => item.label === 'Extruder entry') as { y: number }).y
+    if (ref.kind === 'extruder-sensor' && ref.gap != null) {
+      const gearY = (refs.find((item) => item.kind === 'extruder-entry') as { y: number }).y
       const top = Math.min(ref.y, gearY) + 2,
         bottom = Math.max(ref.y, gearY) - 2
       lines.push({
         d: `M${E - 25} ${ref.y} H${E - 70} ${dimensionArrow(E - 55, top, bottom)}`,
-        link: dimensionLink('Extruder to entry'),
+        link: dimensionLink('extruder-to-entry', 'Extruder to entry'),
         x: E - 63,
         y: (ref.y + gearY) / 2,
         text: `Extruder to entry · ${round1(ref.gap)}mm`,
@@ -89,8 +89,8 @@ export function references(c: Context) {
     const labelY = Math.max(ref.y, previousLabelY + 17)
     previousLabelY = labelY
     lines.push({
-      d: `M${ref.label === 'Extruder entry' ? E - 46 : E - 25} ${ref.y} H${E - 55} L${E - 70} ${labelY}`,
-      link: dimensionLink(ref.label),
+      d: `M${ref.kind === 'extruder-entry' ? E - 46 : E - 25} ${ref.y} H${E - 55} L${E - 70} ${labelY}`,
+      link: dimensionLink(ref.kind, ref.label),
       x: E - 76,
       y: labelY,
       text: `${ref.label} · ${round1(ref.distance)}mm`,
@@ -106,9 +106,12 @@ export function references(c: Context) {
       startY,
       endY,
       arrow: spanArrow(E - 55, startY, endY),
-      position: { link: dimensionLink('Cooling tube'), text: `Cooling tube · ${round1(measured.position)}mm` },
+      position: {
+        link: dimensionLink('cooling-tube', 'Cooling tube'),
+        text: `Cooling tube · ${round1(measured.position)}mm`,
+      },
       length: {
-        link: dimensionLink('Cooling tube length'),
+        link: dimensionLink('cooling-tube-length', 'Cooling tube length'),
         y: (startY + endY) / 2,
         text: `Cooling tube length · ${round1(measured.length)}mm`,
       },
@@ -223,7 +226,7 @@ export function parking(c: Context) {
       endstop: d.endstop,
       open,
       d: shape,
-      link: dimensionLink(d.label),
+      link: dimensionLink(d.preload ? 'preload-parking' : 'gate-parking', d.label),
       x,
       y,
       title: d.label,
@@ -246,7 +249,7 @@ export function parking(c: Context) {
       endstop: null,
       open: false,
       d: `M${at - 6} ${from.y} H${at + 6} M${at - 6} ${bladeY} H${at + 6} ${span >= 14 ? spanArrow(at, from.y, bladeY) : dimensionArrow(at, top, bottom, -4)}`,
-      link: dimensionLink('Blade position'),
+      link: dimensionLink('blade-position', 'Blade position'),
       x: at + 10,
       y: (from.y + bladeY) / 2,
       title: 'Blade position',

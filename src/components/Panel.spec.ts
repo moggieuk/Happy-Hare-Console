@@ -18,6 +18,7 @@ import { expect, test } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import Panel from './Panel.vue'
+import { useSettings } from '../stores/settings'
 
 test('the arrow beside the title shuts the panel and opens it again', async () => {
   const wrapper = mount(Panel, {
@@ -51,5 +52,19 @@ test('a shut panel stays shut when its own class changes', async () => {
   await wrapper.get('.collapse-toggle').trigger('click')
   await wrapper.setProps({ class: 'card' })
   expect(wrapper.classes()).toEqual(['card', 'collapsed'])
+  wrapper.unmount()
+})
+
+test('a panel that shares its place with another is opened and shut under an id of its own', async () => {
+  const pinia = createPinia()
+  const wrapper = mount(Panel, {
+    attachTo: document.body,
+    global: { plugins: [pinia] },
+    props: { panel: 'trace', view: 'status-capture', name: 'Status capture' },
+    slots: { heading: '<h2>Status capture</h2>' },
+  })
+  await wrapper.get('.collapse-toggle').trigger('click')
+  expect(useSettings(pinia).values.collapsed).toMatchObject({ 'status-capture': true })
+  expect(useSettings(pinia).values.collapsed).not.toHaveProperty('trace')
   wrapper.unmount()
 })

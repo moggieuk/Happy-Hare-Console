@@ -152,12 +152,26 @@ const SHADES: Record<string, string[]> = {
   Pink: ['ffc0cb', 'ff69b4', 'ff1493', 'ff80c0', 'e75480', 'db7093'],
   Brown: ['8b4513', 'a0522d', '6b4423', 'd2b48c', 'c19a6b', '5c4033'],
 }
-export const COLOR_NAMES = Object.keys(SHADES)
+// Each with the name the library lists it by
+export const COLORS = [
+  { id: 'Black', name: 'Black' },
+  { id: 'White', name: 'White' },
+  { id: 'Gray', name: 'Gray' },
+  { id: 'Red', name: 'Red' },
+  { id: 'Orange', name: 'Orange' },
+  { id: 'Yellow', name: 'Yellow' },
+  { id: 'Green', name: 'Green' },
+  { id: 'Teal', name: 'Teal' },
+  { id: 'Blue', name: 'Blue' },
+  { id: 'Purple', name: 'Purple' },
+  { id: 'Pink', name: 'Pink' },
+  { id: 'Brown', name: 'Brown' },
+]
 const NEAR = 40 ** 2
-export function colorIsNear(color: string, name: string) {
-  if (!name) return true
+export function colorIsNear(color: string, id: string) {
+  if (!id) return true
   const rgb = channels(color)
-  return (SHADES[name] || []).some(
+  return (SHADES[id] || []).some(
     (shade) => channels(shade).reduce((sum, value, at) => sum + (value - rgb[at]) ** 2 / 3, 0) <= NEAR,
   )
 }

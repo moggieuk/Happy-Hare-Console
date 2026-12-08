@@ -157,18 +157,24 @@ const KINDS: Record<string, string> = {
   selector_move: 'selector',
   selector_completed: 'selector',
 }
-export function traceText(event: ReplayEvent) {
+// A step's line in the trace, in its parts: the sequence, the time, the kind of step and what it did
+export function traceParts(event: ReplayEvent) {
   let type = KINDS[event.kind] || event.kind
   if (event.kind === 'movement') {
     const source = event.source || event.telemetry?.start?.source
     type = event.homing ? 'homing move' : source === 'mmu_gcode' ? 'G1' : 'move'
   }
   if (event.kind === 'toolhead') type = event.command ?? ''
-  const prefix = `${event.seq} · ${event.time.toFixed(2)}s · ${type} · `
-  if (event.kind === 'config') return prefix + configurationObjects(event.changes).join(' · ')
-  if (event.kind === 'selector_move') return prefix + selectorSummary(event)
-  if (event.kind === 'toolhead' && event.toolhead) return prefix + toolheadText(event.toolhead)
-  if (event.kind !== 'movement') return prefix + event.label
+  const parts = (detail: string | undefined) => ({
+    sequence: String(event.seq),
+    time: `${event.time.toFixed(2)}s`,
+    type,
+    detail: String(detail),
+  })
+  if (event.kind === 'config') return parts(configurationObjects(event.changes).join(' · '))
+  if (event.kind === 'selector_move') return parts(selectorSummary(event))
+  if (event.kind === 'toolhead' && event.toolhead) return parts(toolheadText(event.toolhead))
+  if (event.kind !== 'movement') return parts(event.label)
   const start = event.telemetry?.start
   let motor = start?.motor_mode || event.motor_mode
   if (!motor) {
@@ -190,7 +196,11 @@ export function traceText(event: ReplayEvent) {
   if (Number.isFinite(event.acceleration)) text += ` · accel=${number(event.acceleration)}`
   if (event.homing && event.endstop) text += ` · endstop=${event.endstop}`
   if (event.error) text += ` · error: ${event.error}`
-  return prefix + text
+  return parts(text)
+}
+export function traceText(event: ReplayEvent) {
+  const { sequence, time, type, detail } = traceParts(event)
+  return `${sequence} · ${time} · ${type} · ${detail}`
 }
 
 export function configurationLabel(name: string) {
@@ -214,17 +224,25 @@ function configurationObjects(changes: ConfigChange[] | undefined) {
   ]
 }
 
-export function bowdenLengthLabel(
-  state: Pick<SceneState, 'gate' | 'unit'> &
-    Partial<Pick<SceneState, 'bypass_gate' | 'no_bowden_move' | 'configuration'>>,
-) {
-  if (isBypass(state, state.gate)) return 'Bowden · Bypass'
-  if (state.no_bowden_move) return 'Bowden · No fast bowden move'
+type BowdenState = Pick<SceneState, 'gate' | 'unit'> &
+  Partial<Pick<SceneState, 'bypass_gate' | 'no_bowden_move' | 'configuration'>>
+// The selected gate's calibrated Bowden length, or what stands in for one
+function bowdenLength(state: BowdenState): number | 'bypass' | 'no-move' | 'uncalibrated' {
+  if (isBypass(state, state.gate)) return 'bypass'
+  if (state.no_bowden_move) return 'no-move'
   const length = state.configuration?.calibration?.[state.unit]?.bowden_lengths?.[state.gate]
-  return state.gate >= 0 && finite(length) && length > 0
-    ? `Bowden · ${round1(length)}mm`
-    : 'Bowden · Uncalibrated length'
+  return state.gate >= 0 && finite(length) && length > 0 ? length : 'uncalibrated'
 }
+// A Bowden with no length to show: its label says why, in words
+export const bowdenUnmeasured = (state: BowdenState) =>
+  ['no-move', 'uncalibrated'].includes(String(bowdenLength(state)))
+export function bowdenLengthValue(state: BowdenState) {
+  const length = bowdenLength(state)
+  if (length === 'bypass') return 'Bypass'
+  if (length === 'no-move') return 'No fast bowden move'
+  return length === 'uncalibrated' ? 'Uncalibrated length' : `${round1(length)}mm`
+}
+export const bowdenLengthLabel = (state: BowdenState) => `Bowden · ${bowdenLengthValue(state)}`
 // Only a status subscription reports how far a Bowden move has got
 export function bowdenProgressLabel(state: { bowden_progress?: number | null }) {
   const progress = state.bowden_progress

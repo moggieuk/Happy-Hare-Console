@@ -17,7 +17,7 @@
 // A printer does not provide them, so the console probes on connect and treats a probe refused as unknown as a live
 // machine.
 import type { Setup } from './store.ts'
-import type { Rpc } from './transport.ts'
+import { RpcError, type Rpc } from './transport.ts'
 
 const liveMachineSetup = (): Setup => ({ connection_kind: 'live_machine', units: [], parameters: [], profiles: [] })
 const said = (error: unknown) => (error as { message?: string } | null)?.message || ''
@@ -45,10 +45,10 @@ export async function detectConnection(
     } catch (error) {
       const reason = said(error)
       // A printer answers that it has no such method, and a connection that has gone answers nothing more
-      if (/method not found|disconnected|connection changed|offline recording|live source/i.test(reason))
-        return liveMachineSetup()
+      const gaveUp = error instanceof RpcError ? error.reason : null
+      if (/method not found/i.test(reason) || (gaveUp && gaveUp !== 'timeout')) return liveMachineSetup()
       // No answer in time says nothing: a simulator in the middle of a command or a restart is busy, so ask again
-      if (/timed out/.test(reason)) continue
+      if (gaveUp === 'timeout') continue
       // A unit left selected from another profile: every simulator has a first
       if (/Unknown MMU unit/.test(reason) && unit !== 0) {
         unit = 0

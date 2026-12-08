@@ -99,9 +99,7 @@ export function annotatedStep(events: ReplayEvent[], event: ReplayEvent, navigat
   return animated(event) ? event : events.findLast((item) => item.seq <= event.seq && animated(item)) || event
 }
 
-export function isInternalUpdate(record: Pick<ReplayEvent, 'internal' | 'kind' | 'label' | 'telemetry'>) {
-  return Boolean(record.internal || (record.kind === 'state' && record.label === 'State changed' && !record.telemetry))
-}
+export const isInternalUpdate = (record: Pick<ReplayEvent, 'internal'>) => Boolean(record.internal)
 
 // Resolve a move before exposing its start, so live playback cannot pass an unfinished pair.
 // The result supplies travel once; callbacks retain their original sequence and activity state.

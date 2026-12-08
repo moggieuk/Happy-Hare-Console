@@ -18,7 +18,7 @@ import test from 'node:test'
 import { createStore } from './store.ts'
 import assert from 'node:assert/strict'
 import { createFrameLoop } from './frame.ts'
-import { createTransport } from './transport.ts'
+import { createTransport, RpcError } from './transport.ts'
 import { createConnection } from './connection.ts'
 import { createSession } from './session.ts'
 import { createEditor } from './editor-control.ts'
@@ -164,7 +164,7 @@ test('a failed simulator probe is a live machine and nothing else calls sim.* af
 test('a simulator too busy to answer the probe in time is asked again, not taken for a printer', async () => {
   let calls = 0
   const sim = await detectConnection(async () => {
-    if (++calls < 3) throw Error('sim.console.setup timed out')
+    if (++calls < 3) throw new RpcError('sim.console.setup timed out', 'timeout')
     return { units: [] }
   })
   assert.equal(sim.connection_kind, 'simulator')
@@ -256,7 +256,7 @@ test('only a source that has no simulator methods is a printer: a simulator that
   await detectConnection(
     async () => {
       calls++
-      throw Error('Console disconnected')
+      throw new RpcError('Console disconnected', 'disconnected')
     },
     0,
     async () => {},

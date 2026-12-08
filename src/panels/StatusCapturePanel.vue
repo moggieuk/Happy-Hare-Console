@@ -67,6 +67,7 @@ function chosen(event: MouseEvent, seq: number | null) {
     id="status-capture-card"
     class="card collapsible"
     panel="trace"
+    view="status-capture"
     name="Status capture"
     heading-class="trace-heading"
     :hidden="!page.ready || page.viewMode !== 'live'"

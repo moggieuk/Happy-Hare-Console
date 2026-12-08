@@ -73,7 +73,7 @@ const SETTINGS: { [K in keyof Choices]: [usual: Choices[K], valid: Valid] } = {
 }
 const MAX_PANELS = 64
 
-// Which panels are shut, by title; one never opened or shut is not listed
+// Which panels are shut, by id; one never opened or shut is not listed
 function normalizeCollapsed(saved: unknown): Record<string, boolean> {
   if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return {}
   return Object.fromEntries(

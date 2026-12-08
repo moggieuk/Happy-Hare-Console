@@ -23,6 +23,8 @@ const props = withDefaults(
   defineProps<{
     panel: string
     name: string
+    // Its own id, for one of two panels that share a place in the layout
+    view?: string
     tag?: string
     collapsible?: boolean
     startCollapsed?: boolean
@@ -31,14 +33,14 @@ const props = withDefaults(
     // Held in another panel, so with no place of its own in the layout
     drawer?: boolean
   }>(),
-  { tag: 'div', collapsible: true, startCollapsed: false, headingClass: 'panel-heading' },
+  { view: '', tag: 'div', collapsible: true, startCollapsed: false, headingClass: 'panel-heading' },
 )
 
 const ui = useUi()
 const root = ref<HTMLElement | null>(null)
 const { entry, remove } = ui.register({
   panel: props.panel,
-  name: props.name,
+  id: props.view || props.panel,
   startCollapsed: props.startCollapsed,
   present: true,
   drawer: false,

@@ -109,14 +109,14 @@ const BORDER = 'var(--scene-border, #96abba)',
       stroke-width="1.5"
       :data-tooltip="`Physical travel limit · ${limit.travel}mm`"
     />
-    <template v-for="(sensor, index) in buffer.sensors" :key="sensor.label">
+    <template v-for="(sensor, index) in buffer.sensors" :key="sensor.end">
       <path v-if="index" :d="`M${buffer.middle} 95.08 V101.08`" :stroke="BORDER" stroke-width="1.5" />
       <g :class="['sensor-marker', { 'sensor-disabled': sensor.disabled }]" :data-sensor="sensor.name">
         <circle :cx="sensor.x" cy="97.88" r="5" :fill="sensor.fill" stroke="#698394" />
         <text
           :x="sensor.x"
           y="116.88"
-          :text-anchor="sensor.label === 'compression' ? 'start' : 'end'"
+          :text-anchor="sensor.end === 'compression' ? 'start' : 'end'"
           font-size="9"
           :fill="TEXT"
           >{{ sensor.label }}</text

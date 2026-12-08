@@ -16,7 +16,7 @@
  */
 
 import { isInternalUpdate } from './steps.ts'
-import { changeRows, traceText, toolheadText, configurationLabel } from './trace-text.ts'
+import { changeRows, traceParts, traceText, toolheadText, configurationLabel } from './trace-text.ts'
 import type { ReplayEvent, StateChange, TelemetryRecord } from './types.ts'
 
 // A step's telemetry as the row shows it: the changes of a state update, else the record as JSON
@@ -65,7 +65,7 @@ export function traceRowModel(
   }: { showDetails: boolean; records: Map<number | undefined, TelemetryRecord>; compressed: boolean },
 ) {
   const internal = isInternalUpdate(e)
-  const [sequence, time, type, ...detail] = traceText(e).split(' · ')
+  const { sequence, time, type, detail } = traceParts(e)
   const reason = e.label || e.telemetry?.start?.label
   const row: TraceRow = {
     seq: e.seq,
@@ -86,7 +86,7 @@ export function traceRowModel(
   // A move is headed by its reason or its G-code, with what it did on the lines below
   if ((e.kind === 'movement' || e.kind === 'toolhead') && reason) {
     row.heading = reason
-    row.details = detail.join(' · ')
+    row.details = detail
     // Where a move that also extruded took the toolhead, on a line of its own
     if (e.kind === 'movement' && e.toolhead) row.toolhead = toolheadText(e.toolhead)
   } else if (internal) {
@@ -95,7 +95,7 @@ export function traceRowModel(
     row.body = e.telemetry?.changes
       ? { changes: changeRows(e.telemetry.changes) }
       : { json: JSON.stringify(e.telemetry || e.state, null, 2) }
-  } else row.text = ` · ${detail.join(' · ')}`
+  } else row.text = ` · ${detail}`
   if (!internal && showDetails)
     row.telemetry = recorded(
       e.kind === 'movement'
