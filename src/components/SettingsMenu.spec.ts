@@ -28,7 +28,10 @@ test('the menu opens from its button, and one speed of a pair is chosen at a tim
   expect(wrapper.get('#console-settings').isVisible()).toBe(false)
   await wrapper.get('#settings-toggle').trigger('click')
   expect(wrapper.get('#console-settings').isVisible()).toBe(true)
-  expect(wrapper.get('#console-settings > :last-child').text()).toBe('Development build')
+  expect(wrapper.get('#console-version span').text()).toBe('Development build')
+  expect(wrapper.get('#console-version a').attributes('href')).toBe(
+    'https://moggieuk.github.io/Happy-Hare-Doc/Happy-Hare-Console/',
+  )
   expect(wrapper.find('#compress-bowden').exists()).toBe(false) // Live status is always real time
   usePage(pinia).viewMode = 'playback'
   await wrapper.vm.$nextTick()

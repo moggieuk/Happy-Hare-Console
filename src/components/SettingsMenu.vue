@@ -228,7 +228,10 @@ onBeforeUnmount(() => {
     </template>
     <hr class="settings-rule" />
     <p id="console-version" class="note">
-      {{ version ? t('Settings.Version', { version }) : t('Settings.DevelopmentBuild') }}
+      <span>{{ version ? t('Settings.Version', { version }) : t('Settings.DevelopmentBuild') }}</span>
+      <a href="https://moggieuk.github.io/Happy-Hare-Doc/Happy-Hare-Console/" target="_blank" rel="noopener">{{
+        t('Settings.Documentation')
+      }}</a>
     </p>
   </section>
 </template>
