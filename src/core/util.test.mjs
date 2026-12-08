@@ -16,7 +16,7 @@
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { brightness, spanArrow, recordingFile } from './util.js'
+import { brightness, spanArrow, recordingFile } from './util.ts'
 
 test('brightness is the relative luminance of a hex colour, from 0 for black to 1 for white', () => {
   assert.equal(brightness('000000'), 0)
@@ -34,7 +34,7 @@ test('an arrow between two lines points up at the upper one and down at the lowe
 })
 
 test('the spool spacing setting of 10 to 60 scales to 45 to 75 pixels', async () => {
-  const { spoolSpacingPixels } = await import('./util.js')
+  const { spoolSpacingPixels } = await import('./util.ts')
   assert.equal(spoolSpacingPixels(10), 45)
   assert.equal(spoolSpacingPixels(25), 54)
   assert.equal(spoolSpacingPixels(60), 75)

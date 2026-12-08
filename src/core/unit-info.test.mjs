@@ -17,7 +17,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { unitInfo, unitObjectFields, footerFit, footerTooltip } from './unit-info.js'
-import { unitLogo } from './unit-icons.js'
+import { unitLogo } from './unit-icons.ts'
 
 const machine = (...units) => ({
   num_units: units.length,

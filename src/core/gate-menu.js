@@ -15,8 +15,8 @@
  */
 
 // The rules are Mainsail Happy Hare Edition's, from its gate menu and its MMU control buttons.
-import { BYPASS } from './bypass.js'
-import { FILAMENT_POS_UNLOADED, FILAMENT_POS_LOADED, GATE_EMPTY } from './constants.js'
+import { BYPASS } from './bypass.ts'
+import { FILAMENT_POS_UNLOADED, FILAMENT_POS_LOADED, GATE_EMPTY } from './constants.ts'
 
 // Material Design Icons (Apache 2.0), 24x24
 const ICONS = {

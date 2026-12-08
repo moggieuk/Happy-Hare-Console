@@ -14,7 +14,7 @@
  * This file may be distributed under the terms of the GNU GPLv3 license.
  */
 
-import { DEFAULT_COLOR, channels } from './util.js'
+import { DEFAULT_COLOR, channels } from './util.ts'
 import { EXTRUDER_X } from './scene-geometry.js'
 
 // Blend through the last retained melt, finishing when its volume has cleared.

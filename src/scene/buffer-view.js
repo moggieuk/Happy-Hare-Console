@@ -16,7 +16,7 @@
 
 // App state (homing rings, the sensor pulse, the frame clock) is passed in. `gapFill` shades the gap the buffer cuts
 // in the Bowden tube: black while shown, white once faded away.
-import { escape, round1 } from '../core/util.js'
+import { escape, round1 } from '../core/util.ts'
 import { SCENE_WIDTH, BUFFER_CENTER_X as CENTER, bufferPiston, bufferSpringPath } from '../core/scene-geometry.js'
 
 // Buffer drawing is isolated from the toolhead and filament layers.

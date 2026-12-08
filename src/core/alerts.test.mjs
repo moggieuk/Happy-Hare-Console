@@ -16,7 +16,7 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { createAlerts } from './alerts.js'
+import { createAlerts } from './alerts.ts'
 
 const page = () => {
   const nodes = {},

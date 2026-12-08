@@ -15,7 +15,7 @@
  * This file may be distributed under the terms of the GNU GPLv3 license.
  */
 
-import { clamp01, short as sensorName } from './util.js'
+import { clamp01, short as sensorName } from './util.ts'
 import { td1Scanner } from '../scene/td1.js'
 
 export function toolheadReferences(state) {

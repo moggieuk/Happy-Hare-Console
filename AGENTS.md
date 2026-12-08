@@ -71,6 +71,15 @@ from a neighboring file and give it the module's own title and goal:
 A `.vue` file carries the same text in an `<!-- -->` comment above `<script setup>`, and a `.py` or
 `.sh` file in `#` lines.
 
+## TypeScript in `src/core/`
+
+The logic is moving from JavaScript to TypeScript a module at a time, leaves first. A converted
+module is `<name>.ts`, and everything that imports it names it with that extension
+(`from './util.ts'`), JavaScript modules and tests included. Node 22.18 or later runs the tests
+with the types stripped, so they stay plain `node --test` with no build; that limits the modules to
+syntax that can be erased (no enums, namespaces or parameter properties: `erasableSyntaxOnly`).
+Give a module's shapes real types: no `any`, and `unknown` for what arrives from outside.
+
 ## Rules that are easy to break
 
 - **Keep `dist/` flat.** The Happy Hare simulator serves only `index.html` and `<name>.js` /

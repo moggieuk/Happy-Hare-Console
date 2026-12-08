@@ -9,7 +9,7 @@ on the simulator.
 ## Structure
 | Folder | Holds |
 |---|---|
-| `src/core/` | The logic: plain JavaScript with no DOM access and no Vue, each module with its tests beside it |
+| `src/core/` | The logic: no DOM access and no Vue, each module with its tests beside it. It is being moved from JavaScript to TypeScript a module at a time |
 | `src/scene/` | The main view, which builds its own SVG: `scene.js`, `spool.js`, `buffer-view.js`, `td1.js`, `nfc-reader.js` |
 | `src/engine.js` | The session: what each stage of a connection shows, data sources, playback state and the frame loop, wired to the stores |
 | `src/stores/` | Pinia stores, what the panels are drawn from: `settings`, `connection`, `ui` (layout, shut panels), `page` (source, messages, alert boxes, the mode line), `consoleLog`, `trace`, `capture`, `editor`, `library` |

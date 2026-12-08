@@ -15,7 +15,7 @@
  * This file may be distributed under the terms of the GNU GPLv3 license.
  */
 
-import { clamp01, short as sensorName } from './util.js'
+import { clamp01, short as sensorName } from './util.ts'
 import { purgeColor, purgeOutletColor } from './purge.js'
 import { bufferPiston, tweenTo } from './scene-geometry.js'
 

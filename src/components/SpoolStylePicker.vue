@@ -16,9 +16,10 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { renderSpool } from '../scene/spool.js'
+import type { SpoolStyle } from '../core/settings.ts'
 import { useSettings } from '../stores/settings'
 
-const STYLES = [
+const STYLES: [SpoolStyle, string][] = [
   ['cardboard-windowed', 'Cardboard · windowed'],
   ['dark-windowed', 'Black plastic · windowed'],
   ['cardboard-solid', 'Cardboard · solid'],
@@ -26,7 +27,7 @@ const STYLES = [
 ]
 const settings = useSettings()
 const menu = ref<HTMLDetailsElement | null>(null)
-function preview(style: string, idPrefix: string) {
+function preview(style: SpoolStyle, idPrefix: string) {
   const realism = settings.values.spoolRealism
   return `<svg viewBox="0 0 40 44" aria-hidden="true"><g transform="translate(14 22)">${renderSpool({
     idPrefix,
@@ -40,7 +41,7 @@ function preview(style: string, idPrefix: string) {
 }
 // The summary has its own resources: sharing a choice's would duplicate SVG ids
 const current = computed(() => preview(settings.values.spoolStyle, 'spool-preview-current'))
-function choose(style: string) {
+function choose(style: SpoolStyle) {
   settings.set('spoolStyle', style)
   if (menu.value) menu.value.open = false
 }

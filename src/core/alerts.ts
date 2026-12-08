@@ -18,11 +18,33 @@
 // enough to be read, then fades; a third arrival sends it off at once.
 const FADE_MS = 400
 const READ_MS = 10000
-// `box(id)` gives what is shown of a box: {hidden, leaving, order, text}, which this sets
-export function createAlerts(box, { later = setTimeout, cancel = clearTimeout, now = () => performance.now() } = {}) {
-  const state = {}
+// What is shown of a box, which this sets
+export interface AlertBox {
+  hidden: boolean
+  leaving: boolean
+  order: number
+  text: string
+}
+type Timer = ReturnType<typeof setTimeout>
+interface Timing {
+  timer?: Timer
+  leaving?: boolean
+  lingering?: boolean
+  since?: number
+}
+interface Clock {
+  later?: (run: () => void, ms: number) => Timer
+  cancel?: (timer?: Timer) => void
+  now?: () => number
+}
+
+export function createAlerts(
+  box: (id: string) => AlertBox,
+  { later = setTimeout, cancel = clearTimeout, now = () => performance.now() }: Clock = {},
+) {
+  const state: Record<string, Timing> = {}
   let arrivals = 0
-  const fade = (id, timing) => {
+  const fade = (id: string, timing: Timing) => {
     const shown = box(id)
     cancel(timing.timer)
     timing.leaving = true
@@ -35,7 +57,7 @@ export function createAlerts(box, { later = setTimeout, cancel = clearTimeout, n
     }, FADE_MS)
   }
   // `linger` false is for a box about a state someone has just dealt with: it should not stay to say otherwise
-  return function showAlert(id, text, { linger = true } = {}) {
+  return function showAlert(id: string, text: string | null | undefined, { linger = true } = {}) {
     const shown = box(id),
       timing = (state[id] ||= {})
     if (text) {
@@ -51,7 +73,7 @@ export function createAlerts(box, { later = setTimeout, cancel = clearTimeout, n
       shown.hidden = false
       shown.text = text
     } else if (!shown.hidden && !timing.leaving && !timing.lingering) {
-      const left = linger ? READ_MS - (now() - timing.since) : 0
+      const left = linger ? READ_MS - (now() - (timing.since ?? 0)) : 0
       if (left <= 0) fade(id, timing)
       else {
         timing.lingering = true

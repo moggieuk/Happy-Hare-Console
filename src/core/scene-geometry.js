@@ -15,9 +15,9 @@
  * This file may be distributed under the terms of the GNU GPLv3 license.
  */
 
-import { clamp01, short as sensorName } from './util.js'
-import { measurePath } from './path-measure.js'
-import { isBypass } from './bypass.js'
+import { clamp01, short as sensorName } from './util.ts'
+import { measurePath } from './path-measure.ts'
+import { isBypass } from './bypass.ts'
 
 export const SCENE_WIDTH = 850,
   BOWDEN_EXIT_X = 270,

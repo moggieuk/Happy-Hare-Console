@@ -18,7 +18,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { TelemetryReplay } from './telemetry.js'
-import { statusText } from './util.js'
+import { statusText } from './util.ts'
 
 test('the scene carries the encoder resolution the tip tolerance is based on', () => {
   const r = new TelemetryReplay()

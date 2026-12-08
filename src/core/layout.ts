@@ -19,7 +19,19 @@
 
 // Each panel by its `data-panel` name, with the name shown for it in the editor and, where a full-width tile has
 // room for a longer one, that
-export const PANELS = {
+export type Column = 'side' | 'main'
+export interface Tile {
+  id: string
+  half?: boolean
+}
+export interface Layout {
+  side: string[]
+  main: Tile[]
+}
+// Its `data-panel` name, the name shown for it and, where there is one, the longer name
+type PanelName = [id: string, label: string, long?: string]
+
+export const PANELS: Record<Column, PanelName[]> = {
   side: [
     ['connection', 'Connection'],
     ['playback', 'Playback'],
@@ -37,50 +49,51 @@ export const PANELS = {
 }
 // The scene is drawn for the full width
 const FULL_ONLY = ['scene']
-export const canHalve = (id) => PANELS.main.some(([name]) => name === id) && !FULL_ONLY.includes(id)
+export const canHalve = (id: string) => PANELS.main.some(([name]) => name === id) && !FULL_ONLY.includes(id)
 
 // The toolhead's movement and the trace share a row
 const DEFAULT_HALF = ['toolhead-movement', 'trace']
-export const DEFAULT_LAYOUT = {
+export const DEFAULT_LAYOUT: Layout = {
   side: PANELS.side.map(([id]) => id),
-  main: PANELS.main.map(([id]) => (DEFAULT_HALF.includes(id) ? { id, half: true } : { id })),
+  main: PANELS.main.map(([id]): Tile => (DEFAULT_HALF.includes(id) ? { id, half: true } : { id })),
 }
 
 // A saved layout made whole: panels no longer known are dropped and those it lacks follow in their usual order
-export function normalizeLayout(saved) {
-  if (!saved) return DEFAULT_LAYOUT
-  const ordered = (column, ids) => {
+export function normalizeLayout(saved: unknown): Layout {
+  if (!saved || typeof saved !== 'object') return DEFAULT_LAYOUT
+  const { side, main: tiles } = saved as { side?: unknown; main?: unknown }
+  const ordered = (column: Column, ids: string[]) => {
     const known = PANELS[column].map(([id]) => id),
       kept = [...new Set(ids)].filter((id) => known.includes(id))
     return [...kept, ...known.filter((id) => !kept.includes(id))]
   }
-  const main = Array.isArray(saved?.main) ? saved.main.filter((tile) => tile && typeof tile.id === 'string') : []
+  const main: Tile[] = Array.isArray(tiles) ? tiles.filter((tile) => tile && typeof tile.id === 'string') : []
   const halves = new Set(main.filter((tile) => tile.half && canHalve(tile.id)).map((tile) => tile.id))
   return {
-    side: ordered('side', Array.isArray(saved?.side) ? saved.side : []),
+    side: ordered('side', Array.isArray(side) ? side : []),
     main: ordered(
       'main',
       main.map((tile) => tile.id),
-    ).map((id) => (halves.has(id) ? { id, half: true } : { id })),
+    ).map((id): Tile => (halves.has(id) ? { id, half: true } : { id })),
   }
 }
 
-const columnOf = (layout, id) =>
+const columnOf = (layout: Layout, id: string): Column | null =>
   layout.side.includes(id) ? 'side' : layout.main.some((tile) => tile.id === id) ? 'main' : null
-const idOf = (tile) => (typeof tile === 'string' ? tile : tile.id)
+const idOf = (tile: string | Tile) => (typeof tile === 'string' ? tile : tile.id)
 
 // The panel moved to stand at `index` of its own column, counted with the panel taken out
-export function moveTile(layout, id, index) {
+export function moveTile(layout: Layout, id: string, index: number): Layout {
   const column = columnOf(layout, id)
   if (!column) return layout
-  const tiles = layout[column],
-    moved = tiles.find((tile) => idOf(tile) === id),
+  const tiles: (string | Tile)[] = layout[column],
+    moved = tiles.find((tile) => idOf(tile) === id)!,
     rest = tiles.filter((tile) => tile !== moved)
   rest.splice(Math.max(0, Math.min(rest.length, index)), 0, moved)
   return { ...layout, [column]: rest }
 }
 
-export function toggleHalf(layout, id) {
+export function toggleHalf(layout: Layout, id: string): Layout {
   if (!canHalve(id)) return layout
   return {
     ...layout,
@@ -90,16 +103,16 @@ export function toggleHalf(layout, id) {
 
 // The main panels as the rows they fall into: a half panel shares its row with a half panel next after it. `shown`
 // says which panels are on the page: one that is not leaves the panel it would sit beside alone in the row
-export function mainRows(layout, shown = () => true) {
-  const rows = []
-  let open = null
+export function mainRows(layout: Layout, shown: (id: string) => boolean = () => true) {
+  const rows: string[][] = []
+  let open: string[] | null = null
   for (const tile of layout.main) {
     if (tile.half && open) {
       open.push(tile.id)
       open = null
     } else {
       rows.push([tile.id])
-      open = tile.half ? rows.at(-1) : null
+      open = tile.half ? rows.at(-1)! : null
     }
   }
   return rows.map((row) => row.filter(shown)).filter((row) => row.length)

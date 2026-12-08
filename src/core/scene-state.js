@@ -15,8 +15,8 @@
  */
 
 import { purgeOutletColor } from './purge.js'
-import { DEFAULT_COLOR, DEFAULT_ALPHA, finite, number, clamp, short, positions } from './util.js'
-import { BYPASS, BYPASS_UNIT } from './bypass.js'
+import { DEFAULT_COLOR, DEFAULT_ALPHA, finite, number, clamp, short, positions } from './util.ts'
+import { BYPASS, BYPASS_UNIT } from './bypass.ts'
 const copy = (value) => structuredClone(value)
 const MMU_BLADE = 35
 const color = (value) => (/^[0-9a-f]{6}$/i.test(String(value)) ? String(value) : DEFAULT_COLOR)

@@ -17,7 +17,7 @@
 import { beforeEach, expect, test } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { nextTick } from 'vue'
-import { DEFAULT_LAYOUT } from '../core/layout.js'
+import { DEFAULT_LAYOUT } from '../core/layout.ts'
 import { useSettings } from './settings'
 import { useUi } from './ui'
 

@@ -16,7 +16,7 @@
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { DEFAULTS, normalizeSettings } from './settings.js'
+import { DEFAULTS, normalizeSettings } from './settings.ts'
 import { createSettings } from './settings-store.js'
 
 // A browser's storage, and a printer's database that answers as Moonraker does

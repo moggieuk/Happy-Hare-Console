@@ -15,7 +15,7 @@
  * This file may be distributed under the terms of the GNU GPLv3 license.
  */
 
-import { escape, finite } from './util.js'
+import { escape, finite } from './util.ts'
 
 const LEFT = 10,
   TOP = 8,

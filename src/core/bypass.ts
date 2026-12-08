@@ -19,11 +19,19 @@
 export const BYPASS = -2
 // The rack unit that holds the bypass when no MMU unit shows it as its own: no Klipper section can have this name
 export const BYPASS_UNIT = '(bypass)'
-export const isBypass = (state, index) => Number.isInteger(index) && index === state?.bypass_gate
+// What these read of a scene state
+interface Gates {
+  bypass_gate?: number
+  num_gates?: number
+  gate_colors?: unknown[]
+}
+export const isBypass = (state: Gates | null | undefined, index: unknown) =>
+  Number.isInteger(index) && index === state?.bypass_gate
 // Happy Hare's own gate number, as text
-const gateLabel = (gate) => (gate === BYPASS ? 'Bypass' : `Gate ${gate}`)
-export const gateName = (state, index) => (isBypass(state, index) ? 'Bypass' : `Gate ${index}`)
+const gateLabel = (gate: number) => (gate === BYPASS ? 'Bypass' : `Gate ${gate}`)
+export const gateName = (state: Gates | null | undefined, index: number) =>
+  isBypass(state, index) ? 'Bypass' : `Gate ${index}`
 // Real gates only: what a per-gate array held before the bypass entry was added
-export const realGates = (state) => state?.num_gates ?? state?.gate_colors?.length ?? 0
-export const gateChange = (from, to) =>
+export const realGates = (state: Gates | null | undefined) => state?.num_gates ?? state?.gate_colors?.length ?? 0
+export const gateChange = (from: number, to: number) =>
   from === BYPASS || to === BYPASS ? `${gateLabel(from)} → ${gateLabel(to)}` : `Gate ${from} → ${to}`

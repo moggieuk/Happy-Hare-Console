@@ -16,7 +16,7 @@
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { measurePath } from './path-measure.js'
+import { measurePath } from './path-measure.ts'
 import { bowdenLane, virtualSelectorLayout } from './scene-geometry.js'
 
 const close = (actual, expected, tolerance = 1e-6) =>

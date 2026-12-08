@@ -18,7 +18,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 import Panel from '../components/Panel.vue'
 import { engine } from '../composables/useEngine'
 import { connectionControls, recordControl, connectIdle } from '../core/telemetry-stream.js'
-import { recordingFile } from '../core/util.js'
+import { recordingFile } from '../core/util.ts'
 import { usePage } from '../stores/page'
 
 const page = usePage()
