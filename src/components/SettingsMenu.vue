@@ -8,6 +8,7 @@ import {useUi} from '../stores/ui';
 import LayoutEditor from './LayoutEditor.vue';
 import SpoolStylePicker from './SpoolStylePicker.vue';
 
+const version = __CONSOLE_VERSION__;
 const settings = useSettings(), ui = useUi(), page = usePage(), library = useLibrary();
 const open = ref(false);
 const toggle = ref<HTMLElement | null>(null), menu = ref<HTMLElement | null>(null);
@@ -84,5 +85,6 @@ onBeforeUnmount(() => { document.removeEventListener('pointerdown', pressedElsew
         <label class="playback-option"><input id="slow-animation" v-model="ui.debug.slowAnimation" type="checkbox">Slow animation 10× (debug)</label>
       </div>
     </template>
+    <p id="console-version" class="note">{{ version ? `Version ${version}` : 'Development build' }}</p>
   </section>
 </template>

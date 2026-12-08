@@ -33,7 +33,8 @@ serve: build
 	npm run preview
 
 # The asset is named after the update manager section, and release_info.json says which release it is
-zip: build
+zip: node_modules
+	CONSOLE_VERSION="$(VERSION)" npm run build
 	printf '{"project_name": "Happy-Hare-Console", "project_owner": "moggieuk", "version": "%s"}\n' "$(VERSION)" > dist/release_info.json
 	rm -f $(ZIP)
 	cd dist && zip -qr ../$(ZIP) .
