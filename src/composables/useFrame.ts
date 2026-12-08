@@ -16,8 +16,17 @@
 
 // Panels are computed from it, and never write to it.
 import { shallowRef } from 'vue'
+import type { sensorChips } from '../core/readout.ts'
+import type { viewModel } from '../core/view-model.ts'
 
-export type Frame = Record<string, any>
+export type UnitSensors = Parameters<typeof sensorChips>[0]
+
+// The view model of the frame drawn, with what the scene and the status capture add to it
+export type Frame = ReturnType<typeof viewModel> & {
+  unitSensors: UnitSensors
+  spoolmanSupport?: string
+  status: { count: number; following: boolean } | null
+}
 const frame = shallowRef<Frame | null>(null)
 
 export function publishFrame(view: Frame) {

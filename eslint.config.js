@@ -44,8 +44,6 @@ export default tseslint.config(
     rules: {
       // TypeScript reports these itself
       'no-undef': 'off',
-      // Until src/core/ is typed: what it hands the stores and panels has no types to name
-      '@typescript-eslint/no-explicit-any': 'off',
     },
   },
   prettier,

@@ -84,7 +84,7 @@ function scannerOf(element: Element): Subject | null {
   if (scanner.dataset.part === 'nfc-reader') return { nfc: Number(scanner.dataset.unit) }
   if (scanner.dataset.part === 'td1') return { gate: Number(scanner.dataset.gate) }
   // A reading waiting shows on the selected unit, which need not be the scanner's
-  const units = ((unitInfo(engine().store.unitObjects, -1) || []) as any[]).filter((unit) => unit.td1Device)
+  const units = (unitInfo(engine().store.unitObjects, -1) || []).filter((unit) => unit.td1Device)
   const shown = Number(scanner.closest<HTMLElement>('[data-unit]')?.dataset.unit)
   const owner = units.find((unit) => unit.index === shown) ?? units[0]
   return owner ? { offpath: owner.index } : null

@@ -132,7 +132,7 @@ const MAX_ROWS = 500
 // Objects reported together are one update: they share a box and its time, as a telemetry event's lines do.
 // `initial` marks the full status a subscription starts from; `seq` ties the rows to the replay step they belong to.
 // Gives back the groups with this one added, the oldest dropped once more than 500 rows are listed
-interface CaptureGroup {
+export interface CaptureGroup {
   seq: number | null
   initial: boolean
   time: string

@@ -22,6 +22,15 @@ import { engine } from '../composables/useEngine'
 import { useFrame } from '../composables/useFrame'
 import { libraryEntries, filterEntries, spoolsQuery } from '../core/spool-library.ts'
 import { usePage } from './page'
+import type { Frame } from '../composables/useFrame'
+import type { Spool } from '../core/spool-library.ts'
+
+// Moonraker's answer for Spoolman
+interface Reply {
+  error?: { message?: string; status_code?: number }
+  response?: unknown
+}
+type Unit = NonNullable<Frame['unitInfo']>[number]
 
 export const useLibrary = defineStore('library', () => {
   const page = usePage(),
@@ -30,7 +39,7 @@ export const useLibrary = defineStore('library', () => {
     hostname = ref(''),
     error = ref(''),
     opened = ref(false)
-  const spools = shallowRef<any[] | null>(null)
+  const spools = shallowRef<Spool[] | null>(null)
   const filter = ref(''),
     color = ref('')
   let reading = false
@@ -41,8 +50,8 @@ export const useLibrary = defineStore('library', () => {
     error.value = ''
     const { rpc } = engine()
     const [info, printer] = await Promise.all([
-      rpc('server.info').catch(() => null),
-      rpc('printer.info').catch(() => null),
+      rpc<{ components?: string[] }>('server.info').catch(() => null),
+      rpc<{ hostname?: string }>('printer.info').catch(() => null),
     ])
     available.value = Boolean(info?.components?.includes('spoolman'))
     hostname.value = printer?.hostname || ''
@@ -53,14 +62,14 @@ export const useLibrary = defineStore('library', () => {
     reading = true
     try {
       const { rpc } = engine()
-      const status = await rpc('server.spoolman.status')
-      const reply = status?.spoolman_connected ? await rpc('server.spoolman.proxy', spoolsQuery) : null
+      const status = await rpc<{ spoolman_connected?: boolean } | null>('server.spoolman.status')
+      const reply = status?.spoolman_connected ? await rpc<Reply>('server.spoolman.proxy', spoolsQuery) : null
       error.value = !reply
         ? 'Spoolman is not connected.'
         : reply.error
           ? `Spoolman: ${reply.error.message || reply.error.status_code}`
           : ''
-      spools.value = reply && !reply.error && Array.isArray(reply.response) ? reply.response : []
+      spools.value = reply && !reply.error && Array.isArray(reply.response) ? (reply.response as Spool[]) : []
     } catch (problem) {
       error.value = (problem as Error).message
       spools.value = []
@@ -71,11 +80,11 @@ export const useLibrary = defineStore('library', () => {
   setInterval(read, 30000)
 
   // Where the spools are, as the frame has it: the same object until a gate's spool or a unit's name changes
-  let placed = { key: '', gateSpoolIds: [] as number[], units: [] as any[] }
+  let placed = { key: '', gateSpoolIds: [] as (number | undefined)[], units: [] as Unit[] }
   const where = computed(() => {
     const gateSpoolIds = frame.value?.state?.gate_map?.spool_id || [],
       units = frame.value?.unitInfo || []
-    const key = `${gateSpoolIds.join(',')}|${units.map((unit: any) => unit.display_name).join(',')}`
+    const key = `${gateSpoolIds.join(',')}|${units.map((unit) => unit.display_name).join(',')}`
     if (key !== placed.key) placed = { key, gateSpoolIds, units }
     return placed
   })
@@ -86,8 +95,8 @@ export const useLibrary = defineStore('library', () => {
     setTimeout(read, 3000)
   })
 
-  const entries = computed<any[]>(() => libraryEntries(spools.value, { ...where.value, hostname: hostname.value }))
-  const shown = computed<any[]>(() => filterEntries(entries.value, { text: filter.value, color: color.value }))
+  const entries = computed(() => libraryEntries(spools.value, { ...where.value, hostname: hostname.value }))
+  const shown = computed(() => filterEntries(entries.value, { text: filter.value, color: color.value }))
   // spoolman_support, as the printer has it
   const mode = computed<string | undefined>(() => frame.value?.spoolmanSupport)
 

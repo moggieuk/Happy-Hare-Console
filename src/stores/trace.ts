@@ -18,6 +18,7 @@ import { defineStore } from 'pinia'
 import { ref, shallowRef } from 'vue'
 import { timelineMarkers, orderedSteps } from '../core/steps.ts'
 import { traceRowKey, traceRowModel, tickMarks } from '../core/trace-rows.ts'
+import type { Store } from '../core/store.ts'
 import type { TelemetryRecord } from '../core/types.ts'
 
 export interface Listed {
@@ -51,11 +52,11 @@ export const useTrace = defineStore('trace', () => {
   // Every record, the diagnostic ones included
   const showDetails = ref(false)
   let kept = new Map<number, TraceRow>()
-  function follow(store: any) {
+  function follow(store: Pick<Store, 'events' | 'currentIndex'>) {
     selected.value = store.events[store.currentIndex]?.seq
   }
   // Most steps are unchanged from one batch to the next: their rows are kept, and only new or changed ones made
-  function render(store: any, compressed: boolean) {
+  function render(store: Store, compressed: boolean) {
     ticks.value = tickMarks(timelineMarkers(store.events), store.events.length - 1)
     const details = showDetails.value
     const records = new Map<number | undefined, TelemetryRecord>(

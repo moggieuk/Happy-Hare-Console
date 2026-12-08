@@ -40,7 +40,7 @@ interface HeightMark {
   z: number
   param?: string
 }
-interface Move {
+export interface Move {
   from: number[]
   to: number[]
   origin?: number[]

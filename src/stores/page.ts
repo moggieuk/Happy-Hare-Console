@@ -17,6 +17,7 @@
 
 // The engine's own store is not reactive; `sync` copies what the panels need.
 import { defineStore } from 'pinia'
+import type { Setup, Store } from '../core/store.ts'
 
 export interface Told {
   text: string
@@ -28,10 +29,7 @@ export interface AlertBox {
   order: number
   text: string
 }
-export interface Profile {
-  name: string
-  description: string
-}
+export type Profile = NonNullable<Setup['profiles']>[number]
 const box = (): AlertBox => ({ hidden: true, leaving: false, order: 0, text: '' })
 
 export const usePage = defineStore('page', {
@@ -63,7 +61,7 @@ export const usePage = defineStore('page', {
     alerts: { error: box(), notice: box(), warning: box() } as Record<string, AlertBox>,
   }),
   actions: {
-    sync(store: any) {
+    sync(store: Store) {
       this.ready = true
       this.viewMode = store.viewMode
       this.offline = Boolean(store.offline)
@@ -77,9 +75,9 @@ export const usePage = defineStore('page', {
       this.connectionUrl = store.connectionUrl
     },
     // The simulator's setup has been read: its profiles, and the one it is running
-    setupRead(setup: any) {
+    setupRead(setup: Setup) {
       this.profiles = setup.profiles || []
-      this.profile = this.profiles.some((profile) => profile.name === setup.profile) ? setup.profile : '' // An uploaded configuration is none of them
+      this.profile = this.profiles.some((profile) => profile.name === setup.profile) ? (setup.profile ?? '') : '' // An uploaded configuration is none of them
       this.running =
         String(setup.profile || '')
           .split('/')

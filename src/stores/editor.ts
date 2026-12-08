@@ -17,21 +17,16 @@
 
 import { defineStore } from 'pinia'
 import { ref, shallowRef } from 'vue'
+import type { EditorParameter } from '../core/editor.ts'
+import type { Store } from '../core/store.ts'
 
-export interface Parameter {
-  id?: string
-  name: string
-  macro?: string
-  literal?: string
-  value?: unknown
-  [key: string]: unknown
-}
+export type Parameter = EditorParameter
 
 export const useEditor = defineStore('editor', () => {
   const units = shallowRef<string[]>([])
   const unit = ref(0)
   const parameters = shallowRef<Parameter[]>([])
-  function listed(store: any) {
+  function listed(store: Pick<Store, 'setup' | 'unit'>) {
     units.value = store.setup?.units || []
     unit.value = store.unit
     parameters.value = [...(store.setup?.parameters || []), ...(store.setup?.macro_parameters || [])]

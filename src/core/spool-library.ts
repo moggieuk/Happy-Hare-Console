@@ -250,7 +250,7 @@ export function spoolLibraryMarkup(entries: LibraryEntry[], { style, realism }: 
 
 // The picture of a spool being carried between the rack and a gate
 export function spoolGhostMarkup(
-  entry: Pick<LibraryEntry, 'color' | 'alpha' | 'percent'> & { tagged?: boolean },
+  entry: Partial<Pick<LibraryEntry, 'color' | 'alpha' | 'percent' | 'tagged'>>,
   { style, realism }: Drawing,
 ) {
   return `<svg viewBox="${LIBRARY_CELL.x} ${LIBRARY_CELL.y} ${LIBRARY_CELL.width} ${LIBRARY_CELL.height}" aria-hidden="true">${renderSpool(

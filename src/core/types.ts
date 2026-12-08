@@ -512,6 +512,12 @@ export interface LiveMmu {
   pause_hint?: string
   hotend_off_time?: number
   idle_timeout_time?: number
+  enabled?: boolean
+  spoolman_support?: string
+  telemetry_mode?: string
+  gate_spool_id?: number[]
+  gate_status?: number[]
+  drying_state?: string[]
   [field: string]: unknown
 }
 // The printer objects a subscription has reported, by name

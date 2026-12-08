@@ -15,10 +15,10 @@
  * This file may be distributed under the terms of the GNU GPLv3 license.
  */
 
-type Listen = (
+type Listen = <K extends keyof DocumentEventMap>(
   target: EventTarget,
-  type: string,
-  handler: (event: any) => void,
+  type: K,
+  handler: (event: DocumentEventMap[K]) => void,
   options?: AddEventListenerOptions,
 ) => void
 
@@ -29,7 +29,7 @@ export const tooltipShown = () => Boolean(overlay && !overlay.hidden)
 export function installTooltip() {
   const controller = new AbortController()
   const on: Listen = (target, type, handler, options = {}) =>
-    target.addEventListener(type, handler, { ...options, signal: controller.signal })
+    target.addEventListener(type, handler as EventListener, { ...options, signal: controller.signal })
   const tooltip = (overlay = document.createElement('div'))
   tooltip.id = 'console-tooltip'
   tooltip.setAttribute('role', 'tooltip')
@@ -107,7 +107,7 @@ export function installTooltip() {
     // What was hovered has been redrawn: what replaced it under the pointer keeps the tooltip
     const next = replaced()
     if (next) shown = next
-    else if (!shown?.contains(event.relatedTarget)) hide()
+    else if (!shown?.contains(event.relatedTarget as Node | null)) hide()
   })
   on(document, 'focusin', (event) => showLater(carrier(event)))
   on(document, 'focusout', hide)
@@ -120,7 +120,7 @@ export function installTooltip() {
     'scroll',
     (event) => {
       const target = replaced() ?? shown
-      if (target && (event.target === document || event.target.contains?.(target))) hide()
+      if (target && (event.target === document || (event.target as Node | null)?.contains?.(target))) hide()
     },
     { capture: true },
   )

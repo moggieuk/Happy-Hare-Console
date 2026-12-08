@@ -28,6 +28,10 @@ import { COLOR_NAMES, rackLayout, spoolGhostMarkup, spoolLibraryMarkup } from '.
 import { useLibrary } from '../stores/library'
 import { usePage } from '../stores/page'
 import { useSettings } from '../stores/settings'
+import type { LiveMmu } from '../core/types.ts'
+
+// What is being carried: a spool, and the gate it was taken from where it was in one
+type Dragged = NonNullable<ReturnType<typeof draggedSpool>>
 
 const library = useLibrary(),
   page = usePage(),
@@ -81,7 +85,7 @@ watch([markup, drawer], () =>
   }),
 )
 
-const mmu = () => engine().store.unitObjects.mmu || {}
+const mmu = (): Partial<LiveMmu> => engine().store.unitObjects.mmu || {}
 function draggedSpool(element: HTMLElement) {
   const store = engine().store
   if (!store.connected || !canAssign(mmu().spoolman_support)) return null
@@ -93,7 +97,7 @@ function draggedSpool(element: HTMLElement) {
   }
   const gate = Number(element.dataset.gate),
     id = map.spool_id?.[gate]
-  if (!(id > 0) || 'bypass' in element.dataset) return null
+  if (!state || !(id && id > 0) || 'bypass' in element.dataset) return null
   // A spool Spoolman has not told of is carried as the gate describes it
   const spool = library.entries.find((entry) => entry.id === id) || {
     id,
@@ -111,7 +115,7 @@ function draggedSpool(element: HTMLElement) {
   return { spool: { ...spool, place: { here: true, gate } }, fromGate: gate }
 }
 function refusedSpool(element: HTMLElement) {
-  const context: any = { mode: mmu().spoolman_support, connected: engine().store.connected }
+  const context = { mode: mmu().spoolman_support, connected: engine().store.connected }
   if (element.classList.contains('library-spool'))
     return dragRefusal({
       ...context,
@@ -134,19 +138,19 @@ onMounted(() => {
     scene: document.getElementById('scene'),
     sourceOf: draggedSpool,
     refusal: refusedSpool,
-    actionFor: (source: any, target: any) => {
+    actionFor: (source: Dragged, target: Parameters<typeof dropAction>[1]) => {
       const now = mmu()
       return dropAction(source, target, {
         mode: now.spoolman_support,
         connected: engine().store.connected,
         enabled: now.enabled,
-        loadedGate: now.filament_pos > 0 ? now.gate : -1,
+        loadedGate: (now.filament_pos ?? 0) > 0 ? now.gate : -1,
         gateSpoolIds: now.gate_spool_id || frame.value?.state?.gate_map?.spool_id || [],
         gateStatus: now.gate_status || [],
       })
     },
-    ghost: (source: any) => spoolGhostMarkup(source.spool, spoolStyle.value),
-    run: (action: any) => action.commands.forEach((script: string) => engine().send(script)),
+    ghost: (source: Dragged) => spoolGhostMarkup(source.spool, spoolStyle.value),
+    run: (action: { commands: string[] }) => action.commands.forEach((script) => engine().send(script)),
   })
   library.dragWith(drag.active)
 })

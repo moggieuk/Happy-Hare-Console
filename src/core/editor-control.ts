@@ -65,7 +65,9 @@ export function createEditor(page: { shown(): void; listed(): void }, { store, r
     const state = await editorState(),
       { configfile, catalog } = state,
       unit = store.unit
-    const names = ([] as unknown[]).concat(configfile.settings?.mmu_machine?.units || [])
+    const names = ([] as string[]).concat(
+      (configfile.settings?.mmu_machine?.units as string | string[] | undefined) || [],
+    )
     const macroObjects = Object.fromEntries(
       [...new Set(catalog.map(([macro]) => `gcode_macro ${macro}`))].map((name) => [name, null]),
     )
@@ -88,7 +90,7 @@ export function createEditor(page: { shown(): void; listed(): void }, { store, r
     if (store.offline || request !== store.setupRequest) return // Only the latest reply is used
     store.setup = setup
     page.shown()
-    selectUnit(store.unit < (setup.units as unknown[]).length ? store.unit : 0)
+    selectUnit(store.unit < (setup.units || []).length ? store.unit : 0)
   }
   function selectUnit(unit: number) {
     store.unit = unit

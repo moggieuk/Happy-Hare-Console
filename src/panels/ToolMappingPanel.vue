@@ -22,22 +22,23 @@ import { useFrame } from '../composables/useFrame'
 import { createTtgEdit } from '../composables/ttg-edit.js'
 import { realGates } from '../core/bypass.ts'
 import { ttgMapChart, mappedWith } from '../core/ttg-map.ts'
+import type { Frame } from '../composables/useFrame'
+
+type Shown = Frame['state'] | null | undefined
 
 const frame = useFrame()
 const panel = ref<InstanceType<typeof Panel> | null>(null),
   svg = ref<SVGSVGElement | null>(null)
 const shown = reactive({ present: false, editing: false, edited: false, interactive: false })
 let drawn = '',
-  state: any = null,
+  state: Shown = null,
   map: number[] = [],
   groups: number[] = []
 let edit: ReturnType<typeof createTtgEdit> | null = null
 
 // Happy Hare sets the groups itself from the gate map where it is told to, and ignores any it is given
 const groupsEditable = () =>
-  !Number(
-    engine().store.setup?.parameters?.find((parameter: any) => parameter.name === 'endless_spool_auto_groups')?.value,
-  )
+  !Number(engine().store.setup?.parameters?.find((parameter) => parameter.name === 'endless_spool_auto_groups')?.value)
 // The map can be changed while the chart shows the printer as it is now
 function editable() {
   const store = engine().store
@@ -49,7 +50,7 @@ function editable() {
   )
 }
 // Drawn at once, and only when what it shows changes: an edit marks what is under the pointer as soon as it is drawn
-function render(next: any) {
+function render(next: Shown) {
   if (!edit || !svg.value) return
   const gateMap = next?.gate_map,
     numGates = realGates(next)
