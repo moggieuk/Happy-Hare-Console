@@ -17,15 +17,15 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import { TelemetryReplay, parseTelemetry, applyDelta } from './telemetry.js'
+import { TelemetryReplay, parseTelemetry, applyDelta } from './telemetry.ts'
 import { spoolPercentage } from './scene-state.ts'
 import { positionLabel } from './util.ts'
 import { pathShown } from './toolhead-map.ts'
-import { EJECT_TAIL_MS, EJECT_WITHDRAW_MS, EJECT_FADE_MS, interpolate, constrainFilament } from './filament-motion.js'
-import { orderedSteps, visibleSteps, annotatedStep } from './steps.js'
-import { playbackFrame, duration } from './playback-timing.js'
+import { EJECT_TAIL_MS, EJECT_WITHDRAW_MS, EJECT_FADE_MS, interpolate, constrainFilament } from './filament-motion.ts'
+import { orderedSteps, visibleSteps, annotatedStep } from './steps.ts'
+import { playbackFrame, duration } from './playback-timing.ts'
 import { purgeOutletColor } from './purge.ts'
-import { selectorNotice, selectorSummary, traceText, toolheadText } from './trace-text.js'
+import { selectorNotice, selectorSummary, traceText, toolheadText } from './trace-text.ts'
 const fixture = (name) => JSON.parse(fs.readFileSync(new URL(`../fixtures/${name}.json`, import.meta.url)))
 const header = () => structuredClone(fixture('ercf-vvd')[0])
 test('spool fill uses known weights, including zero, and rejects unknown weights', () => {

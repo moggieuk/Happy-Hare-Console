@@ -15,11 +15,28 @@
  * This file may be distributed under the terms of the GNU GPLv3 license.
  */
 
-import { isInternalUpdate } from './steps.js'
-import { changeRows, traceText, toolheadText, configurationLabel } from './trace-text.js'
+import { isInternalUpdate } from './steps.ts'
+import { changeRows, traceText, toolheadText, configurationLabel } from './trace-text.ts'
+import type { ReplayEvent, StateChange, TelemetryRecord } from './types.ts'
+
+// A step's telemetry as the row shows it: the changes of a state update, else the record as JSON
+type Recorded = { changes: ReturnType<typeof changeRows> } | { json: string }
+interface TraceRow {
+  seq: number
+  internal: boolean
+  lead: string
+  type: string
+  tooltip: string
+  heading?: string
+  details?: string
+  toolhead?: string
+  text?: string
+  body?: Recorded
+  telemetry?: Recorded
+}
 
 // What a trace row shows, as one string: a row is made again only when this changes
-export function traceRowKey(e, showDetails, compressed) {
+export function traceRowKey(e: ReplayEvent, showDetails: boolean, compressed: boolean) {
   return [
     showDetails,
     compressed && e.fast_bowden,
@@ -31,17 +48,26 @@ export function traceRowKey(e, showDetails, compressed) {
   ].join('|')
 }
 // A state update is listed as the status subscription lists one; anything else is shown as recorded
-const recorded = (telemetry) =>
-  Array.isArray(telemetry?.changes) && telemetry.changes.every((change) => Array.isArray(change.path))
-    ? { changes: changeRows(telemetry.changes) }
+function recorded(telemetry: unknown): Recorded {
+  const changes = (telemetry as { changes?: StateChange[] } | null | undefined)?.changes
+  return Array.isArray(changes) && changes.every((change) => Array.isArray(change.path))
+    ? { changes: changeRows(changes) }
     : { json: JSON.stringify(telemetry, null, 2) }
+}
 
 // One step's row. `records` are the telemetry records by sequence, wanted only with `showDetails`
-export function traceRowModel(e, { showDetails, records, compressed }) {
+export function traceRowModel(
+  e: ReplayEvent,
+  {
+    showDetails,
+    records,
+    compressed,
+  }: { showDetails: boolean; records: Map<number | undefined, TelemetryRecord>; compressed: boolean },
+) {
   const internal = isInternalUpdate(e)
   const [sequence, time, type, ...detail] = traceText(e).split(' · ')
   const reason = e.label || e.telemetry?.start?.label
-  const row = {
+  const row: TraceRow = {
     seq: e.seq,
     internal,
     lead: `${sequence} · ${time} · `,
@@ -83,7 +109,7 @@ export function traceRowModel(e, { showDetails, records, compressed }) {
 }
 
 // A timeline's marks. Their labels alternate below and above the slider, so neighbors do not run together
-export function tickMarks(markers, last) {
+export function tickMarks(markers: { index: number; label?: string }[], last: number) {
   let labelled = 0
   return markers.map(({ index, label }) => ({
     left: `${last > 0 ? (100 * index) / last : 0}%`,
@@ -93,19 +119,35 @@ export function tickMarks(markers, last) {
 }
 
 // One row per Happy Hare object in an update: [object, [[field, value as JSON], ...]]
-export function captureRows(delta) {
+type Delta = Record<string, Record<string, unknown>> | null | undefined
+export function captureRows(delta: Delta) {
   return Object.entries(delta || {})
     .filter(([name]) => /^mmu(_\w+)?( |$)/.test(name))
-    .map(([name, fields]) => [name, Object.entries(fields).map(([field, value]) => [field, JSON.stringify(value)])])
+    .map(([name, fields]): [string, [string, string][]] => [
+      name,
+      Object.entries(fields).map(([field, value]): [string, string] => [field, JSON.stringify(value)]),
+    ])
 }
 const MAX_ROWS = 500
 // Objects reported together are one update: they share a box and its time, as a telemetry event's lines do.
 // `initial` marks the full status a subscription starts from; `seq` ties the rows to the replay step they belong to.
 // Gives back the groups with this one added, the oldest dropped once more than 500 rows are listed
-export function captureAdded(groups, delta, eventtime, initial = false, seq = null) {
+interface CaptureGroup {
+  seq: number | null
+  initial: boolean
+  time: string
+  rows: { heading: string; fields: [string, string][]; note: string | null }[]
+}
+export function captureAdded(
+  groups: CaptureGroup[],
+  delta: Delta,
+  eventtime: number,
+  initial = false,
+  seq: number | null = null,
+) {
   const rows = captureRows(delta)
   if (!rows.length) return groups
-  const next = [
+  const next: CaptureGroup[] = [
     ...groups,
     {
       seq,
@@ -119,6 +161,6 @@ export function captureAdded(groups, delta, eventtime, initial = false, seq = nu
     },
   ]
   for (let count = next.reduce((sum, group) => sum + group.rows.length, 0); count > MAX_ROWS && next.length > 1;)
-    count -= next.shift().rows.length
+    count -= next.shift()?.rows.length ?? 0
   return next
 }

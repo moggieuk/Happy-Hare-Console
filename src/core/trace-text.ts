@@ -15,20 +15,45 @@
  */
 
 import { isBypass } from './bypass.ts'
-import { round1 } from './util.ts'
+import { finite, round1 } from './util.ts'
+import type { ConfigChange, ReplayEvent, SceneState, StateChange, ToolheadPath } from './types.ts'
+
+// A step, or the start record of a move still under way
+type Step = Pick<ReplayEvent, 'kind' | 'label' | 'telemetry' | 'command' | 'source' | 'toolhead' | 'motor_mode'>
 
 // The complete gate map entry for one spool, one "label: value" line each. Unset values are left out.
-const gateStatusNames = { '-1': 'Unknown', 0: 'Empty', 1: 'Available', 2: 'Available from buffer' }
-const gateValue = (value) => value !== undefined && value !== null && value !== '' && value !== -1
-export function spoolTooltip(state, index) {
+const gateStatusNames: Record<string, string> = {
+  '-1': 'Unknown',
+  0: 'Empty',
+  1: 'Available',
+  2: 'Available from buffer',
+}
+const gateValue = (value: unknown) => value !== undefined && value !== null && value !== '' && value !== -1
+export function spoolTooltip(
+  state: Partial<
+    Pick<
+      SceneState,
+      | 'gate_map'
+      | 'gate'
+      | 'filament_pos'
+      | 'gate_status'
+      | 'bypass_gate'
+      | 'bypass_colored'
+      | 'gate_colors'
+      | 'gate_color_alpha'
+      | 'spool_percentages'
+    >
+  >,
+  index: number,
+) {
   const map = state.gate_map || {},
-    at = (name) => map[name]?.[index]
+    at = (name: keyof typeof map) => map[name]?.[index]
   const lines = [
     isBypass(state, index)
-      ? `Bypass · ${state.gate !== index ? 'Not selected' : state.filament_pos > 0 ? 'Loaded' : 'Selected'}`
-      : `Gate ${index} · ${gateStatusNames[state.gate_status?.[index]] ?? 'Unknown'}`,
+      ? `Bypass · ${state.gate !== index ? 'Not selected' : (state.filament_pos ?? 0) > 0 ? 'Loaded' : 'Selected'}`
+      : `Gate ${index} · ${gateStatusNames[String(state.gate_status?.[index])] ?? 'Unknown'}`,
   ]
-  const add = (label, value, unit = '') => {
+  const add = (label: string, value: unknown, unit = '') => {
     if (gateValue(value)) lines.push(`${label}: ${value}${unit}`)
   }
   add('Material', at('material'))
@@ -47,7 +72,7 @@ export function spoolTooltip(state, index) {
     percent = state.spool_percentages?.[index]
   if (!bypass)
     lines.push(
-      Number.isFinite(percent) && initial > 0 && remaining >= 0
+      finite(percent) && finite(initial) && finite(remaining) && initial > 0 && remaining >= 0
         ? `Weight: ${remaining} of ${initial} g (${Math.round(percent)}%)`
         : 'Weight: unavailable',
     )
@@ -58,23 +83,24 @@ export function spoolTooltip(state, index) {
 }
 
 // "Positioning selector 4.2 → 46.2 mm (0.19s)", "Move selector servo 140 → 30°"
-export function selectorSummary(event) {
-  const { start = {}, outcome = {} } = event.telemetry || {}
-  const value = (v) => (Number.isInteger(v) ? String(v) : v.toFixed(1))
-  const range = (from, to, unit) =>
-    Number.isFinite(from) && Number.isFinite(to) ? ` ${value(from)} → ${value(to)}${unit}` : ''
+export function selectorSummary(event: Pick<ReplayEvent, 'telemetry' | 'label'>) {
+  const { start, outcome } = event.telemetry || {}
+  const value = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(1))
+  const range = (from: number | undefined, to: number | undefined, unit: string) =>
+    finite(from) && finite(to) ? ` ${value(from)} → ${value(to)}${unit}` : ''
   const text =
     (event.label || 'Selector movement') +
-    (start.actuator === 'servo'
-      ? range(start.position_angle_deg, outcome.position_angle_deg ?? start.target_angle_deg, '°')
-      : range(start.position_mm, outcome.position_mm ?? start.target_position_mm, ' mm'))
-  return outcome.elapsed_s > 0 ? `${text} (${outcome.elapsed_s.toFixed(2)}s)` : text
+    (start?.actuator === 'servo'
+      ? range(start.position_angle_deg, outcome?.position_angle_deg ?? start.target_angle_deg, '°')
+      : range(start?.position_mm, outcome?.position_mm ?? start?.target_position_mm, ' mm'))
+  const elapsed = outcome?.elapsed_s ?? 0
+  return elapsed > 0 ? `${text} (${elapsed.toFixed(2)}s)` : text
 }
 
 // The notice for a selector move: up from the move through the gate-selection slide that follows a
 // stepper move, and until the console leaves that gate change. Following the stream at rest, a selector
 // move that is not about to slide (a lone servo move) does not leave it behind.
-export function selectorNotice(events, event, playing, following) {
+export function selectorNotice(events: ReplayEvent[], event: ReplayEvent, playing: boolean, following: boolean) {
   const index = events.indexOf(event)
   if (event.kind === 'selector_move')
     return playing || !following || events[index + 1]?.kind === 'gate_changed'
@@ -88,74 +114,73 @@ export function selectorNotice(events, event, playing, following) {
 
 // A state update as the status subscription would list it: [object heading, [[field, value as JSON], ...]] for each
 // object changed, in the order first met. The recording keeps the full path/value records.
-export function changeRows(changes) {
-  const rows = new Map()
+export function changeRows(changes: StateChange[]) {
+  const rows = new Map<string, [string, string][]>()
   for (const { path, value, remove } of changes) {
     const heading = path.length > 2 ? `${path[0]}['${path[1]}']` : path[0]
-    if (!rows.has(heading)) rows.set(heading, [])
-    rows
-      .get(heading)
-      .push([path.slice(path.length > 2 ? 2 : 1).join('.'), remove ? '(removed)' : JSON.stringify(value)])
+    const fields = rows.get(heading) ?? []
+    rows.set(heading, fields)
+    fields.push([path.slice(path.length > 2 ? 2 : 1).join('.'), remove ? '(removed)' : JSON.stringify(value)])
   }
   return [...rows]
 }
 
 // Where a move took the toolhead, as the trace lists it
-export function toolheadText(path) {
-  const at = (point) => point.map((value) => Number(value.toFixed(2))).join(', ')
+export function toolheadText(path: ToolheadPath) {
+  const at = (point: number[]) => point.map((value) => Number(value.toFixed(2))).join(', ')
   return (
     `TOOLHEAD: (${at(path.from)}) → (${at(path.to)})` +
-    (Number.isFinite(path.speed_mm_s) ? ` · speed=${path.speed_mm_s.toFixed(1)}` : '') +
-    (Number.isFinite(path.acceleration_mm_s2) ? ` · accel=${Math.round(path.acceleration_mm_s2)}` : '')
+    (finite(path.speed_mm_s) ? ` · speed=${path.speed_mm_s.toFixed(1)}` : '') +
+    (finite(path.acceleration_mm_s2) ? ` · accel=${Math.round(path.acceleration_mm_s2)}` : '')
   )
 }
 
 // What a step is called in the header. A G0 or G1 is named by what it moved: the trace has the line itself.
 // `step` is a replayed event, or the start record of a move still under way
-export function stepHeading(step) {
+export function stepHeading(step: Step) {
   const label = step.label || step.telemetry?.start?.label || '',
-    start = step.telemetry?.start || step
+    start: Pick<Step, 'source' | 'motor_mode'> = step.telemetry?.start || step
   const command = /^G[01]\b/i.test(label) ? label.slice(0, 2).toUpperCase() : null
   if (step.kind === 'toolhead')
-    return /^G[01]$/i.test(step.command || '') ? `${step.command.toUpperCase()} · TOOLHEAD` : label
+    return /^G[01]$/i.test(step.command || '') ? `${(step.command || '').toUpperCase()} · TOOLHEAD` : label
   if ((step.source || start.source) !== 'mmu_gcode' || !command) return label
   const mode = start.motor_mode || 'extruder'
   const motors = mode === 'synced' ? 'GEAR+EXTRUDER' : mode.toUpperCase()
   return `${command} · ${motors}${step.toolhead ? '+TOOLHEAD' : ''}`
 }
 
-export function traceText(event) {
-  let type =
-    {
-      state: 'state changed',
-      gate_changed: 'gate changed',
-      gate_emptied: 'gate emptied',
-      move_completed: 'move completed',
-      selector_move: 'selector',
-      selector_completed: 'selector',
-    }[event.kind] || event.kind
+const KINDS: Record<string, string> = {
+  state: 'state changed',
+  gate_changed: 'gate changed',
+  gate_emptied: 'gate emptied',
+  move_completed: 'move completed',
+  selector_move: 'selector',
+  selector_completed: 'selector',
+}
+export function traceText(event: ReplayEvent) {
+  let type = KINDS[event.kind] || event.kind
   if (event.kind === 'movement') {
     const source = event.source || event.telemetry?.start?.source
     type = event.homing ? 'homing move' : source === 'mmu_gcode' ? 'G1' : 'move'
   }
-  if (event.kind === 'toolhead') type = event.command
+  if (event.kind === 'toolhead') type = event.command ?? ''
   const prefix = `${event.seq} · ${event.time.toFixed(2)}s · ${type} · `
   if (event.kind === 'config') return prefix + configurationObjects(event.changes).join(' · ')
   if (event.kind === 'selector_move') return prefix + selectorSummary(event)
-  if (event.kind === 'toolhead') return prefix + toolheadText(event.toolhead)
+  if (event.kind === 'toolhead' && event.toolhead) return prefix + toolheadText(event.toolhead)
   if (event.kind !== 'movement') return prefix + event.label
   const start = event.telemetry?.start
   let motor = start?.motor_mode || event.motor_mode
   if (!motor) {
-    const names = Object.keys(event.motors || {}).filter((n) => event.motors[n] !== 0)
+    const names = Object.entries(event.motors || {}).flatMap(([n, moved]) => (moved !== 0 ? [n] : []))
     const gear = names.some((n) => /gear/i.test(n))
     const extruder = names.some((n) => /extruder/i.test(n))
     motor = gear && extruder ? 'gear+extruder' : gear ? 'gear' : extruder ? 'extruder' : 'move'
   }
   const name = motor === 'synced' ? 'SYNCED GEAR+EXTRUDER' : motor.toUpperCase()
-  const number = (v) => (Number.isFinite(v) ? v.toFixed(1) : '?')
+  const number = (v: number | undefined) => (finite(v) ? v.toFixed(1) : '?')
   const distance = event.distance ?? event.requested
-  let text
+  let text: string
   if (event.homing) {
     const result = event.homed === true ? 'Homed' : event.homed === false ? 'Did not home' : 'Homing result unknown'
     text = `${name}: ${result} after ${number(event.distance)}mm`
@@ -168,7 +193,7 @@ export function traceText(event) {
   return prefix + text
 }
 
-export function configurationLabel(name) {
+export function configurationLabel(name: string) {
   if (name.startsWith('macros.macro:')) return name.slice(13).replace(':', '.')
   if (name.startsWith('parameters.')) return name.replace(/^parameters\.(\d+)\./, 'Unit $1 · ')
   if (name.startsWith('sensors.')) return name.slice(8) + ' enabled'
@@ -176,7 +201,7 @@ export function configurationLabel(name) {
 }
 
 // The Klipper objects a config step changed, each once: the variables are in the telemetry details
-function configurationObjects(changes) {
+function configurationObjects(changes: ConfigChange[] | undefined) {
   return [
     ...new Set(
       (changes || []).map(({ name }) => {
@@ -189,26 +214,29 @@ function configurationObjects(changes) {
   ]
 }
 
-export function bowdenLengthLabel(state) {
+export function bowdenLengthLabel(
+  state: Pick<SceneState, 'gate' | 'unit'> &
+    Partial<Pick<SceneState, 'bypass_gate' | 'no_bowden_move' | 'configuration'>>,
+) {
   if (isBypass(state, state.gate)) return 'Bowden · Bypass'
   if (state.no_bowden_move) return 'Bowden · No fast bowden move'
   const length = state.configuration?.calibration?.[state.unit]?.bowden_lengths?.[state.gate]
-  return state.gate >= 0 && Number.isFinite(length) && length > 0
+  return state.gate >= 0 && finite(length) && length > 0
     ? `Bowden · ${round1(length)}mm`
     : 'Bowden · Uncalibrated length'
 }
 // Only a status subscription reports how far a Bowden move has got
-export const bowdenProgressLabel = (state) =>
-  Number.isFinite(state.bowden_progress) && state.bowden_progress >= 0
-    ? `${Math.round(state.bowden_progress)}% travelled`
-    : ''
+export function bowdenProgressLabel(state: { bowden_progress?: number | null }) {
+  const progress = state.bowden_progress
+  return finite(progress) && progress >= 0 ? `${Math.round(progress)}% travelled` : ''
+}
 
 // The park retraction Happy Hare recorded for the extruder, or nothing when there is none
-export function retractionLabel(state) {
+export function retractionLabel(state: { filament?: { retracted_length?: number } }) {
   const retracted = Number(state.filament?.retracted_length)
   return retracted > 0 ? `(Retraction · ${Math.round(retracted * 10) / 10}mm)` : ''
 }
 
-export function excessFilamentLabel(excess) {
+export function excessFilamentLabel(excess: number) {
   return `${excess > 0 ? 'compression' : 'tension'} · ${excess > 0 ? '+' : ''}${excess.toFixed(1)}mm`
 }

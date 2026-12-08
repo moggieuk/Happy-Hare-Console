@@ -18,7 +18,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readerStatus, pendingSpool, readerMarkup, readerWidth, readerTooltip } from './nfc-reader.js'
 import { unitInfo, savedUnits, recordedUnitInfo } from '../core/unit-info.ts'
-import { visibleSteps } from '../core/steps.js'
+import { visibleSteps } from '../core/steps.ts'
 import { pendingDriver } from '../core/scene-state.ts'
 
 const held = (fields = {}) => ({

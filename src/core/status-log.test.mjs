@@ -17,7 +17,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { StatusLog, captureConfig, isStatusCapture } from './status-log.js'
-import { parseRecords } from './telemetry.js'
+import { parseRecords } from './telemetry.ts'
 
 test('a saved capture loads back as the same steps, and is told apart from telemetry', () => {
   const log = new StatusLog(

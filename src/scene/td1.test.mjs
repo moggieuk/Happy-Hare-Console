@@ -19,7 +19,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { td1Scanner, td1Tooltip, td1Markup } from './td1.js'
 import { gateDevicePositions, mergedDevicePositions } from '../core/parking.ts'
-import { TelemetryReplay } from '../core/telemetry.js'
+import { TelemetryReplay } from '../core/telemetry.ts'
 import { liveMachine } from '../core/live-config.js'
 import { unitInfo, savedUnits, recordedUnitInfo } from '../core/unit-info.ts'
 

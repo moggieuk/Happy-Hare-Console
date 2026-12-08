@@ -16,8 +16,9 @@
 
 import { defineStore } from 'pinia'
 import { ref, shallowRef } from 'vue'
-import { timelineMarkers, orderedSteps } from '../core/steps.js'
-import { traceRowKey, traceRowModel, tickMarks } from '../core/trace-rows.js'
+import { timelineMarkers, orderedSteps } from '../core/steps.ts'
+import { traceRowKey, traceRowModel, tickMarks } from '../core/trace-rows.ts'
+import type { TelemetryRecord } from '../core/types.ts'
 
 export interface Listed {
   changes?: [string, string[][]][]
@@ -57,7 +58,9 @@ export const useTrace = defineStore('trace', () => {
   function render(store: any, compressed: boolean) {
     ticks.value = tickMarks(timelineMarkers(store.events), store.events.length - 1)
     const details = showDetails.value
-    const records = new Map(details ? store.sourceRecords.map((record: any) => [record.sequence, record]) : [])
+    const records = new Map<number | undefined, TelemetryRecord>(
+      details ? store.sourceRecords.map((record: TelemetryRecord) => [record.sequence, record]) : [],
+    )
     const next = new Map<number, TraceRow>()
     for (const event of details ? orderedSteps(store.rawEvents) : store.events) {
       const key = traceRowKey(event, details, compressed),

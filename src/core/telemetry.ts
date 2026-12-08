@@ -15,16 +15,33 @@
  */
 
 import { SceneModel, preloadEndstop, noteFilamentPos } from './scene-state.ts'
-/* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
 import { purgeColor } from './purge.ts'
-import { shortenedHair } from './filament-motion.js'
+import { bufferDevice, encoderDevice, shortenedHair } from './filament-motion.ts'
 import { finite, number, short, positions } from './util.ts'
 import { BYPASS, gateChange } from './bypass.ts'
 
-const copy = (value) => structuredClone(value)
-const forbidden = new Set(['__proto__', 'prototype', 'constructor'])
+import type { Facts, ReplayEvent, SceneState, StateChange, TelemetryRecord, ToolheadPath } from './types.ts'
 
-function validateFacts(facts) {
+const copy = <T>(value: T): T => structuredClone(value)
+const forbidden = new Set(['__proto__', 'prototype', 'constructor'])
+// A field its event always carries: one left out stays so, for what reads it to show
+const given = <T>(value: T | undefined) => value as T
+
+interface Pending {
+  start: TelemetryRecord
+  before: SceneState
+}
+// A toolhead move of the session, and the command it belongs to
+interface SessionMove {
+  from: number[]
+  to: number[]
+  origin?: number[]
+  context?: unknown[]
+  speed?: number
+  acceleration?: number
+}
+
+function validateFacts(facts: Facts | undefined): asserts facts is Facts {
   const machine = facts?.printer?.mmu_machine,
     mmu = facts?.printer?.mmu
   if (
@@ -60,28 +77,29 @@ function validateFacts(facts) {
   for (const name of mmu.active_sensors) if (!mmu.sensors[name]) throw Error('Telemetry is missing an active sensor')
 }
 
-export function applyDelta(state, changes) {
+export function applyDelta(state: object, changes: StateChange[] | undefined) {
   if (!Array.isArray(changes)) throw Error('Invalid telemetry state delta')
   for (const change of changes) {
     const path = change.path
     if (!Array.isArray(path) || !path.length || path.some((k) => typeof k !== 'string' || forbidden.has(k)))
       throw Error('Invalid telemetry state path')
-    let target = state
+    let target = state as Record<string, unknown>
     for (const key of path.slice(0, -1)) {
       if (!Object.hasOwn(target, key)) target[key] = {}
-      target = target[key]
-      if (!target || typeof target !== 'object' || Array.isArray(target)) throw Error('Invalid telemetry state path')
+      const next = target[key]
+      if (!next || typeof next !== 'object' || Array.isArray(next)) throw Error('Invalid telemetry state path')
+      target = next as Record<string, unknown>
     }
-    const key = path.at(-1)
+    const key = path[path.length - 1]
     if (change.remove === true) delete target[key]
     else target[key] = copy(change.value)
   }
 }
 
 // A recording file as its records: one JSON document, or one per line
-export function parseRecords(text) {
+export function parseRecords(text: string): TelemetryRecord[] {
   if (text.length > 32 * 1024 * 1024) throw Error('Telemetry file exceeds 32 MB')
-  let records
+  let records: TelemetryRecord[] | null
   try {
     const value = JSON.parse(text)
     records = Array.isArray(value) ? value : value?.records || value?.result?.records || (value?.event ? [value] : null)
@@ -101,38 +119,35 @@ export function parseRecords(text) {
     throw Error('Expected a telemetry JSONL file or an array of telemetry records')
   return records
 }
-export function checkTelemetry(records) {
+export function checkTelemetry(records: TelemetryRecord[]) {
   if (records[0]?.event !== 'session')
     throw Error('This recording has no session snapshot. Save a new telemetry capture.')
   if (records.slice(1).some((r) => r.event === 'session')) throw Error('Load one telemetry session at a time')
   return records
 }
-export const parseTelemetry = (text) => checkTelemetry(parseRecords(text))
+export const parseTelemetry = (text: string) => checkTelemetry(parseRecords(text))
 
 // This reducer has no printer connection or simulator imports. All durable input
 // is the session baseline, state deltas and ordered Happy Hare source records.
 export class TelemetryReplay extends SceneModel {
-  constructor() {
-    super()
-    this.encoderTurns = {}
-    this.session = null
-    this.sequence = -1
-    this.facts = null
-    this.events = []
-    this.pending = new Map()
-    this.pendingSelectors = new Map()
-    this.selectionBefore = null
-    // Every toolhead move of the session; a step shows those from pathStart, the command it belongs to
-    this.moves = []
-    this.pathStart = 0
-  }
+  encoderTurns: Record<string, number> = {}
+  session: string | null = null
+  sequence = -1
+  checkpoint = false
+  events: ReplayEvent[] = []
+  pending = new Map<unknown, Pending>()
+  pendingSelectors = new Map<unknown, Pending>()
+  selectionBefore: SceneState | null = null
+  // Every toolhead move of the session; a step shows those from pathStart, the command it belongs to
+  moves: SessionMove[] = []
+  pathStart = 0
 
-  accept(records) {
+  accept(records: TelemetryRecord[]) {
     for (const record of records) this.feed(record)
     return this.events
   }
 
-  feed(record) {
+  feed(record: TelemetryRecord) {
     if (!record || !Number.isSafeInteger(record.sequence) || record.sequence < 0 || !finite(record.timestamp))
       throw Error('Invalid telemetry sequence or timestamp')
     if (record.event === 'session') {
@@ -143,10 +158,9 @@ export class TelemetryReplay extends SceneModel {
         !record.session_id
       )
         throw Error('Unsupported telemetry format; expected happy_hare.motion version 1')
-      const f = record.state,
-        machine = f?.printer?.mmu_machine,
-        mmu = f?.printer?.mmu
+      const f = record.state
       validateFacts(f)
+      const { mmu_machine: machine, mmu } = f.printer
       Object.assign(this, new TelemetryReplay())
       this.session = record.session_id
       this.sequence = record.sequence
@@ -154,8 +168,8 @@ export class TelemetryReplay extends SceneModel {
       this.facts = copy(f)
       // What the printer reports of its units but telemetry does not carry: the Console adds it to the session
       for (const unit of Object.values(record.console_units || {})) {
-        const known = this.facts.printer.mmu_machine.units[unit?.name]
-        if (known && typeof unit.require_bowden_move === 'boolean')
+        const known = unit?.name === undefined ? undefined : this.facts.printer.mmu_machine.units[unit.name]
+        if (known && typeof unit?.require_bowden_move === 'boolean')
           known.require_bowden_move ??= unit.require_bowden_move
       }
       this.tips = Array(machine.num_gates).fill(-20)
@@ -181,14 +195,15 @@ export class TelemetryReplay extends SceneModel {
     if (record.sequence !== this.sequence + 1) throw Error('Telemetry has a sequence gap; reload a complete capture')
     this.sequence = record.sequence
     if (record.event === 'state_delta') {
-      const before = this.snapshot()
-      if (record.changes.some((c) => c.path.join('.') === 'printer.mmu.gate')) this.selectionBefore = before
+      const before = this.snapshot(),
+        changes = record.changes ?? []
+      if (changes.some((c) => c.path.join('.') === 'printer.mmu.gate')) this.selectionBefore = before
       applyDelta(this.facts, record.changes)
       validateFacts(this.facts)
       const unloaded = this.facts.printer.mmu
       noteFilamentPos(this, unloaded.gate, before.filament_pos, unloaded.filament_pos)
       // Positive reports refine the cut length; zero during loading does not erase an unpurged fragment.
-      for (const { path, value } of record.changes) {
+      for (const { path, value } of changes) {
         if (
           path.length !== 6 ||
           path.slice(0, 3).join('.') !== 'printer.mmu_machine.units' ||
@@ -199,10 +214,10 @@ export class TelemetryReplay extends SceneModel {
         )
           continue
         const extruder = this.facts.printer.mmu_machine.units[path[3]]?.extruder
-        const fragment = this.fragments[extruder?.name]
+        const fragment = extruder && this.fragments[extruder.name]
         if (fragment) fragment.end = fragment.start + value
       }
-      const configuration = record.changes.filter(
+      const configuration = changes.filter(
         ({ path }) =>
           path[0] === 'macros' ||
           path.includes('parameters') ||
@@ -210,7 +225,7 @@ export class TelemetryReplay extends SceneModel {
           path.includes('form_tip_macro') ||
           path.includes('purge_macro') ||
           path.at(-1) === 'enabled' ||
-          /^(buffer_range|buffer_maxrange|buffer_spring_state)$/.test(path.at(-1)),
+          /^(buffer_range|buffer_maxrange|buffer_spring_state)$/.test(path.at(-1) ?? ''),
       )
       // Explicit espooler callbacks own activity transitions, not preceding status deltas.
       const state = this.snapshot()
@@ -264,7 +279,7 @@ export class TelemetryReplay extends SceneModel {
       if (record.gate === BYPASS && number(record.requested_mm) > 0 && (record.motor_mode || '').includes('extruder')) {
         const slot = this.slot(BYPASS),
           gears = this.snapshot().layout.extruder_gears
-        if (this.tips[slot] < gears) this.tips[slot] = gears
+        if ((this.tips[slot] ?? NaN) < gears) this.tips[slot] = gears
       }
       this.pending.set(record.move_id, { start: copy(record), before: this.snapshot() })
       this.emit(record, 'pending_move', record.label || 'Movement', { internal: true, telemetry: record })
@@ -284,17 +299,19 @@ export class TelemetryReplay extends SceneModel {
     const before = this.snapshot(),
       mmu = this.facts.printer.mmu
     if (record.event === 'filament_pos_changed') {
-      mmu.filament_pos = record.filament_pos
-      if (finite(record.homing_overshoot_mm)) this.overshoot[mmu.gate] = record.homing_overshoot_mm
-      else if (record.filament_pos === 0) delete this.overshoot[mmu.gate]
-      noteFilamentPos(this, mmu.gate, before.filament_pos, record.filament_pos)
+      const pos = given(record.filament_pos),
+        overshoot = record.homing_overshoot_mm
+      mmu.filament_pos = pos
+      if (finite(overshoot)) this.overshoot[mmu.gate] = overshoot
+      else if (pos === 0) delete this.overshoot[mmu.gate]
+      noteFilamentPos(this, mmu.gate, before.filament_pos, pos)
       const state = this.snapshot()
       if (
         this.slot(mmu.gate) >= 0 &&
-        (record.filament_pos === 0 || !this.fragments[state.filament.extruder] || record.source === '_MMU_TEST')
+        (pos === 0 || !this.fragments[state.filament.extruder] || record.source === '_MMU_TEST')
       )
-        this.tips[this.slot(mmu.gate)] = this.logicalTip(state, record.filament_pos, record.source === '_MMU_TEST')
-      this.emit(record, 'state', record.filament_pos_name || positions[record.filament_pos] || 'UNKNOWN', {
+        this.tips[this.slot(mmu.gate)] = this.logicalTip(state, pos, record.source === '_MMU_TEST')
+      this.emit(record, 'state', record.filament_pos_name || positions[pos] || 'UNKNOWN', {
         before,
         telemetry: record,
       })
@@ -302,9 +319,11 @@ export class TelemetryReplay extends SceneModel {
       // The delta precedes this event, so recover the old selection for animation.
       Object.assign(before, this.selectionBefore || {})
       this.selectionBefore = null
-      before.gate = record.previous_gate === BYPASS ? before.bypass_gate : record.previous_gate
+      const previous = given(record.previous_gate),
+        selected = given(record.gate)
+      before.gate = given(previous === BYPASS ? before.bypass_gate : previous)
       before.rack_unit = before.unit_layouts?.find((layout) => layout.gates.includes(before.gate))?.name ?? before.unit
-      mmu.gate = record.gate
+      mmu.gate = selected
       if (record.unit) mmu.unit = record.unit
       // An unloaded selection uses this gate's configured home and parking distance,
       // not the generic initial position of an unvisited filament.
@@ -314,12 +333,12 @@ export class TelemetryReplay extends SceneModel {
         delete this.overshoot[mmu.gate]
         this.tips[mmu.gate] = this.logicalTip(this.snapshot(), 0)
       }
-      this.emit(record, 'gate_changed', gateChange(record.previous_gate, record.gate), { before, telemetry: record })
+      this.emit(record, 'gate_changed', gateChange(previous, selected), { before, telemetry: record })
     } else if (record.event === 'espooler_started' || record.event === 'espooler_stopped') {
-      const unit = this.facts.printer.mmu_machine.units[record.unit]
+      const unit = this.facts.printer.mmu_machine.units[given(record.unit)]
       if (unit) {
-        unit.espooler ??= { operations: {} }
-        unit.espooler.operations[String(record.gate)] = {
+        const operations = ((unit.espooler ??= {}).operations ??= {})
+        operations[String(record.gate)] = {
           direction: record.direction,
           output_power: record.output_power,
         }
@@ -343,15 +362,17 @@ export class TelemetryReplay extends SceneModel {
       // MMU_LOAD on the bypass only loads the extruder: the filament is taken as offered up to its gears by hand
       if (mmu.gate === BYPASS && /^MMU_LOAD\b/.test(record.command || record.label || '')) {
         const slot = this.slot(BYPASS)
-        if (this.tips[slot] < before.layout.extruder_gears) this.tips[slot] = before.layout.extruder_gears
+        if ((this.tips[slot] ?? NaN) < before.layout.extruder_gears) this.tips[slot] = before.layout.extruder_gears
       }
       this.emit(record, 'toolchange', record.label || record.command, { before, telemetry: record })
     } else if (record.event === 'toolhead_move') {
-      const move = this.toolheadMove(record, record.context)
+      // The record is its own path
+      const path = record as TelemetryRecord & ToolheadPath
+      const move = this.toolheadMove(path, record.context)
       this.emit(record, 'toolhead', record.commandline || 'Toolhead move', {
         telemetry: record,
         move,
-        toolhead: record,
+        toolhead: path,
         command: record.command || 'G1',
         duration: record.estimated_duration_s,
       })
@@ -362,16 +383,17 @@ export class TelemetryReplay extends SceneModel {
     } else if (record.event === 'cut' && record.cutter === 'mmu') {
       // The offcut stays in the bowden, slid aside with it, until the release drops it
       const gate = mmu.gate,
-        blade = before.cutters.find((c) => c.kind === 'mmu')?.blade
+        blade = before.cutters.find((c) => c.kind === 'mmu')?.blade,
+        tip = this.tips[gate] ?? NaN
       this.mmuCutter = true
       this.mmuOffcut =
-        gate >= 0 && finite(blade) && this.tips[gate] > blade
+        gate >= 0 && finite(blade) && tip > blade
           ? {
               gate,
               tip_shape: this.shapes[gate],
               hair_length: this.hairLengths[gate],
               color: before.gate_colors[gate],
-              length: this.tips[gate] - blade,
+              length: tip - blade,
             }
           : null
       this.emit(record, 'cut', 'MMU filament cut', { before, cutter: 'mmu', telemetry: record })
@@ -387,15 +409,16 @@ export class TelemetryReplay extends SceneModel {
       this.emit(record, 'release', 'MMU cutter release', { before, cutter: 'mmu', telemetry: record })
     } else if (record.event === 'cut' || record.event === 'filament_cut') {
       const gate = this.slot(mmu.gate),
-        nozzle = before.layout.nozzle
+        nozzle = before.layout.nozzle,
+        tip = this.tips[gate] ?? NaN
       const blade = finite(record.blade_pos)
         ? nozzle - record.blade_pos
         : before.cutters.find((c) => c.kind === 'toolhead')?.position
       this.cutter = record.phase === 'CUT'
-      if (gate >= 0 && finite(blade) && this.tips[gate] > blade + 0.001) {
+      if (gate >= 0 && finite(blade) && tip > blade + 0.001) {
         this.fragments[before.filament.extruder] = {
           start: blade,
-          end: this.tips[gate],
+          end: tip,
           tip_shape: this.shapes[gate],
           hair_length: this.hairLengths[gate],
           color: before.filament.incoming_color,
@@ -427,13 +450,13 @@ export class TelemetryReplay extends SceneModel {
   }
 
   // Recordings made before the state carried filament_position still give it at each end of a move
-  drivePosition(start, record) {
+  drivePosition(start: TelemetryRecord, record: TelemetryRecord) {
     if (start.position_reference === 'filament_drive' && finite(record.position_mm))
       this.facts.printer.mmu.filament_position = record.position_mm
   }
-  move(outcome, { start, before }) {
+  move(outcome: TelemetryRecord, { start, before }: Pending) {
     const state = this.snapshot(),
-      gate = this.slot(start.gate),
+      gate = this.slot(given(start.gate)),
       bypass = gate === state.bypass_gate,
       d = number(outcome.actual_mm)
     for (const [name, value] of Object.entries(outcome.sensors || {}))
@@ -447,9 +470,9 @@ export class TelemetryReplay extends SceneModel {
     for (const name of motors) this.motors[name] = number(this.motors[name]) + d
     // The encoder only counts, so the direction of its wheel comes from the move
     const counted =
-      state.devices[`${state.unit}:encoder`]?.encoder_pos - before.devices[`${state.unit}:encoder`]?.encoder_pos
+      (encoderDevice(state, state.unit)?.encoder_pos ?? NaN) - (encoderDevice(before, state.unit)?.encoder_pos ?? NaN)
     if (counted > 0) this.encoderTurns[state.unit] = (this.encoderTurns[state.unit] || 0) + Math.sign(d) * counted
-    const details = {
+    const details: Partial<ReplayEvent> = {
       before,
       telemetry: {
         start: { ...start, motor_mode: start.source === 'mmu_gcode' && before.synced ? 'synced' : mode },
@@ -467,14 +490,15 @@ export class TelemetryReplay extends SceneModel {
       error: outcome.error,
       outcome: outcome.status,
       motors: Object.fromEntries([...motors].map((n) => [n, d])),
-      fast_bowden: /Fast (loading|unloading) move through bowden/.test(start.label),
+      fast_bowden: /Fast (loading|unloading) move through bowden/.test(start.label ?? ''),
     }
     if (gate >= 0 && gate < this.tips.length) {
       const gears = state.layout.extruder_gears,
         nozzle = state.layout.nozzle
       // Nothing at the MMU holds the bypass's filament
       if (bypass) before = { ...before, mmu_gripped: false }
-      const tip = this.tips[gate]
+      // A tip not recorded is nowhere, as its arithmetic gives
+      const tip = this.tips[gate] ?? NaN
       const gripped = tip > gears + 0.001
       const engaging = extruding && d > 0 && tip >= gears - 0.001
       let travel = extruding ? (gripped || engaging || gearing ? d : 0) : gearing ? d : 0
@@ -488,22 +512,23 @@ export class TelemetryReplay extends SceneModel {
         details.filament_travel_mm = d
       }
       const differential = (gearing ? d : 0) - (extruding && (gripped || engaging) ? travel : 0)
-      const buffered = state.devices[`${state.unit}:buffer`]
+      const buffered = bufferDevice(state, state.unit)
       if (before.mmu_gripped && buffered && gearing && (extruding || !gripped) && d < 0) {
-        const initial = before.devices[`${state.unit}:buffer`] || buffered
+        const initial = bufferDevice(before, state.unit) || buffered
         const approach = Math.max(0, tip - gears)
-        details.buffer_takeup_mm = Math.min(
+        const takeup = Math.min(
           Math.max(0, -d - approach),
           Math.max(0, (initial.modeled_displacement ?? initial.displacement) - initial.rest),
         )
+        details.buffer_takeup_mm = takeup
         details.buffer_takeup_after_mm = approach
         details.filament_travel_mm = d
-        travel += details.buffer_takeup_mm
+        travel += takeup
       }
       if (before.mmu_gripped && buffered && (gripped || tip + travel >= gears)) {
         // Mid-move sensor updates may already constrain the current snapshot.
         // Apply travel once, from the position captured when the move began.
-        const initial = before.devices[`${state.unit}:buffer`] || buffered
+        const initial = bufferDevice(before, state.unit) || buffered
         this.bufferPositions[gate] =
           (initial.modeled_displacement ?? initial.displacement) + (gripped ? differential : Math.max(0, d - travel))
       } else if (before.mmu_gripped && !buffered) {
@@ -550,7 +575,7 @@ export class TelemetryReplay extends SceneModel {
             details.filament_travel_mm = d
           }
           const buffer = this.facts.printer.mmu_machine.units[state.unit].buffer
-          if (buffer.proportional) buffer.value = target.endsWith('compression') ? 1 : -1
+          if (buffer?.proportional) buffer.value = target.endsWith('compression') ? 1 : -1
         }
         // A homing result is more precise than the last asynchronous status sample.
         this.facts.printer.mmu.sensors[target].triggered = forward
@@ -560,29 +585,32 @@ export class TelemetryReplay extends SceneModel {
         held = this.fragments[state.filament.extruder]
       // A fragment of the same filament, pressed into the melt by it and never purged out, has fused to it by the time
       // it is drawn back
-      const fusing =
-        Boolean(held) &&
+      const fused =
+        held &&
         extruding &&
         gripped &&
         travel < 0 &&
         held.color === state.filament.incoming_color &&
         held.end >= nozzle - state.filament.residual_mm - 0.001 &&
         tip >= held.start - 0.001
-      if (fusing) {
-        next += held.end - tip
+          ? held
+          : null
+      if (fused) {
+        next += fused.end - tip
         delete this.fragments[state.filament.extruder]
       }
-      const segment = fusing ? undefined : held,
-        from = fusing ? held.end : tip
+      const segment = fused ? undefined : held,
+        from = fused ? fused.end : tip
       // Presence sensors constrain drawing, never discard recorded tip travel.
 
       if (extruding && gripped && travel < 0) {
         // Detaching from a full nozzle leaves calibrated melt behind once.
         // Further retracts preserve that contact point until the next extrusion.
         if (!segment && from >= nozzle - 0.001) {
-          details.residual_separation_mm = state.filament.residual_mm
-          next -= details.residual_separation_mm
-          details.filament_travel_mm = (details.filament_travel_mm ?? travel) - details.residual_separation_mm
+          const left = state.filament.residual_mm
+          details.residual_separation_mm = left
+          next -= left
+          details.filament_travel_mm = (details.filament_travel_mm ?? travel) - left
           hotend.front = nozzle - state.filament.residual_mm
         } else hotend.front = Math.max(hotend.front, Math.min(nozzle, from))
         if (from >= nozzle - state.filament.residual_mm - 0.01) {
@@ -592,7 +620,7 @@ export class TelemetryReplay extends SceneModel {
         if (hotend.extruded > hotend.base) hotend.base = hotend.extruded
       }
       if (travel > 0 && next >= gears && this.shapes[gate] === 'cone')
-        this.hairLengths[gate] = shortenedHair(this.hairLengths[gate], next, nozzle - state.filament.residual_mm)
+        this.hairLengths[gate] = shortenedHair(this.hairLengths[gate] ?? NaN, next, nozzle - state.filament.residual_mm)
       if (extruding && travel > 0) {
         let amount = segment ? Math.max(0, next - nozzle) : Math.max(0, next - Math.max(tip, hotend.front))
         if (segment) {
@@ -623,8 +651,12 @@ export class TelemetryReplay extends SceneModel {
         next = Math.min(next, nozzle)
         if (next >= nozzle - 0.001) this.shapes[gate] = 'square'
       }
-      if (buffered && d < 0 && (details.buffer_takeup_mm > 0 || next < gears || (!gripped && next <= gears + 0.001))) {
-        const initial = before.devices[`${state.unit}:buffer`] || buffered
+      if (
+        buffered &&
+        d < 0 &&
+        ((details.buffer_takeup_mm ?? 0) > 0 || next < gears || (!gripped && next <= gears + 0.001))
+      ) {
+        const initial = bufferDevice(before, state.unit) || buffered
         const approach = Math.max(0, tip - gears)
         const released = Math.max(0, Math.abs(d) - approach)
         const from = initial.modeled_displacement ?? initial.displacement,
@@ -655,7 +687,7 @@ export class TelemetryReplay extends SceneModel {
   }
 
   // Adds a move to the session's path and returns its index
-  toolheadMove(path, context) {
+  toolheadMove(path: ToolheadPath, context: unknown[] | undefined) {
     // A command of its own, outside a load, unload or toolchange, begins a path of its own
     if (context?.[0] !== this.moves.at(-1)?.context?.[0]) this.pathStart = this.moves.length
     this.moves.push({
@@ -669,7 +701,13 @@ export class TelemetryReplay extends SceneModel {
     return this.moves.length - 1
   }
 
-  emit(record, kind, label, details = {}, state = this.snapshot()) {
+  emit(
+    record: TelemetryRecord,
+    kind: string,
+    label: string | undefined,
+    details: Partial<ReplayEvent> = {},
+    state = this.snapshot(),
+  ) {
     this.events.push({
       version: 2,
       session: this.session,

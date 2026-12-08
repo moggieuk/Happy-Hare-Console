@@ -16,7 +16,7 @@
 
 import { defineStore } from 'pinia'
 import { ref, shallowRef } from 'vue'
-import { captureAdded, tickMarks } from '../core/trace-rows.js'
+import { captureAdded, tickMarks } from '../core/trace-rows.ts'
 import type { Tick } from './trace'
 
 export interface CaptureRow {

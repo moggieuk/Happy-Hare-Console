@@ -69,7 +69,7 @@ import {
   bowdenLengthLabel,
   bowdenProgressLabel,
   retractionLabel,
-} from '../core/trace-text.js'
+} from '../core/trace-text.ts'
 import {
   coneSeat,
   offcutSpan,
@@ -85,7 +85,7 @@ import {
   visualTip,
   withdrawTip,
   drawnStart,
-} from '../core/filament-motion.js'
+} from '../core/filament-motion.ts'
 import { purgeOutletColor, purgeCoils, purgeStrandLength, meltColor } from '../core/purge.ts'
 import { footerFit, footerTooltip, CLIMATE } from '../core/unit-info.ts'
 import { escape, short as sensorName, DEFAULT_COLOR, round1, clamp01, dimensionArrow, spanArrow } from '../core/util.ts'

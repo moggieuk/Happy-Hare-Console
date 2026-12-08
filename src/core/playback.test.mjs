@@ -39,9 +39,9 @@ import {
   sceneLinksActive,
   directFeedDistance,
 } from './parking.ts'
-import { timelineMarkers, nfcScan, scanMove } from './steps.js'
-import { homingHold } from './playback-timing.js'
-import { spoolTooltip } from './trace-text.js'
+import { timelineMarkers, nfcScan, scanMove } from './steps.ts'
+import { homingHold } from './playback-timing.ts'
+import { spoolTooltip } from './trace-text.ts'
 import {
   movingTip,
   drawnStart,
@@ -49,7 +49,7 @@ import {
   pastHomeDistance,
   bladeDrawnPosition,
   heldByGateSensors,
-} from './filament-motion.js'
+} from './filament-motion.ts'
 
 test('a position past the gate homing endstop is drawn from where that endstop is drawn', () => {
   const path = (mm) => mm * 2
@@ -94,7 +94,7 @@ import {
   homingTarget,
   homingPulse,
   bladeStroke,
-} from './filament-motion.js'
+} from './filament-motion.ts'
 import {
   parkedAnchor,
   parkingDimensions,
@@ -115,7 +115,7 @@ import {
   mergedDevicePositions,
   exitReference,
 } from './parking.ts'
-import { changeRows, stepHeading, excessFilamentLabel, traceText, bowdenLengthLabel } from './trace-text.js'
+import { changeRows, stepHeading, excessFilamentLabel, traceText, bowdenLengthLabel } from './trace-text.ts'
 import {
   virtualSelectorLayout,
   toolheadProgress,
@@ -125,8 +125,8 @@ import {
   gearAngle,
   branchFade,
 } from './scene-geometry.ts'
-import { playbackFrame, duration } from './playback-timing.js'
-import { visibleSteps, toolchangeIndex, annotatedStep } from './steps.js'
+import { playbackFrame, duration } from './playback-timing.ts'
+import { visibleSteps, toolchangeIndex, annotatedStep } from './steps.ts'
 import { CommandHistory } from './command-history.ts'
 import { purgeColor, purgeOutletColor, purgeCoils, purgeStrandLength } from './purge.ts'
 const state = (tip, on) => ({
@@ -1826,14 +1826,14 @@ test('the spool turns through the scan and the moves that park the filament stra
 })
 
 test('the encoder wheel turns only while the filament is over the encoder', async () => {
-  const { encoderTurnFraction } = await import('./filament-motion.js')
+  const { encoderTurnFraction } = await import('./filament-motion.ts')
   assert.equal(encoderTurnFraction(-3, 97, 10, 20, 0.13), 0)
   assert.equal(encoderTurnFraction(-3, 97, 58.5, 20, 0.615), 0.5)
   assert.equal(encoderTurnFraction(43, 8, 14, 20, 0.8), 1)
   assert.equal(encoderTurnFraction(800, 800, 800, 20, 0.4), 0.4)
 })
 test('a cut fragment pressed into the melt loses its formed tip', async () => {
-  const { fragmentTipShape } = await import('./filament-motion.js')
+  const { fragmentTipShape } = await import('./filament-motion.ts')
   assert.equal(fragmentTipShape({ tip_shape: 'cone', end: 790 }, 803.1), 'cone')
   assert.equal(fragmentTipShape({ tip_shape: 'cone', end: 805.1 }, 803.1), 'square')
 })
@@ -1845,7 +1845,7 @@ test('the melt at the nozzle keeps its colour until all of it is pushed out', as
   assert.equal(meltColor({ nozzle_color: '123456' }), '123456')
 })
 test('the recorded park retraction is labelled only when there is one', async () => {
-  const { retractionLabel } = await import('./trace-text.js')
+  const { retractionLabel } = await import('./trace-text.ts')
   assert.equal(retractionLabel({ filament: { retracted_length: 2 } }), '(Retraction · 2mm)')
   assert.equal(retractionLabel({ filament: { retracted_length: 0 } }), '')
   assert.equal(retractionLabel({ filament: {} }), '')
@@ -1974,7 +1974,7 @@ test('an eject and a preload are read from the gate map; other ways a gate empti
   assert.equal(gateTransition(full, gates([2, 2, 1, 0], [70, 50, null, null])), null)
 })
 test('a step played alone onto the end of a stream follows it; a pause or a recording holds there', async () => {
-  const { holdsAfterStep } = await import('./playback-timing.js')
+  const { holdsAfterStep } = await import('./playback-timing.ts')
   assert.equal(holdsAfterStep({ stepping: true, atEnd: true }), false)
   assert.equal(holdsAfterStep({ stepping: true, atEnd: false }), true)
   assert.equal(holdsAfterStep({ stepping: true, held: true, atEnd: true }), true)
@@ -1998,7 +1998,7 @@ test('only a linear selector is drawn as a sliding rack: every other kind merges
   assert.equal(mergedSelector(undefined), false)
 })
 test('the arrow keys still step back from the end of a playback, where there is nothing ahead to step to', async () => {
-  const { arrowKeySteps } = await import('./playback-timing.js')
+  const { arrowKeySteps } = await import('./playback-timing.ts')
   assert.deepEqual(
     [arrowKeySteps(true, 'ArrowLeft'), arrowKeySteps(true, 'ArrowRight'), arrowKeySteps(false, 'ArrowRight')],
     [true, false, true],

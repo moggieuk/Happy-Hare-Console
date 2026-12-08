@@ -19,7 +19,7 @@ import assert from 'node:assert/strict'
 import { LiveState, liveFrame, liveMmuFields, purged, liveDuration } from './live-state.js'
 import { liveObjects as status } from './live-fixture.mjs'
 import { qualifySensors } from './live-config.js'
-import { bowdenLengthLabel } from './trace-text.js'
+import { bowdenLengthLabel } from './trace-text.ts'
 test('live status needs no telemetry session or movement records', () => {
   const r = new LiveState(),
     s = r.accept(status(), 1)
@@ -505,7 +505,7 @@ test('a filament purged only through the melt leaves the outlet what it was when
   assert.equal(parked.purge_transition.nozzle_arrival_mm, parked.extruded_mm) // The outlet's fade is drawn from here
 })
 test('an eject and a preload play in the live view as they do from telemetry, and a gate marked empty just switches', async () => {
-  const { EJECT_TAIL_MS, EJECT_WITHDRAW_MS, PRELOAD_FADE_MS, PRELOAD_FEED_MS } = await import('./filament-motion.js'),
+  const { EJECT_TAIL_MS, EJECT_WITHDRAW_MS, PRELOAD_FADE_MS, PRELOAD_FEED_MS } = await import('./filament-motion.ts'),
     { liveSteady } = await import('./live-state.js')
   const at = (status, percent, homing = null) => ({
     unit: 'u',
@@ -595,7 +595,7 @@ test('a purge that begins as the tip arrives comes out only once the tip has rea
   assert.ok(Math.abs(liveFrame(at(803.4, 2.4), at(804, 3), 0.5).extruded_mm - 2.7) < 1e-9)
 })
 test('a gate left before its filament was seen to park shows the park finish, then changes gate', async () => {
-  const { duration } = await import('./playback-timing.js')
+  const { duration } = await import('./playback-timing.ts')
   const at = (gate, tips) => ({
     unit: 'u',
     gate,
@@ -622,8 +622,8 @@ test('a gate left before its filament was seen to park shows the park finish, th
   assert.equal(liveDuration(at(0, [-3, -3]), arrived, 250), change)
 })
 test('a gate ejected and then left plays the eject in full before the gate changes', async () => {
-  const { EJECT_TAIL_MS, EJECT_WITHDRAW_MS } = await import('./filament-motion.js'),
-    { duration } = await import('./playback-timing.js')
+  const { EJECT_TAIL_MS, EJECT_WITHDRAW_MS } = await import('./filament-motion.ts'),
+    { duration } = await import('./playback-timing.ts')
   const at = (gate, status, percent) => ({
     unit: 'u',
     gate,
@@ -649,7 +649,7 @@ test('a gate ejected and then left plays the eject in full before the gate chang
   assert.equal(after.gate_status[0], 0)
 })
 test('a gate change between units plays in the live view as it does from telemetry', async () => {
-  const { playbackFrame, duration } = await import('./playback-timing.js')
+  const { playbackFrame, duration } = await import('./playback-timing.ts')
   const at = (unit, gate) => ({
     unit,
     gate,

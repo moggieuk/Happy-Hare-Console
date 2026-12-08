@@ -46,7 +46,7 @@ export interface MmuStatus {
   selector?: { grip?: string }
   filament_grip_state?: number
   sync_mode?: number
-  drive_motors?: unknown
+  drive_motors: { gear: string[]; extruder: string[] }
   sensors: Record<string, { triggered: boolean | null; enabled: boolean }>
   active_sensors: string[]
   gate_status?: number[]
@@ -159,8 +159,18 @@ export interface GateReference {
 export interface FilamentSegment {
   start: number
   end: number
-  tip_shape: TipShape
-  color: string
+  tip_shape?: TipShape
+  hair_length?: number
+  color?: string
+  alpha?: string
+}
+// The piece cut off at the MMU, until the cutter's release drops it
+export interface Offcut {
+  gate: number
+  tip_shape?: TipShape
+  hair_length?: number
+  color?: string
+  length: number
 }
 // One filament giving way to the next in the hotend
 export interface PurgePlan {
@@ -276,14 +286,14 @@ export interface SceneState {
   cutters: Cutter[]
   cutter_pressed: boolean
   mmu_cutter_pressed: boolean
-  mmu_offcut: unknown
+  mmu_offcut: Offcut | null
   espoolers: Record<string, unknown>
   extruder_target_temperature: number | null
   no_bowden_move: boolean
   mmu_gripped: boolean
   synced: boolean
-  drive_motors: unknown
-  motors: Record<string, unknown>
+  drive_motors: { gear: string[]; extruder: string[] }
+  motors: Record<string, number>
   encoder_reference: GateReference
   unloaded_gates: number[]
   preload_reference: GateReference
@@ -310,4 +320,158 @@ export interface SceneState {
   bypass_gate?: number
   bypass_colored?: boolean
   rack_unit?: string
+}
+
+// A scene state as playback draws it part way through a step
+export interface SceneFrame extends SceneState {
+  gate_focus?: number
+  gate_slide?: number
+  gate_from?: number
+  gate_to?: number
+  gate_retraction?: number
+  gate_full_opacity?: number
+  gate_progress?: number
+  gate_feed?: number
+  gate_eject?: { gate: number; withdraw: number; fade: number }
+  cone_edge_opacity?: number
+  purge_drop?: number
+  nozzle_fill_fraction?: number
+  nozzle_fill_from?: string | null
+  visual_tips?: (number | undefined)[]
+}
+
+// Where a move took the toolhead
+export interface ToolheadPath {
+  from: number[]
+  to: number[]
+  origin?: number[]
+  speed_mm_s?: number
+  acceleration_mm_s2?: number
+}
+export interface StateChange {
+  path: string[]
+  value?: unknown
+  remove?: boolean
+}
+// One record of Happy Hare's motion telemetry: what each kind of event carries is optional here
+export interface TelemetryRecord {
+  event: string
+  sequence: number
+  timestamp: number
+  schema?: string
+  version?: number
+  session_id?: string
+  checkpoint?: boolean
+  state?: Facts
+  console_units?: Record<string, { name?: string; require_bowden_move?: boolean } | undefined>
+  changes?: StateChange[]
+  move_id?: unknown
+  label?: string
+  command?: string
+  commandline?: string
+  context?: unknown[]
+  source?: string
+  actuator?: string
+  unit?: string
+  gate?: number
+  previous_gate?: number
+  tool?: number
+  filament_pos?: number
+  filament_pos_name?: string
+  homing_overshoot_mm?: number
+  requested_mm?: number
+  actual_mm?: number
+  elapsed_s?: number
+  estimated_duration_s?: number
+  motor_mode?: string
+  motors?: string[]
+  homing?: boolean
+  homed?: boolean
+  endstop?: string
+  trigger_state?: boolean
+  speed_mm_s?: number
+  extrusion_speed_mm_s?: number
+  acceleration_mm_s2?: number
+  position_reference?: string
+  position_mm?: number
+  target_position_mm?: number
+  position_angle_deg?: number
+  target_angle_deg?: number
+  encoder_delta_mm?: number
+  sensors?: Record<string, boolean | null>
+  error?: string
+  status?: string
+  direction?: string
+  output_power?: number
+  mode?: string
+  cutter?: string
+  phase?: string
+  blade_pos?: number
+  toolhead?: ToolheadPath
+  from?: number[]
+  to?: number[]
+  origin?: number[]
+}
+// What a step keeps of its telemetry: the record itself, or a move's start and outcome
+export type StepTelemetry = Partial<TelemetryRecord> & { start?: TelemetryRecord; outcome?: TelemetryRecord }
+export interface ConfigChange {
+  name: string
+  before?: unknown
+  after?: unknown
+}
+export interface GateTransition {
+  gate: number
+  kind: 'ejected' | 'preloaded'
+}
+// One step of a replay: the state it leaves, and what a move adds to that
+export interface ReplayEvent {
+  version?: number
+  session?: string | null
+  seq: number
+  time: number
+  kind: string
+  label?: string
+  state: SceneState
+  before?: SceneState
+  settled_state?: SceneState
+  settled_time?: number
+  // The session's toolhead moves this step shows: [first, one past the last]
+  path?: [number, number]
+  telemetry?: StepTelemetry
+  internal?: boolean
+  during_move?: boolean
+  origin?: string
+  actuator?: string
+  changes?: ConfigChange[]
+  cutter?: string
+  move?: number
+  toolhead?: ToolheadPath
+  command?: string
+  duration?: number
+  source?: string
+  requested?: number
+  distance?: number
+  speed?: number
+  acceleration?: number
+  homing?: boolean
+  homed?: boolean
+  endstop?: string
+  error?: string
+  outcome?: string
+  motors?: Record<string, number>
+  motor_mode?: string
+  fast_bowden?: boolean
+  filament_travel_mm?: number
+  buffer_takeup_mm?: number
+  buffer_takeup_after_mm?: number
+  buffer_contact_fraction?: number
+  buffer_release?: { approach_mm: number; travel_mm: number; from: number; to: number }
+  homing_anchor?: boolean
+  encoder_rehome?: boolean
+  residual_separation_mm?: number
+  purge_approach_mm?: number
+  raw_before?: SceneState
+  raw_state?: SceneState
+  gate_transition?: GateTransition
+  gate_preloading?: number
 }
