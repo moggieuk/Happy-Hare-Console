@@ -19,7 +19,7 @@ import assert from 'node:assert/strict'
 import { readerStatus, pendingSpool, readerMarkup, readerWidth, readerTooltip } from './nfc-reader.js'
 import { unitInfo, savedUnits, recordedUnitInfo } from '../core/unit-info.js'
 import { visibleSteps } from '../core/steps.js'
-import { pendingDriver } from '../core/scene-state.js'
+import { pendingDriver } from '../core/scene-state.ts'
 
 const held = (fields = {}) => ({
   pending: { uid: '04A1B2C3', unit: 0, deep_read: true },

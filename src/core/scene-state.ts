@@ -17,30 +17,68 @@
 import { purgeOutletColor } from './purge.js'
 import { DEFAULT_COLOR, DEFAULT_ALPHA, finite, number, clamp, short, positions } from './util.ts'
 import { BYPASS, BYPASS_UNIT } from './bypass.ts'
-const copy = (value) => structuredClone(value)
+import type {
+  BufferDevice,
+  BufferSummary,
+  Cutter,
+  Facts,
+  FilamentSegment,
+  MmuStatus,
+  PathLayout,
+  PurgePlan,
+  SceneState,
+  SensorReading,
+  TipShape,
+} from './types.ts'
+
+// The gates seen unloaded, and those whose filament has been beyond the gate since
+export interface GateMemory {
+  unloaded: Set<number>
+  past: Set<number>
+}
+// What sits in an extruder: how much has gone through it, and the purge under way
+interface Hotend {
+  extruded: number
+  base: number
+  front: number
+  plan: PurgePlan | null
+  nozzle: string
+  outlet?: string | null
+  seenPos?: number
+  seenRemaining?: string
+}
+interface PendingTimer {
+  driver: 'td1' | 'nfc' | null
+  td1: string
+  nfc: string
+}
+// What the parking rules read of a scene state
+type Parking = Pick<SceneState, 'encoder_reference' | 'preload_reference'> &
+  Partial<Pick<SceneState, 'gate_status' | 'unloaded_gates'>>
+const copy = <T>(value: T): T => structuredClone(value)
 const MMU_BLADE = 35
-const color = (value) => (/^[0-9a-f]{6}$/i.test(String(value)) ? String(value) : DEFAULT_COLOR)
+const color = (value: unknown) => (/^[0-9a-f]{6}$/i.test(String(value)) ? String(value) : DEFAULT_COLOR)
 // A filament's alpha as two hex digits, '' where it is opaque: an unknown color is drawn a little translucent
-const shadeAlpha = (value) =>
+const shadeAlpha = (value: string) =>
   /^[0-9a-f]{8}$/i.test(value)
     ? value.slice(6).toLowerCase()
     : color(value.slice(0, 6)) === DEFAULT_COLOR
       ? DEFAULT_ALPHA
       : ''
-const gateAlpha = (m, gate) =>
+const gateAlpha = (m: MmuStatus, gate: number) =>
   /^[0-9a-f]{2}$/i.test(m.gate_color_alpha?.[gate] || '')
-    ? m.gate_color_alpha[gate].toLowerCase()
+    ? m.gate_color_alpha![gate].toLowerCase()
     : color(m.gate_color[gate]) === DEFAULT_COLOR
       ? DEFAULT_ALPHA
       : ''
 
-export function spoolPercentage(initial, remaining) {
+export function spoolPercentage(initial: unknown, remaining: unknown) {
   return finite(initial) && initial > 0 && finite(remaining) && remaining >= 0
     ? clamp((remaining / initial) * 100, 0, 100)
     : null
 }
 
-const endstopName = (name) => short(name || '').replace(/_\d+$/, '')
+const endstopName = (name: string | undefined) => short(name || '').replace(/_\d+$/, '')
 // UNLOADED is two places: where an unload parks the filament, and where a preload left one that was never loaded.
 // Happy Hare marks a gate 'buffered' (2) once it has been unloaded from the toolhead; 'available' (1) is a preload.
 // Notes a gate's filament position changing. One that comes back unloaded from beyond the gate was unloaded there;
@@ -48,12 +86,12 @@ const endstopName = (name) => short(name || '').replace(/_\d+$/, '')
 // changes is not that gate's. `memory` holds two sets of gates: `unloaded` and `past`, those whose filament has
 // been beyond the gate since it was last unloaded
 const BEYOND_GATE = 2
-export function noteFilamentPos(memory, gate, before, after) {
+export function noteFilamentPos(memory: GateMemory, gate: number, before: number | undefined, after: number) {
   if (!(gate >= 0)) return
   if (after >= BEYOND_GATE && after !== before) memory.past.add(gate)
   if (after === 0 && memory.past.delete(gate)) memory.unloaded.add(gate)
 }
-export function parkedAt(s, gate) {
+export function parkedAt(s: Parking, gate: number) {
   const a = s.encoder_reference,
     b = s.preload_reference
   // Happy Hare marks the gate buffered only after it reports the filament unloaded, so an unload seen here counts first
@@ -65,7 +103,7 @@ export function parkedAt(s, gate) {
     : 'gate'
 }
 // Sensor positions at the gate are nominal, so a preload on another sensor is only known to lie before the unloaded park
-export function preloadPark(s, home, preloadSensor) {
+export function preloadPark(s: Parking, home: number, preloadSensor: number | null | undefined) {
   const a = s.encoder_reference,
     b = s.preload_reference
   return endstopName(b.endstop) === endstopName(a.endstop)
@@ -73,71 +111,76 @@ export function preloadPark(s, home, preloadSensor) {
     : Math.min((preloadSensor ?? 0) + b.parking, home + Math.min(a.parking, 0) - 10)
 }
 
+// Where the selected gate's sensor of that name is, if it has a place
+const sensorPosition = (s: Pick<SceneState, 'active_sensors' | 'sensors' | 'gate'>, name: string | undefined) =>
+  s.sensors[s.active_sensors.find((n) => short(n) === name || short(n) === `${name}_${s.gate}`) ?? '']?.position
+
 // Where a homing move to `target` leaves the tip. A gate's own sensor has only a nominal position, so the one a
 // preload homes to is placed from the preload park: a filament parked there is then moved by what it travels.
-export function preloadEndstop(s, target, position) {
+export function preloadEndstop(
+  s: Pick<SceneState, 'encoder_reference' | 'preload_reference' | 'active_sensors' | 'sensors' | 'gate' | 'layout'>,
+  target: string,
+  position: number,
+) {
   const a = s.encoder_reference,
     b = s.preload_reference
   if (!a || !b || endstopName(target) !== endstopName(b.endstop) || endstopName(b.endstop) === endstopName(a.endstop))
     return position
-  const place = (name) =>
-    s.active_sensors
-      .map((n) => [n, s.sensors[n]])
-      .find(([n]) => short(n) === name || short(n) === `${name}_${s.gate}`)?.[1]?.position
-  const home = a.endstop === 'encoder' ? s.layout.mmu_encoder : (place(a.endstop) ?? 0)
+  const home = a.endstop === 'encoder' ? s.layout.mmu_encoder : (sensorPosition(s, a.endstop) ?? 0)
   return preloadPark(s, home, position) - b.parking
 }
 
 // Which of a TD-1 reading and a tag or spool ID set the pending timer going: each staging restarts it, so it is the
 // one that changed last. Happy Hare does not say; where both are found waiting, the tag or spool
-export function pendingDriver(previous, m) {
+export function pendingDriver(
+  previous: PendingTimer | null | undefined,
+  m: Pick<MmuStatus, 'pending_td1' | 'pending_nfc_tag' | 'pending_spool_id'>,
+): PendingTimer {
   const td1 = JSON.stringify(m.pending_td1 ?? null),
-    nfc = JSON.stringify([m.pending_nfc_tag ?? null, m.pending_spool_id > 0 ? m.pending_spool_id : null])
+    nfc = JSON.stringify([m.pending_nfc_tag ?? null, (m.pending_spool_id ?? 0) > 0 ? m.pending_spool_id : null])
   const has = { td1: td1 !== 'null', nfc: nfc !== '[null,null]' }
-  let driver =
+  let driver: PendingTimer['driver'] =
     has.nfc && nfc !== previous?.nfc ? 'nfc' : has.td1 && td1 !== previous?.td1 ? 'td1' : (previous?.driver ?? null)
-  if (!has[driver]) driver = has.nfc ? 'nfc' : has.td1 ? 'td1' : null
+  if (!driver || !has[driver]) driver = has.nfc ? 'nfc' : has.td1 ? 'td1' : null
   return { driver, td1, nfc }
 }
 
-export class SceneModel {
-  constructor() {
-    this.tips = []
-    this.shapes = []
-    this.hairLengths = []
-    this.motors = {}
-    this.fragments = {}
-    this.hotends = {}
-    this.bufferPositions = {}
-    this.excess = {}
-    this.overshoot = {}
-    this.cutter = false
-    this.mmuCutter = false
-    this.mmuOffcut = null
-    this.nozzles = {}
-    this.encoderTurns = null
-    this.unloaded = new Set() // Gates seen being unloaded: at the unloaded park whatever their status says yet
-    this.past = new Set()
-  }
+export class SceneModel implements GateMemory {
+  // Set by whatever reads the source, before the first snapshot
+  facts!: Facts
+  tips: (number | undefined)[] = []
+  shapes: (TipShape | undefined)[] = []
+  hairLengths: (number | undefined)[] = []
+  motors: Record<string, unknown> = {}
+  fragments: Record<string, FilamentSegment> = {}
+  hotends: Record<string, Hotend> = {}
+  bufferPositions: Record<number, number> = {}
+  excess: Record<number, number> = {}
+  overshoot: Record<number, number> = {}
+  cutter = false
+  mmuCutter = false
+  mmuOffcut: unknown = null
+  nozzles: Record<string, number> = {}
+  encoderTurns: Record<string, number> | null = null
+  unloaded = new Set<number>() // Gates seen being unloaded: at the unloaded park whatever their status says yet
+  past = new Set<number>()
+  pendingTimer: PendingTimer | null = null
   // The model's index for a gate: the bypass has the slot after the last gate
-  slot(gate) {
+  slot(gate: number) {
     return gate === BYPASS ? this.facts.printer.mmu_machine.num_gates : gate
   }
-  logicalTip(s, pos, manual = false) {
+  logicalTip(s: SceneState, pos: number, manual = false) {
     const { extruder_entry: entry, extruder_gears: gears, nozzle } = s.layout
     // The bypass is fed by hand as far as the extruder gears, and once unloaded its filament is taken out again
     if (s.gate === s.bypass_gate) {
       const head = s.sensors
         ? (Object.entries(s.sensors).find(([n]) => short(n) === 'toolhead')?.[1]?.position ?? (gears + nozzle) / 2)
         : (gears + nozzle) / 2
-      const exact = { 0: -20, 6: gears, 8: head }
+      const exact: Record<number, number> = { 0: -20, 6: gears, 8: head }
       if (manual) Object.assign(exact, { 5: entry, 7: (gears + head) / 2, 9: (head + nozzle) / 2, 10: nozzle })
       return exact[pos] ?? this.tips[s.gate] ?? -20
     }
-    const sensor = (name) =>
-      s.active_sensors
-        .map((n) => [n, s.sensors[n]])
-        .find(([n]) => short(n) === name || short(n) === `${name}_${s.gate}`)?.[1]?.position
+    const sensor = (name: string | undefined) => sensorPosition(s, name)
     const home =
       s.encoder_reference.endstop === 'encoder' ? s.layout.mmu_encoder : (sensor(s.encoder_reference.endstop) ?? 0)
     const toolhead = sensor('toolhead') ?? (gears + nozzle) / 2
@@ -147,7 +190,7 @@ export class SceneModel {
       parkedAt(s, s.gate) === 'preload'
         ? preloadPark(s, home, sensor(endstopName(s.preload_reference.endstop)))
         : home + s.encoder_reference.parking
-    const exact = { 0: parked, 5: sensor('extruder') ?? entry, 6: gears, 8: toolhead }
+    const exact: Record<number, number> = { 0: parked, 5: sensor('extruder') ?? entry, 6: gears, 8: toolhead }
     if (manual)
       Object.assign(exact, {
         '-1': -20,
@@ -162,7 +205,7 @@ export class SceneModel {
     return exact[pos] ?? this.tips[s.gate] ?? -20
   }
 
-  snapshot() {
+  snapshot(): SceneState {
     const f = this.facts,
       m = f.printer.mmu,
       machine = f.printer.mmu_machine
@@ -174,13 +217,13 @@ export class SceneModel {
     const grip = m.selector?.grip
     const mmuGripped =
       unit.filament_always_gripped === true ||
-      (grip !== undefined ? grip === 'Gripped' : [1, 2].includes(m.filament_grip_state))
+      (grip !== undefined ? grip === 'Gripped' : [1, 2].includes(m.filament_grip_state ?? -1))
     const selected = this.slot(m.gate)
     if (!mmuGripped) {
       this.excess[selected] = 0
       delete this.bufferPositions[selected]
     }
-    for (const g of this.unloaded) if (!(m.gate_status?.[g] >= 1)) this.unloaded.delete(g)
+    for (const g of this.unloaded) if (!((m.gate_status?.[g] ?? 0) >= 1)) this.unloaded.delete(g)
     const p = unit.toolhead.parameters,
       up = unit.parameters
     const bowden = unit.bowden_lengths[m.gate]
@@ -191,7 +234,7 @@ export class SceneModel {
     const entry = gears,
       entrySensor = gears - number(p.toolhead_entry_to_extruder)
     const nozzle = gears + number(p.toolhead_extruder_to_nozzle, 50)
-    const layout = {
+    const layout: PathLayout = {
       mmu_entry: -150,
       mmu_exit: 0,
       mmu_shared_exit: 10,
@@ -201,7 +244,7 @@ export class SceneModel {
       nozzle,
       toolhead: nozzle - number(p.toolhead_sensor_to_nozzle, 20),
     }
-    const sensors = {}
+    const sensors: Record<string, SensorReading> = {}
     for (const [name, value] of Object.entries(m.sensors)) {
       const key = short(name).replace(/_\d+$/, '')
       // With no bowden move Happy Hare reports the extruder sensor under this name as well: there is no such sensor
@@ -215,7 +258,7 @@ export class SceneModel {
               ? -150
               : ['filament_compression', 'filament_tension'].includes(key)
                 ? entry
-                : layout[key]
+                : layout[key as keyof PathLayout]
       // Only the sensors the gate homes or preloads on have a known place; another gate sensor is drawn at a nominal one
       const assumed = ['mmu_exit', 'mmu_shared_exit'].includes(key) && key !== gateEndstop && key !== preloadEndstop
       sensors[name] = { state: value.triggered, enabled: value.enabled, position: finite(pos) ? pos : null, assumed }
@@ -223,10 +266,10 @@ export class SceneModel {
     // StallGuard has no persistent filament-presence reading.
     if (up.extruder_homing_endstop === 'mmu_gear_touch')
       sensors[`${m.unit}:mmu_gear_touch`] = { state: null, enabled: true, position: null }
-    const macros = {}
+    const macros: Record<string, unknown> = {}
     for (const [name, values] of Object.entries(f.macros || {}))
       for (const [key, value] of Object.entries(values)) macros[`macro:${name}:${key}`] = value
-    const configuration = {
+    const configuration: SceneState['configuration'] = {
       parameters: {},
       calibration: {},
       macros,
@@ -312,9 +355,9 @@ export class SceneModel {
     }
     hotend.seenPos = m.filament_pos
     hotend.seenRemaining = filament.retained_color
-    const devices = {},
-      buffers = {},
-      object_status = {}
+    const devices: SceneState['devices'] = {},
+      buffers: Record<string, BufferSummary> = {},
+      object_status: SceneState['object_status'] = {}
     for (const name of units) {
       const u = machine.units[name]
       if (u.encoder) {
@@ -332,7 +375,7 @@ export class SceneModel {
           range = clamp(number(b.buffer_range), 0, maximum)
         const rest =
           b.buffer_spring_state === 'tension' ? 0 : b.buffer_spring_state === 'compression' ? maximum : maximum / 2
-        const occupied = u.gates.includes(m.gate) && this.tips[m.gate] >= 0
+        const occupied = u.gates.includes(m.gate) && (this.tips[m.gate] ?? -1) >= 0
         let displacement = this.bufferPositions[m.gate] ?? rest
         if (!occupied) displacement = rest
         if (b.proportional && finite(b.value)) {
@@ -391,7 +434,7 @@ export class SceneModel {
         object_status[`mmu_extruder ${u.extruder.name}`] = Object.keys(extruderStatus).length ? extruderStatus : null
     }
     const vars = f.macros?.[machine.form_tip_macro + '_VARS'] || f.macros?.[machine.form_tip_macro] || {}
-    const cutters = finite(vars.blade_pos)
+    const cutters: Cutter[] = finite(vars.blade_pos)
       ? [{ kind: 'toolhead', position: nozzle - vars.blade_pos, before_extruder: vars.cutter_before_extruder }]
       : []
     // The cutter at the MMU is drawn a fixed distance beyond the gate homing endstop; blade is where it cuts
@@ -402,7 +445,7 @@ export class SceneModel {
         blade: gateHome + number(machine.mmu_cutter.blade_pos, MMU_BLADE),
         blade_pos: finite(machine.mmu_cutter.blade_pos) ? machine.mmu_cutter.blade_pos : null,
       })
-    const state = {
+    const state: SceneState = {
       unit: m.unit,
       units,
       unit_layouts: units.map((name) => ({
@@ -460,7 +503,7 @@ export class SceneModel {
       extruder_target_temperature: finite(extruder.target_temperature) ? extruder.target_temperature : null,
       no_bowden_move: unit.require_bowden_move === false,
       mmu_gripped: mmuGripped,
-      synced: [1, 3].includes(m.sync_mode),
+      synced: m.sync_mode === 1 || m.sync_mode === 3,
       drive_motors: m.drive_motors,
       motors: this.motors,
       encoder_reference: {
@@ -496,14 +539,15 @@ export class SceneModel {
       },
       nozzle_color: hotend.nozzle,
       nozzle_outlet_color: hotend.outlet ?? purgeOutletColor({ purge_transition: hotend.plan }, hotend.extruded),
-      bowden_unabsorbed_mm: devices[`${m.unit}:buffer`]?.excess ?? (this.excess[selected] || 0),
+      bowden_unabsorbed_mm:
+        (devices[`${m.unit}:buffer`] as BufferDevice | undefined)?.excess ?? (this.excess[selected] || 0),
       sensor_conflicts: [],
     }
     return copy(this.withBypass(state))
   }
 
   // The bypass as the slot after the last gate: in the unit that shows it, else in a unit of its own on the right
-  withBypass(state) {
+  withBypass(state: SceneState): SceneState {
     const f = this.facts,
       m = f.printer.mmu,
       machine = f.printer.mmu_machine,
@@ -515,9 +559,9 @@ export class SceneModel {
     // Offered up to the extruder gears it is there before anything is loaded
     const tip = selected ? (this.tips[slot] ?? -20) : -20,
       loaded = selected && (m.filament_pos > 0 || tip >= 0)
-    const add = (array, value) => {
+    const add = <T>(array: T[] | undefined, value: T): T[] => {
       const all = [...(array || [])]
-      while (all.length < slot) all.push(undefined)
+      while (all.length < slot) all.push(undefined as T)
       all[slot] = value
       return all
     }
@@ -526,7 +570,7 @@ export class SceneModel {
     const map = state.gate_map
     // A bypass of its own has none of the selected unit's hardware on its path, only the toolhead's sensors
     if (selected && !owner) {
-      const toolhead = (name) => ['extruder', 'toolhead'].includes(short(name))
+      const toolhead = (name: string) => ['extruder', 'toolhead'].includes(short(name))
       state = {
         ...state,
         sensors: Object.fromEntries(Object.entries(state.sensors).filter(([name]) => toolhead(name))),
@@ -561,7 +605,7 @@ export class SceneModel {
       gate_colors: add(state.gate_colors, shade),
       gate_color_alpha: add(
         state.gate_color_alpha,
-        translucent ? filament.color.slice(6).toLowerCase() : shade === DEFAULT_COLOR ? DEFAULT_ALPHA : '',
+        translucent ? filament.color!.slice(6).toLowerCase() : shade === DEFAULT_COLOR ? DEFAULT_ALPHA : '',
       ),
       td1: { ...state.td1, devices: add(state.td1.devices, '') },
       gate_status: add(state.gate_status, loaded ? 1 : 0),

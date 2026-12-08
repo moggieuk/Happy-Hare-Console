@@ -14,7 +14,7 @@
  * This file may be distributed under the terms of the GNU GPLv3 license.
  */
 
-import { SceneModel, preloadEndstop, noteFilamentPos } from './scene-state.js'
+import { SceneModel, preloadEndstop, noteFilamentPos } from './scene-state.ts'
 /* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
 import { purgeColor } from './purge.js'
 import { shortenedHair } from './filament-motion.js'

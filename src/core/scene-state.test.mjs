@@ -114,7 +114,7 @@ test("the device readout lists only the selected unit's objects", () => {
   }
 })
 test('an unloaded gate is at the preload park only when Happy Hare has it as preloaded and the preload differs', async () => {
-  const { parkedAt, preloadPark, SceneModel } = await import('./scene-state.js')
+  const { parkedAt, preloadPark, SceneModel } = await import('./scene-state.ts')
   const s = {
     gate: 1,
     gate_status: [2, 1, 0, -1],

@@ -19,7 +19,11 @@ export const DEFAULT_COLOR = '808182'
 // A filament whose colour is not known is drawn in that grey, slightly see-through: Happy Hare's #808182E3
 export const DEFAULT_ALPHA = 'e3'
 export const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
-export const number = (value: unknown, fallback = 0) => (finite(value) ? value : fallback)
+export function number(value: unknown, fallback?: number): number
+export function number(value: unknown, fallback: null): number | null
+export function number(value: unknown, fallback: number | null = 0) {
+  return finite(value) ? value : fallback
+}
 export const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v))
 export const clamp01 = (v: number) => clamp(v, 0, 1)
 export const round1 = (value: number) => Number(value.toFixed(1))
