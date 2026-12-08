@@ -47,7 +47,7 @@ jobs:
       - name: Syntax check the installer
         run: |
           sh -n install.sh
-          python -m compileall -q test
+          python -m compileall -q tests/install
 
       - name: Install Node packages
         run: npm ci

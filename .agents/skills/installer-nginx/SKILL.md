@@ -1,6 +1,6 @@
 ---
 name: installer-nginx
-description: Explains the Happy Hare Console's installer — install.sh, the release zip it downloads, the nginx site it writes from nginx/happy-hare-console.conf, the port choice, the rollback when nginx rejects a configuration, the [update_manager happy-hare-console] entry in moonraker.conf, and how test/test_install.py exercises all of it with a stub nginx and no root. Use this whenever touching install.sh, the nginx template, test/test_install.py or the install section of README.md, adding an install option, or debugging a 403, a port clash or a Console missing from the Mainsail/Fluidd update list.
+description: Explains the Happy Hare Console's installer — install.sh, the release zip it downloads, the nginx site it writes from nginx/happy-hare-console.conf, the port choice, the rollback when nginx rejects a configuration, the [update_manager happy-hare-console] entry in moonraker.conf, and how tests/install/test_install.py exercises all of it with a stub nginx and no root. Use this whenever touching install.sh, the nginx template, tests/install/test_install.py or the install section of README.md, adding an install option, or debugging a 403, a port clash or a Console missing from the Mainsail/Fluidd update list.
 ---
 
 # Installer and nginx site
@@ -42,7 +42,7 @@ removes all three.
   five. `promote.yml`, run from the Actions tab, builds the newest pre-release's commit again as the
   next stable version (the version in `release_info.json` must match the tag, so the zip cannot be
   reused). `.github/scripts/next-version.sh` chooses both versions from the tags, and
-  `test/test_release.py` tests it. The installer's `-b` writes `channel: beta`.
+  `tests/install/test_release.py` tests it. The installer's `-b` writes `channel: beta`.
 - **An installed release is left alone.** Running the installer again does not download it again:
   updating is the update manager's job.
 - **Uninstall removes the folder only when it holds `release_info.json`,** so a folder that is not a
@@ -58,7 +58,7 @@ removes all three.
 
 ## Testing without root
 
-`test/test_install.py` runs the real script against a temporary directory:
+`tests/install/test_install.py` runs the real script against a temporary directory:
 
 - `NGINX_DIR` points at a fake `/etc/nginx`, `NGINX_BIN` at a stub that records its arguments and
   fails when `FAIL_NGINX` is set, `SUDO` is empty and `NO_RELOAD` skips the reload.

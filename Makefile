@@ -60,7 +60,7 @@ test-browser-setup: node_modules
 	npx playwright install --with-deps --only-shell chromium
 
 test-install:
-	$(PYTHON) -m unittest discover -s test
+	$(PYTHON) -m unittest discover -s tests/install
 
 lint:
 	ruff check

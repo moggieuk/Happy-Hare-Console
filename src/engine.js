@@ -38,7 +38,7 @@ export function startEngine(shell) {
   function historyLimit() { return settings.get('statusHistory'); }
   function newReplay() { return new StatusReplay(historyLimit()); }
   const store = createStore({replay: newReplay(),
-    connectionUrl: settings.printerUrl || (location.protocol === 'file:' ? 'http://localhost:7125' : location.origin)});
+    connectionUrl: settings.printerUrl || location.origin});
   const transport = createTransport(store);
   function rpc(method, params) { return transport.rpc(method, params); }
   const playback=createPlayback(store,{now:()=>animationNow(),
