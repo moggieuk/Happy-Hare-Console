@@ -1,5 +1,19 @@
-/* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
-// What sits around the scene: the macro names, and the sensor and device chips beneath it.
+/*
+ * Happy Hare Console
+ * Scene readout
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: What sits around the scene: the macro names, and the sensor and device chips beneath it
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
 import { short as sensorName, statusText } from './util.js'
 
 // The purge and tip-forming macros of the unit shown, and what a link to each one's variables carries

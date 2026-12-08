@@ -1,4 +1,20 @@
-// The frame loop: what is on screen is moved on once a frame, and drawn again only when something asked for it.
+/*
+ * Happy Hare Console
+ * Frame loop
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: The frame loop: what is on screen is moved on once a frame, and drawn again only when something asked
+ *       for it
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
 // The store says what is playing; the page's own parts (the scene, the trace, the Live indicator) are handed in.
 import { liveFrame, liveProgress } from './live-state.js'
 import { actionMotion, actionProgress, settleMotion, withMotion, motionActive, offcutHeld } from './live-action.js'

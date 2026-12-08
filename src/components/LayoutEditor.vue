@@ -1,6 +1,20 @@
+<!--
+  Happy Hare Console
+  Panel layout editor
+
+  Copyright (C) 2022-2026  moggieuk#6538 (discord)
+                           moggieuk@hotmail.com
+
+  Goal: A map of the page in tiles: a tile is dragged to a new place in its column, and a main tile is clicked
+        between full and half width
+
+  (\_/)
+  ( *,*)
+  (")_(") Happy Hare Ready
+
+  This file may be distributed under the terms of the GNU GPLv3 license.
+-->
 <script setup lang="ts">
-// A map of the page in tiles: a tile is dragged to a new place in its column, and a main tile is clicked between
-// full and half width.
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { PANELS, DEFAULT_LAYOUT, moveTile, toggleHalf, mainRows, canHalve } from '../core/layout.js'
 import { useUi } from '../stores/ui'

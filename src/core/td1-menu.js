@@ -1,6 +1,20 @@
-/* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
-// The action menu on a TD-1 scanner: which commands it offers and when each can be sent. The scanner measures by
-// itself; these ask Happy Hare to use what it reads.
+/*
+ * Happy Hare Console
+ * TD-1 menu rules
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: The action menu on a TD-1 scanner: which commands it offers and when each can be sent
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
+// The scanner measures by itself; these ask Happy Hare to use what it reads.
 import { canSend, unitOf } from './gate-menu.js'
 import { FILAMENT_POS_UNLOADED, FILAMENT_POS_LOADED, GATE_EMPTY } from './constants.js'
 

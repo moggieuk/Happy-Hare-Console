@@ -1,4 +1,19 @@
-/* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
+/*
+ * Happy Hare Console
+ * Live filament tip
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: Where the filament tip is drawn in the Live view, from the reported position and sensors
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
 import { short, positions, clamp, finite } from './util.js'
 
 const PRESENCE = /^(mmu_exit(_\d+)?|mmu_shared_exit|extruder|toolhead)$/

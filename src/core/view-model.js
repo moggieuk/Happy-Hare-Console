@@ -1,6 +1,21 @@
-/* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
-// Everything one frame draws from, worked out from the store: the scene, the controls, the readout and the
-// toolhead chart all take it. Nothing here touches the page or writes to the store.
+/*
+ * Happy Hare Console
+ * Frame view model
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: Everything one frame draws from, worked out from the store: the scene, the controls, the readout and the
+ *       toolhead chart all take it
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
+// Nothing here touches the page or writes to the store.
 import { streamLabel, WAITING } from './telemetry-stream.js'
 import { annotatedStep, toolchangeIndex } from './steps.js'
 import { stepHeading } from './trace-text.js'

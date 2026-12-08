@@ -1,7 +1,22 @@
-/* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
-// The telemetry the view is drawn from: records as the stream delivers them, kept for saving and replayed into
-// steps. `page.changed()` is told whenever records arrive, `page.sessionChanged()` when a new capture replaces the
-// one shown, `page.draw()` and `page.render()` when the steps have changed.
+/*
+ * Happy Hare Console
+ * Telemetry source
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: The telemetry the view is drawn from: records as the stream delivers them, kept for saving and replayed
+ *       into steps
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
+// `page.changed()` is told whenever records arrive, `page.sessionChanged()` when a new capture replaces the one shown,
+// `page.draw()` and `page.render()` when the steps have changed.
 import { TelemetryReplay } from './telemetry.js'
 import { visibleSteps } from './steps.js'
 import { savedUnits } from './unit-info.js'

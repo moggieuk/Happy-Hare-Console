@@ -1,5 +1,20 @@
-// Transport only: replay state and rendering belong to the caller.
+/*
+ * Happy Hare Console
+ * Telemetry stream
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: The telemetry stream: its subscription and history, and the controls and labels shown for it
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
 
+// Transport only: replay state and rendering belong to the caller.
 // Recording is decided by Klipper (MMU_TELEMETRY) and published as the mmu.telemetry_mode status variable, so the
 // control only shows on a printer's stream and reflects that variable. The simulator and loaded files have none.
 export const recordControl = ({ viewMode, offline, simulator, connected, mode }) => ({

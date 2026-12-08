@@ -1,6 +1,21 @@
-/* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
-// What the panels show of the session that is not in a frame: the connection and its source, what is being told
-// to the user, and the alert boxes. The engine's own store is not reactive; `sync` copies what the panels need.
+/*
+ * Happy Hare Console
+ * Page store
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: What the panels show of the session that is not in a frame: the connection and its source, what is being
+ *       told to the user, and the alert boxes
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
+// The engine's own store is not reactive; `sync` copies what the panels need.
 import { defineStore } from 'pinia'
 
 export interface Told {

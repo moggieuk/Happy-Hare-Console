@@ -1,5 +1,20 @@
-/* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
-// Where the filament is drawn between two states: the tip's interpolation, what sensors hold it to, gate changes, homing and cuts.
+/*
+ * Happy Hare Console
+ * Filament motion
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: Where the filament is drawn between two states: the tip's interpolation, what sensors hold it to, gate
+ *       changes, homing and cuts
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
 import { clamp01, short as sensorName } from './util.js'
 import { purgeColor, purgeOutletColor } from './purge.js'
 import { bufferPiston, tweenTo } from './scene-geometry.js'

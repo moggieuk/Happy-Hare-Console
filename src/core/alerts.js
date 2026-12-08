@@ -1,6 +1,21 @@
-/* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
-// The alert boxes beside the scene. The newest to appear goes to the top of the stack and pushes the others down.
-// One that no longer applies stays long enough to be read, then fades; a third arrival sends it off at once.
+/*
+ * Happy Hare Console
+ * Alert boxes
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: The alert boxes beside the scene
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
+// The newest to appear goes to the top of the stack and pushes the others down. One that no longer applies stays long
+// enough to be read, then fades; a third arrival sends it off at once.
 const FADE_MS = 400
 const READ_MS = 10000
 // `box(id)` gives what is shown of a box: {hidden, leaving, order, text}, which this sets

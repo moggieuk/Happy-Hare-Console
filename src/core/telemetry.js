@@ -1,3 +1,19 @@
+/*
+ * Happy Hare Console
+ * Telemetry replay
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: Check telemetry records and replay them into the machine state after each one
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
 import { SceneModel, preloadEndstop, noteFilamentPos } from './scene-state.js'
 /* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
 import { purgeColor } from './purge.js'

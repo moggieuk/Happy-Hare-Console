@@ -1,5 +1,19 @@
-/* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
-// What is shown under each MMU unit: its name, vendor, climate readings and drying state.
+/*
+ * Happy Hare Console
+ * Unit information
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: What is shown under each MMU unit: its name, vendor, climate readings and drying state
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
 // Read from live printer objects, following Mainsail Happy Hare Edition's unit footer.
 import { finite } from './util.js'
 

@@ -1,6 +1,21 @@
-/* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
-// The sync-feedback buffer drawing. App state (homing rings, the sensor pulse, the frame clock) is passed in.
-// `gapFill` shades the gap the buffer cuts in the Bowden tube: black while shown, white once faded away.
+/*
+ * Happy Hare Console
+ * Sync-feedback buffer drawing
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: The sync-feedback buffer drawing
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
+// App state (homing rings, the sensor pulse, the frame clock) is passed in. `gapFill` shades the gap the buffer cuts
+// in the Bowden tube: black while shown, white once faded away.
 import { escape, round1 } from '../core/util.js'
 import { SCENE_WIDTH, BUFFER_CENTER_X as CENTER, bufferPiston, bufferSpringPath } from '../core/scene-geometry.js'
 

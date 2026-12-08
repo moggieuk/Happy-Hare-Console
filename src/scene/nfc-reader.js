@@ -1,7 +1,21 @@
-/* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
-// A unit's shared NFC reader: what it holds and how it is drawn beside the unit. A tag shown to it is kept for the
-// gate loaded next, until Happy Hare's pending timer runs out. A reading from the unit's off-path TD-1 scanner waits
-// on the same timer and is drawn with it.
+/*
+ * Happy Hare Console
+ * Shared NFC reader
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: A unit's shared NFC reader: what it holds and how it is drawn beside the unit
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
+// A tag shown to it is kept for the gate loaded next, until Happy Hare's pending timer runs out. A reading from the
+// unit's off-path TD-1 scanner waits on the same timer and is drawn with it.
 import { escape } from '../core/util.js'
 import { PULSE_RINGS, pulseRing } from './spool.js'
 import { clock } from '../core/pause-status.js'

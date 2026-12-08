@@ -1,5 +1,19 @@
+<!--
+  Happy Hare Console
+  Toolhead movement panel
+
+  Copyright (C) 2022-2026  moggieuk#6538 (discord)
+                           moggieuk@hotmail.com
+
+  Goal: The chart of where the toolhead is and has been, with its readout and notes
+
+  (\_/)
+  ( *,*)
+  (")_(") Happy Hare Ready
+
+  This file may be distributed under the terms of the GNU GPLv3 license.
+-->
 <script setup lang="ts">
-// The chart of where the toolhead is and has been, with its readout and notes.
 import { onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import Panel from '../components/Panel.vue'
 import { engine } from '../composables/useEngine'

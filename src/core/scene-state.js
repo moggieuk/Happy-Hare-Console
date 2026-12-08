@@ -1,4 +1,19 @@
-/* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
+/*
+ * Happy Hare Console
+ * Scene state
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: Build the state one drawing of the scene is made from, out of a telemetry step
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
 import { purgeOutletColor } from './purge.js'
 import { DEFAULT_COLOR, DEFAULT_ALPHA, finite, number, clamp, short, positions } from './util.js'
 import { BYPASS, BYPASS_UNIT } from './bypass.js'

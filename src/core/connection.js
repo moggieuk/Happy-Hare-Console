@@ -1,4 +1,19 @@
-// The connection to a printer: its socket opened, kept and retried, and the source behind it identified.
+/*
+ * Happy Hare Console
+ * Printer connection
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: The connection to a printer: its socket opened, kept and retried, and the source behind it identified
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
 // What each stage shows is the page's, handed in:
 //   connecting()         a socket is about to be opened
 //   opened()             it is open, and nothing is known of the source yet

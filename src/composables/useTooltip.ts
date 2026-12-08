@@ -1,5 +1,20 @@
-/* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
-// One overlay shows the tooltip of whatever carries `data-tooltip`, HTML or SVG alike, and is never clipped.
+/*
+ * Happy Hare Console
+ * Tooltip overlay
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: One overlay shows the tooltip of whatever carries `data-tooltip`, HTML or SVG alike, and is never
+ *       clipped
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
 type Listen = (
   target: EventTarget,
   type: string,

@@ -1,4 +1,20 @@
-// Draws a step of a recorded fixture with the real scene, into a stand-in for the page that keeps the markup
+/*
+ * Happy Hare Console
+ * Scene fixture
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: Draws a step of a recorded fixture with the real scene, into a stand-in for the page that keeps the
+ *       markup
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
 import fs from 'node:fs'
 import { createStore } from '../core/store.js'
 import { TelemetryReplay } from '../core/telemetry.js'

@@ -1,3 +1,19 @@
+/*
+ * Happy Hare Console
+ * Tests: status-log
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: Tests for status-log.js
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { StatusLog, captureConfig, isStatusCapture } from './status-log.js'

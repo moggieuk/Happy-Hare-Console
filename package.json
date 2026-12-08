@@ -14,7 +14,8 @@
     "lint": "eslint . --max-warnings 0",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test:js": "node --test \"src/**/*.test.mjs\"",
+    "headers": "node .github/scripts/check-headers.mjs",
+    "test:js": "node --test \"src/**/*.test.mjs\" \"tests/scripts/*.test.mjs\"",
     "test:unit": "vitest run --passWithNoTests",
     "test:browser": "node --test \"tests/browser/*.browser.mjs\""
   },

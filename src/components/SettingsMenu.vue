@@ -1,5 +1,19 @@
+<!--
+  Happy Hare Console
+  Settings menu
+
+  Copyright (C) 2022-2026  moggieuk#6538 (discord)
+                           moggieuk@hotmail.com
+
+  Goal: The Settings panel drops down from its button, and closes on Escape or a click anywhere else
+
+  (\_/)
+  ( *,*)
+  (")_(") Happy Hare Ready
+
+  This file may be distributed under the terms of the GNU GPLv3 license.
+-->
 <script setup lang="ts">
-// The Settings panel drops down from its button, and closes on Escape or a click anywhere else.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useSettings, type Settings } from '../stores/settings'
 import { usePage } from '../stores/page'

@@ -1,5 +1,20 @@
-/* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
-// Small helpers shared by the console modules. None touches the page
+/*
+ * Happy Hare Console
+ * Utilities
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: Small helpers shared by the console modules
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
+// None touches the page
 export const DEFAULT_COLOR = '808182'
 // A filament whose colour is not known is drawn in that grey, slightly see-through: Happy Hare's #808182E3
 export const DEFAULT_ALPHA = 'e3'

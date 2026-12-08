@@ -1,5 +1,19 @@
-/* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
-// The drawn scene, as the frame loop uses it: SceneView makes it, around scene.js.
+/*
+ * Happy Hare Console
+ * Scene access
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: The drawn scene, as the frame loop uses it: SceneView makes it, around scene.js
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
 export interface SceneApi {
   render(view: object): { warnings: unknown[]; unitSensors: unknown }
   clear(): void

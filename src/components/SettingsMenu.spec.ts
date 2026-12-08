@@ -1,3 +1,19 @@
+/*
+ * Happy Hare Console
+ * Tests: SettingsMenu
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: Tests for SettingsMenu.vue
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
 import { expect, test } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { createPinia } from 'pinia'

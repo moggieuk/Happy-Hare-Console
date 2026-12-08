@@ -1,4 +1,19 @@
-// Browser regression of the spool renderer, loaded from source: make test-browser
+/*
+ * Happy Hare Console
+ * Browser test: spool renderer
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: Browser regression of the spool renderer, loaded from source: make test-browser
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'

@@ -1,6 +1,21 @@
-/* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
-// The settings in use, kept in the browser so the page is right before it connects, and on the printer so they
-// follow it to another browser. The printer's copy wins when the Console connects.
+/*
+ * Happy Hare Console
+ * Settings storage
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: The settings in use, kept in the browser so the page is right before it connects, and on the printer so
+ *       they follow it to another browser
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
+// The printer's copy wins when the Console connects.
 import { normalizeSettings } from './settings.js'
 
 const KEY = 'hh-console-settings',

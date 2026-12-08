@@ -1,4 +1,19 @@
-/* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
+/*
+ * Happy Hare Console
+ * Live scene state
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: Turn the status a subscription reports into the state the scene draws
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
 import { SceneModel, noteFilamentPos } from './scene-state.js'
 import { BYPASS } from './bypass.js'
 import { liveMachine, qualifySensors } from './live-config.js'

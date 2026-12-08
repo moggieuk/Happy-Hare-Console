@@ -1,8 +1,22 @@
-/* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
-// What the playback controls do: where the view is in the recorded steps, whether it is playing them, and when it
-// goes back to following the stream. `page.draw()` asks for a frame, `page.follow()` marks the step shown in the
-// trace, `page.followStatus()` returns the status capture to the printer and `page.resetSpoolArrows()` forgets
-// which way the spools were last turning.
+/*
+ * Happy Hare Console
+ * Playback control
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: What the playback controls do: where the view is in the recorded steps, whether it is playing them, and
+ *       when it goes back to following the stream
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
+// `page.draw()` asks for a frame, `page.follow()` marks the step shown in the trace, `page.followStatus()` returns the
+// status capture to the printer and `page.resetSpoolArrows()` forgets which way the spools were last turning.
 import { interpolate } from './filament-motion.js'
 import { toolchangeIndex } from './steps.js'
 import { historyEnd } from './telemetry-stream.js'

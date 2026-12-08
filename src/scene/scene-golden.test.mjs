@@ -1,6 +1,22 @@
-// The scene's markup for every step of the recorded fixtures, held to what it was when the golden file was written.
-// A change that is meant to alter the drawing rewrites it: UPDATE_SCENE_GOLDEN=1 node --test src/scene/scene-golden.test.mjs
-// SCENE_GOLDEN_DUMP=<directory> also writes each drawing there, to compare two checkouts with diff.
+/*
+ * Happy Hare Console
+ * Tests: scene markup
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: The scene's markup for every step of the recorded fixtures, held to what it was when the golden file was
+ *       written
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
+// A change that is meant to alter the drawing rewrites it: UPDATE_SCENE_GOLDEN=1 node --test src/scene/scene-
+// golden.test.mjs SCENE_GOLDEN_DUMP=<directory> also writes each drawing there, to compare two checkouts with diff.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'

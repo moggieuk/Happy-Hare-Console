@@ -1,5 +1,19 @@
-/* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
-// The words for a step and for the scene's labels: trace rows, headings, changes and tooltips.
+/*
+ * Happy Hare Console
+ * Trace text
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: The words for a step and for the scene's labels: trace rows, headings, changes and tooltips
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
 import { isBypass } from './bypass.js'
 import { round1 } from './util.js'
 

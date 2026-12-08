@@ -1,6 +1,21 @@
-/* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
-// Where the page's panels go: the order of the side column's, and the order and width (full or half) of the main
-// area's. The ui store applies it and LayoutEditor.vue edits it.
+/*
+ * Happy Hare Console
+ * Panel layout
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: Where the page's panels go: the order of the side column's, and the order and width (full or half) of
+ *       the main area's
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
+// The ui store applies it and LayoutEditor.vue edits it.
 
 // Each panel by its `data-panel` name, with the name shown for it in the editor and, where a full-width tile has
 // room for a longer one, that

@@ -1,7 +1,22 @@
-/* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
-// The TD-1 scanner: one in a gate's filament path, drawn on the Bowden with the color last measured for that gate,
-// and the lens of a unit's off-path scanner, which the unit's footer shows with the reading waiting for the gate
-// loaded next (nfc-reader.js). A lens shows the color read, and is dark with a small x where there is no reading.
+/*
+ * Happy Hare Console
+ * TD-1 scanner
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: The TD-1 scanner: one in a gate's filament path, drawn on the Bowden with the color last measured for
+ *       that gate, and the lens of a unit's off-path scanner, which the unit's footer shows with the reading
+ *       waiting for the gate loaded next (nfc-reader.js)
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
+// A lens shows the color read, and is dark with a small x where there is no reading.
 import { escape } from '../core/util.js'
 
 const SPECTRUM = ['#e5484d', '#f5a524', '#46a758', '#3bb8d8', '#3e63dd', '#b658c4']

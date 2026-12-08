@@ -1,5 +1,19 @@
+<!--
+  Happy Hare Console
+  Playback panel
+
+  Copyright (C) 2022-2026  moggieuk#6538 (discord)
+                           moggieuk@hotmail.com
+
+  Goal: The same buttons step through telemetry, or in the Live view through the recorded status updates
+
+  (\_/)
+  ( *,*)
+  (")_(") Happy Hare Ready
+
+  This file may be distributed under the terms of the GNU GPLv3 license.
+-->
 <script setup lang="ts">
-// The same buttons step through telemetry, or in the Live view through the recorded status updates.
 import { computed, onBeforeUnmount, onMounted } from 'vue'
 import Panel from '../components/Panel.vue'
 import { engine } from '../composables/useEngine'

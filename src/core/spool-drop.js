@@ -1,6 +1,21 @@
-/* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
-// What dropping a spool does: the G-code that puts a spool from the Spoolman library in a gate, moves it between
-// gates, or takes it out. Pure; the pointer handling is in spool-drag.js.
+/*
+ * Happy Hare Console
+ * Spool drop actions
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: What dropping a spool does: the G-code that puts a spool from the Spoolman library in a gate, moves it
+ *       between gates, or takes it out
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
+// Pure; the pointer handling is in spool-drag.js.
 import { GATE_EMPTY } from './constants.js'
 
 // Klipper reads parameters as a shell would and ends a line at # or ; so text goes in quotes without them

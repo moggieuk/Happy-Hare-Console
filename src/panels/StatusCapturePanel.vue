@@ -1,3 +1,18 @@
+<!--
+  Happy Hare Console
+  Status capture panel
+
+  Copyright (C) 2022-2026  moggieuk#6538 (discord)
+                           moggieuk@hotmail.com
+
+  Goal: List the status updates a subscription delivered, with a timeline to return to one
+
+  (\_/)
+  ( *,*)
+  (")_(") Happy Hare Ready
+
+  This file may be distributed under the terms of the GNU GPLv3 license.
+-->
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import Panel from '../components/Panel.vue'

@@ -1,3 +1,18 @@
+<!--
+  Happy Hare Console
+  Console panel
+
+  Copyright (C) 2022-2026  moggieuk#6538 (discord)
+                           moggieuk@hotmail.com
+
+  Goal: The mini console: what Happy Hare printed, and a box to send it commands
+
+  (\_/)
+  ( *,*)
+  (")_(") Happy Hare Ready
+
+  This file may be distributed under the terms of the GNU GPLv3 license.
+-->
 <script setup lang="ts">
 import { nextTick, ref, watch } from 'vue'
 import Panel from '../components/Panel.vue'

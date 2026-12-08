@@ -1,5 +1,21 @@
-// A session with a connected printer: its one status subscription, the updates that arrive on it, and the view
-// they are shown in. What the page does with each is handed in:
+/*
+ * Happy Hare Console
+ * Printer session
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: A session with a connected printer: its one status subscription, the updates that arrive on it, and the
+ *       view they are shown in
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
+// What the page does with each is handed in:
 //   status(delta, time, state, initial)   a subscription's first status
 //   leaving()                    the view is about to change
 //   viewChanged(mode, streaming) it has, and nothing has been asked of the source yet

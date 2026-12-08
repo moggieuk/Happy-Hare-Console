@@ -1,6 +1,20 @@
-/* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
-// What the Console remembers: the choices in its settings menu, where its panels go and which are shut. One object,
-// kept by the browser and, once connected, by the printer's Moonraker database.
+/*
+ * Happy Hare Console
+ * Settings
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: What the Console remembers: the choices in its settings menu, where its panels go and which are shut
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
+// One object, kept by the browser and, once connected, by the printer's Moonraker database.
 import { DEFAULT_LAYOUT, normalizeLayout } from './layout.js'
 
 const oneOf =

@@ -1,6 +1,21 @@
-/* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
-// The only place that knows the simulator's sim.console.* RPCs. A printer does not provide them,
-// so the console probes on connect and treats a probe refused as unknown as a live machine.
+/*
+ * Happy Hare Console
+ * Simulator interface
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: The only place that knows the simulator's sim.console.* RPCs
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
+// A printer does not provide them, so the console probes on connect and treats a probe refused as unknown as a live
+// machine.
 const liveMachineSetup = () => ({ connection_kind: 'live_machine', units: [], parameters: [], profiles: [] })
 
 export const simulatorApi = (rpc) => ({

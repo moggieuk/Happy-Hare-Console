@@ -1,7 +1,22 @@
-/* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
-// Near-live: while the console follows the telemetry stream and nothing is moving, sensors can
-// change without any event (a toggle, a filament inserted by hand). Status already reports them,
-// so show those readings on top of the recorded state until the next event carries the same values.
+/*
+ * Happy Hare Console
+ * Near-live overlay
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: Near-live: show the sensor readings status reports on top of the recorded state while nothing moves
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
+// While the console follows the telemetry stream and nothing is moving, sensors can change without any event (a
+// toggle, a filament inserted by hand). Status already reports them, so those readings are shown until the next event
+// carries the same values.
 import { qualifySensors } from './live-config.js'
 
 // Only when the scene would otherwise show the live end of the stream, at rest.

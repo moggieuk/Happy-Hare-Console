@@ -1,8 +1,18 @@
 #!/usr/bin/env sh
 # Happy Hare Console
+# Installer
 #
-# Download the latest release of the Console, serve it from an nginx site of its own, beside
-# Mainsail/Fluidd, and register it with Moonraker's update manager, which updates it from then on.
+# Copyright (C) 2022-2026  moggieuk#6538 (discord)
+#                          moggieuk@hotmail.com
+#
+# Goal: Download the latest release of the Console, serve it from an nginx site of its own, beside
+#       Mainsail/Fluidd, and register it with Moonraker's update manager, which updates it from then on
+#
+# (\_/)
+# ( *,*)
+# (")_(") Happy Hare Ready
+#
+# This file may be distributed under the terms of the GNU GPLv3 license.
 #
 # The site shares no files with other web UIs, so removing it never affects them.
 # Only the few commands that need root use sudo.

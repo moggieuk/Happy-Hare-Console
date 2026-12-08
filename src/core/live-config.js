@@ -1,7 +1,21 @@
-/* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
-// Live mode builds the machine description from state Klipper already exposes:
-// configfile.settings (startup values), mmu.config_changes (later MMU_TEST_CONFIG edits)
-// and save_variables (calibration). No Happy Hare specific configuration object is needed.
+/*
+ * Happy Hare Console
+ * Live machine description
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: Live mode builds the machine description from state Klipper already exposes: configfile.settings
+ *       (startup values), mmu.config_changes (later MMU_TEST_CONFIG edits) and save_variables (calibration)
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
+// No Happy Hare specific configuration object is needed.
 
 const GATE_SENSOR = /^mmu_(entry|exit)$/
 const SHARED_SENSOR = /^(extruder|toolhead)$/

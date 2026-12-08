@@ -1,5 +1,19 @@
-/* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
-// The action menu on a unit's shared NFC reader: which commands it offers and when each can be sent.
+/*
+ * Happy Hare Console
+ * NFC reader menu rules
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: The action menu on a unit's shared NFC reader: which commands it offers and when each can be sent
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
 import { canSend } from './gate-menu.js'
 
 // Material Design Icons (Apache 2.0), 24x24

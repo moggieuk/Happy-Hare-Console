@@ -1,6 +1,21 @@
-/* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
-// Happy Hare output keeps a small allowlist of its markup: color spans, bold and line breaks. Anything else is
-// shown as the text it is. `tail` is the text of the last piece, which is what a repeat of the line is told by.
+/*
+ * Happy Hare Console
+ * Console markup
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: Happy Hare output keeps a small allowlist of its markup: color spans, bold and line breaks
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
+// Anything else is shown as the text it is. `tail` is the text of the last piece, which is what a repeat of the line
+// is told by.
 export function consoleMarkup(text: string) {
   const template = document.createElement('template')
   template.innerHTML = text

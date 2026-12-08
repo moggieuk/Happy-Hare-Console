@@ -1,5 +1,20 @@
-/* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
-// Length and point-at-length for the scene's own paths (absolute M, L, H, V and Q), worked out without the page.
+/*
+ * Happy Hare Console
+ * Path measurement
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: Length and point-at-length for the scene's own paths (absolute M, L, H, V and Q), worked out without the
+ *       page
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
 // It stands in for SVGPathElement.getTotalLength() and getPointAtLength(), so geometry needs no element in the DOM.
 
 const STEPS = 32 // Table entries per curve; t is interpolated between them

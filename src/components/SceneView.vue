@@ -1,6 +1,20 @@
+<!--
+  Happy Hare Console
+  Scene view
+
+  Copyright (C) 2022-2026  moggieuk#6538 (discord)
+                           moggieuk@hotmail.com
+
+  Goal: The filament path, drawn by scene.js into an <svg> that is its alone: nothing here is rendered inside it
+
+  (\_/)
+  ( *,*)
+  (")_(") Happy Hare Ready
+
+  This file may be distributed under the terms of the GNU GPLv3 license.
+-->
 <script setup lang="ts">
-// The filament path, drawn by scene.js into an <svg> that is its alone: nothing here is rendered inside it. What is
-// pressed in it is found by the part it is in.
+// What is pressed in it is found by the part it is in.
 import { onMounted, ref, watch } from 'vue'
 import GateMenu from './GateMenu.vue'
 import { engine } from '../composables/useEngine'
