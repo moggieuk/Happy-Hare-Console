@@ -28,7 +28,7 @@ import { arrowKeySteps } from './core/playback-timing.ts'
 import { setEngine } from './composables/useEngine'
 import { CommandHistory } from './core/command-history.ts'
 import { sceneView } from './composables/useScene'
-import { operating, showingLive } from './core/live-indicator.ts'
+import { operating, pausedView, showingLive } from './core/live-indicator.ts'
 import { StatusReplay } from './core/status-replay.ts'
 import { StatusLog } from './core/status-log.ts'
 import { settings } from './core/settings-store.ts'
@@ -600,9 +600,11 @@ export function startEngine(shell: Shell) {
   )
   const updateLiveIndicator = () => {
     const live = showingLive(store, telemetryStream),
+      paused = pausedView(store, telemetryStream),
       busy = operating(store.liveState.objects.mmu)
-    if (page.live === live && page.operating === busy) return
+    if (page.live === live && page.paused === paused && page.operating === busy) return
     page.live = live
+    page.paused = paused
     page.operating = busy
     scene.refreshMenu()
   }

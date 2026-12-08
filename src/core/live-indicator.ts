@@ -36,5 +36,18 @@ export function showingLive(
   )
 }
 
+// The view is paused on a moment of a connected printer: nothing is playing, so a command can still be sent from it
+export function pausedView(
+  store: Pick<Store, 'connected' | 'viewMode' | 'liveTarget' | 'replay' | 'paused' | 'playing'>,
+  stream: { active?: boolean },
+) {
+  return Boolean(
+    store.connected &&
+    (store.viewMode === 'live'
+      ? store.liveTarget && !store.replay.following && !store.replay.stepping
+      : stream.active && store.paused && !store.playing),
+  )
+}
+
 // The printer is in the middle of an MMU action: what it is sent next waits until it is idle again
 export const operating = (mmu: { action?: string } | null | undefined) => Boolean(mmu?.action) && mmu?.action !== 'Idle'
