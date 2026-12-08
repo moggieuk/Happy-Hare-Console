@@ -28,6 +28,7 @@ import {
 } from '../../core/parking.ts'
 import { parkedAt, preloadPark } from '../../core/scene-state.ts'
 import { finite, short as sensorName, round1, dimensionArrow, spanArrow } from '../../core/util.ts'
+import { t } from '../../core/i18n.ts'
 import type { Frame, Link } from './context.ts'
 import type { pathLayout } from './path.ts'
 import type { pathSensors } from './sensors.ts'
@@ -64,10 +65,10 @@ export function references(c: Context) {
     if (ref.kind === 'blade' && ref.y < extruderGearY) {
       lines.push({
         d: null,
-        link: dimensionLink('blade', 'Blade'),
+        link: dimensionLink('blade', t('Scene.Dimensions.Blade')),
         x: E + 86,
         y: ref.y,
-        text: `Blade · ${round1(ref.distance)}mm`,
+        text: t('Scene.Measured', { name: t('Scene.Dimensions.Blade'), mm: round1(ref.distance) }),
         titled: true,
       })
       continue
@@ -78,10 +79,10 @@ export function references(c: Context) {
         bottom = Math.max(ref.y, gearY) - 2
       lines.push({
         d: `M${E - 25} ${ref.y} H${E - 70} ${dimensionArrow(E - 55, top, bottom)}`,
-        link: dimensionLink('extruder-to-entry', 'Extruder to entry'),
+        link: dimensionLink('extruder-to-entry', t('Scene.Dimensions.ExtruderToEntry')),
         x: E - 63,
         y: (ref.y + gearY) / 2,
-        text: `Extruder to entry · ${round1(ref.gap)}mm`,
+        text: t('Scene.Measured', { name: t('Scene.Dimensions.ExtruderToEntry'), mm: round1(ref.gap) }),
         titled: false,
       })
       continue
@@ -93,7 +94,7 @@ export function references(c: Context) {
       link: dimensionLink(ref.kind, ref.label),
       x: E - 76,
       y: labelY,
-      text: `${ref.label} · ${round1(ref.distance)}mm`,
+      text: t('Scene.Measured', { name: ref.label, mm: round1(ref.distance) }),
       titled: true,
     })
   }
@@ -107,13 +108,13 @@ export function references(c: Context) {
       endY,
       arrow: spanArrow(E - 55, startY, endY),
       position: {
-        link: dimensionLink('cooling-tube', 'Cooling tube'),
-        text: `Cooling tube · ${round1(measured.position)}mm`,
+        link: dimensionLink('cooling-tube', t('Scene.Dimensions.CoolingTube')),
+        text: t('Scene.Measured', { name: t('Scene.Dimensions.CoolingTube'), mm: round1(measured.position) }),
       },
       length: {
-        link: dimensionLink('cooling-tube-length', 'Cooling tube length'),
+        link: dimensionLink('cooling-tube-length', t('Scene.Dimensions.CoolingTubeLength')),
         y: (startY + endY) / 2,
-        text: `Cooling tube length · ${round1(measured.length)}mm`,
+        text: t('Scene.Measured', { name: t('Scene.Dimensions.CoolingTubeLength'), mm: round1(measured.length) }),
       },
     }
   }
@@ -162,7 +163,7 @@ export function parking(c: Context) {
           )
     if (d.endstop !== 'encoder' && !sensor) continue
     const from = sensor ? sensorPoint(...sensor) : encoderPoint()
-    const value = `${d.distance > 0 ? '+' : ''}${round1(d.distance)}mm`
+    const value = t('Scene.Length', { mm: `${d.distance > 0 ? '+' : ''}${round1(d.distance)}` })
     const open = d.endstop === 'extruder'
     let shape, x, y
     if (open && directFeed) {
@@ -249,11 +250,11 @@ export function parking(c: Context) {
       endstop: null,
       open: false,
       d: `M${at - 6} ${from.y} H${at + 6} M${at - 6} ${bladeY} H${at + 6} ${span >= 14 ? spanArrow(at, from.y, bladeY) : dimensionArrow(at, top, bottom, -4)}`,
-      link: dimensionLink('blade-position', 'Blade position'),
+      link: dimensionLink('blade-position', t('Scene.Dimensions.BladePosition')),
       x: at + 10,
       y: (from.y + bladeY) / 2,
-      title: 'Blade position',
-      value: `${cutter.blade_pos > 0 ? '+' : ''}${round1(cutter.blade_pos)}mm`,
+      title: t('Scene.Dimensions.BladePosition'),
+      value: t('Scene.Length', { mm: `${cutter.blade_pos > 0 ? '+' : ''}${round1(cutter.blade_pos)}` }),
     })
   }
   return { parkingDrawing: dimensions }

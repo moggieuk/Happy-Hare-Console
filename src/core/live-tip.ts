@@ -15,6 +15,7 @@
  */
 
 import { short, positions, clamp, finite } from './util.ts'
+import { t } from './i18n.ts'
 import type { LiveMmu, SceneState, TipMemory } from './types.ts'
 
 // Lowest, highest, reference
@@ -198,7 +199,7 @@ export function resolveTip(
   const filamentPosition = held ? last : reported
   const warnings: string[] = []
   if (!range) {
-    if (s.gate >= 0) warnings.push('filament position is unknown')
+    if (s.gate >= 0) warnings.push(t('Scene.Warnings.PositionUnknown'))
     const remembered: TipMemory = { unit: s.unit, gate: s.gate, pos, filamentPosition, tip: at(pos) }
     return { tip: at(pos), warnings, memory: remembered }
   }
@@ -250,19 +251,21 @@ export function resolveTip(
     }
     // A homing move reports its state only once it ends, so until then the sensors are ahead of it
     if (homing) continue
-    if (placed && d.state && !fragment && hi < d.position) warnings.push(`${name} but the ${label} sensor is triggered`)
+    if (placed && d.state && !fragment && hi < d.position)
+      warnings.push(t('Scene.Warnings.SensorTriggered', { position: name, sensor: label }))
     // UNLOADED says nothing about a filament being there, and homing back to a sensor ends with it clear
     if (!d.state && pos > 0 && lo >= d.position && !(lo === hi && lo === d.position))
-      warnings.push(`${name} but the ${label} sensor is clear`)
+      warnings.push(t('Scene.Warnings.SensorClear', { position: name, sensor: label }))
   }
   // Drawn back, a filament the encoder still measures has not left it, wherever the position puts the tip
   const encoder = frame?.encoder
   if (finite(encoder) && status.filament_direction === -1 && known && known.tip >= encoder)
     lower = Math.max(lower, encoder)
-  if (lower > upper) warnings.push('presence sensors disagree')
+  if (lower > upper) warnings.push(t('Scene.Warnings.SensorsDisagree'))
   else tip = clamp(tip, lower, upper)
-  if (pos > 0 && s.gate_status?.[s.gate] === 0) warnings.push(`${name} but the gate is marked empty`)
-  if (!followed && progress !== null && (pos < 2 || pos > 4)) warnings.push(`${name} but Bowden progress is reported`)
+  if (pos > 0 && s.gate_status?.[s.gate] === 0) warnings.push(t('Scene.Warnings.GateEmpty', { position: name }))
+  if (!followed && progress !== null && (pos < 2 || pos > 4))
+    warnings.push(t('Scene.Warnings.BowdenProgress', { position: name }))
   const frameMemory = followed
     ? {
         frame: followed.frame,

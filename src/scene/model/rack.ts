@@ -18,6 +18,7 @@ import { SCENE_WIDTH, rackGrid, bowdenAttachment, tweenTo } from '../../core/sce
 import { spoolTooltip } from '../../core/trace-text.ts'
 import { footerFit, footerTooltip, CLIMATE } from '../../core/unit-info.ts'
 import { clamp01, DEFAULT_COLOR, finite } from '../../core/util.ts'
+import { t } from '../../core/i18n.ts'
 import { gateToolLabel } from '../../core/ttg-map.ts'
 import { unitLogo, ICONS } from '../../core/unit-icons.ts'
 import { isBypass, BYPASS_UNIT } from '../../core/bypass.ts'
@@ -351,7 +352,11 @@ export function rack(m: Memory, c: Context) {
       selected: index === s.gate && focus === index,
       tooltip: bypass
         ? spoolTooltip(s, index)
-        : `Gate ${index} · ${status === 0 ? 'Empty' : (status as number) > 0 ? 'Available' : 'Unknown'}`,
+        : status === 0
+          ? t('Scene.Gates.Empty', { gate: index })
+          : (status as number) > 0
+            ? t('Scene.Gates.Available', { gate: index })
+            : t('Scene.Gates.Unknown', { gate: index }),
       tool: toolLabel && !bypass ? { x: toolRight - toolWidth, y: toolTop, width: toolWidth, label: toolLabel } : null,
     }
   })
@@ -443,7 +448,7 @@ export function rack(m: Memory, c: Context) {
       middle = top + height / 2
     arrows.push({
       side,
-      label: side < 0 ? 'Scroll to units on the left' : 'Scroll to units on the right',
+      label: side < 0 ? t('Scene.ScrollLeft') : t('Scene.ScrollRight'),
       x: left,
       y: top,
       width,

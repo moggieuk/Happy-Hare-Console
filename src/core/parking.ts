@@ -16,6 +16,7 @@
  */
 
 import { clamp01, finite, short as sensorName } from './util.ts'
+import { t } from './i18n.ts'
 import { td1Scanner } from '../scene/td1.ts'
 import type { ScannerState } from '../scene/td1.ts'
 import type { Cutter, GateReference, Parameters, PathLayout } from './types.ts'
@@ -84,10 +85,11 @@ export function toolheadReferences(state: {
 }) {
   const { nozzle, extruder_gears: gears } = state.layout || {}
   if (!finite(nozzle)) return []
-  const refs: Reference[] = [{ kind: 'nozzle', label: 'Nozzle', position: nozzle }]
-  if (finite(gears)) refs.push({ kind: 'extruder-entry', label: 'Extruder entry', position: gears })
+  const refs: Reference[] = [{ kind: 'nozzle', label: t('Scene.Dimensions.Nozzle'), position: nozzle }]
+  if (finite(gears)) refs.push({ kind: 'extruder-entry', label: t('Scene.Dimensions.ExtruderEntry'), position: gears })
   for (const cutter of state.cutters || []) {
-    if (cutter.kind === 'toolhead') refs.push({ kind: 'blade', label: 'Blade', position: cutter.position })
+    if (cutter.kind === 'toolhead')
+      refs.push({ kind: 'blade', label: t('Scene.Dimensions.Blade'), position: cutter.position })
   }
   for (const [name, sensor] of Object.entries(state.sensors || {})) {
     if (state.active_sensors && !state.active_sensors.includes(name)) continue
@@ -96,7 +98,7 @@ export function toolheadReferences(state: {
     if (finite(sensor.position))
       refs.push({
         kind: short === 'extruder' ? 'extruder-sensor' : 'toolhead-sensor',
-        label: short === 'extruder' ? 'Extruder sensor' : 'Toolhead sensor',
+        label: short === 'extruder' ? t('Scene.Dimensions.ExtruderSensor') : t('Scene.Dimensions.ToolheadSensor'),
         position: sensor.position,
         gap: short === 'extruder' && finite(gears) ? gears - sensor.position : null,
       })
@@ -231,14 +233,24 @@ export function parkingDimensions(state: Configured & References) {
   const name = endstopName
   const dimensions = []
   if (a && Object.hasOwn(parameters, 'gate_parking_distance'))
-    dimensions.push({ label: 'Gate parking', endstop: name(a.endstop), distance: a.parking, preload: false })
+    dimensions.push({
+      label: t('Scene.Dimensions.GateParking'),
+      endstop: name(a.endstop),
+      distance: a.parking,
+      preload: false,
+    })
   if (
     a &&
     b &&
     Object.hasOwn(parameters, 'gate_preload_parking_distance') &&
     (name(b.endstop) !== name(a.endstop) || b.parking !== a.parking)
   )
-    dimensions.push({ label: 'Preload parking', endstop: name(b.endstop), distance: b.parking, preload: true })
+    dimensions.push({
+      label: t('Scene.Dimensions.PreloadParking'),
+      endstop: name(b.endstop),
+      distance: b.parking,
+      preload: true,
+    })
   return dimensions
 }
 

@@ -15,6 +15,8 @@
  */
 
 // None touches the page
+import { t } from './i18n.ts'
+
 export const DEFAULT_COLOR = '808182'
 // A filament whose colour is not known is drawn in that grey, slightly see-through: Happy Hare's #808182E3
 export const DEFAULT_ALPHA = 'e3'
@@ -42,7 +44,7 @@ export function brightness(color: string | null | undefined) {
 // A printer object's status for the readout, with distances (and any other number) to two decimal places.
 export const statusText = (status: unknown) =>
   status === null
-    ? 'No status exposed'
+    ? t('Panels.Sensors.NoStatus')
     : JSON.stringify(status, (key, value) => (finite(value) ? Number(value.toFixed(2)) : value))
 // 'unit0:extruder' -> 'extruder'
 export const short = (name: string) => name.split(':').at(-1)!
@@ -68,7 +70,7 @@ export const recordingFile = (files: ArrayLike<File>): File | undefined =>
 // Happy Hare's filament position: where the stepper has got to while that is reported, else where it was commanded
 export function positionLabel(state: { filament_position_live?: unknown; filament_position?: unknown }) {
   const position = [state.filament_position_live, state.filament_position].find(finite)
-  return position === undefined ? '' : `position ${(Math.round(position * 10) / 10 || 0).toFixed(1)} mm`
+  return position === undefined ? '' : t('Status.Position', { mm: (Math.round(position * 10) / 10 || 0).toFixed(1) })
 }
 
 const ENTITIES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }

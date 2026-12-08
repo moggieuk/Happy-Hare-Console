@@ -19,6 +19,7 @@ import { dimensionParameter, sceneLinksActive, type Dimension } from '../../core
 import { bowdenLengthLabel, bowdenLengthValue, bowdenProgressLabel, bowdenUnmeasured } from '../../core/trace-text.ts'
 import { BYPASS_UNIT } from '../../core/bypass.ts'
 import { finite } from '../../core/util.ts'
+import { t } from '../../core/i18n.ts'
 import { incomingShade } from './context.ts'
 import type { Frame, Link, Memory } from './context.ts'
 import type { SpoolOptions } from '../spool.ts'
@@ -40,7 +41,7 @@ export function pathLayout(m: Memory, f: Frame) {
           tabindex: 0,
           'data-parameter': id,
           'data-unit': s.units?.indexOf(s.unit) ?? 0,
-          'aria-label': `Edit ${label}`,
+          'aria-label': t('Scene.EditDimension', { name: label }),
         }
       : {}
   }
@@ -53,7 +54,7 @@ export function pathLayout(m: Memory, f: Frame) {
           tabindex: 0,
           'data-parameter': 'macro',
           'data-macro': String(macro),
-          'aria-label': `Browse ${label} variables`,
+          'aria-label': t('Panels.Scene.BrowseVariables', { macro: label }),
         }
       : {}
   // A bypass of its own has no cover for the Bowden to end at: the tube fades out above the spool
@@ -74,9 +75,9 @@ export function pathLayout(m: Memory, f: Frame) {
     openEnd: open ? { top: 420 + mmuOffset, bottom: 470 + mmuOffset } : null,
     buffered: Boolean(s.devices[`${s.unit}:buffer`]),
     filamentColor: incomingShade(s),
-    bowdenLink: dimensionLink('bowden', 'Bowden'),
+    bowdenLink: dimensionLink('bowden', t('Scene.Dimensions.Bowden')),
     // An uncalibrated Bowden's label takes two lines
-    bowdenLabel: bowdenUnmeasured(s) ? ['Bowden', bowdenLengthValue(s)] : [bowdenLengthLabel(s)],
+    bowdenLabel: bowdenUnmeasured(s) ? [t('Scene.Dimensions.Bowden'), bowdenLengthValue(s)] : [bowdenLengthLabel(s)],
     bowdenProgress: bowdenProgressLabel(s),
     extruderTarget: finite(extruderTarget) ? extruderTarget : null,
   }

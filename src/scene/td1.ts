@@ -18,6 +18,8 @@
 
 // A lens shows the color read, and is dark with a small x where there is no reading.
 import { finite } from '../core/util.ts'
+import { key, t } from '../core/i18n.ts'
+import type { MessageKey } from '../core/i18n.ts'
 
 const SPECTRUM = ['#e5484d', '#f5a524', '#46a758', '#3bb8d8', '#3e63dd', '#b658c4']
 const hex = (value: unknown) =>
@@ -56,16 +58,20 @@ export function td1Scanner(state: ScannerState, gate: number): Scanner | null {
   }
 }
 
-const MODES: Record<string, string> = { enabled: 'Scans when asked', auto: 'Scans on every load', disabled: 'Disabled' }
+const MODES: Record<string, MessageKey> = {
+  enabled: key('Scene.Td1.Modes.Enabled'),
+  auto: key('Scene.Td1.Modes.Auto'),
+  disabled: key('Scene.Td1.Modes.Disabled'),
+}
 export function td1Tooltip(scanner: Scanner) {
   const lines = [
-    `TD-1 scanner ${scanner.serial}`,
-    scanner.shared ? `Shared Bowden · Gate ${scanner.gate}` : `Gate ${scanner.gate}`,
-    scanner.color ? `Color: #${scanner.color}` : 'No reading',
+    t('Scene.Td1.Scanner', { serial: scanner.serial }),
+    scanner.shared ? t('Scene.Td1.SharedBowden', { gate: scanner.gate }) : t('Common.Gate', { gate: scanner.gate }),
+    scanner.color ? t('Scene.Td1.Color', { color: scanner.color }) : t('Scene.Td1.NoReading'),
   ]
-  if (scanner.td !== null) lines.push(`TD: ${scanner.td}`)
+  if (scanner.td !== null) lines.push(t('Scene.Td1.Td', { td: scanner.td }))
   const mode = MODES[scanner.mode ?? '']
-  if (mode) lines.push(mode)
+  if (mode) lines.push(t(mode))
   return lines.join('\n')
 }
 

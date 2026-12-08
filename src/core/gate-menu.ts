@@ -16,6 +16,7 @@
 
 // The rules are Mainsail Happy Hare Edition's, from its gate menu and its MMU control buttons.
 import { BYPASS } from './bypass.ts'
+import { t } from './i18n.ts'
 import { FILAMENT_POS_UNLOADED, FILAMENT_POS_LOADED, GATE_EMPTY } from './constants.ts'
 
 // Material Design Icons (Apache 2.0), 24x24
@@ -92,9 +93,9 @@ export function gateMenu(objects: MenuObjects | null | undefined, gate: number, 
   // The bypass is selected by name, and loads and unloads with the extruder alone: nothing else applies to it
   if (gate === BYPASS) {
     return [
-      item('select', 'Select', 'MMU_SELECT BYPASS=1', selected || position > FILAMENT_POS_UNLOADED),
-      item('load', 'Load', 'MMU_LOAD', !selected || position !== FILAMENT_POS_UNLOADED),
-      item('unload', 'Unload', 'MMU_UNLOAD', !selected || position === FILAMENT_POS_UNLOADED),
+      item('select', t('GateMenu.Select'), 'MMU_SELECT BYPASS=1', selected || position > FILAMENT_POS_UNLOADED),
+      item('load', t('GateMenu.Load'), 'MMU_LOAD', !selected || position !== FILAMENT_POS_UNLOADED),
+      item('unload', t('GateMenu.Unload'), 'MMU_UNLOAD', !selected || position === FILAMENT_POS_UNLOADED),
     ]
   }
   const loaded = position === FILAMENT_POS_LOADED,
@@ -113,14 +114,14 @@ export function gateMenu(objects: MenuObjects | null | undefined, gate: number, 
       ? !loaded
       : position === FILAMENT_POS_UNLOADED || unit !== unitOf(objects?.mmu_machine, mmu.gate ?? -1) || crossload)
   return [
-    item('select', 'Select', `MMU_SELECT GATE=${gate}`, selected || loaded),
-    item('changeTool', 'Change Tool', `MMU_CHANGE_TOOL GATE=${gate}`, selected),
-    item('preload', 'Preload', `MMU_PRELOAD GATE=${gate}`, !reachable),
+    item('select', t('GateMenu.Select'), `MMU_SELECT GATE=${gate}`, selected || loaded),
+    item('changeTool', t('GateMenu.ChangeTool'), `MMU_CHANGE_TOOL GATE=${gate}`, selected),
+    item('preload', t('GateMenu.Preload'), `MMU_PRELOAD GATE=${gate}`, !reachable),
     // Load and unload take no gate: they act on the selected one
-    item('load', 'Load', 'MMU_LOAD', !selected || position !== FILAMENT_POS_UNLOADED),
-    item('unload', 'Unload', 'MMU_UNLOAD', !selected || position === FILAMENT_POS_UNLOADED),
-    item('eject', 'Eject', `MMU_EJECT GATE=${gate}`, !selected && !crossload),
-    item('check', 'Check Gate', `MMU_CHECK_GATE GATE=${gate}`, false),
-    ...(hasNfc ? [item('nfc', 'Scan NFC', `MMU_NFC_SCAN GATE=${gate}`, !scannable)] : []),
+    item('load', t('GateMenu.Load'), 'MMU_LOAD', !selected || position !== FILAMENT_POS_UNLOADED),
+    item('unload', t('GateMenu.Unload'), 'MMU_UNLOAD', !selected || position === FILAMENT_POS_UNLOADED),
+    item('eject', t('GateMenu.Eject'), `MMU_EJECT GATE=${gate}`, !selected && !crossload),
+    item('check', t('GateMenu.CheckGate'), `MMU_CHECK_GATE GATE=${gate}`, false),
+    ...(hasNfc ? [item('nfc', t('GateMenu.ScanNfc'), `MMU_NFC_SCAN GATE=${gate}`, !scannable)] : []),
   ]
 }

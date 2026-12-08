@@ -20,6 +20,7 @@ import { excessFilamentLabel, bowdenUnmeasured, retractionLabel } from '../../co
 import { fragmentTipShape } from '../../core/filament-motion.ts'
 import { purgeOutletColor, purgeCoils, purgeStrandLength, meltColor } from '../../core/purge.ts'
 import { finite, round1 } from '../../core/util.ts'
+import { t } from '../../core/i18n.ts'
 import { incomingShade, meltShade, spoolFill } from './context.ts'
 import type { Frame } from './context.ts'
 import type { pathLayout } from './path.ts'
@@ -63,7 +64,7 @@ export function nozzle(c: Context) {
       const rows = Array.from({ length: 281 }, (_, i) => 200 + i).filter((y) => Math.abs(y - 452) >= 20)
       label = {
         y: rows.reduce((best, y) => (Math.abs(y - centerY) < Math.abs(best - centerY) ? y : best), rows[0] ?? 470),
-        text: `Cut fragment · ${round1(cutLength)}mm`,
+        text: t('Scene.CutFragment', { mm: round1(cutLength) }),
       }
     }
     const segmentColor = meltShade(s, segment.color as string)
@@ -114,7 +115,12 @@ export function nozzle(c: Context) {
       // The melt goes down first: a cut fragment passing through it keeps its own color
       residual:
         residual > 0
-          ? { top: residualTop, color: retainedColor, link: dimensionLink('residual', 'Residual'), mm: residual }
+          ? {
+              top: residualTop,
+              color: retainedColor,
+              link: dimensionLink('residual', t('Scene.Dimensions.Residual')),
+              mm: residual,
+            }
           : null,
       retraction: retractionLabel(s),
       nozzleZero,
@@ -185,7 +191,9 @@ export function purge(c: Context) {
           : ''),
       streamColor: meltShade(s, purgeOutletColor(s, s.extruded_mm)),
       drop: drop * 75,
-      length: `${purgeStrandLength((s.extruded_mm || 0) - (s.purge_base_mm || 0), nozzleDiameter).toFixed(1)} mm strand`,
+      length: t('Scene.Strand', {
+        mm: purgeStrandLength((s.extruded_mm || 0) - (s.purge_base_mm || 0), nozzleDiameter).toFixed(1),
+      }),
     },
   }
 }

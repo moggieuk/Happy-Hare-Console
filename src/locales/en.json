@@ -7,7 +7,9 @@
     "Bypass": "Bypass",
     "Gate": "Gate {gate}",
     "ExpandPanel": "Expand {name}",
-    "CollapsePanel": "Collapse {name}"
+    "CollapsePanel": "Collapse {name}",
+    "GateChange": "Gate {from} → {to}",
+    "FromTo": "{from} → {to}"
   },
   "App": {
     "Beta": "Beta"
@@ -72,7 +74,14 @@
     "Sensors": {
       "Title": "Sensors & Components",
       "Short": "Sensors",
-      "Label": "Sensors and shared components"
+      "Label": "Sensors and shared components",
+      "NoStatus": "No status exposed",
+      "SensorEnabled": "{name}: enabled. Click to disable",
+      "SensorDisabled": "{name}: disabled. Click to enable",
+      "Recorded": "Recorded sensor state",
+      "Disable": "Disable {name}",
+      "Enable": "Enable {name}",
+      "JumpToLive": "Jump to live to change sensors"
     },
     "Parameters": {
       "Title": "Runtime parameters",
@@ -198,6 +207,14 @@
     "Help": "Drag to reorder · click for half width"
   },
   "GateMenu": {
+    "Select": "Select",
+    "ChangeTool": "Change Tool",
+    "Preload": "Preload",
+    "Load": "Load",
+    "Unload": "Unload",
+    "Eject": "Eject",
+    "CheckGate": "Check Gate",
+    "ScanNfc": "Scan NFC",
     "NfcShared": "NFC · shared reader",
     "Td1Gate": "TD-1 · Gate {gate}",
     "Td1OffPath": "TD-1 · off-path"
@@ -216,6 +233,172 @@
     "ExtruderTargetTooltip": "Extruder target temperature",
     "ExcessFilament": "Excess filament",
     "Residual": "Residual · {mm}mm",
-    "ExtrudedFilament": "Extruded filament"
+    "ExtrudedFilament": "Extruded filament",
+    "Measured": "{name} · {mm}mm",
+    "Length": "{mm}mm",
+    "EditDimension": "Edit {name}",
+    "Dimensions": {
+      "Bowden": "Bowden",
+      "Nozzle": "Nozzle",
+      "ExtruderEntry": "Extruder entry",
+      "Blade": "Blade",
+      "ExtruderSensor": "Extruder sensor",
+      "ToolheadSensor": "Toolhead sensor",
+      "ExtruderToEntry": "Extruder to entry",
+      "CoolingTube": "Cooling tube",
+      "CoolingTubeLength": "Cooling tube length",
+      "Residual": "Residual",
+      "EncoderOffset": "Encoder offset",
+      "GateParking": "Gate parking",
+      "PreloadParking": "Preload parking",
+      "BladePosition": "Blade position"
+    },
+    "EncoderOffsetValue": "encoder · {mm}mm",
+    "Encoder": "Encoder",
+    "EncoderReading": "Encoder · {mm}mm",
+    "CutFragment": "Cut fragment · {mm}mm",
+    "Strand": "{mm} mm strand",
+    "Cutters": {
+      "Mmu": "MMU servo cutter",
+      "BeforeExtruder": "Cutter before extruder",
+      "InsideExtruder": "Cutter inside extruder"
+    },
+    "Macros": {
+      "Purge": "Purge macro",
+      "TipForming": "Tip-forming macro",
+      "NotRecorded": "Not recorded"
+    },
+    "Sensors": {
+      "Touch": "touch",
+      "Entry": "entry",
+      "Exit": "exit",
+      "SharedExit": "shared exit"
+    },
+    "Buffer": {
+      "Tension": "tension",
+      "Compression": "compression",
+      "MaxRange": "Max range · {mm}mm",
+      "Range": "Range · {mm}mm"
+    },
+    "Gates": {
+      "Empty": "Gate {gate} · Empty",
+      "Available": "Gate {gate} · Available",
+      "Unknown": "Gate {gate} · Unknown"
+    },
+    "ScrollLeft": "Scroll to units on the left",
+    "ScrollRight": "Scroll to units on the right",
+    "Footer": {
+      "Vendor": "Vendor: {vendor}",
+      "Temperature": "Temperature: {reading}",
+      "Humidity": "Humidity: {reading}",
+      "Drying": "Drying: {target}",
+      "Heater": "Heater: {target}",
+      "On": "on",
+      "NfcReader": "Shared NFC reader: {name}",
+      "Td1Scanner": "Off-path TD-1 scanner: {name}",
+      "GateReadings": "Gate {gate}: {readings}",
+      "DryingActive": "Drying",
+      "DryingQueued": "Drying queued",
+      "DryingComplete": "Drying complete",
+      "DryingCancelled": "Drying cancelled"
+    },
+    "Nfc": {
+      "Reader": "Shared NFC reader {name}",
+      "NoTag": "No tag held",
+      "Tag": "Tag: {uid}",
+      "SpoolWaiting": "Spool waiting for the next gate loaded",
+      "Td1Waiting": "TD-1 reading waiting for the next gate loaded",
+      "DeepRead": "Read: tag memory (deep read)",
+      "UidOnly": "Read: uid only",
+      "TagPresent": "Tag is on the reader",
+      "TagTaken": "Tag has been taken away",
+      "SpoolId": "Spool ID: {id}",
+      "NotResolved": "Spool: not resolved",
+      "Td1": "TD-1: TD {td}",
+      "Td1Color": "TD-1: TD {td}, color #{color}",
+      "Discarded": "Discarded in {time} unless a gate is loaded",
+      "OnReader": "On the reader",
+      "NextSpool": "next spool {id}",
+      "Spool": "Spool {id}",
+      "DeepReadShort": "deep read",
+      "UidOnlyShort": "uid only",
+      "Enable": "Enable reader",
+      "ReadTag": "Read tag",
+      "LookUp": "Look up tag in Spoolman",
+      "Discard": "Discard waiting tag",
+      "Disable": "Disable reader"
+    },
+    "Td1": {
+      "Scanner": "TD-1 scanner {serial}",
+      "OffPath": "Off-path TD-1 scanner {name}",
+      "NoReadingWaiting": "No reading waiting",
+      "SharedBowden": "Shared Bowden · Gate {gate}",
+      "Color": "Color: #{color}",
+      "NoReading": "No reading",
+      "Td": "TD: {td}",
+      "Value": "TD {td}",
+      "Modes": {
+        "Enabled": "Scans when asked",
+        "Auto": "Scans on every load",
+        "Disabled": "Disabled"
+      },
+      "ApplyToGate": "Apply waiting reading to gate {gate}",
+      "Apply": "Apply waiting reading",
+      "Discard": "Discard waiting reading",
+      "ReadNow": "Read now",
+      "Enable": "Enable scanner",
+      "Measure": "Measure",
+      "MeasureMoves": "Measure · moves filament",
+      "ApplyColor": "Apply measured color",
+      "AutoOff": "Scan on every load: off",
+      "AutoOn": "Scan on every load: on",
+      "Disable": "Disable scanner"
+    },
+    "Warnings": {
+      "Ambiguous": "Status is ambiguous: {warnings}",
+      "Adjusted": "Displayed tip adjusted to sensor readings: {warnings}",
+      "SubscriptionNote": "Status subscriptions may skip movement updates. Select Telemetry stream for complete movement animation.",
+      "PositionUnknown": "filament position is unknown",
+      "SensorTriggered": "{position} but the {sensor} sensor is triggered",
+      "SensorClear": "{position} but the {sensor} sensor is clear",
+      "SensorsDisagree": "presence sensors disagree",
+      "GateEmpty": "{position} but the gate is marked empty",
+      "BowdenProgress": "{position} but Bowden progress is reported",
+      "TipBeyondSensor": "{sensor}: estimated tip is beyond a clear sensor",
+      "TipSensorsDisagree": "Presence sensors disagree"
+    },
+    "Pause": {
+      "Paused": "MMU paused: {reason}",
+      "NoReason": "no reason given",
+      "Locked": "Locked: {command} restores the extruder temperature",
+      "Unlocked": "Unlocked: {command} continues the print",
+      "HeaterOff": "Extruder heater is off",
+      "HeaterOffNow": "Extruder heater is off (now {now}°C)",
+      "Heating": "Extruder heating to {target}°C (now {now}°C)",
+      "AtTarget": "Extruder at {target}°C",
+      "HeaterOffIn": "Extruder heater off in {time}",
+      "HeaterOffWithin": "Extruder heater off within {time}",
+      "IdleIn": "Idle timeout in {time}",
+      "IdleExpired": "Idle timeout has expired",
+      "IdleInAbout": "Idle timeout in about {time}",
+      "IdleWithin": "Idle timeout within {time}"
+    }
+  },
+  "Status": {
+    "LiveView": "Live view · {status}",
+    "Disconnected": "Disconnected",
+    "TelemetryPlayback": "Telemetry playback · {mode} · event {seq}",
+    "StatusPlaying": "Status playback · Playing update {seq} of {last} · {status}",
+    "StatusEnded": "Status playback · End of recording · update {seq} of {last} · {status}",
+    "StatusPaused": "Status playback · Paused at update {seq} of {last} · {status}",
+    "UnknownState": "Unknown state",
+    "Position": "position {mm} mm"
+  },
+  "Toolhead": {
+    "NotRecorded": "This Happy Hare does not record toolhead moves",
+    "NoMoves": "This recording has no toolhead moves"
+  },
+  "Errors": {
+    "DrawingFailed": "Drawing failed: {message}"
   }
 }

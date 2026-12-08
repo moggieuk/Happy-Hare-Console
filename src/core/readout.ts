@@ -15,6 +15,7 @@
  */
 
 import { short as sensorName, statusText } from './util.ts'
+import { t } from './i18n.ts'
 import type { SceneState, SensorReading } from './types.ts'
 
 // The purge and tip-forming macros of the unit shown, and what a link to each one's variables carries
@@ -22,11 +23,17 @@ export function macroEntries(state: Partial<Pick<SceneState, 'units' | 'unit' | 
   const unit = state.units?.indexOf(state.unit ?? '') ?? 0
   const parameters = state.configuration?.parameters?.[unit] || {}
   return [
-    ['purge_macro', 'Purge macro'],
-    ['form_tip_macro', 'Tip-forming macro'],
+    ['purge_macro', t('Scene.Macros.Purge')],
+    ['form_tip_macro', t('Scene.Macros.TipForming')],
   ].map(([key, label]) => {
     const name = parameters[key] as string | undefined
-    return { key, label, unit, macro: name || '', text: name === undefined ? 'Not recorded' : name || 'None' }
+    return {
+      key,
+      label,
+      unit,
+      macro: name || '',
+      text: name === undefined ? t('Scene.Macros.NotRecorded') : name || 'None',
+    }
   })
 }
 
@@ -63,12 +70,16 @@ export function sensorChips(
         label: sensorName(name),
         enabled,
         state: d.state === true ? 'on' : d.state === null ? 'disabled' : 'off',
-        description: `${name}: ${enabled ? 'enabled' : 'disabled'}. Click to ${enabled ? 'disable' : 'enable'}`,
+        description: enabled
+          ? t('Panels.Sensors.SensorEnabled', { name })
+          : t('Panels.Sensors.SensorDisabled', { name }),
         tooltip: offline
-          ? 'Recorded sensor state'
+          ? t('Panels.Sensors.Recorded')
           : atLatest
-            ? `${enabled ? 'Disable' : 'Enable'} ${name}`
-            : 'Jump to live to change sensors',
+            ? enabled
+              ? t('Panels.Sensors.Disable', { name })
+              : t('Panels.Sensors.Enable', { name })
+            : t('Panels.Sensors.JumpToLive'),
       }
     })
 }
