@@ -1,6 +1,21 @@
-/* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
-// A status subscription says what Happy Hare is doing, not each move of it. These show the reported action as a
-// repeating motion for as long as it lasts: an approximation, never a record of what moved.
+/*
+ * Happy Hare Console
+ * Live action motion
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: Show the action a status subscription reports as a repeating motion for as long as it lasts
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
+// A status subscription says what Happy Hare is doing, not each move of it: the motion is an approximation, never a
+// record of what moved.
 const CUT_MS = 1400,
   FORM_MS = 1100,
   SETTLE_MS = 250,

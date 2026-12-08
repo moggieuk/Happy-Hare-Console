@@ -1,5 +1,20 @@
-/* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
-// Where filament parks and how the scene's dimensions are placed: gate and encoder references, parking spans and the devices along a gate.
+/*
+ * Happy Hare Console
+ * Parking and dimensions
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: Where filament parks and how the scene's dimensions are placed: gate and encoder references, parking
+ *       spans and the devices along a gate
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
 import { clamp01, short as sensorName } from './util.js'
 import { td1Scanner } from '../scene/td1.js'
 

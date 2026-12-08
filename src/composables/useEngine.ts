@@ -1,5 +1,20 @@
-/* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
-// What a panel may ask of the session: it is made once the page is up, so panels reach for it when they act.
+/*
+ * Happy Hare Console
+ * Engine access
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: What a panel may ask of the session: it is made once the page is up, so panels reach for it when they
+ *       act
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
 export interface Engine {
   // The engine's own state: read when drawing, never made reactive
   store: any

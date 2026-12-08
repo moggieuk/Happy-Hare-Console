@@ -1,9 +1,22 @@
-/* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
-// Runtime parameter and macro variable editing for a printer or the simulator.
-// Everything is applied by sending MMU_TEST_CONFIG / SET_GCODE_VARIABLE through
-// printer.gcode.script, so each edit is validated by Happy Hare / Klipper and appears
-// in telemetry as a configuration change. The lists below are built from the same state
-// the live view uses (configfile.settings plus mmu.config_changes).
+/*
+ * Happy Hare Console
+ * Parameter editor
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: Runtime parameter and macro variable editing for a printer or the simulator
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
+// Everything is applied by sending MMU_TEST_CONFIG / SET_GCODE_VARIABLE through printer.gcode.script, so each edit is
+// validated by Happy Hare / Klipper and appears in telemetry as a configuration change. The lists below are built from
+// the same state the live view uses (configfile.settings plus mmu.config_changes).
 import { effective } from './live-config.js'
 
 export function parameterCommand(unit, name, value) {

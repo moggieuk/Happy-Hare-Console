@@ -1,5 +1,20 @@
-// The status capture: each update the subscription delivers is listed and kept as a step the playback controls can
-// return to.
+/*
+ * Happy Hare Console
+ * Status capture
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: The status capture: each update the subscription delivers is listed and kept as a step the playback
+ *       controls can return to
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
 import { captureRows } from './trace-rows.js'
 import { StatusLog } from './status-log.js'
 import { liveDuration } from './live-state.js'

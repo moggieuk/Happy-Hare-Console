@@ -1,6 +1,21 @@
+<!--
+  Happy Hare Console
+  Spoolman library panel
+
+  Copyright (C) 2022-2026  moggieuk#6538 (discord)
+                           moggieuk@hotmail.com
+
+  Goal: The Spoolman library: a drawer at the foot of the playback window, two shelves deep, unless a panel of
+        its own is chosen
+
+  (\_/)
+  ( *,*)
+  (")_(") Happy Hare Ready
+
+  This file may be distributed under the terms of the GNU GPLv3 license.
+-->
 <script setup lang="ts">
-// The Spoolman library: a drawer at the foot of the playback window, two shelves deep, unless a panel of its own is
-// chosen. A spool is dragged from the rack to a gate, between gates, or from a gate back to the rack: see spool-drop.js
+// A spool is dragged from the rack to a gate, between gates, or from a gate back to the rack: see spool-drop.js
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, watchEffect } from 'vue'
 import Panel from '../components/Panel.vue'
 import { engine } from '../composables/useEngine'

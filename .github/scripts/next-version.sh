@@ -1,5 +1,18 @@
 #!/usr/bin/env sh
-# The version the next release is given, from the tags there are (one a line on stdin).
+# Happy Hare Console
+# Next release version
+#
+# Copyright (C) 2022-2026  moggieuk#6538 (discord)
+#                          moggieuk@hotmail.com
+#
+# Goal: The version the next release is given, from the tags there are (one a line on stdin)
+#
+# (\_/)
+# ( *,*)
+# (")_(") Happy Hare Ready
+#
+# This file may be distributed under the terms of the GNU GPLv3 license.
+#
 #   beta               the next pre-release of the patch after the last stable release: v1.0.4-beta.3
 #   patch|minor|major  the stable release after the last one
 kind=${1:-beta}

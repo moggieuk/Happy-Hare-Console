@@ -1,7 +1,21 @@
-/* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
-// The bypass: filament fed straight to the extruder, Happy Hare's gate and tool -2. A scene state gives it the slot
-// after the last real gate (`bypass_gate`), with an entry in every per-gate array, so it is drawn and slid to as any
-// other gate. Happy Hare's own values and G-code keep -2.
+/*
+ * Happy Hare Console
+ * Bypass
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: The bypass: filament fed straight to the extruder, Happy Hare's gate and tool -2
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
+// A scene state gives it the slot after the last real gate (`bypass_gate`), with an entry in every per-gate array, so
+// it is drawn and slid to as any other gate. Happy Hare's own values and G-code keep -2.
 export const BYPASS = -2
 // The rack unit that holds the bypass when no MMU unit shows it as its own: no Klipper section can have this name
 export const BYPASS_UNIT = '(bypass)'

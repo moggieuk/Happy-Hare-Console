@@ -1,5 +1,19 @@
-/* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
-// The purge: its color as one filament gives way to the next, and the pile it leaves.
+/*
+ * Happy Hare Console
+ * Purge
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: The purge: its color as one filament gives way to the next, and the pile it leaves
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
 import { DEFAULT_COLOR, channels } from './util.js'
 import { EXTRUDER_X } from './scene-geometry.js'
 

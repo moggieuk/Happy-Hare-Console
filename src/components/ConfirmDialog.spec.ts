@@ -1,3 +1,19 @@
+/*
+ * Happy Hare Console
+ * Tests: ConfirmDialog
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: Tests for ConfirmDialog.vue
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
 import { expect, test, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import ConfirmDialog from './ConfirmDialog.vue'

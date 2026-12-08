@@ -1,5 +1,20 @@
-/* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
-// What the notice (blue, "i") and the warning (amber, "!") boxes above the scene say. `now` is in milliseconds.
+/*
+ * Happy Hare Console
+ * Alert text
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: What the notice (blue, "i") and the warning (amber, "!") boxes above the scene say
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
+// `now` is in milliseconds.
 const NOTE_MS = 10000
 export function warningBoxes(store, warnings = [], notice = null, now) {
   const subscribed = store.viewMode === 'live' && store.connected

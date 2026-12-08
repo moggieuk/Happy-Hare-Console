@@ -1,5 +1,19 @@
-/* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
-// Asks before something is done: ConfirmDialog.vue shows the question that is waiting.
+/*
+ * Happy Hare Console
+ * Confirmation
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: Asks before something is done: ConfirmDialog.vue shows the question that is waiting
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
 import { shallowRef } from 'vue'
 
 export interface Question {

@@ -1,5 +1,19 @@
-/* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
-// The action menu on a gate's spool or number: which commands it offers and when each can be sent.
+/*
+ * Happy Hare Console
+ * Gate menu rules
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: The action menu on a gate's spool or number: which commands it offers and when each can be sent
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
 // The rules are Mainsail Happy Hare Edition's, from its gate menu and its MMU control buttons.
 import { BYPASS } from './bypass.js'
 import { FILAMENT_POS_UNLOADED, FILAMENT_POS_LOADED, GATE_EMPTY } from './constants.js'

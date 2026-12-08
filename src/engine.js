@@ -1,6 +1,21 @@
-/* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
-// The session behind the page: the connection, its source, playback and the frame loop, wired to the stores the
-// panels are drawn from. `shell` is those stores, and `publish(frame)` for what each frame is drawn from.
+/*
+ * Happy Hare Console
+ * Session engine
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: The session behind the page: the connection, its source, playback and the frame loop, wired to the
+ *       stores the panels are drawn from
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
+// `shell` is those stores, and `publish(frame)` for what each frame is drawn from.
 import { watch } from 'vue'
 import { TelemetryStream, historyPending } from './core/telemetry-stream.js'
 import { lastingWarnings } from './core/live-tip.js'

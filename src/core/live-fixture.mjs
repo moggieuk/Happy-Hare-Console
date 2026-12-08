@@ -1,3 +1,19 @@
+/*
+ * Happy Hare Console
+ * Live status fixture
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: Klipper-shaped live objects for the tests: configfile.settings, save_variables and the mmu status
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
 import fs from 'node:fs'
 
 // Klipper-shaped live objects: configfile.settings, save_variables and the mmu status.

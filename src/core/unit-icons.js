@@ -1,5 +1,20 @@
-/* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
-// Unit logos, one SVG path each in a 24x24 box, as used by Mainsail Happy Hare Edition (src/plugins/mmuIcons.ts).
+/*
+ * Happy Hare Console
+ * Unit icons
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: Unit logos, one SVG path each in a 24x24 box, as used by Mainsail Happy Hare Edition
+ *       (src/plugins/mmuIcons.ts)
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
 // The climate glyphs are Material Design Icons (Apache 2.0), also 24x24.
 const LOGOS = {
   '3MS':

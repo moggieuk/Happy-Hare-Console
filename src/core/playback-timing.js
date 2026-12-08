@@ -1,5 +1,19 @@
-/* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
-// How long a step plays for and what is drawn at each moment of it.
+/*
+ * Happy Hare Console
+ * Playback timing
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: How long a step plays for and what is drawn at each moment of it
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
 import { mergedSelector } from './scene-geometry.js'
 import {
   gateTransitionMs,

@@ -1,7 +1,21 @@
-/* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
-// The status updates behind the replay steps, kept as they arrived so they can be saved and loaded again.
-// The file is JSONL: a header with the MMU's startup configuration, then one {eventtime, status} per step, the
-// first being a complete status with the tip memory it was resolved against when earlier steps have gone.
+/*
+ * Happy Hare Console
+ * Status log
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: The status updates behind the replay steps, kept as they arrived so they can be saved and loaded again
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
+// The file is JSONL: a header with the MMU's startup configuration, then one {eventtime, status} per step, the first
+// being a complete status with the tip memory it was resolved against when earlier steps have gone.
 const CAPTURE_EVENT = 'status_capture'
 
 export function mergeStatus(into, delta) {

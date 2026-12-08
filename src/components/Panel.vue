@@ -1,5 +1,20 @@
+<!--
+  Happy Hare Console
+  Panel
+
+  Copyright (C) 2022-2026  moggieuk#6538 (discord)
+                           moggieuk@hotmail.com
+
+  Goal: A panel of the page: placed and sized as the layout says, and opened and shut by the arrow beside its
+        title
+
+  (\_/)
+  ( *,*)
+  (")_(") Happy Hare Ready
+
+  This file may be distributed under the terms of the GNU GPLv3 license.
+-->
 <script setup lang="ts">
-// A panel of the page: placed and sized as the layout says, and opened and shut by the arrow beside its title.
 import { computed, onBeforeUnmount, onMounted, onUpdated, ref, watchEffect } from 'vue'
 import { useUi } from '../stores/ui'
 

@@ -1,4 +1,18 @@
-// The Live lamp: lit while what is shown is the printer as it is now.
+/*
+ * Happy Hare Console
+ * Live lamp
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: The Live lamp: lit while what is shown is the printer as it is now
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
 
 // `stream` is the telemetry stream, which the Telemetry view must be at the end of
 export function showingLive(store, stream) {

@@ -1,5 +1,20 @@
-/* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
-// Telemetry records made into the steps that are played: their order, which are shown, and the marks on the timeline.
+/*
+ * Happy Hare Console
+ * Playback steps
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: Telemetry records made into the steps that are played: their order, which are shown, and the marks on
+ *       the timeline
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
 import { gateTransition, withGate } from './filament-motion.js'
 
 // An eject may report its gate empty only once its move is over: the update that follows the move at once

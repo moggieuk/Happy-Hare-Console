@@ -1,5 +1,20 @@
-/* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
-// The mini console: the commands sent and what came back, the latest 500 lines, and the command being typed.
+/*
+ * Happy Hare Console
+ * Console log store
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: The mini console: the commands sent and what came back, the latest 500 lines, and the command being
+ *       typed
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
 import { defineStore } from 'pinia'
 import { ref, shallowRef } from 'vue'
 import { consoleMarkup } from '../composables/consoleMarkup'

@@ -1,6 +1,21 @@
-/* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
-// The Spoolman library. It is read through Moonraker, which passes on none of Spoolman's changes, so it is read again
-// when the panel opens, when the gate map's spools change, when Moonraker says something of Spoolman, and now and then
+/*
+ * Happy Hare Console
+ * Spoolman library store
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: The Spoolman library as the panel shows it: its spools, where each one is, and the filter applied
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
+// It is read through Moonraker, which passes on none of Spoolman's changes, so it is read again when the panel opens,
+// when the gate map's spools change, when Moonraker says something of Spoolman, and now and then
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { engine } from '../composables/useEngine'

@@ -1,5 +1,20 @@
-/* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
-// What the Runtime parameters panel lists: the units, the one chosen, and its parameters and macro variables.
+/*
+ * Happy Hare Console
+ * Parameter editor store
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: What the Runtime parameters panel lists: the units, the one chosen, and its parameters and macro
+ *       variables
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
 import { defineStore } from 'pinia'
 import { ref, shallowRef } from 'vue'
 

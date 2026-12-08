@@ -1,6 +1,21 @@
-/* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
-// The main view: draws one scene state into the host <svg>. It reads nothing from the page outside the host and
-// changes nothing outside it; the caller passes what to draw (view) and how (settings).
+/*
+ * Happy Hare Console
+ * Scene
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: The main view: draws one scene state into the host <svg>
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
+// It reads nothing from the page outside the host and changes nothing outside it; the caller passes what to draw
+// (view) and how (settings).
 import { SpoolRenderer, spoolWindingRadius, espoolerActive, translucent } from './spool.js'
 import {
   SCENE_WIDTH,

@@ -1,5 +1,19 @@
-/* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
-// The Movement trace as it is listed: a row for each step, the marks on its timeline and the step shown.
+/*
+ * Happy Hare Console
+ * Movement trace store
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: The Movement trace as it is listed: a row for each step, the marks on its timeline and the step shown
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
 import { defineStore } from 'pinia'
 import { ref, shallowRef } from 'vue'
 import { timelineMarkers, orderedSteps } from '../core/steps.js'

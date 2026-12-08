@@ -1,3 +1,18 @@
+<!--
+  Happy Hare Console
+  Application shell
+
+  Copyright (C) 2022-2026  moggieuk#6538 (discord)
+                           moggieuk@hotmail.com
+
+  Goal: The page: its header, the two columns of panels and the overlays shared by them all
+
+  (\_/)
+  ( *,*)
+  (")_(") Happy Hare Ready
+
+  This file may be distributed under the terms of the GNU GPLv3 license.
+-->
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, watchEffect } from 'vue'
 import ConfirmDialog from './components/ConfirmDialog.vue'

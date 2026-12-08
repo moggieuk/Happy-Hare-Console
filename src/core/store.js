@@ -1,6 +1,21 @@
-/* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
-// Everything the app knows, in one object: the fields, what is worked out from them, and the resets several
-// places share. No page access, so a view can be handed it (or watch it) instead of sharing module variables.
+/*
+ * Happy Hare Console
+ * Engine store
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: Everything the app knows, in one object: the fields, what is worked out from them, and the resets
+ *       several places share
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
+// No page access, so a view can be handed it (or watch it) instead of sharing module variables.
 import { LiveState } from './live-state.js'
 import { StatusLog } from './status-log.js'
 import { TelemetryReplay } from './telemetry.js'

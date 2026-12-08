@@ -1,6 +1,20 @@
-/* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
-// The Spoolman library: every spool Spoolman knows, in id order, and where each one is. Pure; the caller fetches the
-// spools through Moonraker and puts the markup in the page.
+/*
+ * Happy Hare Console
+ * Spoolman library
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: The Spoolman library: every spool Spoolman knows, in id order, and where each one is
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
+// Pure; the caller fetches the spools through Moonraker and puts the markup in the page.
 import { DEFAULT_COLOR, DEFAULT_ALPHA, escape, channels } from './util.js'
 import { spoolPercentage } from './scene-state.js'
 import { renderSpool, translucent } from '../scene/spool.js'

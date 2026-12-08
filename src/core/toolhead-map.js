@@ -1,6 +1,20 @@
-/* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
-// The toolhead movement chart: the build plate from above with the positions Happy Hare's macros send the toolhead
-// to, the path it has taken, and beside it a strip showing the height along that path.
+/*
+ * Happy Hare Console
+ * Toolhead movement chart
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: The toolhead movement chart: the build plate from above with the positions Happy Hare's macros send the
+ *       toolhead to, the path it has taken, and beside it a strip showing the height along that path
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
 import { escape, finite } from './util.js'
 
 const LEFT = 10,

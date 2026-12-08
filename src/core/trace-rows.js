@@ -1,5 +1,20 @@
-/* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
-// What the Movement trace and the Status capture list: a row for each step or update, and the marks on a timeline.
+/*
+ * Happy Hare Console
+ * Trace rows
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: What the Movement trace and the Status capture list: a row for each step or update, and the marks on a
+ *       timeline
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
 import { isInternalUpdate } from './steps.js'
 import { changeRows, traceText, toolheadText, configurationLabel } from './trace-text.js'
 

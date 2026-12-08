@@ -1,9 +1,23 @@
-/* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
-// Editing the tool-to-gate map and the endless-spool groups in their chart. A click on it begins: on a gate it picks
-// the arrows that end there, on a tool or an arrow that one arrow; dragging a gate onto another takes the picked
-// arrows with it. Dragging a gate's group handle onto another's joins the two gates, or parts them where they are
-// already together. Edits are held until Return is pressed or nothing has been done for a while, then sent together. What an
-// edit means is in ttg-map.js; this follows the pointer.
+/*
+ * Happy Hare Console
+ * Tool mapping editing
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: Editing the tool-to-gate map and the endless-spool groups in their chart
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
+// A click on it begins: on a gate it picks the arrows that end there, on a tool or an arrow that one arrow; dragging a
+// gate onto another takes the picked arrows with it. Dragging a gate's group handle onto another's joins the two
+// gates, or parts them where they are already together. Edits are held until Return is pressed or nothing has been
+// done for a while, then sent together. What an edit means is in ttg-map.js; this follows the pointer.
 import { mappedWith, ttgEditCommands, movedTools, ttgDrop, groupDrop, groupEditCommands } from '../core/ttg-map.js'
 
 const START_PX = 5,

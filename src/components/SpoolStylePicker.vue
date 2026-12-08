@@ -1,3 +1,18 @@
+<!--
+  Happy Hare Console
+  Spool style picker
+
+  Copyright (C) 2022-2026  moggieuk#6538 (discord)
+                           moggieuk@hotmail.com
+
+  Goal: Choose how the spools are drawn, from a preview of each style
+
+  (\_/)
+  ( *,*)
+  (")_(") Happy Hare Ready
+
+  This file may be distributed under the terms of the GNU GPLv3 license.
+-->
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { renderSpool } from '../scene/spool.js'

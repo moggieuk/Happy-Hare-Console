@@ -1,7 +1,22 @@
-/* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
-// Dragging a spool between the Spoolman rack and the MMU's gates. What a drop does is decided by the caller (see
-// spool-drop.js); this follows the pointer. Pointer events rather than the browser's drag and drop: the gates are
-// SVG that is redrawn under the pointer, so targets are found by where the pointer is, not by what it entered.
+/*
+ * Happy Hare Console
+ * Spool drag and drop
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: Dragging a spool between the Spoolman rack and the MMU's gates
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
+// What a drop does is decided by the caller (see spool-drop.js); this follows the pointer. Pointer events rather than
+// the browser's drag and drop: the gates are SVG that is redrawn under the pointer, so targets are found by where the
+// pointer is, not by what it entered.
 const START_PX = 5,
   HOLD_MS = 350,
   EDGE_PX = 60,

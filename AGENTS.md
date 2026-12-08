@@ -46,6 +46,31 @@ enough.
 rules that are off say why in the config. Layout belongs to Prettier (`.prettierrc.json`: single
 quotes, no semicolons, two spaces, 120 columns), run with `make format`; `make lint` fails on a file that is not formatted.
 
+Every source file (`.js`, `.mjs`, `.ts`, `.vue`, `.css`, `.py`, `.sh`) opens with the Happy Hare
+header, and `make lint` fails on one that does not (`.github/scripts/check-headers.mjs`). Copy it
+from a neighboring file and give it the module's own title and goal:
+
+```js
+/*
+ * Happy Hare Console
+ * <Short title of the module>
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: <What the module is for, in a sentence>
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+```
+
+A `.vue` file carries the same text in an `<!-- -->` comment above `<script setup>`, and a `.py` or
+`.sh` file in `#` lines.
+
 ## Rules that are easy to break
 
 - **Keep `dist/` flat.** The Happy Hare simulator serves only `index.html` and `<name>.js` /

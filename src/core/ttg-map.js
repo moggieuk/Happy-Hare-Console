@@ -1,6 +1,21 @@
-/* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
-// The tool-to-gate mapping chart: tools on the left, gates on the right, a line from each tool to its gate,
-// and a bracket for each endless-spool group. The geometry is Mainsail Happy Hare Edition's (MmuTtgMap.vue).
+/*
+ * Happy Hare Console
+ * Tool mapping chart
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: The tool-to-gate mapping chart: tools on the left, gates on the right, a line from each tool to its
+ *       gate, and a bracket for each endless-spool group
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
+// The geometry is Mainsail Happy Hare Edition's (MmuTtgMap.vue).
 import { GATE_EMPTY } from './constants.js'
 
 const START_X = 8,

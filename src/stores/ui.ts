@@ -1,5 +1,19 @@
-/* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
-// The page's own state: where its panels go, which are shut, and the choices that are not remembered.
+/*
+ * Happy Hare Console
+ * Page layout store
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: The page's own state: where its panels go, which are shut, and the choices that are not remembered
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
 import { defineStore } from 'pinia'
 import { computed, reactive, watch } from 'vue'
 import { normalizeLayout, mainRows } from '../core/layout.js'

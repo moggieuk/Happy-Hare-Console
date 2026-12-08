@@ -1,6 +1,20 @@
-/* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
-// The runtime parameters and macro variables that can be edited, read for the unit chosen and applied. On the
-// simulator the lists come with its setup, which names its profiles too.
+/*
+ * Happy Hare Console
+ * Parameter editor control
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: The runtime parameters and macro variables that can be edited, read for the unit chosen and applied
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
+// On the simulator the lists come with its setup, which names its profiles too.
 import { parameterCommand, macroCommand, editorParameters, macroCatalog, editorMacroParameters } from './editor.js'
 
 // `page.shown()` is called when the simulator's setup has been read, and `page.listed()` when the lists, the units or

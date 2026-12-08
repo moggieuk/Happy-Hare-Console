@@ -1,5 +1,19 @@
+<!--
+  Happy Hare Console
+  Gate action menu
+
+  Copyright (C) 2022-2026  moggieuk#6538 (discord)
+                           moggieuk@hotmail.com
+
+  Goal: The action menu of a gate, a TD-1 scanner or a unit's NFC reader, as a pop-up over the scene
+
+  (\_/)
+  ( *,*)
+  (")_(") Happy Hare Ready
+
+  This file may be distributed under the terms of the GNU GPLv3 license.
+-->
 <script setup lang="ts">
-// The action menu of a gate, a TD-1 scanner or a unit's NFC reader, as a pop-up over the scene.
 import { nextTick, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 
 export interface MenuItem {

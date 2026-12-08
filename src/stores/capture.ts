@@ -1,5 +1,19 @@
-/* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
-// The Status capture as it is listed: the updates, the marks on its timeline and the update shown.
+/*
+ * Happy Hare Console
+ * Status capture store
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: The Status capture as it is listed: the updates, the marks on its timeline and the update shown
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
 import { defineStore } from 'pinia'
 import { ref, shallowRef } from 'vue'
 import { captureAdded, tickMarks } from '../core/trace-rows.js'

@@ -1,6 +1,21 @@
-/* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
-// Replay of the status updates a subscription has delivered: the steps the Status capture panel lists, and those
-// it has since let go, each kept with the scene it produced. Nothing is recorded by the printer; this is only what this page has seen.
+/*
+ * Happy Hare Console
+ * Status replay
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: Replay of the status updates a subscription has delivered: the steps the Status capture panel lists, and
+ *       those it has since let go, each kept with the scene it produced
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
+// Nothing is recorded by the printer; this is only what this page has seen.
 import { liveDuration, liveFrame, gateChanged, liveTransition, purgeDuration, homedSensor } from './live-state.js'
 import { cuts } from './live-action.js'
 import { clamp } from './util.js'

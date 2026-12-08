@@ -1,6 +1,21 @@
-// JSON-RPC over the printer's websocket: requests, their replies and the addresses they go to.
-// The socket and what is awaited on it are held in the store; opening it and what its
-// notifications mean belong to the caller.
+/*
+ * Happy Hare Console
+ * JSON-RPC transport
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: JSON-RPC over the printer's websocket: requests, their replies and the addresses they go to
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
+// The socket and what is awaited on it are held in the store; opening it and what its notifications mean belong to the
+// caller.
 
 const RPC_TIMEOUT_MS = 15000
 

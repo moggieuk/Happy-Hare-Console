@@ -1,6 +1,21 @@
-/* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
-// The remembered settings as components read them. The keeping itself (browser storage, the printer's copy) is
-// settings-store.js; this holds a reactive copy that follows it.
+/*
+ * Happy Hare Console
+ * Settings store
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: The remembered settings as components read them
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
+// The keeping itself (browser storage, the printer's copy) is settings-store.js; this holds a reactive copy that
+// follows it.
 import { defineStore } from 'pinia'
 import { ref, watch, type WatchOptions } from 'vue'
 import { settings as kept } from '../core/settings-store.js'

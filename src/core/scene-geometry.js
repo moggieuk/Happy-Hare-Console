@@ -1,5 +1,20 @@
-/* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
-// The scene's fixed geometry: the Bowden's path, the selector's lanes, the rack of spools and the toolhead's drawing range.
+/*
+ * Happy Hare Console
+ * Scene geometry
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: The scene's fixed geometry: the Bowden's path, the selector's lanes, the rack of spools and the
+ *       toolhead's drawing range
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
 import { clamp01, short as sensorName } from './util.js'
 import { measurePath } from './path-measure.js'
 import { isBypass } from './bypass.js'

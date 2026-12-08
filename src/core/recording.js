@@ -1,5 +1,19 @@
-/* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
-// A recording loaded from a file: telemetry, or a saved status capture.
+/*
+ * Happy Hare Console
+ * Recording files
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: A recording loaded from a file: telemetry, or a saved status capture
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
 import { TelemetryReplay, parseRecords, checkTelemetry } from './telemetry.js'
 import { visibleSteps } from './steps.js'
 import { LiveState } from './live-state.js'

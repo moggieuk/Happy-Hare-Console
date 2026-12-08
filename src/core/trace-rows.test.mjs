@@ -1,3 +1,19 @@
+/*
+ * Happy Hare Console
+ * Tests: trace-rows
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: Tests for trace-rows.js
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { captureRows, captureAdded, traceRowModel, tickMarks } from './trace-rows.js'

@@ -1,4 +1,19 @@
-/* Copyright (C) 2022-2026 Paul Morgan. GPLv3. */
+/*
+ * Happy Hare Console
+ * Style sheet
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: The look of the whole page, in light and dark themes
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
 :root {
   --spool-material: #b49164; /* Cardboard; shared by spool rims, spokes, and core. */
   font-family: system-ui, sans-serif;
