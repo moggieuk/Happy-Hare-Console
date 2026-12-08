@@ -17,6 +17,7 @@
 import { purgeOutletColor } from './purge.ts'
 import { DEFAULT_COLOR, DEFAULT_ALPHA, finite, number, clamp, short, positions } from './util.ts'
 import { BYPASS, BYPASS_UNIT } from './bypass.ts'
+import { t } from './i18n.ts'
 import type {
   BufferDevice,
   BufferSummary,
@@ -212,7 +213,7 @@ export class SceneModel implements GateMemory {
       machine = f.printer.mmu_machine
     const units = Object.keys(machine.units),
       unit = machine.units[m.unit]
-    if (!unit) throw Error('Unknown MMU unit in telemetry')
+    if (!unit) throw Error(t('Errors.UnknownUnit'))
     // Unknown/legacy grip data cannot establish a constrained Bowden segment.
     // mmu.selector.grip is the printer variable; recordings made before it was captured carry filament_grip_state instead.
     const grip = m.selector?.grip

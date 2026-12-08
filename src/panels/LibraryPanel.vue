@@ -191,7 +191,7 @@ onBeforeUnmount(() => resized?.disconnect())
           />
           <select id="library-color" v-model="library.color" :aria-label="t('Panels.Library.ColorLabel')">
             <option value="">{{ t('Panels.Library.AnyColor') }}</option>
-            <option v-for="color in COLORS" :key="color.id" :value="color.id">{{ color.name }}</option>
+            <option v-for="color in COLORS" :key="color.id" :value="color.id">{{ t(color.name) }}</option>
           </select>
         </div>
         <div class="library-tools">

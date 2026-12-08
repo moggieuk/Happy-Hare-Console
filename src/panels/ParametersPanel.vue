@@ -24,6 +24,7 @@ import { usePage } from '../stores/page'
 import { t } from '../composables/useI18n'
 
 interface Group {
+  id: string
   label: string
   macro: string
   sections: { section: string; parameters: { id: string; name: string }[] }[]
@@ -160,12 +161,7 @@ onBeforeUnmount(() => onParameterLink(null))
         @change="chosen"
         @pointerdown="unpad"
       >
-        <optgroup
-          v-for="group in groups"
-          :key="group.label"
-          :label="group.label"
-          :data-macro="group.macro || undefined"
-        >
+        <optgroup v-for="group in groups" :key="group.id" :label="group.label" :data-macro="group.macro || undefined">
           <template v-for="section in group.sections" :key="section.section">
             <option v-if="section.section" disabled value="" class="parameter-section">{{ section.section }}</option>
             <option v-for="item in section.parameters" :key="item.id" :value="item.id">{{ item.name }}</option>

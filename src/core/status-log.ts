@@ -17,6 +17,7 @@
 // The file is JSONL: a header with the MMU's startup configuration, then one {eventtime, status} per step, the first
 // being a complete status with the tip memory it was resolved against when earlier steps have gone.
 import { finite } from './util.ts'
+import { t } from './i18n.ts'
 import type { LiveMemory } from './live-state.ts'
 import type { Parameters, PrinterObjects } from './types.ts'
 
@@ -110,13 +111,12 @@ export class StatusLog {
   }
   static parse(records: CaptureLine[]) {
     const [header, ...lines] = records
-    if (header.version !== 1) throw Error('This status capture was saved by a newer console')
-    if (!lines.length) throw Error('This status capture has no status updates')
+    if (header.version !== 1) throw Error(t('Errors.CaptureNewer'))
+    if (!lines.length) throw Error(t('Errors.CaptureEmpty'))
     const complete = (r: CaptureLine): r is CaptureLine & { eventtime: number; status: PrinterObjects } =>
       finite(r?.eventtime) && !!r.status && typeof r.status === 'object'
     const updates = lines.filter(complete)
-    if (updates.length < lines.length)
-      throw Error('This status capture is damaged: every line after the first needs eventtime and status')
+    if (updates.length < lines.length) throw Error(t('Errors.CaptureDamaged'))
     const log = new StatusLog({ configfile: header.configfile })
     log.start = updates[0].memory || null
     updates.forEach((r, i) => log.add(r.status, r.eventtime, i + 1))

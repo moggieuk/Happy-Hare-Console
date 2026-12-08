@@ -17,6 +17,7 @@
 // On the simulator the lists come with its setup, which names its profiles too.
 import { parameterCommand, macroCommand, editorParameters, macroCatalog, editorMacroParameters } from './editor.ts'
 import type { EditorParameter } from './editor.ts'
+import { t } from './i18n.ts'
 import type { simulatorApi } from './simulator.ts'
 import type { Setup, Store } from './store.ts'
 import type { Rpc } from './transport.ts'
@@ -108,7 +109,7 @@ export function createEditor(page: { shown(): void; listed(): void }, { store, r
         : parameterCommand(store.unit, parameter.name, value)
       await rpc('printer.gcode.script', { script })
       await refresh()
-      message('Runtime parameter applied.')
+      message(t('Editor.Applied'))
     })
   return {
     forget() {

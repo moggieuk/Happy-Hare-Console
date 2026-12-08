@@ -69,7 +69,8 @@
       "ApplyQuestion": "Apply the changes to the tool map and endless spool groups?",
       "Apply": "Apply",
       "KeepEditing": "Keep editing",
-      "ResetQuestion": "Reset the tool to gate map and the endless spool groups to their configured defaults?"
+      "ResetQuestion": "Reset the tool to gate map and the endless spool groups to their configured defaults?",
+      "Groups": "Endless spool groups"
     },
     "Sensors": {
       "Title": "Sensors & Components",
@@ -236,6 +237,12 @@
     "ExtrudedFilament": "Extruded filament",
     "Measured": "{name} · {mm}mm",
     "Length": "{mm}mm",
+    "Bowden": "Bowden · {length}",
+    "NoBowdenMove": "No fast bowden move",
+    "Uncalibrated": "Uncalibrated length",
+    "Travelled": "{percent}% travelled",
+    "Retraction": "(Retraction · {mm}mm)",
+    "Selector": "Selector: {summary}",
     "EditDimension": "Edit {name}",
     "Dimensions": {
       "Bowden": "Bowden",
@@ -278,12 +285,18 @@
       "Tension": "tension",
       "Compression": "compression",
       "MaxRange": "Max range · {mm}mm",
-      "Range": "Range · {mm}mm"
+      "Range": "Range · {mm}mm",
+      "ExcessTension": "tension · {mm}mm",
+      "ExcessCompression": "compression · {mm}mm"
     },
     "Gates": {
       "Empty": "Gate {gate} · Empty",
       "Available": "Gate {gate} · Available",
-      "Unknown": "Gate {gate} · Unknown"
+      "Unknown": "Gate {gate} · Unknown",
+      "Buffered": "Gate {gate} · Available from buffer",
+      "BypassNotSelected": "Bypass · Not selected",
+      "BypassSelected": "Bypass · Selected",
+      "BypassLoaded": "Bypass · Loaded"
     },
     "ScrollLeft": "Scroll to units on the left",
     "ScrollRight": "Scroll to units on the right",
@@ -384,6 +397,21 @@
       "IdleWithin": "Idle timeout within {time}"
     }
   },
+  "Spool": {
+    "SpoolId": "Spool ID: {value}",
+    "Material": "Material: {value}",
+    "Filament": "Filament: {value}",
+    "Vendor": "Vendor: {value}",
+    "Color": "Color: {value}",
+    "Temperature": "Temperature: {value} °C",
+    "SpeedOverride": "Speed override: {value}%",
+    "Td": "TD: {value}",
+    "Rfid": "RFID: {value}",
+    "Weight": "Weight: {remaining} of {initial} g ({percent}%)",
+    "WeightUnavailable": "Weight: unavailable",
+    "Tool": "Tool: {tools}",
+    "EndlessSpoolGroup": "Endless spool group: {value}"
+  },
   "Status": {
     "LiveView": "Live view · {status}",
     "Disconnected": "Disconnected",
@@ -394,11 +422,164 @@
     "UnknownState": "Unknown state",
     "Position": "position {mm} mm"
   },
+  "Trace": {
+    "Kinds": {
+      "State": "state changed",
+      "GateChanged": "gate changed",
+      "GateEmptied": "gate emptied",
+      "MoveCompleted": "move completed",
+      "Selector": "selector",
+      "Homing": "homing move",
+      "Move": "move"
+    },
+    "Time": "{seconds}s",
+    "Steps": {
+      "GateEmptied": "Gate {gate} emptied",
+      "SelectorCompleted": "Selector move completed",
+      "HomingCompleted": "Homing completed",
+      "HomingNotTriggered": "Homing did not trigger",
+      "MoveCompleted": "Move completed"
+    },
+    "Marks": {
+      "Unload": "U",
+      "UnknownTool": "T?"
+    },
+    "Selector": {
+      "Movement": "Selector movement",
+      "Distance": "{from} → {to} mm",
+      "Angle": "{from} → {to}°",
+      "Elapsed": "{text} ({seconds}s)"
+    },
+    "Move": {
+      "Distance": "{motor}: dist={mm}mm",
+      "Homed": "{motor}: Homed after {mm}mm",
+      "NotHomed": "{motor}: Did not home after {mm}mm",
+      "HomingUnknown": "{motor}: Homing result unknown after {mm}mm",
+      "Requested": "requested: dist={mm}"
+    },
+    "Toolhead": "TOOLHEAD: ({from}) → ({to})",
+    "Speed": "speed={speed}",
+    "Acceleration": "accel={acceleration}",
+    "Endstop": "endstop={name}",
+    "Error": "error: {message}",
+    "Compressed": "Compressed Bowden playback",
+    "Change": "{name}: {before} → {after}",
+    "Config": {
+      "Unit": "Unit {unit} · {name}",
+      "SensorEnabled": "{name} enabled"
+    },
+    "StateUpdate": "State update",
+    "Removed": "(removed)",
+    "InitialStatus": "initial status · {count} fields | initial status · {count} fields"
+  },
   "Toolhead": {
     "NotRecorded": "This Happy Hare does not record toolhead moves",
-    "NoMoves": "This recording has no toolhead moves"
+    "NoMoves": "This recording has no toolhead moves",
+    "Parks": {
+      "Toolchange": "Toolchange",
+      "Runout": "Runout",
+      "Pause": "Pause",
+      "Cancel": "Cancel",
+      "Complete": "Complete",
+      "PreUnload": "Pre-unload",
+      "PostTip": "Post tip",
+      "PreLoad": "Pre-load"
+    },
+    "Markers": {
+      "CutterPin": "Cutter pin",
+      "CutStart": "Cut start",
+      "CutApproach": "Cut approach",
+      "PinCompressed": "Pin compressed",
+      "Blobifier": "Blobifier",
+      "BrushApproach": "Brush approach",
+      "Shaker": "Shaker",
+      "Brush": "Brush",
+      "Saved": "Saved position",
+      "SavedAt": "Saved position · Z {z}",
+      "Next": "Next position"
+    },
+    "Heights": {
+      "Park": "Park",
+      "Min": "Min",
+      "Saved": "Saved",
+      "Tray": "Tray",
+      "Purge": "Purge",
+      "Brush": "Brush",
+      "Shaker": "Shaker"
+    },
+    "HeightName": "{name} · {mm}mm",
+    "HeightTitle": "{name} · Z {z}",
+    "LineTitle": "{name} · {axis} {value}",
+    "PointTitle": "{name} · X {x} Y {y}",
+    "HeadTitle": "Toolhead · {position}",
+    "Position": "X {x}  Y {y}  Z {z}",
+    "Edit": "Edit {name}",
+    "Parked": "Parked",
+    "ParkedFor": "Parked for {operation}",
+    "Retracted": "retracted {mm} mm"
+  },
+  "Library": {
+    "Colors": {
+      "Black": "Black",
+      "White": "White",
+      "Gray": "Gray",
+      "Red": "Red",
+      "Orange": "Orange",
+      "Yellow": "Yellow",
+      "Green": "Green",
+      "Teal": "Teal",
+      "Blue": "Blue",
+      "Purple": "Purple",
+      "Pink": "Pink",
+      "Brown": "Brown"
+    },
+    "Place": "In {place}, gate {gate}",
+    "PlaceLocal": "In {place}, gate {gate} (stored locally only)",
+    "Drop": {
+      "Assign": "Gate {gate} ← #{id}",
+      "AssignMaterial": "Gate {gate} ← #{id} {material}",
+      "Replaces": "replaces #{id}",
+      "Clear": "Clear #{id} from Gate {gate}"
+    },
+    "Refusal": {
+      "Off": "Spoolman mode is off: spools cannot be assigned",
+      "NoSpoolId": "Gate {gate} has no spool id to move",
+      "InUse": "In use by {printer}"
+    },
+    "Modes": {
+      "Off": "Spoolman mode: off",
+      "OffNote": "cannot assign spools from spoolman",
+      "ReadOnly": "Spoolman mode: read only",
+      "ReadOnlyNote": "filament details are read from Spoolman; gate assignments are not written to it (just stored locally)",
+      "Push": "Spoolman mode: push",
+      "PushNote": "filament details are read from Spoolman; the spool gate location is written to Spoolman",
+      "Pull": "Spoolman mode: pull",
+      "PullNote": "filament details are read from Spoolman; Spoolman decides what is in each gate"
+    }
+  },
+  "Editor": {
+    "Groups": {
+      "Machine": "Machine wide",
+      "Unit": "Unit {unit}",
+      "Toolhead": "Toolhead '{toolhead}' · Unit {unit}",
+      "Macro": "Macro · {macro}",
+      "Other": "Other calibration",
+      "Parameters": "Parameters"
+    },
+    "MacroVariables": "Macro variables",
+    "Applied": "Runtime parameter applied.",
+    "Errors": {
+      "Quotes": "Enter one parameter value without quotes",
+      "Literal": "Enter a Python literal, for example 52, True, or [1, 2]",
+      "Type": "Keep the existing value type for this macro variable",
+      "SingleLine": "Use single quotes and a single line"
+    }
   },
   "Errors": {
-    "DrawingFailed": "Drawing failed: {message}"
+    "DrawingFailed": "Drawing failed: {message}",
+    "CaptureNewer": "This status capture was saved by a newer console",
+    "CaptureEmpty": "This status capture has no status updates",
+    "CaptureDamaged": "This status capture is damaged: every line after the first needs eventtime and status",
+    "UnknownUnit": "Unknown MMU unit in telemetry"
   }
 }

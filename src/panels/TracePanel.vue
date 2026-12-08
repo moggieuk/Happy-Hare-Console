@@ -112,7 +112,7 @@ watch(
         </template>
         <template v-else>
           <button :data-tooltip="row.tooltip" @click="engine().seekStep(row.seq)">
-            {{ row.lead }}<span class="trace-type" :data-type="row.type">{{ row.type }}</span
+            {{ row.lead }}<span class="trace-type" :data-type="row.kind">{{ row.type }}</span
             ><template v-if="row.heading !== undefined">
               · <strong>{{ row.heading }}</strong><span class="trace-details">{{ row.details }}</span
               ><span v-if="row.toolhead" class="trace-toolhead">{{ row.toolhead }}</span></template
