@@ -1,11 +1,34 @@
 # Happy Hare Console
 
-![The Console connected to the Happy Hare simulator (boxturtle2_ercf profile), mid-load on a BoxTurtle gate with its espooler assisting](docs/boxturtle2-ercf-load.jpg)
+![The Console on the Happy Hare simulator: a BoxTurtle gate loading with its espooler assisting, the filament at the toolhead sensor and the last cut fragment still in the nozzle](docs/console.jpg)
 
-A web interface for [Happy Hare](https://github.com/moggieuk/Happy-Hare) that animates what the MMU
-is doing: the filament in every gate, the selector, gears, sensors, buffer, spools and toolhead, live
-or replayed from a recording. It installs beside Mainsail or Fluidd and talks to the printer through
+A web interface for [Happy Hare](https://github.com/moggieuk/Happy-Hare) that shows the MMU working:
+the filament path from spool to nozzle, drawn to your machine's own geometry and animated move by
+move. It follows the printer live, replays what has just happened a step at a time, or plays a
+recording saved earlier. It installs beside Mainsail or Fluidd and talks to the printer through
 Moonraker, as they do.
+
+**[Documentation](https://moggieuk.github.io/Happy-Hare-Doc/Happy-Hare-Console/)** describes every
+panel. In short:
+
+- **The scene** draws every unit, gate and spool, the selector, gears, sensors, encoder,
+  sync-feedback buffer, cutter, extruder and nozzle, with the purge and the residual filament in
+  their real colors. Dimensions are labeled, and clicking one opens its parameter.
+- **Two views.** *Live* follows the printer's status and needs nothing but Happy Hare. *Telemetry*
+  replays each recorded move, homing result and cut exactly as it happened, with a trace of every
+  step and a timeline to scrub through.
+- **Control.** Click a spool for a menu of select, load, unload, eject and more; TD-1 scanners and
+  NFC readers have menus of their own. Remap tools and endless spool groups by dragging in the tool
+  map, change parameters and macro variables live, toggle sensors, and answer a macro's prompts.
+- **Toolhead movement** shows the build plate from above with the path of a park, a tip cut or a
+  purge, the positions the macros use, and the height along the way.
+- **Spoolman library** shows every spool Spoolman knows. Drag one onto a gate to assign it.
+- **Your layout.** Panels can be reordered, resized and shut. Settings are kept on the printer, so
+  every browser gets them.
+
+| Toolhead movement | Spoolman library |
+|---|---|
+| ![The Toolhead movement panel: the build plate from above with the path of a tip cut and the height beside it](docs/toolhead-movement.png) | ![The Spoolman library open as a drawer under the scene, two shelves of spools](docs/spoolman-library.jpg) |
 
 It is a Vue application. A printer installs a built release, so there is nothing to compile there.
 
