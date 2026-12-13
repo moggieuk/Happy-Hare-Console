@@ -16,7 +16,7 @@
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { DEFAULT_LAYOUT, normalizeLayout, moveTile, toggleHalf, mainRows } from './layout.ts'
+import { DEFAULT_LAYOUT, normalizeLayout, moveTile, toggleHalf, setHeight, mainRows } from './layout.ts'
 
 test('a saved layout keeps its order and halves, losing panels not known and gaining those it lacks', () => {
   assert.deepEqual(normalizeLayout(null), DEFAULT_LAYOUT)
@@ -67,4 +67,29 @@ test('a panel moves within its own column, and two half panels in a row share on
     mainRows(four, (id) => id !== 'library'),
     [['scene'], ['toolhead-movement'], ['trace', 'console']],
   )
+})
+
+test('a panel keeps the height it was given, within limits, and loses it with the usual layout', () => {
+  const tile = (layout, id) => layout.main.find((tile) => tile.id === id)
+  const saved = normalizeLayout({
+    main: [
+      { id: 'scene', height: 500 },
+      { id: 'trace', half: true, height: 420.4 },
+      { id: 'console', height: 9999 },
+      { id: 'toolhead-movement', height: 'tall' },
+    ],
+  })
+  assert.deepEqual(saved.main, [
+    { id: 'scene' },
+    { id: 'trace', half: true, height: 420 },
+    { id: 'console', height: 1600 },
+    { id: 'toolhead-movement' },
+    { id: 'library' },
+  ])
+  const both = setHeight(DEFAULT_LAYOUT, ['toolhead-movement', 'trace', 'library'], 120)
+  assert.deepEqual(tile(both, 'toolhead-movement'), { id: 'toolhead-movement', half: true, height: 200 })
+  assert.deepEqual(tile(both, 'trace'), { id: 'trace', half: true, height: 200 })
+  assert.deepEqual(tile(both, 'library'), { id: 'library' })
+  assert.deepEqual(tile(toggleHalf(both, 'trace'), 'trace'), { id: 'trace', height: 200 })
+  assert.deepEqual(setHeight(both, ['toolhead-movement', 'trace'], null), DEFAULT_LAYOUT)
 })

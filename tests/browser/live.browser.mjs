@@ -101,6 +101,27 @@ test('live subscriptions remain isolated from file playback', async () => {
       .setInputFiles({ name: 'happy-hare-status.jsonl', mimeType: 'application/x-ndjson', buffer: saved })
     await page.waitForTimeout(200)
     assert.equal(await page.locator('#recording-name').textContent(), 'Loaded: happy-hare-status.jsonl')
+    // The handle along the console's foot makes it taller, its lines taking the room
+    const panel = page.locator('[data-panel="console"]'),
+      handle = panel.locator('.panel-resize')
+    await handle.scrollIntoViewIfNeeded()
+    const tall = async () => Math.round((await panel.boundingBox()).height),
+      lines = async () => Math.round((await page.locator('#mini-console').boundingBox()).height)
+    const before = [await tall(), await lines()]
+    const grip = await handle.boundingBox()
+    await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2 - 60, { steps: 4 })
+    await page.mouse.up()
+    assert.deepEqual([await tall(), await lines()], [before[0] - 60, before[1] - 60])
+    assert.equal(
+      await page.evaluate(
+        () => JSON.parse(localStorage['hh-console-settings']).layout.main.find((tile) => tile.id === 'console').height,
+      ),
+      before[0] - 60,
+    )
+    await handle.dblclick()
+    assert.deepEqual([await tall(), await lines()], before)
     assert.deepEqual(errors, [])
     assert.deepEqual(telemetryRequests, [])
   } finally {

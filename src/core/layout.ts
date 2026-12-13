@@ -26,6 +26,8 @@ type Column = 'side' | 'main'
 interface Tile {
   id: string
   half?: boolean
+  // Its height in pixels, where it has been given one
+  height?: number
 }
 export interface Layout {
   side: string[]
@@ -54,6 +56,13 @@ export const PANELS: Record<Column, PanelName[]> = {
 const FULL_ONLY = ['scene']
 export const canHalve = (id: string) => PANELS.main.some(([name]) => name === id) && !FULL_ONLY.includes(id)
 
+// What a panel lists or charts can be given more or less room
+const RESIZABLE = ['toolhead-movement', 'trace', 'console']
+export const canResize = (id: string) => RESIZABLE.includes(id)
+export const MIN_HEIGHT = 200,
+  MAX_HEIGHT = 1600
+export const clampHeight = (height: number) => Math.round(Math.max(MIN_HEIGHT, Math.min(MAX_HEIGHT, height)))
+
 // The toolhead's movement and the trace share a row
 const DEFAULT_HALF = ['toolhead-movement', 'trace']
 export const DEFAULT_LAYOUT: Layout = {
@@ -72,12 +81,21 @@ export function normalizeLayout(saved: unknown): Layout {
   }
   const main: Tile[] = Array.isArray(tiles) ? tiles.filter((tile) => tile && typeof tile.id === 'string') : []
   const halves = new Set(main.filter((tile) => tile.half && canHalve(tile.id)).map((tile) => tile.id))
+  const heights = new Map(
+    main
+      .filter((tile) => canResize(tile.id) && Number.isFinite(tile.height))
+      .map((tile) => [tile.id, clampHeight(tile.height!)]),
+  )
   return {
     side: ordered('side', Array.isArray(side) ? side : []),
     main: ordered(
       'main',
       main.map((tile) => tile.id),
-    ).map((id): Tile => (halves.has(id) ? { id, half: true } : { id })),
+    ).map((id): Tile => ({
+      id,
+      ...(halves.has(id) && { half: true }),
+      ...(heights.has(id) && { height: heights.get(id) }),
+    })),
   }
 }
 
@@ -100,7 +118,26 @@ export function toggleHalf(layout: Layout, id: string): Layout {
   if (!canHalve(id)) return layout
   return {
     ...layout,
-    main: layout.main.map((tile) => (tile.id !== id ? tile : tile.half ? { id } : { id, half: true })),
+    main: layout.main.map((tile) => {
+      if (tile.id !== id) return tile
+      const { half, ...rest } = tile
+      return half ? rest : { ...rest, half: true }
+    }),
+  }
+}
+
+// The panels given a height, or with `null` their usual one again
+export function setHeight(layout: Layout, ids: string[], height: number | null): Layout {
+  return {
+    ...layout,
+    main: layout.main.map((tile) => {
+      if (!ids.includes(tile.id) || !canResize(tile.id)) return tile
+      return {
+        id: tile.id,
+        ...(tile.half && { half: true }),
+        ...(height !== null && { height: clampHeight(height) }),
+      }
+    }),
   }
 }
 

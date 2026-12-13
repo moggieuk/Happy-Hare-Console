@@ -445,7 +445,11 @@ Movement trace and Status capture take the same place and width, since only one 
 that is not on the page for now (no gates, not in Live view) is dimmed in the map and can still be placed. The
 Spoolman library's tile is dimmed and fixed while the library is a drawer, and comes to life when it is a panel. Under 800px wide, where the page is one column, every panel is full width.
 
-The layout is [remembered](#settings); **Reset** returns to the usual one. Panels are placed for the eye only:
+Toolhead movement, Movement trace (and Status capture) and the Console can be made taller or shorter: drag the
+handle along the panel's foot, or focus it and press the Up and Down arrows; double-click it for the usual height
+again. Two panels side by side have one height, so a change to one is a change to both. A shut panel has no handle.
+
+The layout, these heights included, is [remembered](#settings); **Reset** returns to the usual one. Panels are placed for the eye only:
 the Tab key still goes through them in their usual order.
 
 ## Settings
