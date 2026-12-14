@@ -19,7 +19,8 @@
 #
 # Environment (for testing and unusual layouts):
 #   NGINX_DIR (/etc/nginx)  NGINX_BIN (nginx)  NGINX_ARGS (extra args for nginx -t)
-#   SUDO (sudo, or empty when root)  NO_RELOAD (skip the reload)
+#   SUDO (sudo, or empty when root)  NO_RELOAD (skip the nginx reload and the Moonraker restart)
+#   SYSTEMCTL_BIN (systemctl)  MOONRAKER_SERVICE (moonraker)
 #   CONSOLE_DIR (folder the release is put in and served from, ~/happy-hare-console)
 #   CONSOLE_ZIP (a release zip to install instead of downloading one)
 #   MOONRAKER_CONF (moonraker.conf to register with)
@@ -27,6 +28,8 @@
 HERE=$(cd "$(dirname "$0")" && pwd -P)
 NGINX_DIR="${NGINX_DIR:-/etc/nginx}"
 NGINX_BIN="${NGINX_BIN:-nginx}"
+SYSTEMCTL_BIN="${SYSTEMCTL_BIN:-systemctl}"
+MOONRAKER_SERVICE="${MOONRAKER_SERVICE:-moonraker}"
 REPO=moggieuk/Happy-Hare-Console
 CONSOLE_DIR="${CONSOLE_DIR:-${HOME}/happy-hare-console}"
 CONFIG_DIR="${HOME}/printer_data/config"
@@ -44,8 +47,19 @@ if [ -z "${SUDO+x}" ]; then
     if [ "$(id -u)" = 0 ]; then SUDO=; else SUDO=sudo; fi
 fi
 
+if [ -t 1 ] && command -v tput >/dev/null 2>&1; then
+    C_OFF=$(tput -Txterm-256color sgr0)
+    C_INFO=$(tput -Txterm-256color setaf 6)
+    C_NOTICE=$(tput -Txterm-256color bold)$(tput -Txterm-256color setaf 2)
+    C_WARNING=$(tput -Txterm-256color setaf 3)
+    C_ERROR=$(tput -Txterm-256color bold)$(tput -Txterm-256color setaf 1)
+fi
+
 say() { echo "$*"; }
-fail() { echo "$*" >&2; exit 1; }
+info() { echo "${C_INFO:-}$*${C_OFF:-}"; }
+notice() { echo "${C_NOTICE:-}$*${C_OFF:-}"; }
+warn() { echo "${C_WARNING:-}$*${C_OFF:-}"; }
+fail() { echo "${C_ERROR:-}$*${C_OFF:-}" >&2; exit 1; }
 
 usage() {
     echo "Usage: $0 [options]"
@@ -90,7 +104,16 @@ render() { # <console_dir> <port>
 
 reload_nginx() {
     [ -n "${NO_RELOAD:-}" ] && return 0
-    ${SUDO} systemctl reload nginx 2>/dev/null || ${SUDO} "${NGINX_BIN}" -s reload
+    ${SUDO} "${SYSTEMCTL_BIN}" reload nginx 2>/dev/null || ${SUDO} "${NGINX_BIN}" -s reload
+}
+
+# Moonraker reads its update manager entries only when it starts
+restart_moonraker() {
+    if [ -z "${NO_RELOAD:-}" ]; then
+        info "Restarting Moonraker..."
+        ${SUDO} "${SYSTEMCTL_BIN}" restart "${MOONRAKER_SERVICE}" 2>/dev/null && return 0
+    fi
+    warn "Restart Moonraker for the update manager to follow the change."
 }
 
 check_readable() { # <console_dir>
@@ -98,7 +121,7 @@ check_readable() { # <console_dir>
     user=${user:-www-data}
     id "${user}" >/dev/null 2>&1 || return 0
     if ! ${SUDO} -u "${user}" test -r "$1/index.html" 2>/dev/null; then
-        say "nginx (user '${user}') cannot read $1. Usually the home directory is private;" \
+        warn "nginx (user '${user}') cannot read $1. Usually the home directory is private;" \
             "allow it to be traversed with:  chmod o+x ~"
     fi
 }
@@ -110,7 +133,7 @@ address() {
 
 confirm() {
     [ -n "${F_YES:-}" ] && return 0
-    printf '%s [y/N] ' "$1"
+    printf '%s [y/N] ' "${C_WARNING:-}$1${C_OFF:-}"
     read -r yn || return 1
     case "${yn}" in y | Y | yes) return 0 ;; *) return 1 ;; esac
 }
@@ -138,7 +161,7 @@ fetch_console() { # <console_dir>
         zip=$(mktemp) || fail "Cannot create a temporary file"
         downloaded=${zip}
         url=$(release_url)
-        say "Downloading ${url:-the Console}"
+        info "Downloading ${url:-the Console}"
         [ -n "${url}" ] && download "${url}" "${zip}" || { rm -f "${zip}"; fail "Unable to download the Console"; }
     fi
     mkdir -p "$1" || fail "Cannot create $1"
@@ -148,23 +171,29 @@ fetch_console() { # <console_dir>
     [ "${unpacked}" = 0 ] && [ -f "$1/index.html" ] || fail "Unable to unpack the Console into $1"
 }
 
+# The folder is written as Mainsail's and Fluidd's are, from the home directory
 update_entry() {
+    case ${CONSOLE_DIR} in
+    "${HOME}"/*) path="~${CONSOLE_DIR#"${HOME}"}" ;;
+    *) path=${CONSOLE_DIR} ;;
+    esac
     echo "${SECTION}"
     echo "type: web"
     echo "channel: ${CHANNEL}"
     echo "repo: ${REPO}"
-    echo "path: ${CONSOLE_DIR}"
+    echo "path: ${path}"
 }
 
 register_updates() {
     if [ ! -f "${MOONRAKER_CONF}" ]; then
-        say "No ${MOONRAKER_CONF}. To update the Console from Mainsail/Fluidd, add this to moonraker.conf:"
+        warn "No ${MOONRAKER_CONF}. To update the Console from Mainsail/Fluidd, add this to moonraker.conf:"
         update_entry
         return 0
     fi
     grep -qxF "${SECTION}" "${MOONRAKER_CONF}" && return 0
     { echo; update_entry; } >>"${MOONRAKER_CONF}"
-    say "Added ${SECTION} to ${MOONRAKER_CONF}. Restart Moonraker to see the Console in the update manager."
+    info "Added ${SECTION} to ${MOONRAKER_CONF}"
+    restart_moonraker
 }
 
 unregister_updates() {
@@ -179,19 +208,20 @@ unregister_updates() {
         END { printf "%s", blank }
     ' "${MOONRAKER_CONF}" >"${tmp}" && cat "${tmp}" >"${MOONRAKER_CONF}"
     rm -f "${tmp}"
-    say "Removed ${SECTION} from ${MOONRAKER_CONF}."
+    info "Removed ${SECTION} from ${MOONRAKER_CONF}"
+    restart_moonraker
 }
 
 do_install() {
     console=${CONSOLE_DIR}
     if ! have_nginx; then
-        say "The Console needs a web server and nginx was not found (or is not laid out like a Debian install)."
-        say "See README.md: 'Other ways to host it' for installing nginx or serving the folder yourself."
+        warn "The Console needs a web server and nginx was not found (or is not laid out like a Debian install)."
+        warn "See README.md: 'Other ways to host it' for installing nginx or serving the folder yourself."
         return 0
     fi
     port=$(choose_port)
-    say "Serving ${console} on port ${port}, proxying Moonraker on port ${UPSTREAM_PORT}."
-    confirm "This uses sudo to write ${SITE} and reload nginx. Continue?" || { say "Nothing changed."; return 0; }
+    info "Serving ${console} on port ${port}, proxying Moonraker on port ${UPSTREAM_PORT}"
+    confirm "This uses sudo to write ${SITE}, reload nginx and restart Moonraker. Continue?" || { say "Nothing changed."; return 0; }
     fetch_console "${console}"
     tmp=$(mktemp) || fail "Cannot create a temporary file"
     render "${console}" "${port}" >"${tmp}"
@@ -209,17 +239,17 @@ do_install() {
     reload_nginx || fail "nginx could not be reloaded"
     check_readable "${console}"
     register_updates
-    say "The Console is at http://$(address):${port}/"
+    notice "The Console is at http://$(address):${port}/"
 }
 
 do_remove() {
     unregister_updates
     if [ -f "${CONSOLE_DIR}/release_info.json" ]; then
-        say "Removing ${CONSOLE_DIR}."
+        info "Removing ${CONSOLE_DIR}"
         rm -rf "${CONSOLE_DIR}"
     fi
     [ -e "${SITE}" ] || [ -L "${LINK}" ] || return 0
-    say "Removing the Console's nginx site."
+    info "Removing the Console's nginx site"
     ${SUDO} rm -f "${LINK}" "${SITE}"
     if output=$(${SUDO} "${NGINX_BIN}" ${NGINX_ARGS:-} -t 2>&1); then
         reload_nginx

@@ -16,3 +16,5 @@ Klipper
 toolchange
 buyhp
 moggieuk
+setaf
+Txterm

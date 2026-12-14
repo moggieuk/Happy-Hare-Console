@@ -24,8 +24,10 @@ removes all three.
    `sites-available/happy-hare-console` and links it into `sites-enabled`.
 6. Runs `nginx -t`. On failure it restores the previous site, or removes the new one, and exits
    non-zero. Only then does it reload nginx.
-7. Appends `[update_manager happy-hare-console]` to `moonraker.conf` if it is not already there. With
-   no `moonraker.conf` it prints the section for the user to add.
+7. Appends `[update_manager happy-hare-console]` to `moonraker.conf` if it is not already there, with
+   the folder written from the home directory (`path: ~/happy-hare-console`) as Mainsail's is, and
+   restarts the `moonraker` service, which reads the entry only when it starts. With no
+   `moonraker.conf` it prints the section for the user to add.
 
 ## Decisions
 
