@@ -59,3 +59,24 @@ test('a half panel with nothing beside it has the whole row', async () => {
   expect([ui.collapsed(toolhead), ui.collapsed(trace)]).toEqual([true, true])
   expect(useSettings().values.collapsed).toEqual({ trace: true })
 })
+
+test("a height given to one of two panels in a row is the other's too, until the usual layout is set", async () => {
+  const ui = useUi()
+  ui.register(panel('toolhead-movement'))
+  ui.register(panel('trace'))
+  ui.register(panel('console'))
+  await nextTick()
+  expect(ui.height('trace')).toBe(null)
+  ui.resize('trace', 480)
+  expect([ui.height('toolhead-movement'), ui.height('trace'), ui.height('console')]).toEqual([480, 480, null])
+  expect(useSettings().values.layout).toEqual(DEFAULT_LAYOUT) // Not saved while it is dragged
+  ui.setHeight('trace', 520)
+  expect([ui.height('toolhead-movement'), ui.height('trace')]).toEqual([520, 520])
+  expect(
+    useSettings()
+      .values.layout.main.filter((tile) => tile.height)
+      .map((tile) => tile.id),
+  ).toEqual(['toolhead-movement', 'trace'])
+  ui.setLayout(DEFAULT_LAYOUT)
+  expect([ui.height('toolhead-movement'), ui.height('trace')]).toEqual([null, null])
+})

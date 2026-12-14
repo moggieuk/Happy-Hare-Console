@@ -383,8 +383,10 @@ main > section > :not(.half) > #thm-map {
   max-height: 495px;
 }
 /* The library as a panel, and the trace, are as tall as the toolhead's: what they list takes what is left and scrolls */
-main > section > :is(#spool-library, [data-panel='trace']):not(.collapsed, [hidden]) {
+main > section > :is(#spool-library, [data-panel='trace']):not(.collapsed, [hidden], .resized) {
   min-height: 384px;
+}
+main > section > :is(#spool-library, [data-panel='trace']):not(.collapsed, [hidden]) {
   display: flex;
   flex-direction: column;
 }
@@ -397,6 +399,53 @@ main > section > [data-panel='trace']:not(.collapsed) > :is(#trace, #status-capt
   flex: 1 1 0;
   min-height: 0;
   height: auto;
+}
+/* A panel given a height of its own: what it lists or charts takes what is left */
+.resized:not(.collapsed, [hidden]) {
+  display: flex;
+  flex-direction: column;
+}
+main > section > .resized:not(.collapsed) > :is(#trace, #status-capture, #mini-console, #thm-map) {
+  flex: 1 1 0;
+  min-height: 0;
+  height: auto;
+  max-height: none;
+}
+/* The handle that gives it one, along the panel's foot and in its padding */
+.panel-resize {
+  position: relative;
+  flex: none;
+  height: 14px;
+  margin: 0 -18px -14px;
+  cursor: ns-resize;
+  touch-action: none;
+}
+.panel-resize::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 5px;
+  width: 40px;
+  height: 4px;
+  border-radius: 2px;
+  background: #c3ced8;
+  transform: translateX(-50%);
+  transition: width 0.12s;
+}
+[data-theme='dark'] .panel-resize::after {
+  background: #526779;
+}
+.panel-resize:focus-visible {
+  outline: none;
+}
+.panel-resize:is(:hover, :focus-visible)::after,
+body.resizing-panel .panel-resize::after {
+  width: 56px;
+  background: #549ddb;
+}
+body.resizing-panel {
+  cursor: ns-resize;
+  user-select: none;
 }
 /* A half panel's title is its short one */
 main > section > .half h2[data-short] {

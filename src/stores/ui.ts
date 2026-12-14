@@ -15,8 +15,8 @@
  */
 
 import { defineStore } from 'pinia'
-import { computed, reactive, watch } from 'vue'
-import { normalizeLayout, mainRows, type Layout } from '../core/layout.ts'
+import { computed, reactive, ref, watch } from 'vue'
+import { clampHeight, normalizeLayout, mainRows, setHeight as withHeight, type Layout } from '../core/layout.ts'
 import { useSettings } from './settings'
 
 // A panel on the page. Two may share a place in the layout, where only one of them shows at a time
@@ -62,6 +62,25 @@ export const useUi = defineStore('ui', () => {
   // A half panel with no other beside it has the whole row
   const half = (id: string) => Boolean(layout.value.main.find((tile) => tile.id === id)?.half && partner(id))
 
+  // A height being dragged, not yet saved
+  const resizing = ref<{ ids: string[]; height: number } | null>(null)
+  const beside = (id: string) => [id, partner(id)].filter((other) => other !== undefined)
+  // Two in a row have one height: the taller, where each was given its own
+  function height(id: string) {
+    const ids = beside(id)
+    if (resizing.value?.ids.includes(id)) return resizing.value.height
+    const given = layout.value.main.filter((tile) => ids.includes(tile.id)).flatMap((tile) => tile.height ?? [])
+    return given.length ? Math.max(...given) : null
+  }
+  function resize(id: string, to: number) {
+    resizing.value = { ids: beside(id), height: clampHeight(to) }
+  }
+  // Saved for the panel and the one beside it; `null` is their usual height
+  function setHeight(id: string, to: number | null) {
+    resizing.value = null
+    setLayout(withHeight(layout.value, beside(id), to))
+  }
+
   const collapsed = (entry: PanelEntry) => settings.values.collapsed[entry.id] ?? entry.startCollapsed
   function setCollapsed(entries: PanelEntry[], to: boolean) {
     const changed = entries.filter((entry) => collapsed(entry) !== to)
@@ -106,6 +125,9 @@ export const useUi = defineStore('ui', () => {
     partner,
     order,
     half,
+    height,
+    resize,
+    setHeight,
     collapsed,
     toggle,
     expand,

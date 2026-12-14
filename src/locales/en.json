@@ -8,6 +8,7 @@
     "Gate": "Gate {gate}",
     "ExpandPanel": "Expand {name}",
     "CollapsePanel": "Collapse {name}",
+    "ResizePanel": "Resize {name}",
     "GateChange": "Gate {from} → {to}",
     "FromTo": "{from} → {to}"
   },
