@@ -90,6 +90,10 @@ class TestInstall(unittest.TestCase):
         self.assertIn("-t", self.calls.read_text())
         self.assertIn("http://", result.stdout)
 
+    def test_the_site_is_readable_by_a_later_run(self):
+        self.run_script()
+        self.assertEqual(self.site().stat().st_mode & 0o777, 0o644)
+
     def test_a_taken_port_is_skipped_and_a_rerun_keeps_its_own(self):
         self.add_other_site("mainsail", 8090)
         self.add_other_site("fluidd", 8091)

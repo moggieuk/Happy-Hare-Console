@@ -88,7 +88,7 @@ used_ports() {
 }
 
 choose_port() {
-    if [ -z "${PORT_GIVEN}" ] && [ -f "${SITE}" ]; then
+    if [ -z "${PORT_GIVEN}" ] && [ -r "${SITE}" ]; then
         port=$(sed -n 's/^[[:space:]]*listen[[:space:]]\{1,\}\([0-9]\{1,\}\);.*/\1/p' "${SITE}" | head -n 1)
         [ -n "${port}" ] && { echo "${port}"; return; }
     fi
@@ -226,8 +226,10 @@ do_install() {
     tmp=$(mktemp) || fail "Cannot create a temporary file"
     render "${console}" "${port}" >"${tmp}"
     previous=
-    if [ -f "${SITE}" ]; then previous=$(mktemp); cp "${SITE}" "${previous}"; fi
-    ${SUDO} cp "${tmp}" "${SITE}" && ${SUDO} ln -sf "${SITE}" "${LINK}" || { rm -f "${tmp}" "${previous}"; fail "Unable to write the nginx site"; }
+    if [ -f "${SITE}" ]; then previous=$(mktemp); ${SUDO} cat "${SITE}" >"${previous}"; fi
+    # mktemp's file is private: the site is left readable, as nginx's own sites are
+    ${SUDO} cp "${tmp}" "${SITE}" && ${SUDO} chmod 644 "${SITE}" && ${SUDO} ln -sf "${SITE}" "${LINK}" ||
+        { rm -f "${tmp}" "${previous}"; fail "Unable to write the nginx site"; }
     rm -f "${tmp}"
     if ! output=$(${SUDO} "${NGINX_BIN}" ${NGINX_ARGS:-} -t 2>&1); then
         if [ -n "${previous}" ]; then ${SUDO} cp "${previous}" "${SITE}"; else ${SUDO} rm -f "${LINK}" "${SITE}"; fi
