@@ -59,8 +59,8 @@ The installer does three things and prints the Console's address when it finishe
    example `http://<printer>:8090/`). It serves that folder and proxies `/websocket` and the
    Moonraker API paths to Moonraker, exactly as Mainsail's own site does, so the page and the API share
    an origin and nothing needs adding to `cors_domains`.
-3. **Registers it with Moonraker's update manager**, so the Console appears in the update
-   list of Mainsail and Fluidd. Restart Moonraker once to see it there.
+3. **Registers it with Moonraker's update manager** and restarts Moonraker, so the Console appears
+   in the update list of Mainsail and Fluidd.
 
 It asks before using `sudo`, runs `nginx -t` before reloading, and puts the old configuration back if
 nginx rejects it. Running it again keeps the same port.

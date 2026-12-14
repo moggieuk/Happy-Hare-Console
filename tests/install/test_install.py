@@ -59,8 +59,9 @@ class TestInstall(unittest.TestCase):
         self.tmp.cleanup()
 
     def env(self, **env):
-        return dict(os.environ, NGINX_DIR=str(self.nginx), NGINX_BIN=str(self.stub), SUDO="", NO_RELOAD="y",
-                    CONSOLE_DIR=str(self.console), CONSOLE_ZIP=str(self.zip), MOONRAKER_CONF=str(self.moonraker), **env)
+        base = dict(NGINX_DIR=str(self.nginx), NGINX_BIN=str(self.stub), SUDO="", NO_RELOAD="y",
+                    CONSOLE_DIR=str(self.console), CONSOLE_ZIP=str(self.zip), MOONRAKER_CONF=str(self.moonraker))
+        return {**os.environ, **base, **env}
 
     def run_script(self, *args, **env):
         return subprocess.run(["/bin/sh", str(SCRIPT), "-y", *args], env=self.env(**env), text=True,
@@ -113,6 +114,20 @@ class TestInstall(unittest.TestCase):
         self.run_script("-u")
         self.assertEqual(self.moonraker.read_text(), before)
         self.assertFalse(self.console.exists())
+
+    def test_a_folder_in_the_home_directory_is_written_from_it(self):
+        self.run_script(HOME=str(self.root))
+        self.assertIn("path: ~/happy-hare-console\n", self.moonraker.read_text())
+
+    def test_moonraker_is_restarted_when_its_entry_changes(self):
+        systemctl = self.root / "systemctl-stub"
+        systemctl.write_text('#!/bin/sh\necho "systemctl $@" >> "%s"\n' % self.calls)
+        systemctl.chmod(0o755)
+        self.run_script(NO_RELOAD="", SYSTEMCTL_BIN=str(systemctl))
+        self.run_script(NO_RELOAD="", SYSTEMCTL_BIN=str(systemctl))
+        self.assertEqual(self.calls.read_text().count("systemctl restart moonraker"), 1)
+        self.run_script("-u", NO_RELOAD="", SYSTEMCTL_BIN=str(systemctl))
+        self.assertEqual(self.calls.read_text().count("systemctl restart moonraker"), 2)
 
     def test_the_beta_option_follows_the_beta_channel(self):
         self.run_script("-b")
