@@ -324,13 +324,17 @@ export class SceneModel implements GateMemory {
         plan: null,
         nozzle: filament.retained_color,
       }
-      if (filament.fragment_mm > 0)
+      if (filament.fragment_mm > 0) {
+        // Pushed up to the melt, unless Happy Hare reports where its cut end is
+        const position = extruder.filament_cut_fragment_position
+        const start = nozzle - (finite(position) ? position : residual + filament.fragment_mm)
         this.fragments[extruder.name] = {
-          start: nozzle - residual - filament.fragment_mm,
-          end: nozzle - residual,
+          start,
+          end: start + filament.fragment_mm,
           tip_shape: 'cone',
           color: filament.retained_color,
         }
+      }
     }
     const hotend = this.hotends[extruder.name]
     if (!hotend.plan || hotend.plan.new_color !== filament.incoming_color) {
@@ -425,6 +429,7 @@ export class SceneModel implements GateMemory {
           'extruder_name',
           'extruder_filament_remaining',
           'filament_cut_fragment',
+          'filament_cut_fragment_position',
           'filament_remaining_color',
           'filament_remaining_material',
           'filament_remaining_temp',

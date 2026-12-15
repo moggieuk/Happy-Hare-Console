@@ -59,6 +59,20 @@ test('a cut fragment stays in the extruder when another gate has a different Bow
   assert.equal(moved.layout.nozzle - moved.retained_segment.start, 30)
 })
 
+test('a cut fragment starts where Happy Hare reports its position', () => {
+  const r = new TelemetryReplay()
+  const session = JSON.parse(fs.readFileSync(new URL('../fixtures/ercf-vvd.json', import.meta.url)))[0]
+  const printer = session.state.printer
+  Object.assign(printer.mmu_machine.units[printer.mmu.unit].extruder, {
+    filament_cut_fragment: 60,
+    filament_cut_fragment_position: 80,
+  })
+  r.accept([session])
+  const s = r.snapshot()
+  assert.equal(s.layout.nozzle - s.retained_segment.start, 80)
+  assert.equal(s.layout.nozzle - s.retained_segment.end, 20)
+})
+
 test('the extruder readout shows the status the MMU exposes', () => {
   const r = new TelemetryReplay()
   r.accept(JSON.parse(fs.readFileSync(new URL('../fixtures/ercf-vvd.json', import.meta.url))))

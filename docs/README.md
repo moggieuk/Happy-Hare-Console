@@ -563,6 +563,8 @@ settings as the spool browser test below.
 ## How telemetry is drawn
 
 The Console holds the severed fragment until an advancing filament end pushes it.
+A fragment already there when telemetry starts is placed from `filament_cut_fragment_position`
+(its cut end, in mm from the nozzle) when Happy Hare reports one, else against the melt.
 A withdrawn nozzle tip has a schematic cone and approximately 15mm hair; cutting
 transfers that shape to the fragment and leaves the attached end square. Residual
 melt stays at the nozzle. These shapes are illustrations, not measured tip geometry.
