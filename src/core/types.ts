@@ -79,6 +79,7 @@ export interface MachineExtruder {
   name: string
   retracted_length?: number
   filament_cut_fragment?: number
+  filament_cut_fragment_position?: number | null
   filament_remaining?: number
   filament_remaining_color?: string
   target_temperature?: number
