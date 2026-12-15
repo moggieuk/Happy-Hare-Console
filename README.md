@@ -8,6 +8,11 @@ move. It follows the printer live, replays what has just happened a step at a ti
 recording saved earlier. It installs beside Mainsail or Fluidd and talks to the printer through
 Moonraker, as they do.
 
+[![Launch video: the title frame, Happy Hare Console with the bunny logo](docs/launch-video.jpg)](docs/launch-video.mp4)
+
+**[Watch the launch video](docs/launch-video.mp4)** (24 seconds): the Spoolman library, a spool dragged onto
+a gate, and loads and tool changes on a BoxTurtle, an ERCF, a QIDI Box and a ViViD.
+
 **[Documentation](https://moggieuk.github.io/Happy-Hare-Doc/Happy-Hare-Console/)** describes every
 panel. In short:
 
