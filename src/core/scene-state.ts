@@ -164,6 +164,7 @@ export class SceneModel implements GateMemory {
   mmuOffcut: Offcut | null = null
   nozzles: Record<string, number> = {}
   encoderTurns: Record<string, number> | null = null
+  moved = new Set<number>() // Gates whose parked filament a move has since taken off its park
   unloaded = new Set<number>() // Gates seen being unloaded: at the unloaded park whatever their status says yet
   past = new Set<number>()
   pendingTimer: PendingTimer | null = null

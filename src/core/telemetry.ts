@@ -310,8 +310,10 @@ export class TelemetryReplay extends SceneModel {
       if (
         this.slot(mmu.gate) >= 0 &&
         (pos === 0 || !this.fragments[state.filament.extruder] || record.source === '_MMU_TEST')
-      )
+      ) {
         this.tips[this.slot(mmu.gate)] = this.logicalTip(state, pos, record.source === '_MMU_TEST')
+        this.moved.delete(this.slot(mmu.gate))
+      }
       this.emit(record, 'state', record.filament_pos_name || positions[pos] || 'UNKNOWN', {
         before,
         telemetry: record,
@@ -330,7 +332,9 @@ export class TelemetryReplay extends SceneModel {
       // not the generic initial position of an unvisited filament.
       // Whatever was left in the bypass goes with it
       this.tips[this.facts.printer.mmu_machine.num_gates] = -20
-      if (mmu.gate >= 0 && mmu.filament_pos === 0) {
+      // A filament a move took off its park is still where that left it, unless the gate has since been emptied
+      if (mmu.gate_status?.[mmu.gate] === 0) this.moved.delete(mmu.gate)
+      if (mmu.gate >= 0 && mmu.filament_pos === 0 && !this.moved.has(mmu.gate)) {
         delete this.overshoot[mmu.gate]
         this.tips[mmu.gate] = this.logicalTip(this.snapshot(), 0)
       }
@@ -676,6 +680,7 @@ export class TelemetryReplay extends SceneModel {
       // rather than inheriting the old filament's retraction recovery point.
       if (tip > gears && next <= gears) hotend.front = nozzle - state.filament.residual_mm
       this.tips[gate] = next
+      if (state.filament_pos === 0 && next !== tip) this.moved.add(gate)
       const rawBefore = copy(before),
         rawState = copy(state)
       rawState.tips[gate] = tip + travel - (details.residual_separation_mm || 0)

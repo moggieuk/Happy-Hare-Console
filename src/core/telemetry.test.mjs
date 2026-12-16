@@ -1918,3 +1918,17 @@ test('a change to a gate is labeled with its tool only once that tool is known',
   event(r, 'toolchange_end', { command: 'MMU_CHANGE_TOOL', tool: was + 3, gate: 4, status: 'completed' })
   assert.equal(label(), `T${was + 3}`)
 })
+
+test('a parked filament moved back by hand is where it was left when its gate is selected again', () => {
+  const r = stream(0)
+  const select = (previous, gate) => {
+    event(r, 'state_delta', { changes: [{ path: ['printer', 'mmu', 'gate'], value: gate }] })
+    event(r, 'gate_changed', { previous_gate: previous, gate, unit: 'unit0' })
+  }
+  const parked = r.snapshot().tips[0]
+  move(r, -30, { motor_mode: 'gear', motors: ['gear'] })
+  assert.equal(r.snapshot().tips[0], parked - 30)
+  select(0, 1)
+  select(1, 0)
+  assert.equal(r.snapshot().tips[0], parked - 30)
+})
