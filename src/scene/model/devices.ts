@@ -75,7 +75,7 @@ export function devices(m: Memory, c: Context) {
         x: pt.x,
         y: pt.y,
         angle: gearAngle(device.rotation ?? device.encoder_pos ?? 0, 1, 11),
-        label: finite(reading) ? t('Scene.EncoderReading', { mm: reading.toFixed(1) }) : t('Scene.Encoder'),
+        reading: finite(reading) ? t('Scene.Length', { mm: reading.toFixed(1) }) : null,
       }
     }
     if (name.endsWith(':buffer')) {

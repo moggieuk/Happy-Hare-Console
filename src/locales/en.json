@@ -267,7 +267,6 @@
     },
     "EncoderOffsetValue": "encoder · {mm}mm",
     "Encoder": "Encoder",
-    "EncoderReading": "Encoder · {mm}mm",
     "CutFragment": "Cut fragment · {mm}mm",
     "Strand": "{mm} mm strand",
     "Cutters": {

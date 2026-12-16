@@ -1,16 +1,16 @@
 {
- "links to the editor": "db55ea29f975f94a",
- "a scanner in the shared Bowden": "41b12b934ccac53e",
+ "links to the editor": "2f4ddddef87a0294",
+ "a scanner in the shared Bowden": "880bcef7bd702385",
  "a scanner on every gate": "91f3b8db51e34c6c",
- "a tag held by the shared reader": "1fe8d194ed8a9d09",
- "an idle shared reader": "77342b6f960e5ad5",
- "an off-path scanner": "29537a29effc9b64",
- "a spool waiting for the next gate": "3a332d9a21bd84e9",
- "a cutter at the MMU, pressed": "48cde5b319816f65",
- "excess filament and progress along the Bowden": "e36b81e4b5ed8ad0",
- "a sensor changing": "0fe1e9945db376ea",
+ "a tag held by the shared reader": "6aca951f8ecb86ab",
+ "an idle shared reader": "a3246e29d6705972",
+ "an off-path scanner": "38cecb80de8d7b89",
+ "a spool waiting for the next gate": "be39337cd588d99e",
+ "a cutter at the MMU, pressed": "683f1f4791993092",
+ "excess filament and progress along the Bowden": "fc4d8934148677ad",
+ "a sensor changing": "ecb937100926f7dc",
  "a buffer sensor changing": "05959513b5dbdb90",
- "heated gates": "49b89a92e70745f5",
+ "heated gates": "aa93c461bde4896a",
  "a live view": "b9cefda4c8ccbb4f",
- "reduced motion": "0e7b0ab431794ed1"
+ "reduced motion": "46443eca565de4e2"
 }
