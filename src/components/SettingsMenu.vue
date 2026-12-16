@@ -14,7 +14,7 @@
   This file may be distributed under the terms of the GNU GPLv3 license.
 -->
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useSettings, type Settings } from '../stores/settings'
 import { usePage } from '../stores/page'
 import { useLibrary } from '../stores/library'
@@ -61,6 +61,11 @@ const bowden2 = speed('bowdenSpeed', 2),
   purge4 = speed('purgeSpeed', 4),
   purge8 = speed('purgeSpeed', 8)
 const playback = computed(() => page.viewMode !== 'live')
+// Debug (temporary): the debug controls are the simulator's alone
+watch(
+  () => page.simulator,
+  (simulator) => simulator || ui.resetDebug(),
+)
 
 function pressedElsewhere(event: Event) {
   const target = event.target as Node
@@ -188,7 +193,7 @@ onBeforeUnmount(() => {
           ><input id="compress-purge-8" v-model="purge8" type="checkbox" />{{ t('Settings.Playback.Purge8') }}</label
         >
       </div>
-      <div id="debug-settings">
+      <div v-if="page.simulator" id="debug-settings">
         <div class="settings-divider" role="separator" :aria-label="t('Settings.Debug.Label')">
           {{ t('Settings.Debug.Title') }}
         </div>
@@ -222,6 +227,11 @@ onBeforeUnmount(() => {
         <label class="playback-option"
           ><input id="slow-animation" v-model="ui.debug.slowAnimation" type="checkbox" />{{
             t('Settings.Debug.SlowAnimation')
+          }}</label
+        >
+        <label class="playback-option"
+          ><input id="scale-boundaries" v-model="ui.debug.scaleBoundaries" type="checkbox" />{{
+            t('Settings.Debug.ScaleBoundaries')
           }}</label
         >
       </div>

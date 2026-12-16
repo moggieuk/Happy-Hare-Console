@@ -31,6 +31,7 @@ import { sensorMarkers } from './markers.ts'
 import { devices } from './devices.ts'
 import { nozzle, purge } from './nozzle.ts'
 import { cutters } from './cutters.ts'
+import { scaleMarks } from './scale-marks.ts'
 import { advanceSpools, updateSpoolMotion } from './spools.ts'
 
 const rackScrollStep = 300
@@ -101,6 +102,8 @@ export function createSceneModel(hooks: Hooks) {
       nozzle: nozzle(c).nozzleDrawing,
       purge: purge(c).purgeDrawing,
       cutters: cutters(c).cutterDrawing,
+      // Debug (temporary)
+      scaleMarks: scaleMarks(m, c).scaleMarkDrawing,
       warnings: c.constrained.warnings,
       unitSensors: c.unitSensors,
     }

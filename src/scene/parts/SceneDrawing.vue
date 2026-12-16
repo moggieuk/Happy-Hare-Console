@@ -19,6 +19,7 @@ import { provide } from 'vue'
 import EncoderMarker from './EncoderMarker.vue'
 import RackFadeMask from './RackFadeMask.vue'
 import SceneBody from './SceneBody.vue'
+import SceneScaleMarks from './SceneScaleMarks.vue'
 import Td1Scanner from './Td1Scanner.vue'
 import { SPOOL_RENDERERS } from './keys.ts'
 import type { Drawing } from '../model/scene.ts'
@@ -73,4 +74,6 @@ provide(SPOOL_RENDERERS, props.renderers)
     <EncoderMarker v-if="drawing.devices.encoder" :encoder="drawing.devices.encoder" />
     <Td1Scanner v-for="place in drawing.devices.scanners" :key="place.scanner.gate" :place="place" />
   </g>
+  <!-- Debug (temporary): above everything else -->
+  <SceneScaleMarks v-if="drawing.scaleMarks.length" :marks="drawing.scaleMarks" />
 </template>

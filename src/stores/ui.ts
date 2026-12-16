@@ -107,12 +107,16 @@ export const useUi = defineStore('ui', () => {
     { flush: 'post' },
   )
 
-  const debug = reactive({
+  // Debug (temporary): offered only on the simulator, and back to these away from it
+  const debugDefaults = {
     nozzleDiameter: 0.4,
     previewGateCount: 0,
     heatingPreview: false,
     slowAnimation: false,
-  })
+    scaleBoundaries: false,
+  }
+  const debug = reactive({ ...debugDefaults })
+  const resetDebug = () => Object.assign(debug, debugDefaults)
 
   return {
     panels,
@@ -132,5 +136,6 @@ export const useUi = defineStore('ui', () => {
     toggle,
     expand,
     debug,
+    resetDebug,
   }
 })

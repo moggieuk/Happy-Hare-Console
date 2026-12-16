@@ -61,6 +61,7 @@ function sceneSettings() {
     heatingPreview: debug.heatingPreview,
     previewGateCount: Number(debug.previewGateCount) || 0,
     nozzleDiameter: debug.nozzleDiameter,
+    scaleBoundaries: debug.scaleBoundaries,
   }
 }
 watch(
@@ -75,6 +76,7 @@ watch(
     debug.previewGateCount,
     debug.heatingPreview,
     debug.nozzleDiameter,
+    debug.scaleBoundaries,
   ],
   () => engine().redraw(),
 )

@@ -41,6 +41,8 @@ export interface Settings {
   heatingPreview: boolean
   previewGateCount: number
   nozzleDiameter: number
+  // Debug (temporary)
+  scaleBoundaries: boolean
 }
 
 export interface Hooks {
