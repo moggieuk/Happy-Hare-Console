@@ -458,7 +458,10 @@ export function switchFilamentDistance(
   let index = knots.findIndex(([position]) => position >= tip)
   if (index <= 0) index = 1
   const [a, b] = [knots[index - 1], knots[index]]
-  return a[1] + ((b[1] - a[1]) * (pathDistance(tip) - pathDistance(a[0]))) / (pathDistance(b[0]) - pathDistance(a[0]))
+  // The path map ends a way behind its zero: a position further back carries on at the rate it has there
+  const rate = pathDistance(0) - pathDistance(-1)
+  const along = (position: number) => (position < 0 ? pathDistance(0) + rate * position : pathDistance(position))
+  return Math.max(0, a[1] + ((b[1] - a[1]) * (along(tip) - along(a[0]))) / (along(b[0]) - along(a[0])))
 }
 
 // A unit that makes no bowden move homes its gates on the extruder sensor and parks back from it, in the gate's own

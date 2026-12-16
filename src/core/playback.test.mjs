@@ -48,6 +48,7 @@ import {
   withdrawTip,
   pastHomeDistance,
   bladeDrawnPosition,
+  heldAtGears,
   heldByGateSensors,
 } from './filament-motion.ts'
 
@@ -2221,4 +2222,23 @@ test('an unload and a preload homing on one sensor share the room behind it in p
   // A preload parking forward of the sensor has no place behind it
   assert.deepEqual(sharedParkReach(-25, 10, 100), { unload: 100, preload: null })
   assert.deepEqual(sharedParkReach(10, 20, 24), { unload: 12, preload: 24 })
+})
+
+test('a filament the gate still has is drawn no further back than the gears', () => {
+  const entry = (state) => ({ sensors: { 'unit0:mmu_entry_0': { state, enabled: true, position: -150 } } })
+  assert.equal(heldAtGears(20, 60, 0, { ...entry(true), gate_status: [1] }), 60)
+  assert.equal(heldAtGears(80, 60, 0, { ...entry(true), gate_status: [1] }), 80)
+  // Gone once the entry sensor clears or the gate is empty
+  assert.equal(heldAtGears(20, 60, 0, { ...entry(false), gate_status: [1] }), 20)
+  assert.equal(heldAtGears(20, 60, 0, { ...entry(true), gate_status: [0] }), 20)
+  // With no entry sensor the gate's status alone decides
+  assert.equal(heldAtGears(20, 60, 0, { sensors: {}, gate_status: [1] }), 60)
+})
+
+test('a park behind where the path map ends still moves with its filament', () => {
+  const scale = (x) => Math.max(0, x + 190)
+  const at = (tip) => switchFilamentDistance(tip, 10, -250, 700, 400, scale, null, 300)
+  assert.equal(at(-240), 300)
+  assert.equal(at(-200), 316)
+  assert.equal(at(-300), 276)
 })

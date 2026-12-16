@@ -309,6 +309,24 @@ export const heldByGateSensors = (tip: number, tail: number | null, sensors: Dra
     sensors.filter((sensor) => /^mmu_(?:entry|exit)(?:_\d+)?$/.test(sensorName(String(sensor.name)))),
   ).tip
 
+// A filament the gate still has cannot be behind the gears that move it: it is drawn no further back than them
+// until its entry sensor clears or the gate is empty
+export function heldAtGears(
+  tip: number,
+  gears: number,
+  gate: number,
+  s: Partial<Pick<SceneState, 'sensors' | 'gate_status'>>,
+) {
+  const entry = Object.entries(s.sensors || {}).find(
+    ([name, sensor]) =>
+      ['mmu_entry', `mmu_entry_${gate}`].includes(sensorName(name)) &&
+      sensor.enabled !== false &&
+      typeof sensor.state === 'boolean',
+  )?.[1]
+  const present = s.gate_status?.[gate] !== 0 && entry?.state !== false
+  return present ? Math.max(tip, gears) : tip
+}
+
 // A gate's tip as the toolhead sensors allow it to be shown: at least at a triggered one, at most at a clear one
 export function visualTip(
   s: Pick<SceneState, 'tips'> & Partial<Pick<SceneState, 'sensors' | 'active_sensors' | 'retained_segment'>>,

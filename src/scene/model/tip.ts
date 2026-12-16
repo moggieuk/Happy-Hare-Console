@@ -18,6 +18,7 @@
 import {
   coneSeat,
   bladeDrawnPosition,
+  heldAtGears,
   heldByGateSensors,
   constrainFilament,
   movingTip,
@@ -28,7 +29,7 @@ import {
 import { isBypass } from '../../core/bypass.ts'
 import { clamp01, finite, short as sensorName } from '../../core/util.ts'
 import type { SceneState } from '../../core/types.ts'
-import { SPOOL_TIP } from './context.ts'
+import { GEAR_Y, SPOOL_TIP } from './context.ts'
 import type { Frame, Memory } from './context.ts'
 import type { pathLayout } from './path.ts'
 import type { branchParks } from './parks.ts'
@@ -64,6 +65,7 @@ export function selectedTip(m: Memory, c: Context) {
     entry,
     gate,
     gateScale,
+    hardwareOffset,
     homeAt,
     homeEndstop,
     isBufferSensor,
@@ -215,6 +217,9 @@ export function selectedTip(m: Memory, c: Context) {
       if (shown) shown.state = constrained.tip >= d.position - 1e-6
     }
   }
+  // The gate's own filament, not a piece cut from it or one of unknown place, stays at the gears while the gate has it
+  if (s.gate >= 0 && s.filament_pos >= 0 && tail === null && !isBypass(s, gate))
+    constrained.tip = heldAtGears(constrained.tip, mmuDistanceAtY(GEAR_Y + hardwareOffset), gate, s)
   m.lastTip = { gate, raw: rawTip, drawn: constrained.tip }
   const focus = s.gate_focus ?? s.gate
   // Start just inside the upper spool rim; the fixed fade hides the insertion point.
