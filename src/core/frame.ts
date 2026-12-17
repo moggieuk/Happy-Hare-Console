@@ -19,7 +19,7 @@
 import { liveFrame, liveProgress } from './live-state.ts'
 import { actionMotion, actionProgress, settleMotion, withMotion, motionActive, offcutHeld } from './live-action.ts'
 import { scanMove } from './steps.ts'
-import { homingHold, holdsAfterStep, nozzleArrivalTime, playbackFrame, duration } from './playback-timing.ts'
+import { homingHold, holdsAfterStep, nozzleArrivalTime, paceEject, playbackFrame, duration } from './playback-timing.ts'
 import { homingPulse } from './filament-motion.ts'
 import type { Motion } from './live-action.ts'
 import type { SettingsStore } from './settings-store.ts'
@@ -32,6 +32,7 @@ type Still = Parameters<typeof actionMotion>[2]
 // What the page hands in: its scene, and what to call as the frames go by
 interface Scene {
   advanceSpools(now: number, playing: object): boolean
+  ejectReach(gate: number): number | null
   returnRackWhenIdle(): void
   updateSpoolMotion(): void
 }
@@ -159,6 +160,7 @@ export function createFrameLoop(
       if (!store.playing && now >= store.nextStepAt) {
         const event = store.events.find((e) => e.seq > store.played)
         if (event) {
+          paceEject(event, (gate) => scene.ejectReach(gate))
           store.playing = {
             event,
             start: now,

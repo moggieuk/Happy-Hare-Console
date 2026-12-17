@@ -14,6 +14,7 @@
   This file may be distributed under the terms of the GNU GPLv3 license.
 -->
 <script setup lang="ts">
+import { t } from '../../composables/useI18n'
 import type { devices } from '../model/devices.ts'
 
 defineProps<{ encoder: NonNullable<ReturnType<typeof devices>['deviceDrawing']['encoder']> }>()
@@ -31,13 +32,15 @@ defineProps<{ encoder: NonNullable<ReturnType<typeof devices>['deviceDrawing']['
     </g>
     <text
       id="encoder-label"
-      :x="encoder.x - 25"
-      :y="encoder.y"
+      :x="encoder.x - 46"
+      :y="encoder.reading ? encoder.y - 6.5 : encoder.y"
       dominant-baseline="central"
-      text-anchor="end"
+      text-anchor="middle"
       font-size="10"
       fill="var(--scene-text, #456078)"
-      >{{ encoder.label }}</text
     >
+      <tspan>{{ t('Scene.Encoder') }}</tspan>
+      <tspan v-if="encoder.reading" :x="encoder.x - 46" dy="13">{{ encoder.reading }}</tspan>
+    </text>
   </g>
 </template>

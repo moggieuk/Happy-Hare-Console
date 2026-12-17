@@ -20,13 +20,14 @@ import type { Store } from './store.ts'
 
 const NOTE_MS = 10000
 export function warningBoxes(
-  store: Pick<Store, 'viewMode' | 'connected' | 'pauseShown' | 'noteSince' | 'alertArguments'>,
+  store: Pick<Store, 'viewMode' | 'connected' | 'pauseShown' | 'noteSince' | 'noteSource' | 'alertArguments'>,
   warnings: string[] = [],
   notice: string | null = null,
   now: number,
 ) {
   const subscribed = store.viewMode === 'live' && store.connected
   const playback = store.viewMode === 'playback'
+  const source = store.connected ? store.viewMode : null
   const warning = !warnings.length
     ? ''
     : store.viewMode === 'live'
@@ -34,13 +35,18 @@ export function warningBoxes(
       : playback
         ? t('Scene.Warnings.Adjusted', { warnings: warnings.join('; ') })
         : ''
-  // The subscription note is a reminder on connecting: it goes after a while, or sooner if two other boxes need the space
+  // The source's note is a reminder on connecting to it: it goes after a while, or sooner if two other boxes need the space
   store.alertArguments = [warnings, notice]
-  if (!subscribed) store.noteSince = null
-  else if (store.noteSince == null) store.noteSince = now
+  if (source !== store.noteSource) store.noteSince = source ? now : null
   else if (warning && store.pauseShown) store.noteSince = -Infinity
-  const note = subscribed && now - (store.noteSince ?? 0) < NOTE_MS
-  const info = note ? t('Scene.Warnings.SubscriptionNote') : playback && notice ? notice : ''
+  store.noteSource = source
+  const note = source && now - (store.noteSince ?? 0) < NOTE_MS
+  // A step's own notice comes before the telemetry stream's note
+  const info = !note
+    ? (playback && notice) || ''
+    : subscribed
+      ? t('Scene.Warnings.SubscriptionNote')
+      : notice || t('Scene.Warnings.TelemetryNote')
   // A recording is stepped through: its boxes belong to the step shown, so they do not stay behind
   return { info, warning, linger: subscribed }
 }

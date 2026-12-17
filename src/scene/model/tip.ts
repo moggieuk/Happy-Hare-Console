@@ -18,6 +18,7 @@
 import {
   coneSeat,
   bladeDrawnPosition,
+  heldAtGears,
   heldByGateSensors,
   constrainFilament,
   movingTip,
@@ -28,7 +29,7 @@ import {
 import { isBypass } from '../../core/bypass.ts'
 import { clamp01, finite, short as sensorName } from '../../core/util.ts'
 import type { SceneState } from '../../core/types.ts'
-import { SPOOL_TIP } from './context.ts'
+import { GEAR_Y, SPOOL_TIP } from './context.ts'
 import type { Frame, Memory } from './context.ts'
 import type { pathLayout } from './path.ts'
 import type { branchParks } from './parks.ts'
@@ -64,6 +65,7 @@ export function selectedTip(m: Memory, c: Context) {
     entry,
     gate,
     gateScale,
+    hardwareOffset,
     homeAt,
     homeEndstop,
     isBufferSensor,
@@ -178,6 +180,11 @@ export function selectedTip(m: Memory, c: Context) {
         fragments,
         (s.sensor_conflicts || []) as string[],
       )
+  // The gate's own filament, not a piece cut from it or one of unknown place, stays at the gears while the gate has it
+  const atGears = (drawn: number, state: SceneState) =>
+    state.gate >= 0 && state.filament_pos >= 0 && tail === null && !isBypass(state, gate)
+      ? heldAtGears(drawn, mmuDistanceAtY(GEAR_Y + hardwareOffset), gate, state)
+      : drawn
   // The animated tip runs between the two states as the toolhead sensors allow them to be shown;
   // the frame after the move shows the settled state
   const after = e.settled_state || e.state,
@@ -186,21 +193,26 @@ export function selectedTip(m: Memory, c: Context) {
     to = moving
       ? (e.state.tips[gate] as number) + (visualTip(after, gate) as number) - (after.tips[gate] as number)
       : NaN
-  if (playing && finite(from) && finite(to) && from !== to) {
+  // A move's tip is carried between where each end holds it, the gears included
+  const carried = Boolean(playing) && finite(from) && finite(to) && from !== to
+  if (carried) {
     const before = e.before as SceneState
     // A sensor's hold must not make the tip stall and then jump: carry it smoothly across the move
     const held = (position: number, state: SceneState) =>
-      constrainFilament(
-        drawnAt(position),
-        tail,
-        presenceSensors.map((d) => ({ ...d, state: state.sensors?.[d.name]?.state ?? d.state })),
-        fragments,
-      ).tip
+      atGears(
+        constrainFilament(
+          drawnAt(position),
+          tail,
+          presenceSensors.map((d) => ({ ...d, state: state.sensors?.[d.name]?.state ?? d.state })),
+          fragments,
+        ).tip,
+        state,
+      )
     // The move leaves from where the tip was last drawn and arrives where the settled frame will draw it
     if (m.moveHold?.seq !== e.seq)
       m.moveHold = {
         seq: e.seq,
-        start: (drawnStart(m.lastTip, gate, from, Boolean(playing.reverse)) ?? held(from, before)) - drawnAt(from),
+        start: (drawnStart(m.lastTip, gate, from, Boolean(playing?.reverse)) ?? held(from, before)) - drawnAt(from),
       }
     constrained.tip = movingTip(
       schematicTip ?? pathDistance(tip),
@@ -215,6 +227,11 @@ export function selectedTip(m: Memory, c: Context) {
       if (shown) shown.state = constrained.tip >= d.position - 1e-6
     }
   }
+  // which hold it throughout where they do at both ends
+  const held = (state: SceneState) => atGears(-Infinity, state) > -Infinity
+  if (!carried) constrained.tip = atGears(constrained.tip, s)
+  else if (held(e.before as SceneState) && held(after))
+    constrained.tip = Math.max(constrained.tip, mmuDistanceAtY(GEAR_Y + hardwareOffset))
   m.lastTip = { gate, raw: rawTip, drawn: constrained.tip }
   const focus = s.gate_focus ?? s.gate
   // Start just inside the upper spool rim; the fixed fade hides the insertion point.

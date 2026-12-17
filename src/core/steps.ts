@@ -117,6 +117,7 @@ export function orderedSteps(records: ReplayEvent[]) {
   const selectorSteps = new Map(selectors.filter((e) => !e.internal).map((e) => [started(e), e]))
   const selectorSeen = new Set(selectors.map(started))
   const anchored = new Set<number | undefined>()
+  const placed = new Set<ReplayEvent>()
   const steps: ReplayEvent[] = []
   let motion: ReplayEvent | null | undefined = null,
     held: { gate: number; state: SceneState } | null = null,
@@ -146,6 +147,7 @@ export function orderedSteps(records: ReplayEvent[]) {
     } else if (record.kind === 'pending_move') {
       motion = outcomes.get(record.seq)
       if (!motion) break
+      placed.add(motion)
       // A gate emptied during the move keeps its filament to the end of it: the emptying plays as its own step.
       // One preloaded during it has its filament from the start, so the move shows it come in as the spool appears.
       const change = gateTransition(motion.before, motion.state)
@@ -161,6 +163,18 @@ export function orderedSteps(records: ReplayEvent[]) {
           ? { before: withGate(motion.before ?? motion.state, motion.state, change.gate), gate_preloading: change.gate }
           : {}),
         state: { ...(held?.state || motion.state), espoolers: (motion.before ?? motion.state).espoolers },
+      })
+    } else if (record !== motion && placed.has(record)) {
+      // A move that ended when another began inside it: its late outcome changes nothing
+      steps.push({
+        seq: record.seq,
+        time: record.time,
+        kind: 'move_completed',
+        internal: true,
+        during_move: true,
+        label: t('Trace.Steps.MoveCompleted'),
+        state: last(),
+        telemetry: record.telemetry?.outcome,
       })
     } else if (motion && record.seq === motion.seq) {
       const completed = {

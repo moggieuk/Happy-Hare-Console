@@ -15,6 +15,8 @@
  */
 
 import { short, positions, clamp, finite } from './util.ts'
+import { sensedTip } from './filament-motion.ts'
+import { preloadEndstop, sensorPlace } from './scene-state.ts'
 import { t } from './i18n.ts'
 import type { LiveMmu, SceneState, TipMemory } from './types.ts'
 
@@ -43,7 +45,12 @@ interface TipFrame {
   mmuBlade?: number
 }
 type Scene = Pick<SceneState, 'unit' | 'gate' | 'sensors'> &
-  Partial<Pick<SceneState, 'retained_segment' | 'encoder_reference' | 'gate_status'>>
+  Partial<
+    Pick<
+      SceneState,
+      'retained_segment' | 'encoder_reference' | 'preload_reference' | 'gate_status' | 'active_sensors' | 'layout'
+    >
+  >
 
 const PRESENCE = /^(mmu_exit(_\d+)?|mmu_shared_exit|extruder|toolhead)$/
 const REPORTED = /^(mmu_entry(_\d+)?|mmu_exit(_\d+)?|mmu_shared_exit|extruder|toolhead)$/
@@ -228,6 +235,41 @@ export function resolveTip(
     tip = clamp(known.tip + moved, lo, reach)
   } else tip = !fed && known && known.tip > lo && known.tip < hi ? known.tip : reference
 
+  // A parked filament moved by hand, with nothing else under way, is carried by what the commanded position changes
+  // by and held to its sensors, as a recorded move is. It stays there until the gate's contents or its state change
+  const commanded = finite(status.filament_position) ? status.filament_position : undefined,
+    contents = s.gate_status?.[s.gate]
+  const sensed: Record<string, boolean> = {}
+  const places: { name: string; at: number }[] = []
+  if (s.encoder_reference && s.preload_reference && s.layout)
+    for (const [sensor, d] of Object.entries(s.sensors)) {
+      if (s.active_sensors && !s.active_sensors.includes(sensor)) continue
+      if (!sensorPlace(s, sensor) || d.enabled === false || typeof d.state !== 'boolean' || d.assumed) continue
+      if (!finite(d.position)) continue
+      sensed[sensor] = d.state
+      places.push({ name: sensor, at: preloadEndstop(s as Parameters<typeof preloadEndstop>[0], sensor, d.position) })
+    }
+  const resting =
+    (!status.action || status.action === 'Idle') &&
+    !homing &&
+    pos === 0 &&
+    known?.pos === 0 &&
+    known.contents === contents
+  const step = resting && finite(commanded) && finite(known.commanded) ? commanded - known.commanded : 0
+  const byHand = resting && (Boolean(known.byHand) || step !== 0)
+  if (byHand) {
+    const readings = places.map(({ name, at }) => ({
+      at,
+      was: known.sensed?.[name],
+      now: sensed[name],
+      passing: sensorPlace(s, name) === 'passed',
+    }))
+    // Where an empty gate's filament was is not known until a sensor has it: it is at the first one it sets off
+    const unseen = contents === 0 && !Object.values(known.sensed || {}).some(Boolean)
+    const first = unseen ? sensedTip(-Infinity, step, readings) : NaN
+    tip = finite(first) ? first : sensedTip(known.tip + step, step, readings)
+  }
+
   const kept = s.retained_segment,
     endstop = short(s.encoder_reference?.endstop || '').replace(/_\d+$/, '')
   let lower = -Infinity,
@@ -277,7 +319,16 @@ export function resolveTip(
         ...(followed.frame === 'anchor' ? { anchor: tip - (filamentPosition ?? NaN) } : {}),
       }
     : {}
-  const remembered: TipMemory = { unit: s.unit, gate: s.gate, pos, filamentPosition, tip, ...frameMemory }
+  const remembered: TipMemory = {
+    unit: s.unit,
+    gate: s.gate,
+    pos,
+    filamentPosition,
+    tip,
+    ...frameMemory,
+    ...(pos === 0 && finite(commanded) ? { commanded, contents, sensed } : {}),
+    ...(byHand ? { byHand: true } : {}),
+  }
   return { tip, warnings, ...(followed?.trimmed ? { trimmed: true } : {}), memory: remembered }
 }
 

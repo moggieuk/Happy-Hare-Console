@@ -17,6 +17,7 @@
 import { mergedSelector } from './scene-geometry.ts'
 import {
   gateTransitionMs,
+  withdrawMs,
   gripChanges,
   motionProfile,
   motionFraction,
@@ -86,6 +87,18 @@ export function duration(event: ReplayEvent, bowdenSpeed = 1, purgeSpeed = 1) {
 // A short pause after a homing move that found its sensor, before the next step starts.
 export const homingHold = (event: ReplayEvent) =>
   event.kind === 'movement' && event.homing && event.homed === true ? 200 : 0
+
+// An emptied gate's filament is withdrawn at a steady pace over what is left of it, as the scene last drew it
+export function paceEject(event: ReplayEvent, reach: (gate: number) => number | null) {
+  const transition = event.gate_transition
+  if (transition?.kind !== 'ejected') return
+  const px = reach(transition.gate)
+  event.gate_transition = {
+    gate: transition.gate,
+    kind: 'ejected',
+    ...(px === null ? {} : { withdraw_ms: withdrawMs(px) }),
+  }
+}
 
 // Time when the true incoming end reaches zero, including acceleration.
 export function nozzleArrivalTime(event: ReplayEvent, movementMs: number) {

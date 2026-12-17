@@ -103,6 +103,7 @@ interface Fields {
   pauseMemory: PauseMemory | null
   pauseShown: boolean
   noteSince: number | null
+  noteSource: 'live' | 'playback' | null
   alertArguments: [string[], string | null] | null
   // Telemetry: the records, their replay and the steps made from them
   sourceRecords: TelemetryRecord[]
@@ -183,6 +184,7 @@ const fields = (): Fields => ({
   pauseMemory: null,
   pauseShown: false,
   noteSince: null,
+  noteSource: null,
   alertArguments: null,
   sourceRecords: [],
   sourceReplay: new TelemetryReplay(),

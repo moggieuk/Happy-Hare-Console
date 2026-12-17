@@ -309,6 +309,45 @@ export const heldByGateSensors = (tip: number, tail: number | null, sensors: Dra
     sensors.filter((sensor) => /^mmu_(?:entry|exit)(?:_\d+)?$/.test(sensorName(String(sensor.name)))),
   ).tip
 
+// A filament the gate still has cannot be behind the gears that move it: it is drawn no further back than them
+// until its entry sensor clears or the gate is empty
+export function heldAtGears(
+  tip: number,
+  gears: number,
+  gate: number,
+  s: Partial<Pick<SceneState, 'sensors' | 'gate_status'>>,
+) {
+  const entry = Object.entries(s.sensors || {}).find(
+    ([name, sensor]) =>
+      ['mmu_entry', `mmu_entry_${gate}`].includes(sensorName(name)) &&
+      sensor.enabled !== false &&
+      typeof sensor.state === 'boolean',
+  )?.[1]
+  const present = s.gate_status?.[gate] !== 0 && entry?.state !== false
+  return present ? Math.max(tip, gears) : tip
+}
+
+// A parked filament moved by hand is where its sensors say, whatever the distance moved comes to: no further than a
+// clear one, no short of a triggered one, and within the move's length of one that changed as it moved. A sensor
+// with only a nominal place, or one a cut piece may be lying on, counts as it is `passing` alone
+export function sensedTip(
+  tip: number,
+  travel: number,
+  sensors: { at: number; was?: boolean | null; now?: boolean | null; passing?: boolean }[],
+) {
+  let lower = -Infinity,
+    upper = Infinity
+  for (const { at, was, now, passing } of sensors) {
+    if (typeof now !== 'boolean') continue
+    const changed = typeof was === 'boolean' && was !== now
+    if (now && (!passing || (changed && travel > 0))) lower = Math.max(lower, at)
+    if (!now && (!passing || (changed && travel < 0))) upper = Math.min(upper, at)
+    if (changed && now && travel > 0) upper = Math.min(upper, at + travel)
+    if (changed && !now && travel < 0) lower = Math.max(lower, at + travel)
+  }
+  return lower > upper ? tip : Math.max(lower, Math.min(upper, tip))
+}
+
 // A gate's tip as the toolhead sensors allow it to be shown: at least at a triggered one, at most at a clear one
 export function visualTip(
   s: Pick<SceneState, 'tips'> & Partial<Pick<SceneState, 'sensors' | 'active_sensors' | 'retained_segment'>>,
@@ -454,20 +493,27 @@ export function gateTransition(
 // An eject takes whatever filament is drawn at the gate back into its spool, then fades the spool to the empty one
 // the gate is left with. A preload is that in reverse. `spoolOnly` leaves the filament to the move that feeds it.
 // A preload is brisk: the spool is simply there
-export const EJECT_WITHDRAW_MS = 2400,
+export const EJECT_WITHDRAW_MS = 2000,
   EJECT_FADE_MS = 675,
   EJECT_TAIL_MS = EJECT_WITHDRAW_MS + EJECT_FADE_MS
+// The time to take back `px` of drawn filament: a steady pace, within what can be followed by eye
+export const withdrawMs = (px: number) => Math.max(300, Math.min(EJECT_WITHDRAW_MS, px * 50))
+const withdrawTime = (transition: Partial<GateTransition>) => transition.withdraw_ms ?? EJECT_WITHDRAW_MS
 export const PRELOAD_FADE_MS = 250,
   PRELOAD_FEED_MS = 350
-export const gateTransitionMs = (transition: Pick<GateTransition, 'kind'>, spoolOnly = false) =>
-  transition.kind === 'ejected' ? EJECT_TAIL_MS : PRELOAD_FADE_MS + (spoolOnly ? 0 : PRELOAD_FEED_MS)
+export const gateTransitionMs = (transition: Pick<GateTransition, 'kind' | 'withdraw_ms'>, spoolOnly = false) =>
+  transition.kind === 'ejected'
+    ? withdrawTime(transition) + EJECT_FADE_MS
+    : PRELOAD_FADE_MS + (spoolOnly ? 0 : PRELOAD_FEED_MS)
 // How far the filament is withdrawn and the spool faded, `fraction` of the way through
-export function gateEject({ gate, kind }: GateTransition, fraction: number, spoolOnly = false) {
-  const t = fraction * gateTransitionMs({ kind }, spoolOnly),
+export function gateEject(transition: GateTransition, fraction: number, spoolOnly = false) {
+  const { gate, kind } = transition,
+    withdraw = withdrawTime(transition)
+  const t = fraction * gateTransitionMs(transition, spoolOnly),
     ease = (x: number) => x * x * (3 - 2 * x)
   // The filament runs at a steady pace, as a move does
   return kind === 'ejected'
-    ? { gate, withdraw: clamp01(t / EJECT_WITHDRAW_MS), fade: ease(clamp01((t - EJECT_WITHDRAW_MS) / EJECT_FADE_MS)) }
+    ? { gate, withdraw: clamp01(t / withdraw), fade: ease(clamp01((t - withdraw) / EJECT_FADE_MS)) }
     : {
         gate,
         withdraw: spoolOnly ? 0 : 1 - clamp01((t - PRELOAD_FADE_MS) / PRELOAD_FEED_MS),

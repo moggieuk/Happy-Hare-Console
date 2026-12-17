@@ -21,9 +21,16 @@ import { TelemetryReplay, parseTelemetry, applyDelta } from './telemetry.ts'
 import { spoolPercentage } from './scene-state.ts'
 import { positionLabel } from './util.ts'
 import { pathShown } from './toolhead-map.ts'
-import { EJECT_TAIL_MS, EJECT_WITHDRAW_MS, EJECT_FADE_MS, interpolate, constrainFilament } from './filament-motion.ts'
+import {
+  EJECT_TAIL_MS,
+  EJECT_WITHDRAW_MS,
+  EJECT_FADE_MS,
+  gateEject,
+  interpolate,
+  constrainFilament,
+} from './filament-motion.ts'
 import { orderedSteps, visibleSteps, annotatedStep, timelineMarkers } from './steps.ts'
-import { playbackFrame, duration } from './playback-timing.ts'
+import { playbackFrame, duration, paceEject } from './playback-timing.ts'
 import { purgeOutletColor } from './purge.ts'
 import { selectorNotice, selectorSummary, traceText, toolheadText } from './trace-text.ts'
 const fixture = (name) => JSON.parse(fs.readFileSync(new URL(`../fixtures/${name}.json`, import.meta.url)))
@@ -1810,6 +1817,19 @@ test('a gate reported empty is its own step: the move before it ends with the fi
   // The espooler step that follows shows the gate empty
   assert.equal(steps[7].state.gate_status[0], 0)
 })
+
+test('an emptied gate is withdrawn in the time the filament left to take back needs', () => {
+  const emptied = (px) => {
+    const event = { kind: 'gate_emptied', gate_transition: { gate: 0, kind: 'ejected' } }
+    paceEject(event, () => px)
+    return event
+  }
+  assert.equal(duration(emptied(null)), EJECT_TAIL_MS)
+  assert.equal(duration(emptied(500)), EJECT_TAIL_MS)
+  const short = emptied(16)
+  assert.equal(duration(short), 800 + EJECT_FADE_MS)
+  assert.deepEqual(gateEject(short.gate_transition, 400 / duration(short)), { gate: 0, withdraw: 0.5, fade: 0 })
+})
 test('with no move under way a gate map change is an edit, not an eject or a preload: it just switches', () => {
   const h = () => structuredClone(fixture('boxturtle-eject')[0])
   const mmu = h().state.printer.mmu,
@@ -1917,4 +1937,88 @@ test('a change to a gate is labeled with its tool only once that tool is known',
   assert.equal(label(), 'T?')
   event(r, 'toolchange_end', { command: 'MMU_CHANGE_TOOL', tool: was + 3, gate: 4, status: 'completed' })
   assert.equal(label(), `T${was + 3}`)
+})
+
+test('a parked filament moved back by hand is where it was left when its gate is selected again', () => {
+  const r = stream(0)
+  const select = (previous, gate) => {
+    event(r, 'state_delta', { changes: [{ path: ['printer', 'mmu', 'gate'], value: gate }] })
+    event(r, 'gate_changed', { previous_gate: previous, gate, unit: 'unit0' })
+  }
+  const parked = r.snapshot().tips[0]
+  move(r, -30, { motor_mode: 'gear', motors: ['gear'] })
+  assert.equal(r.snapshot().tips[0], parked - 30)
+  select(0, 1)
+  select(1, 0)
+  assert.equal(r.snapshot().tips[0], parked - 30)
+  // So is one fed by hand into a gate that is still marked empty
+  const status = Array(r.facts.printer.mmu_machine.num_gates).fill(1)
+  status[0] = 0
+  event(r, 'state_delta', { changes: [{ path: ['printer', 'mmu', 'gate_status'], value: status }] })
+  move(r, 20, { motor_mode: 'gear', motors: ['gear'] })
+  const left = r.snapshot().tips[0]
+  select(0, 1)
+  select(1, 0)
+  assert.equal(r.snapshot().tips[0], left)
+})
+
+// A BoxTurtle gate that homes on the shared exit, its filament parked by a preload behind it
+function parkedGate() {
+  const r = new TelemetryReplay()
+  r.feed(structuredClone(fixture('boxturtle-eject')[0]))
+  return r
+}
+const handMove = (r, id, d, fields = {}) =>
+  event(r, 'movement_start', {
+    move_id: id,
+    label: 'Test move',
+    source: 'move_filament',
+    unit: r.facts.printer.mmu.unit,
+    gate: 0,
+    motor_mode: 'gear',
+    motors: ['gear'],
+    requested_mm: d,
+    speed_mm_s: 10,
+    homing: false,
+    ...fields,
+  })
+test('a parked filament fed by hand is within the move of a sensor it sets off', () => {
+  const r = parkedGate(),
+    home = r.snapshot().sensors['unit0:mmu_shared_exit'].position
+  const fed = (triggered) => {
+    handMove(r, 1, 30)
+    event(r, 'movement_outcome', { move_id: 1, actual_mm: 30, sensors: { 'unit0:mmu_shared_exit': triggered } })
+    return r.tips[0]
+  }
+  // Further than the scene has the sensor, which stays clear: the filament has not reached it
+  for (let i = 0; i < 6; i++) assert.ok(fed(false) <= home)
+  assert.ok(fed(true) >= home && r.tips[0] <= home + 30)
+})
+test('a move begun inside another ends that one where it had got to', () => {
+  const r = parkedGate(),
+    parked = r.tips[0]
+  handMove(r, 1, 10)
+  handMove(r, 2, 10, { label: 'Final parking' })
+  event(r, 'movement_outcome', { move_id: 2, actual_mm: 10 })
+  event(r, 'movement_outcome', { move_id: 1, actual_mm: 10 })
+  assert.equal(r.tips[0], parked + 20)
+  const moves = visibleSteps(r.events).filter((step) => step.kind === 'movement')
+  assert.deepEqual(
+    moves.map((step) => [step.label, step.state.tips[0]]),
+    [
+      ['Test move', parked + 10],
+      ['Final parking', parked + 20],
+    ],
+  )
+})
+test('a filament a sensor already has is moved on by hand from where it is, in a gate still marked empty', () => {
+  const r = parkedGate(),
+    parked = r.tips[0]
+  assert.equal(r.snapshot().sensors.mmu_exit_0.state, true)
+  const status = [...r.facts.printer.mmu.gate_status]
+  status[0] = 0
+  event(r, 'state_delta', { changes: [{ path: ['printer', 'mmu', 'gate_status'], value: status }] })
+  handMove(r, 1, 30)
+  event(r, 'movement_outcome', { move_id: 1, actual_mm: 30 })
+  assert.equal(r.tips[0], parked + 30)
 })

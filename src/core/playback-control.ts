@@ -18,6 +18,7 @@
 // `page.draw()` asks for a frame, `page.follow()` marks the step shown in the trace, `page.followStatus()` returns the
 // status capture to the printer and `page.resetSpoolArrows()` forgets which way the spools were last turning.
 import { interpolate } from './filament-motion.ts'
+import { paceEject } from './playback-timing.ts'
 import { toolchangeIndex } from './steps.ts'
 import { historyEnd } from './telemetry-stream.ts'
 import type { StatusReplay } from './status-replay.ts'
@@ -36,7 +37,13 @@ type Control =
   | 'live'
 interface Parts {
   now(): number
-  page: { draw(): void; follow(): void; followStatus(): void; resetSpoolArrows(): void }
+  page: {
+    draw(): void
+    follow(): void
+    followStatus(): void
+    resetSpoolArrows(): void
+    ejectReach(gate: number): number | null
+  }
 }
 export function createPlayback(store: Store, { now, page }: Parts) {
   const shown = () => {
@@ -89,6 +96,7 @@ export function createPlayback(store: Store, { now, page }: Parts) {
   function playPrevious() {
     const index = store.currentIndex
     const event = store.events[index]
+    paceEject(event, page.ejectReach)
     store.playing = {
       event,
       start: now(),

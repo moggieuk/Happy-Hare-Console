@@ -200,7 +200,8 @@
       "GateCount": "Gate count (preview)",
       "GateCountNote": "0 = actual count · visual only",
       "HeatingPreview": "Heating preview (visual only)",
-      "SlowAnimation": "Slow animation 10× (debug)"
+      "SlowAnimation": "Slow animation 10× (debug)",
+      "ScaleBoundaries": "Mark scale boundaries (debug)"
     },
     "Version": "Version {version}",
     "DevelopmentBuild": "Development build",
@@ -267,7 +268,8 @@
     },
     "EncoderOffsetValue": "encoder · {mm}mm",
     "Encoder": "Encoder",
-    "EncoderReading": "Encoder · {mm}mm",
+    "ScaleSide": "Scale {side}: 1mm = {scale}",
+    "ScaleVaries": "varies",
     "CutFragment": "Cut fragment · {mm}mm",
     "Strand": "{mm} mm strand",
     "Cutters": {
@@ -377,6 +379,7 @@
       "Ambiguous": "Status is ambiguous: {warnings}",
       "Adjusted": "Displayed tip adjusted to sensor readings: {warnings}",
       "SubscriptionNote": "Status subscriptions may skip movement updates. Select Telemetry stream for complete movement animation.",
+      "TelemetryNote": "Telemetry events are animated once each move has completed, so the animation is delayed.",
       "PositionUnknown": "filament position is unknown",
       "SensorTriggered": "{position} but the {sensor} sensor is triggered",
       "SensorClear": "{position} but the {sensor} sensor is clear",

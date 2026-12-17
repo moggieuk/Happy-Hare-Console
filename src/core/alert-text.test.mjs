@@ -39,6 +39,9 @@ test('the subscription note is information that gives way, the amber box is for 
   store.pauseShown = false
   assert.equal(boxes().info, '')
   store.viewMode = 'playback'
+  assert.match(boxes().info, /^Telemetry events are animated once each move has completed/)
+  assert.equal(boxes([], 'Selector: moved').info, 'Selector: moved') // A step's own notice comes first
+  clock += 11000
   assert.deepEqual(boxes(), { info: '', warning: '', linger: false })
   assert.match(boxes(['sensor conflict']).warning, /sensor conflict/)
   assert.deepEqual(boxes([], 'Selector: moved'), { info: 'Selector: moved', warning: '', linger: false })

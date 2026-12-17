@@ -117,6 +117,19 @@ export function preloadPark(s: Parking, home: number, preloadSensor: number | nu
 const sensorPosition = (s: Pick<SceneState, 'active_sensors' | 'sensors' | 'gate'>, name: string | undefined) =>
   s.sensors[s.active_sensors.find((n) => short(n) === name || short(n) === `${name}_${s.gate}`) ?? '']?.position
 
+// What a sensor says of where a parked filament is: the endstops the gate homes and preloads on have a place it is
+// 'held' to; the gate's entry sensor and the toolhead's are only 'passed'; any other is at a nominal place
+export function sensorPlace(s: Partial<Pick<SceneState, 'encoder_reference' | 'preload_reference'>>, name: string) {
+  const sensor = endstopName(name)
+  if (
+    [s.encoder_reference?.endstop, s.preload_reference?.endstop].some(
+      (endstop) => endstop && endstopName(endstop) === sensor,
+    )
+  )
+    return 'held'
+  return ['mmu_entry', 'extruder', 'toolhead'].includes(sensor) ? 'passed' : null
+}
+
 // Where a homing move to `target` leaves the tip. A gate's own sensor has only a nominal position, so the one a
 // preload homes to is placed from the preload park: a filament parked there is then moved by what it travels.
 export function preloadEndstop(
@@ -164,6 +177,7 @@ export class SceneModel implements GateMemory {
   mmuOffcut: Offcut | null = null
   nozzles: Record<string, number> = {}
   encoderTurns: Record<string, number> | null = null
+  moved = new Set<number>() // Gates whose parked filament a move has since taken off its park
   unloaded = new Set<number>() // Gates seen being unloaded: at the unloaded park whatever their status says yet
   past = new Set<number>()
   pendingTimer: PendingTimer | null = null

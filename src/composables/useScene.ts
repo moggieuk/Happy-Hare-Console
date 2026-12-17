@@ -24,6 +24,7 @@ interface SceneApi {
   clear(): void
   refreshMenu(): void
   resetSpoolArrows(): void
+  ejectReach(gate: number): number | null
   returnRackFor(script: string): void
 }
 let current: SceneApi | null = null

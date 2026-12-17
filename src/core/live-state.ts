@@ -60,6 +60,7 @@ interface PurgeMemory {
 }
 export interface LiveMemory {
   tip: TipMemory | null
+  left?: TipMemory[]
   unloaded: number[]
   past: number[]
   formed: number[]
@@ -99,6 +100,8 @@ export class LiveState {
   objects: PrinterObjects = {}
   eventtime = -Infinity
   tip: TipMemory | null = null
+  // Where each parked filament moved by hand was when its gate was left, by gate
+  left = new Map<number, TipMemory>()
   unloaded = new Set<number>()
   past = new Set<number>()
   formed = new Set<number>()
@@ -115,6 +118,7 @@ export class LiveState {
   memory(): LiveMemory {
     return {
       tip: this.tip && { ...this.tip },
+      ...(this.left.size ? { left: [...this.left.values()] } : {}),
       unloaded: [...this.unloaded],
       past: [...this.past],
       formed: [...this.formed],
@@ -123,10 +127,23 @@ export class LiveState {
   }
   restore(memory: Partial<LiveMemory> | null | undefined) {
     this.tip = memory?.tip || null
+    this.left = new Map((memory?.left || []).map((tip) => [tip.gate, tip]))
     this.unloaded = new Set(memory?.unloaded || [])
     this.past = new Set(memory?.past || [])
     this.formed = new Set(memory?.formed || [])
     this.purge = { ...newPurge(), ...memory?.purge }
+  }
+  // A parked filament moved by hand stays where it was left while another gate is selected, for as long as its
+  // gate holds what it did
+  private recall(unit: string, m: LiveMmu) {
+    for (const [gate, tip] of this.left) if (m.gate_status?.[gate] !== tip.contents) this.left.delete(gate)
+    const tip = this.tip
+    if (tip && tip.unit === unit && tip.gate === m.gate) return
+    if (tip?.byHand && tip.pos === 0) this.left.set(tip.gate, tip)
+    const was = this.left.get(m.gate)
+    if (!was || was.unit !== unit) return
+    this.left.delete(m.gate)
+    this.tip = { ...was, commanded: m.filament_position, filamentPosition: m.filament_position }
   }
   // Startup facts carry no time of their own, so they must not be ordered against status updates
   seed(objects: PrinterObjects) {
@@ -219,6 +236,7 @@ export class LiveState {
       }
     }
     const model = new SceneModel()
+    this.recall(unitName, m)
     if (!this.tip || (this.tip.unit === unitName && this.tip.gate === m.gate))
       noteFilamentPos(this, m.gate, this.tip?.pos, m.filament_pos)
     model.unloaded = this.unloaded

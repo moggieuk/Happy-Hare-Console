@@ -33,6 +33,7 @@ export const SETTINGS = {
   heatingPreview: false,
   previewGateCount: 0,
   nozzleDiameter: 0.4,
+  scaleBoundaries: false,
 }
 
 export function recordedStore(fixture) {
