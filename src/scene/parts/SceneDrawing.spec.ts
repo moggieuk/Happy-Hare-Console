@@ -324,6 +324,21 @@ test('what the recordings do not hold is drawn as it was', { timeout: 600_000 },
   await expect(written(digests)).toMatchFileSnapshot(held('extras'))
 })
 
+test("the extruder sensor's name moves out of the way of a toolhead blade beside it", async () => {
+  const store = await recordedStore('ercf-vvd')
+  const view = show(store, 0, false)
+  const s = view.state as unknown as { cutters: Loose[]; sensors: Record<string, { position: number }> }
+  const sensor = Object.keys(s.sensors).find((name) => name.split(':').at(-1) === 'extruder')!
+  const anchor = async (position: number) => {
+    s.cutters = [{ kind: 'toolhead', position, before_extruder: true }]
+    const drawer = scene(() => {})
+    await drawer.draw(view, SETTINGS)
+    return drawer.page.querySelector(`[data-sensor="${sensor}"] text`)!.getAttribute('text-anchor')
+  }
+  expect(await anchor(s.sensors[sensor].position + 2)).toBe('end')
+  expect(await anchor(s.sensors[sensor].position + 40)).toBe('start')
+})
+
 test('a gate, a scanner and a reader that is clicked opens its menu', async () => {
   const opened: MenuSubject[] = []
   const store = await recordedStore('ercf-vvd')
