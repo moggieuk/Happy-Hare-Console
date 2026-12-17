@@ -1951,6 +1951,15 @@ test('a parked filament moved back by hand is where it was left when its gate is
   select(0, 1)
   select(1, 0)
   assert.equal(r.snapshot().tips[0], parked - 30)
+  // So is one fed by hand into a gate that is still marked empty
+  const status = Array(r.facts.printer.mmu_machine.num_gates).fill(1)
+  status[0] = 0
+  event(r, 'state_delta', { changes: [{ path: ['printer', 'mmu', 'gate_status'], value: status }] })
+  move(r, 20, { motor_mode: 'gear', motors: ['gear'] })
+  const left = r.snapshot().tips[0]
+  select(0, 1)
+  select(1, 0)
+  assert.equal(r.snapshot().tips[0], left)
 })
 
 // A BoxTurtle gate that homes on the shared exit, its filament parked by a preload behind it
@@ -2001,4 +2010,15 @@ test('a move begun inside another ends that one where it had got to', () => {
       ['Final parking', parked + 20],
     ],
   )
+})
+test('a filament a sensor already has is moved on by hand from where it is, in a gate still marked empty', () => {
+  const r = parkedGate(),
+    parked = r.tips[0]
+  assert.equal(r.snapshot().sensors.mmu_exit_0.state, true)
+  const status = [...r.facts.printer.mmu.gate_status]
+  status[0] = 0
+  event(r, 'state_delta', { changes: [{ path: ['printer', 'mmu', 'gate_status'], value: status }] })
+  handMove(r, 1, 30)
+  event(r, 'movement_outcome', { move_id: 1, actual_mm: 30 })
+  assert.equal(r.tips[0], parked + 30)
 })

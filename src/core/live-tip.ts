@@ -255,20 +255,20 @@ export function resolveTip(
     pos === 0 &&
     known?.pos === 0 &&
     known.contents === contents
-  const step =
-    resting && finite(commanded) && finite(known.commanded) && commanded !== 0 ? commanded - known.commanded : 0
+  const step = resting && finite(commanded) && finite(known.commanded) ? commanded - known.commanded : 0
   const byHand = resting && (Boolean(known.byHand) || step !== 0)
-  if (byHand)
-    tip = sensedTip(
-      known.tip + step,
-      step,
-      places.map(({ name, at }) => ({
-        at,
-        was: known.sensed?.[name],
-        now: sensed[name],
-        passing: sensorPlace(s, name) === 'passed',
-      })),
-    )
+  if (byHand) {
+    const readings = places.map(({ name, at }) => ({
+      at,
+      was: known.sensed?.[name],
+      now: sensed[name],
+      passing: sensorPlace(s, name) === 'passed',
+    }))
+    // Where an empty gate's filament was is not known until a sensor has it: it is at the first one it sets off
+    const unseen = contents === 0 && !Object.values(known.sensed || {}).some(Boolean)
+    const first = unseen ? sensedTip(-Infinity, step, readings) : NaN
+    tip = finite(first) ? first : sensedTip(known.tip + step, step, readings)
+  }
 
   const kept = s.retained_segment,
     endstop = short(s.encoder_reference?.endstop || '').replace(/_\d+$/, '')

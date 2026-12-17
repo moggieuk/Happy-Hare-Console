@@ -594,6 +594,24 @@ test('a purge that begins as the tip arrives comes out only once the tip has rea
   assert.ok(Math.abs(liveFrame(arriving, purging, 4.2 / 4.4).extruded_mm - 2.2) < 1e-9)
   assert.ok(Math.abs(liveFrame(at(803.4, 2.4), at(804, 3), 0.5).extruded_mm - 2.7) < 1e-9)
 })
+test('a parked filament moved by hand is where it was left when its gate is selected again', () => {
+  const r = new LiveState(),
+    first = status()
+  Object.assign(first.mmu, { action: 'Idle', filament_position: 0, gate_status: [1, 1, 1, 1, 1] })
+  let time = 1
+  const update = (mmu) => r.accept({ mmu }, time++)
+  const parked = r.accept(first, time++).tips[0]
+  assert.equal(update({ filament_position: -30 }).tips[0], parked - 30)
+  update({ gate: 1, tool: 1 })
+  update({ filament_position: -50 })
+  assert.equal(update({ gate: 0, tool: 0 }).tips[0], parked - 30)
+  assert.equal(update({ filament_position: -40 }).tips[0], parked - 20)
+  // A gate that has been emptied since is not
+  update({ gate: 1, tool: 1 })
+  update({ gate_status: [0, 1, 1, 1, 1] })
+  update({ gate_status: [1, 1, 1, 1, 1] })
+  assert.equal(update({ gate: 0, tool: 0 }).tips[0], parked)
+})
 test('a gate left before its filament was seen to park shows the park finish, then changes gate', async () => {
   const { duration } = await import('./playback-timing.ts')
   const at = (gate, tips) => ({

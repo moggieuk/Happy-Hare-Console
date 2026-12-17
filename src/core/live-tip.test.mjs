@@ -528,3 +528,14 @@ test('a parked filament moved by hand follows the commanded position, and stays 
   ]).map((r) => r.tip)
   assert.deepEqual(tips, [-10, -40, -40, 10])
 })
+
+test('a hand move that ends at a commanded position of zero is followed as any other', () => {
+  const idle = { filament_pos: 0, action: 'Idle' }
+  const tips = run([
+    { ...idle, filament_position: 0 },
+    { ...idle, filament_position: -10 },
+    { ...idle, filament_position: 0 },
+    { ...idle, filament_position: 10 },
+  ]).map((r) => r.tip)
+  assert.deepEqual(tips, [-10, -20, -10, 0])
+})

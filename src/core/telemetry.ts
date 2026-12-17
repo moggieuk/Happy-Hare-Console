@@ -201,6 +201,10 @@ export class TelemetryReplay extends SceneModel {
       applyDelta(this.facts, record.changes)
       validateFacts(this.facts)
       const unloaded = this.facts.printer.mmu
+      // A gate emptied or filled is no longer where a move by hand left it
+      unloaded.gate_status?.forEach((status, gate) => {
+        if ((status === 0) !== (before.gate_status?.[gate] === 0)) this.moved.delete(gate)
+      })
       noteFilamentPos(this, unloaded.gate, before.filament_pos, unloaded.filament_pos)
       // Positive reports refine the cut length; zero during loading does not erase an unpurged fragment.
       for (const { path, value } of changes) {
@@ -348,8 +352,7 @@ export class TelemetryReplay extends SceneModel {
       // not the generic initial position of an unvisited filament.
       // Whatever was left in the bypass goes with it
       this.tips[this.facts.printer.mmu_machine.num_gates] = -20
-      // A filament a move took off its park is still where that left it, unless the gate has since been emptied
-      if (mmu.gate_status?.[mmu.gate] === 0) this.moved.delete(mmu.gate)
+      // A filament a move took off its park is still where that left it
       if (mmu.gate >= 0 && mmu.filament_pos === 0 && !this.moved.has(mmu.gate)) {
         delete this.overshoot[mmu.gate]
         this.tips[mmu.gate] = this.logicalTip(this.snapshot(), 0)
@@ -729,8 +732,9 @@ export class TelemetryReplay extends SceneModel {
               ]
             : []
         })
-        // Where an empty gate's filament was is not known: it is at the first sensor it sets off
-        const sensed = sensedTip(before.gate_status?.[gate] === 0 ? -Infinity : next, d, sensors)
+        // Where an empty gate's filament was is not known until a sensor has it: it is at the first one it sets off
+        const unseen = before.gate_status?.[gate] === 0 && !sensors.some(({ was }) => was)
+        const sensed = sensedTip(unseen ? -Infinity : next, d, sensors)
         if (finite(sensed) && sensed !== next) {
           details.homing_anchor = true
           next = sensed
