@@ -97,6 +97,8 @@ export interface Memory {
   lastActivity: number
   // The tip as last drawn, and the hold a playing move started with
   lastTip: { gate: number; raw: number; drawn: number } | null
+  // How far, as last drawn, a gate's filament would be taken back were it ejected
+  ejectReach: ((gate: number) => number | null) | null
   moveHold: { seq: number; start: number } | null
   gearSpacingTween: Tween | null
   withdrawal: ReturnType<typeof withdrawTip> | null

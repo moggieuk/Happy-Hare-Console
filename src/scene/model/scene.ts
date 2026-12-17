@@ -61,6 +61,7 @@ export function createSceneModel(hooks: Hooks) {
     rackSliding: false,
     lastActivity: performance.now(),
     lastTip: null,
+    ejectReach: null,
     moveHold: null,
     gearSpacingTween: null,
     withdrawal: null,
@@ -142,6 +143,7 @@ export function createSceneModel(hooks: Hooks) {
       hooks.requestFrame()
     },
     resetSpoolArrows: () => m.spoolArrowVisibility.clear(),
+    ejectReach: (gate: number) => m.ejectReach?.(gate) ?? null,
     spoolRenderers: m.spoolRenderers,
   }
 }

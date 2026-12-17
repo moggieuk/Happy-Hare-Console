@@ -150,6 +150,7 @@ onMounted(() => {
     returnRackWhenIdle: model.returnRackWhenIdle,
     returnRackFor: model.returnRackFor,
     resetSpoolArrows: model.resetSpoolArrows,
+    ejectReach: model.ejectReach,
     clear: () => (drawing.value = null),
     refreshMenu: () => menu.value?.refresh(),
   })

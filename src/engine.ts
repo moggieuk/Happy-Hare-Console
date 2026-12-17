@@ -103,6 +103,7 @@ export function startEngine(shell: Shell) {
       follow: () => traceView.follow(),
       followStatus: () => statusView.follow(),
       resetSpoolArrows: () => scene.resetSpoolArrows(),
+      ejectReach: (gate) => scene.ejectReach(gate),
     },
   })
   const { seek, followLive } = playback

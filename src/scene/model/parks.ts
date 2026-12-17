@@ -113,12 +113,22 @@ export function branchParks(m: Memory, c: Context) {
   // Virtual feeds rise from the spool to the parked position; `feed` (cross-unit changes only) is the progress.
   // An emptied gate's filament is taken back in one movement, down its tube and on inside the unit, to where it
   // fades out at the spool's winding. `tip` is how far along the tube it still reaches, `front` the same place in the unit.
-  const ejectTravel = (gateIndex: number) => {
-    if (!virtual || s.gate_eject?.gate !== gateIndex) return null
+  const ejectReach = (gateIndex: number) => {
+    if (!virtual) return null
     const spoolBottom = 549.6 + mmuOffset - spoolWindingRadius(spoolFill(s, gateIndex)) * 3.3
     const fadesAt = Math.max(SPOOL_TIP, virtual.bottom - spoolBottom)
     const from = Math.max(fadesAt, m.lastTip?.gate === gateIndex ? m.lastTip.drawn : parkAt(gateIndex))
-    const tip = from - (from - fadesAt) * s.gate_eject.withdraw
+    return { spoolBottom, fadesAt, from }
+  }
+  m.ejectReach = (gateIndex) => {
+    const reach = ejectReach(gateIndex)
+    return reach && reach.from - reach.fadesAt
+  }
+  const ejectTravel = (gateIndex: number) => {
+    const reach = s.gate_eject?.gate === gateIndex ? ejectReach(gateIndex) : null
+    if (!virtual || !reach) return null
+    const { spoolBottom, fadesAt, from } = reach
+    const tip = from - (from - fadesAt) * (s.gate_eject?.withdraw ?? 0)
     return { tip, front: Math.min(spoolBottom, virtual.bottom - Math.min(parkAt(gateIndex), tip)) }
   }
   const feedFront = (gateIndex: number) => {

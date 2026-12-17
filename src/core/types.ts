@@ -427,6 +427,8 @@ export interface ConfigChange {
 export interface GateTransition {
   gate: number
   kind: 'ejected' | 'preloaded'
+  // How long an ejected filament takes to be withdrawn, where the scene has measured it
+  withdraw_ms?: number
 }
 // One step of a replay: the state it leaves, and what a move adds to that
 export interface ReplayEvent {
@@ -544,6 +546,12 @@ export interface TipMemory {
   cutting?: boolean
   ahead?: number
   slack?: number
+  // What a parked filament moved by hand is followed from: the commanded position, the gate's status, what its
+  // sensors read, and that it has been moved
+  commanded?: number
+  contents?: number
+  sensed?: Record<string, boolean>
+  byHand?: boolean
 }
 // A scene state made from status, with what only status reports
 export interface LiveScene extends SceneFrame {

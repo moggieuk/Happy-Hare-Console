@@ -14,9 +14,9 @@
  * This file may be distributed under the terms of the GNU GPLv3 license.
  */
 
-import { SceneModel, preloadEndstop, noteFilamentPos } from './scene-state.ts'
+import { SceneModel, preloadEndstop, noteFilamentPos, sensorPlace } from './scene-state.ts'
 import { purgeColor } from './purge.ts'
-import { bufferDevice, encoderDevice, shortenedHair } from './filament-motion.ts'
+import { bufferDevice, encoderDevice, sensedTip, shortenedHair } from './filament-motion.ts'
 import { finite, number, short, positions } from './util.ts'
 import { BYPASS, gateChange } from './bypass.ts'
 import { t } from './i18n.ts'
@@ -31,6 +31,8 @@ const given = <T>(value: T | undefined) => value as T
 interface Pending {
   start: TelemetryRecord
   before: SceneState
+  // The step of a move that ended before its outcome came: when a move began inside it
+  ended?: { label: string | undefined; details: Partial<ReplayEvent>; after: SceneState }
 }
 // A toolhead move of the session, and the command it belongs to
 interface SessionMove {
@@ -279,6 +281,11 @@ export class TelemetryReplay extends SceneModel {
           gears = this.snapshot().layout.extruder_gears
         if ((this.tips[slot] ?? NaN) < gears) this.tips[slot] = gears
       }
+      // A move begun while another is still to report has that one's travel behind it: what a sensor set off as the
+      // filament passed, run before the move that passed it returns
+      for (const outer of this.pending.values())
+        if (!outer.ended && outer.start.gate === record.gate)
+          outer.ended = this.move(this.reached(outer.start, record), outer, true)
       this.pending.set(record.move_id, { start: copy(record), before: this.snapshot() })
       this.emit(record, 'pending_move', record.label || t('Trace.Steps.Movement'), {
         internal: true,
@@ -294,7 +301,16 @@ export class TelemetryReplay extends SceneModel {
       }
       this.pending.delete(record.move_id)
       this.drivePosition(pair.start, record)
-      this.move(record, pair)
+      if (pair.ended) {
+        const { label, details, after } = pair.ended
+        this.emit(
+          record,
+          'movement',
+          label,
+          { ...details, telemetry: { ...details.telemetry, outcome: record } },
+          after,
+        )
+      } else this.move(record, pair)
       return
     }
     const before = this.snapshot(),
@@ -465,7 +481,26 @@ export class TelemetryReplay extends SceneModel {
     if (start.position_reference === 'filament_drive' && finite(record.position_mm))
       this.facts.printer.mmu.filament_position = record.position_mm
   }
-  move(outcome: TelemetryRecord, { start, before }: Pending) {
+  // What a move still to report has done by `now`: as far as the drive has got, with the sensors as they read
+  reached(start: TelemetryRecord, now: TelemetryRecord): TelemetryRecord {
+    const mmu = this.facts.printer.mmu,
+      asked = number(start.requested_mm),
+      went =
+        start.position_reference === 'filament_drive'
+          ? number(mmu.filament_position, NaN) - number(start.position_mm, NaN)
+          : NaN
+    return {
+      event: 'movement_outcome',
+      move_id: start.move_id,
+      sequence: now.sequence,
+      timestamp: now.timestamp,
+      unit: start.unit,
+      gate: start.gate,
+      actual_mm: Math.abs(went) > 0.01 && Math.abs(went - asked) > 0.01 ? went : asked,
+      sensors: Object.fromEntries(Object.entries(mmu.sensors).map(([name, sensor]) => [name, sensor.triggered])),
+    }
+  }
+  move(outcome: TelemetryRecord, { start, before }: Pending, hold = false) {
     const state = this.snapshot(),
       gate = this.slot(given(start.gate)),
       bypass = gate === state.bypass_gate,
@@ -679,6 +714,31 @@ export class TelemetryReplay extends SceneModel {
       // Once unloaded from the extruder, the next load contacts the remaining melt,
       // rather than inheriting the old filament's retraction recovery point.
       if (tip > gears && next <= gears) hotend.front = nozzle - state.filament.residual_mm
+      if (state.filament_pos === 0 && !start.homing && !bypass && gearing && !extruding) {
+        const sensors = state.active_sensors.flatMap((name) => {
+          const sensor = state.sensors[name],
+            kind = sensorPlace(state, name)
+          return kind && finite(sensor.position) && sensor.enabled !== false && !sensor.assumed
+            ? [
+                {
+                  at: preloadEndstop(state, name, sensor.position),
+                  was: before.sensors[name]?.state,
+                  now: sensor.state,
+                  passing: kind === 'passed',
+                },
+              ]
+            : []
+        })
+        // Where an empty gate's filament was is not known: it is at the first sensor it sets off
+        const sensed = sensedTip(before.gate_status?.[gate] === 0 ? -Infinity : next, d, sensors)
+        if (finite(sensed) && sensed !== next) {
+          details.homing_anchor = true
+          next = sensed
+          // A sensor it passed places where it came from too: the move's length back
+          if (sensors.some(({ was, now }) => typeof was === 'boolean' && was !== now && (now ? d > 0 : d < 0)))
+            details.before = before = { ...before, tips: before.tips.map((t, i) => (i === gate ? sensed - d : t)) }
+        }
+      }
       this.tips[gate] = next
       if (state.filament_pos === 0 && next !== tip) this.moved.add(gate)
       const rawBefore = copy(before),
@@ -695,7 +755,9 @@ export class TelemetryReplay extends SceneModel {
     for (const [name, value] of Object.entries(outcome.sensors || {}))
       if (after.sensors[name] && !(start.homing && outcome.homed && name === start.endstop))
         after.sensors[name].state = value
-    this.emit(outcome, 'movement', start.label || start.commandline || t('Trace.Steps.Movement'), details, after)
+    const label = start.label || start.commandline || t('Trace.Steps.Movement')
+    if (hold) return { label, details, after }
+    this.emit(outcome, 'movement', label, details, after)
   }
 
   // Adds a move to the session's path and returns its index
