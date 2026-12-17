@@ -379,6 +379,7 @@
       "Ambiguous": "Status is ambiguous: {warnings}",
       "Adjusted": "Displayed tip adjusted to sensor readings: {warnings}",
       "SubscriptionNote": "Status subscriptions may skip movement updates. Select Telemetry stream for complete movement animation.",
+      "TelemetryNote": "Telemetry events are animated once each move has completed, so the animation is delayed.",
       "PositionUnknown": "filament position is unknown",
       "SensorTriggered": "{position} but the {sensor} sensor is triggered",
       "SensorClear": "{position} but the {sensor} sensor is clear",
