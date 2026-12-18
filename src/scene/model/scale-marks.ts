@@ -15,7 +15,7 @@
  * This file may be distributed under the terms of the GNU GPLv3 license.
  */
 
-import { scaleBoundaries } from '../../core/scale-marks.ts'
+import { scaleBoundaries, scaleTicks } from '../../core/scale-marks.ts'
 import { t } from '../../core/i18n.ts'
 import { GEAR_Y } from './context.ts'
 import type { Frame, Memory } from './context.ts'
@@ -32,11 +32,12 @@ type Context = Frame &
   ReturnType<typeof gateScales> &
   ReturnType<typeof selectedTip>
 
-const REACH = 13
+const REACH = 13,
+  TICK_REACH = 6
 const endstop = (name: string | undefined) => name?.split(':').at(-1)?.replace(/_\d+$/, '')
 
 export function scaleMarks(m: Memory, c: Context) {
-  if (!m.settings.scaleBoundaries) return { scaleMarkDrawing: [] }
+  if (!m.settings.scaleBoundaries) return { scaleMarkDrawing: { marks: [], ticks: '' } }
   const {
     s,
     end,
@@ -144,14 +145,26 @@ export function scaleMarks(m: Memory, c: Context) {
       after: drawnAt(position + 1) - drawnAt(position),
     }))
     .filter((mark) => mark.distance > 0 && mark.distance < length)
+  // A line across the tube at a distance along it
+  const crossing = (distance: number, reach: number) => {
+    const at = tube.getPointAtLength(distance),
+      behind = tube.getPointAtLength(distance - 1),
+      ahead = tube.getPointAtLength(distance + 1)
+    const run = Math.hypot(ahead.x - behind.x, ahead.y - behind.y) || 1
+    const across = { x: (-(ahead.y - behind.y) / run) * reach, y: ((ahead.x - behind.x) / run) * reach }
+    return { at, behind, ahead, across }
+  }
+  const stroke = ({ at, across }: ReturnType<typeof crossing>) =>
+    `M${at.x - across.x} ${at.y - across.y} L${at.x + across.x} ${at.y + across.y}`
+  // Every 10mm between the marks, counted from the gate home as their names are, shows the scale itself
+  const ticks = scaleTicks(drawnAt, start.position, finish.position, finite(homeAt) ? homeAt : 0)
+    .filter((distance) => distance > 0 && distance < length)
+    .map((distance) => stroke(crossing(distance, TICK_REACH)))
+    .join(' ')
   const marks = [start, ...changes, ...parks, finish]
     .sort((a, b) => a.position - b.position)
     .map((boundary) => {
-      const at = tube.getPointAtLength(boundary.distance),
-        behind = tube.getPointAtLength(boundary.distance - 1),
-        ahead = tube.getPointAtLength(boundary.distance + 1)
-      const run = Math.hypot(ahead.x - behind.x, ahead.y - behind.y) || 1
-      const across = { x: (-(ahead.y - behind.y) / run) * REACH, y: ((ahead.x - behind.x) / run) * REACH }
+      const { at, behind, ahead, across } = crossing(boundary.distance, REACH)
       // The name reads rightwards from the tick's right-hand end
       const side = across.x < 0 ? -1 : 1
       // The scene's own position is in the tooltip alone
@@ -178,7 +191,7 @@ export function scaleMarks(m: Memory, c: Context) {
         name,
         x: at.x + Math.abs(across.x) + 3,
         y: at.y + side * across.y,
-        d: `M${at.x - across.x} ${at.y - across.y} L${at.x + across.x} ${at.y + across.y}`,
+        d: stroke({ at, behind, ahead, across }),
         label: [
           [...here, measured(boundary.position)].join(' · '),
           ...sides
@@ -187,5 +200,5 @@ export function scaleMarks(m: Memory, c: Context) {
         ].join('\n'),
       }
     })
-  return { scaleMarkDrawing: marks }
+  return { scaleMarkDrawing: { marks, ticks } }
 }

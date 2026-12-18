@@ -75,5 +75,5 @@ provide(SPOOL_RENDERERS, props.renderers)
     <Td1Scanner v-for="place in drawing.devices.scanners" :key="place.scanner.gate" :place="place" />
   </g>
   <!-- Debug (temporary): above everything else -->
-  <SceneScaleMarks v-if="drawing.scaleMarks.length" :marks="drawing.scaleMarks" />
+  <SceneScaleMarks v-if="drawing.scaleMarks.marks.length" :drawing="drawing.scaleMarks" />
 </template>

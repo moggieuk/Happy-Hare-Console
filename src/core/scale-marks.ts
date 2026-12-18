@@ -62,3 +62,21 @@ export function scaleBoundaries(drawnAt: (position: number) => number, from: num
   }
   return boundaries
 }
+
+// Where the smaller marks between the boundaries are drawn: every `step` mm counted from `origin`, between `from`
+// and `to`, leaving out any closer on screen than `apart` to the one before it, where the scale packs them together
+export function scaleTicks(
+  drawnAt: (position: number) => number,
+  from: number,
+  to: number,
+  origin = 0,
+  step = 10,
+  apart = 2,
+) {
+  const ticks: number[] = []
+  for (let n = Math.floor((from - origin) / step) + 1; origin + n * step < to; n++) {
+    const distance = drawnAt(origin + n * step)
+    if (!ticks.length || Math.abs(distance - (ticks.at(-1) as number)) >= apart) ticks.push(distance)
+  }
+  return ticks
+}
