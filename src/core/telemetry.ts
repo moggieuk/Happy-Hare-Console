@@ -140,6 +140,9 @@ export class TelemetryReplay extends SceneModel {
   pending = new Map<unknown, Pending>()
   pendingSelectors = new Map<unknown, Pending>()
   selectionBefore: SceneState | null = null
+  // With a buffer: how far the gear has pulled a held filament, and the tension a cut left of it
+  pulled: Record<number, number> = {}
+  taut: Record<number, number> = {}
   // Every toolhead move of the session; a step shows those from pathStart, the command it belongs to
   moves: SessionMove[] = []
   pathStart = 0
@@ -213,8 +216,10 @@ export class TelemetryReplay extends SceneModel {
         const position = before.sensors[path[3]]?.position,
           end = this.tips[slot] ?? NaN
         if (!finite(position) || !finite(end) || end >= before.layout.extruder_gears || position >= end) continue
-        if (end - position > -number(this.excess[slot])) continue
-        this.excess[slot] += end - position
+        const buffered = bufferDevice(before, before.unit)
+        if (end - position > (buffered ? number(this.taut[slot]) : -number(this.excess[slot]))) continue
+        if (buffered) this.taut[slot] -= end - position
+        else this.excess[slot] += end - position
         this.tips[slot] = position
       }
       // Positive reports refine the cut length; zero during loading does not erase an unpurged fragment.
@@ -466,6 +471,7 @@ export class TelemetryReplay extends SceneModel {
           alpha: before.filament.incoming_alpha,
         }
         this.tips[gate] = blade
+        if (blade < before.layout.extruder_gears) this.taut[gate] = number(this.pulled[gate])
         this.shapes[gate] = 'square'
       }
       this.emit(record, 'cut', t('Trace.Steps.ToolheadCut'), {
@@ -564,7 +570,7 @@ export class TelemetryReplay extends SceneModel {
       let travel = extruding ? (gripped || engaging || gearing ? d : 0) : gearing ? d : 0
       const buffered = bufferDevice(state, state.unit)
       // A cut made while the gear held the filament taut leaves that tension in the bowden
-      const taut = gripped || buffered ? 0 : Math.max(0, -number(this.excess[gate]))
+      const taut = gripped ? 0 : buffered ? number(this.taut[gate]) : Math.max(0, -number(this.excess[gate]))
       let returned = 0
       if (gearing && !extruding) {
         if (gripped) travel = 0
@@ -574,6 +580,8 @@ export class TelemetryReplay extends SceneModel {
           travel = Math.min(d - returned, Math.max(0, gears - tip))
         }
       }
+      if (buffered && gearing && !extruding && !gripped) this.taut[gate] = d > 0 ? taut - returned : 0
+      this.pulled[gate] = gripped && gearing && !extruding ? Math.max(0, number(this.pulled[gate]) - d) : 0
       // Extruder-only retraction loses traction at the gears; discard further rotation.
       if (extruding && !gearing && d < 0) {
         travel = Math.max(travel, Math.min(0, gears - tip))

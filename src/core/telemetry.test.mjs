@@ -922,6 +922,23 @@ test('buffer excess survives the settled snapshot and small nonzero values', () 
   }
 })
 
+test('with a buffer, a filament cut while pulled taut stays at the blade as the gear returns the tension', () => {
+  const h = structuredClone(fixture('emu')[0])
+  h.state.printer.mmu.filament_grip_state = 1
+  const u = h.state.printer.mmu_machine.units[h.state.printer.mmu.unit]
+  Object.assign(u.buffer, { buffer_maxrange: 12, buffer_range: 8, proportional: false, value: null })
+  const r = new TelemetryReplay()
+  r.feed(h)
+  const { nozzle, extruder_gears: gears } = r.snapshot().layout,
+    blade = gears - 20
+  r.tips[0] = gears + 5
+  matchPresence(r)
+  move(r, -10, { motor_mode: 'gear', motors: ['gear'] })
+  event(r, 'cut', { phase: 'CUT', blade_pos: nozzle - blade })
+  move(r, 10, { motor_mode: 'gear', motors: ['gear'] })
+  assert.ok(Math.abs(r.tips[0] - blade) < 1e-9)
+})
+
 test('the nozzle fill comes down over what the outlet holds by then, not what it held before the purge', () => {
   const r = stream()
   r.tips[0] = r.snapshot().layout.nozzle - 2
