@@ -205,6 +205,37 @@ test('a fragment is not moved until the end that pushes it has reached it', () =
   assert.deepEqual(liveFrame(a, b, 1 / 3).retained_segment, { start: 10, end: 15 })
   assert.deepEqual(liveFrame(a, b, 2 / 3).retained_segment, { start: 15, end: 20 })
 })
+test('an end that pushed its fragment further than it finishes is drawn going that far and coming back', () => {
+  const r = new LiveState(),
+    base = r.accept(status(), 1)
+  const at = (tip, start) => ({
+    ...base,
+    tips: base.tips.map((t, g) => (g === base.gate ? tip : t)),
+    retained_segment: { start, end: start + 5 },
+  })
+  const a = at(10, 10),
+    b = at(12, 16),
+    peak = liveFrame(a, b, 0.6)
+  assert.equal(peak.tips[base.gate], 16)
+  assert.deepEqual(peak.retained_segment, { start: 16, end: 21 })
+  assert.deepEqual(liveFrame(a, b, 0.3).retained_segment, { start: 13, end: 18 })
+  assert.equal(liveFrame(a, b, 0.8).tips[base.gate], 14)
+})
+test('a purge begun as the end was still closing on the nozzle comes out only once it gets there', () => {
+  const r = new LiveState(),
+    base = r.accept(status(), 1),
+    nozzle = base.layout.nozzle
+  const at = (back, extruded_mm) => ({
+    ...base,
+    extruded_mm,
+    tips: base.tips.map((t, g) => (g === base.gate ? nozzle - back : t)),
+    retained_segment: { start: nozzle - back, end: nozzle - back + 5 },
+  })
+  const a = at(12, 2),
+    b = at(7, 2.5)
+  assert.equal(liveFrame(a, b, 0.5).extruded_mm, 2)
+  assert.ok(liveFrame(a, b, 0.95).extruded_mm > 2)
+})
 test('the end of a purge pushes out the last of a fragment before the retraction that follows it', () => {
   const r = new LiveState(),
     base = r.accept(status(), 1),
