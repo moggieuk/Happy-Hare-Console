@@ -15,16 +15,24 @@
  */
 
 import { BUFFER_CENTER_X } from '../../core/scene-geometry.ts'
-import { short as sensorName } from '../../core/util.ts'
+import { finite, short as sensorName } from '../../core/util.ts'
 import { key, t } from '../../core/i18n.ts'
 import type { MessageKey } from '../../core/i18n.ts'
 import type { Frame, Memory } from './context.ts'
 import { homingRing, sensorPulseRing } from './rings.ts'
 import type { pathLayout } from './path.ts'
 import type { pathSensors } from './sensors.ts'
+import type { gateScales } from './scales.ts'
 import type { selectedTip } from './tip.ts'
 
-type Context = Frame & ReturnType<typeof pathLayout> & ReturnType<typeof pathSensors> & ReturnType<typeof selectedTip>
+type Context = Frame &
+  ReturnType<typeof pathLayout> &
+  ReturnType<typeof pathSensors> &
+  ReturnType<typeof gateScales> &
+  ReturnType<typeof selectedTip>
+
+// How near a toolhead blade is to a sensor before it is in the way of the sensor's name
+const BLADE_CLEARANCE = 16
 
 // The MMU's own sensors are labeled by what they are; any other keeps the name the printer gives it
 const SENSOR_LABELS: Record<string, MessageKey> = {
@@ -38,6 +46,10 @@ const labelText = (label: string) => (Object.hasOwn(SENSOR_LABELS, label) ? t(SE
 export function sensorMarkers(m: Memory, c: Context) {
   const { viewMode, sensorPulse, gate, virtual, selectionLit, isTouchSensor, sensorPoint, isBufferSensor } = c
   const merged = virtual as NonNullable<typeof virtual>
+  const { s, tube, length, progress } = c
+  const bladeYs = (s.cutters || [])
+    .filter((cutter) => cutter.kind === 'toolhead')
+    .map((cutter) => tube.getPointAtLength(progress(cutter.position) * length).y)
   const branchSensors: Record<string, { y: number; gates: Set<number> }> = {}
   const markers = []
   for (const [name, d] of c.displayedSensors) {
@@ -60,6 +72,11 @@ export function sensorMarkers(m: Memory, c: Context) {
     // tube, toolhead-side labels right of it.
     const sensorX = pt.x - 16
     const mmuSide = isTouchSensor(name) || pt.x < BUFFER_CENTER_X
+    // The blade is drawn where the extruder sensor's name is: the name moves to the far end of the line to its dimension
+    const besideBlade =
+      short === 'extruder' &&
+      finite(s.layout?.extruder_gears) &&
+      bladeYs.some((y) => Math.abs(y - pt.y) < BLADE_CLEARANCE)
     const branchGate =
       virtual && ['entry', 'exit'].includes(sensorLabel)
         ? virtual.branches.find((branch) => branch.gate === (suffix ? Number(suffix[1]) : gate))?.gate
@@ -74,7 +91,11 @@ export function sensorMarkers(m: Memory, c: Context) {
       disabled: d.state === null,
       label:
         !branchLabel || branchGate === merged.branches[0].gate
-          ? { x: mmuSide ? pt.x - 29 : pt.x + 29, anchor: mmuSide ? 'end' : 'start', text: labelText(sensorLabel) }
+          ? {
+              x: besideBlade ? pt.x - 76 : mmuSide ? pt.x - 29 : pt.x + 29,
+              anchor: mmuSide || besideBlade ? 'end' : 'start',
+              text: labelText(sensorLabel),
+            }
           : null,
       x: sensorX,
       y: pt.y,
