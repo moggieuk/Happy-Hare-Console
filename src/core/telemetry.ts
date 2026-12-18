@@ -21,7 +21,15 @@ import { finite, number, short, positions } from './util.ts'
 import { BYPASS, gateChange } from './bypass.ts'
 import { t } from './i18n.ts'
 
-import type { Facts, ReplayEvent, SceneState, StateChange, TelemetryRecord, ToolheadPath } from './types.ts'
+import type {
+  Facts,
+  ReplayEvent,
+  SceneState,
+  SensorReading,
+  StateChange,
+  TelemetryRecord,
+  ToolheadPath,
+} from './types.ts'
 
 const copy = <T>(value: T): T => structuredClone(value)
 const forbidden = new Set(['__proto__', 'prototype', 'constructor'])
@@ -445,6 +453,7 @@ export class TelemetryReplay extends SceneModel {
         ? nozzle - record.blade_pos
         : before.cutters.find((c) => c.kind === 'toolhead')?.position
       this.cutter = record.phase === 'CUT'
+      let shown = before
       if (gate >= 0 && finite(blade) && tip > blade + 0.001) {
         this.fragments[before.filament.extruder] = {
           start: blade,
@@ -454,11 +463,29 @@ export class TelemetryReplay extends SceneModel {
           color: before.filament.incoming_color,
           alpha: before.filament.incoming_alpha,
         }
-        this.tips[gate] = blade
+        // A filament the gear pulled taut springs back from the blade by that tension
+        const tension = bufferDevice(before, before.unit) ? 0 : Math.min(0, number(this.excess[gate]))
+        this.tips[gate] = blade + tension
+        if (tension) this.excess[gate] = 0
         this.shapes[gate] = 'square'
+        // A sensor the end sprang clear of already reads so, but the filament covered it until the blade came down
+        const uncovered = ([, sensor]: [string, SensorReading]) =>
+          sensor.state === false &&
+          finite(sensor.position) &&
+          sensor.position > blade + tension &&
+          sensor.position <= blade
+        if (Object.entries(before.sensors).some(uncovered))
+          shown = {
+            ...before,
+            sensors: Object.fromEntries(
+              Object.entries(before.sensors).map((entry) =>
+                uncovered(entry) ? [entry[0], { ...entry[1], state: true }] : entry,
+              ),
+            ),
+          }
       }
       this.emit(record, 'cut', t('Trace.Steps.ToolheadCut'), {
-        before,
+        before: shown,
         cutter: record.cutter || 'toolhead',
         telemetry: record,
       })

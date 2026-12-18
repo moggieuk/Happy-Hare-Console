@@ -1157,6 +1157,28 @@ test('move outcome sensor correction is animated without changing modeled travel
   assert.ok(Math.abs(playbackFrame(e, 999.99, 1000).state.visual_tips[0] - position) < 0.01)
 })
 
+test('a filament pulled taut for a cut before the extruder springs back from the blade, and returns to it', () => {
+  const r = stream(),
+    { nozzle } = r.snapshot().layout,
+    entry = 'default:extruder',
+    blade = r.snapshot().sensors[entry].position + 4
+  r.tips[0] = nozzle
+  move(r, -26, { motor_mode: 'gear+extruder', motors: ['gear', 'extruder'] })
+  move(r, -10, { motor_mode: 'gear', motors: ['gear'] })
+  r.facts.printer.mmu.sensors[entry].triggered = false // Read with the cut, as the end springs clear of it
+  event(r, 'cut', { phase: 'CUT', blade_pos: nozzle - blade })
+  assert.ok(Math.abs(r.tips[0] - (blade - 10)) < 1e-9)
+  assert.equal(r.events.at(-1).before.sensors[entry].state, true) // Covered until the blade comes down
+  assert.equal(r.events.at(-1).state.sensors[entry].state, false)
+  assert.equal(r.snapshot().bowden_unabsorbed_mm, 0)
+  move(r, 1)
+  move(r, 10, { motor_mode: 'gear', motors: ['gear'] })
+  assert.ok(Math.abs(r.tips[0] - blade) < 1e-9)
+  const fragment = r.snapshot().retained_segment
+  move(r, 25, { motor_mode: 'gear+extruder', motors: ['gear', 'extruder'] })
+  assert.ok(Math.abs(r.tips[0] - r.snapshot().retained_segment.start) < 1e-9) // The pushback carries the fragment ahead of the end
+  assert.ok(Math.abs(r.snapshot().retained_segment.start - fragment.start - 25) < 1e-9)
+})
 test('a cut fragment pressed into the melt by the next load joins the filament, so the cycle repeats', () => {
   const r = stream(),
     nozzle = r.snapshot().layout.nozzle
