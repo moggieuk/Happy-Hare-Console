@@ -72,14 +72,18 @@ export function purgeOutletColor(state: PurgeState, deposited: number): string {
 }
 
 // Equal volume of round 1.75mm feedstock and a round nozzle-sized strand.
-export function purgeStrandLength(feedLength: number, nozzleDiameter = 0.4) {
+// Klipper's own, where it is a size a nozzle can be
+export const NOZZLE_DIAMETER = 0.4
+export const nozzleSize = (value: unknown) =>
+  Number.isFinite(Number(value)) && Number(value) > 0 ? Number(value) : NOZZLE_DIAMETER
+export function purgeStrandLength(feedLength: number, nozzleDiameter = NOZZLE_DIAMETER) {
   return Math.max(0, feedLength) * (1.75 / nozzleDiameter) ** 2
 }
 
 // Strand drawn per unit of pile: the pile builds at half the strand's rate, so it falls away half as often
 const PILE_STRAND = 2
 
-export function purgeCoils(state: PurgeState, nozzleDiameter = 0.4) {
+export function purgeCoils(state: PurgeState, nozzleDiameter = NOZZLE_DIAMETER) {
   const ratio = purgeStrandLength(1, nozzleDiameter)
   const total = purgeStrandLength((state.extruded_mm || 0) - (state.purge_base_mm || 0), nozzleDiameter)
   const amount = (total % (36 * PILE_STRAND)) / PILE_STRAND

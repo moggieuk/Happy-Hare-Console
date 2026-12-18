@@ -30,9 +30,7 @@ export const SETTINGS = {
   dark: true,
   width: 850,
   reducedMotion: false,
-  heatingPreview: false,
   previewGateCount: 0,
-  nozzleDiameter: 0.4,
   scaleBoundaries: false,
 }
 

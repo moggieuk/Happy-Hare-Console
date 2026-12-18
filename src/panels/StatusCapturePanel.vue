@@ -19,11 +19,13 @@ import Panel from '../components/Panel.vue'
 import StatusRow from '../components/StatusRow.vue'
 import TimelineTicks from '../components/TimelineTicks.vue'
 import { engine } from '../composables/useEngine'
+import { useRecordingDrop } from '../composables/useRecordingDrop'
 import { useCapture } from '../stores/capture'
 import { usePage } from '../stores/page'
 import { useSettings } from '../stores/settings'
 import { t } from '../composables/useI18n'
 
+const recordingDrop = useRecordingDrop()
 const page = usePage(),
   capture = useCapture(),
   settings = useSettings()
@@ -71,6 +73,7 @@ function chosen(event: MouseEvent, seq: number | null) {
     :name="t('Panels.StatusCapture.Title')"
     heading-class="trace-heading"
     :hidden="!page.ready || page.viewMode !== 'live'"
+    v-on="recordingDrop"
   >
     <template #heading
       ><h2 id="capture-title" tabindex="0" :data-tooltip="about" :aria-description="about">

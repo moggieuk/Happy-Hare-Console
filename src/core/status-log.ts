@@ -47,12 +47,12 @@ export function mergeStatus(into: PrinterObjects, delta: PrinterObjects | null |
     if (name !== '__proto__') all[name] = { ...all[name], ...fields }
   return into
 }
-// Only what the scene is built from: the rest of the printer's configuration is not the recording's to carry
+// Only what the scene is built from, the extruders for their nozzles: the rest of the printer's configuration is not the recording's to carry
 export const captureConfig = (startup: CaptureConfig | null | undefined) => ({
   configfile: {
     settings: Object.fromEntries(
       Object.entries(startup?.configfile?.settings || {}).filter(([section]) =>
-        /^(mmu|gcode_macro _mmu)/.test(section),
+        /^(mmu|gcode_macro _mmu|extruder\d*$)/.test(section),
       ),
     ),
   },

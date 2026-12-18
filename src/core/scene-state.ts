@@ -14,7 +14,7 @@
  * This file may be distributed under the terms of the GNU GPLv3 license.
  */
 
-import { purgeOutletColor } from './purge.ts'
+import { purgeOutletColor, nozzleSize } from './purge.ts'
 import { DEFAULT_COLOR, DEFAULT_ALPHA, finite, number, clamp, short, positions } from './util.ts'
 import { BYPASS, BYPASS_UNIT } from './bypass.ts'
 import { t } from './i18n.ts'
@@ -542,6 +542,7 @@ export class SceneModel implements GateMemory {
       mmu_offcut: this.mmuOffcut,
       espoolers: Object.assign({}, ...Object.values(machine.units).map((u) => u.espooler?.operations || {})),
       extruder_target_temperature: finite(extruder.target_temperature) ? extruder.target_temperature : null,
+      nozzle_diameter: nozzleSize(extruder.nozzle_diameter),
       no_bowden_move: unit.require_bowden_move === false,
       mmu_gripped: mmuGripped,
       synced: m.sync_mode === 1 || m.sync_mode === 3,

@@ -223,7 +223,7 @@ export function rack(m: Memory, c: Context) {
     grid.lanes.filter((lane) => lane.unit === unit && lane.row === row).sort((a, b) => a.x - b.x)
   // The glow of a heated unit, or of each heated gate where the gates have heaters of their own
   let heating: { x: number; y: number; width: number }[] | null = null
-  if (settings.heatingPreview || view.unitInfo?.some((info) => info.heating)) {
+  if (view.unitInfo?.some((info) => info.heating)) {
     heating = []
     for (const { unit, glassLeft, glassRight } of shells)
       for (let row = 0; row < unit.rows; row++) {
@@ -237,7 +237,7 @@ export function rack(m: Memory, c: Context) {
               right: i < lanes.length - 1 ? (lane.x + lanes[i + 1].x) / 2 : glassRight,
             }))
           : [{ left: glassLeft, right: glassRight, heating: Boolean(heat?.heating) }]
-        for (const region of regions.filter((r) => settings.heatingPreview || r.heating))
+        for (const region of regions.filter((r) => r.heating))
           heating.push({ x: region.left, y: 470 + mmuOffset + row * rowSpacing, width: region.right - region.left })
       }
   }

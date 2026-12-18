@@ -58,9 +58,7 @@ function sceneSettings() {
     dark: chosen.theme === 'dark',
     width: svg.value!.clientWidth,
     reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
-    heatingPreview: debug.heatingPreview,
     previewGateCount: Number(debug.previewGateCount) || 0,
-    nozzleDiameter: debug.nozzleDiameter,
     scaleBoundaries: debug.scaleBoundaries,
   }
 }
@@ -74,8 +72,6 @@ watch(
     settings.values.unitNames,
     settings.values.toolNumbers,
     debug.previewGateCount,
-    debug.heatingPreview,
-    debug.nozzleDiameter,
     debug.scaleBoundaries,
   ],
   () => engine().redraw(),

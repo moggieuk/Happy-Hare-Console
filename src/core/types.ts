@@ -83,6 +83,7 @@ export interface MachineExtruder {
   filament_remaining?: number
   filament_remaining_color?: string
   target_temperature?: number
+  nozzle_diameter?: unknown
   [status: string]: unknown
 }
 export interface MachineEncoder {
@@ -299,6 +300,7 @@ export interface SceneState {
   mmu_offcut: Offcut | null
   espoolers: Record<string, unknown>
   extruder_target_temperature: number | null
+  nozzle_diameter: number
   no_bowden_move: boolean
   mmu_gripped: boolean
   synced: boolean

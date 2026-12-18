@@ -107,16 +107,18 @@ export const useUi = defineStore('ui', () => {
     { flush: 'post' },
   )
 
-  // Debug (temporary): offered only on the simulator, and back to these away from it
+  // The debug controls are out of sight until asked for, and back to these when put away
   const debugDefaults = {
-    nozzleDiameter: 0.4,
     previewGateCount: 0,
-    heatingPreview: false,
     slowAnimation: false,
     scaleBoundaries: false,
   }
   const debug = reactive({ ...debugDefaults })
-  const resetDebug = () => Object.assign(debug, debugDefaults)
+  const debugShown = ref(false)
+  function showDebug(shown: boolean) {
+    debugShown.value = shown
+    if (!shown) Object.assign(debug, debugDefaults)
+  }
 
   return {
     panels,
@@ -136,6 +138,7 @@ export const useUi = defineStore('ui', () => {
     toggle,
     expand,
     debug,
-    resetDebug,
+    debugShown,
+    showDebug,
   }
 })

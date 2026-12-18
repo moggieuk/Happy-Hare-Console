@@ -19,6 +19,20 @@ import assert from 'node:assert/strict'
 import { StatusLog, captureConfig, isStatusCapture, mergeStatus } from './status-log.ts'
 import { parseRecords } from './telemetry.ts'
 
+test('a capture carries the MMU sections and the extruders, for their nozzles, and nothing else', () => {
+  const settings = {
+    mmu_machine: {},
+    extruder: { nozzle_diameter: 0.6 },
+    extruder1: {},
+    extruder_stepper_x: {},
+    printer: {},
+  }
+  assert.deepEqual(Object.keys(captureConfig({ configfile: { settings } }).configfile.settings), [
+    'mmu_machine',
+    'extruder',
+    'extruder1',
+  ])
+})
 test('a saved capture loads back as the same steps, and is told apart from telemetry', () => {
   const log = new StatusLog(
     captureConfig({ configfile: { settings: { mmu_machine: { units: ['u'] }, printer: { kinematics: 'corexy' } } } }),

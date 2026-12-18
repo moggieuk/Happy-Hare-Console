@@ -47,3 +47,20 @@ test('the menu opens from its button, and one speed of a pair is chosen at a tim
   expect(wrapper.get('#console-settings').isVisible()).toBe(false)
   wrapper.unmount()
 })
+test('Ctrl-D brings the debug controls out in the open menu, and puts them away again', async () => {
+  const wrapper = mount(SettingsMenu, { attachTo: document.body, global: { plugins: [createPinia()] } })
+  const press = async () => {
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'd', ctrlKey: true, cancelable: true }))
+    await wrapper.vm.$nextTick()
+  }
+  expect(wrapper.find('#debug-settings').exists()).toBe(false)
+  await press()
+  expect(wrapper.get('#console-settings').isVisible()).toBe(true)
+  expect(wrapper.get('#debug-settings').isVisible()).toBe(true)
+  await wrapper.get('#slow-animation').setValue(true)
+  await press()
+  expect(wrapper.find('#debug-settings').exists()).toBe(false)
+  await press()
+  expect((wrapper.get('#slow-animation').element as HTMLInputElement).checked).toBe(false)
+  wrapper.unmount()
+})

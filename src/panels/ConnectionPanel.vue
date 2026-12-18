@@ -17,8 +17,8 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import Panel from '../components/Panel.vue'
 import { engine } from '../composables/useEngine'
+import { useRecordingDrop } from '../composables/useRecordingDrop'
 import { connectionControls, recordControl, connectIdle } from '../core/telemetry-stream.ts'
-import { recordingFile } from '../core/util.ts'
 import { usePage } from '../stores/page'
 import { t } from '../composables/useI18n'
 
@@ -61,24 +61,7 @@ async function chosen() {
   await engine().loadRecording(recording.value!.files?.[0])
   recording.value!.value = ''
 }
-// A recording dropped on the panel loads as one chosen with the button does
-const fileDragged = (event: DragEvent) => [...(event.dataTransfer?.types || [])].includes('Files')
-function dragOver(event: DragEvent) {
-  if (!fileDragged(event)) return
-  event.preventDefault()
-  event.dataTransfer!.dropEffect = 'copy'
-  ;(event.currentTarget as HTMLElement).classList.add('drop-target')
-}
-function dragLeave(event: DragEvent) {
-  const panel = event.currentTarget as HTMLElement
-  if (!panel.contains(event.relatedTarget as Node | null)) panel.classList.remove('drop-target')
-}
-function dropped(event: DragEvent) {
-  if (!fileDragged(event)) return
-  event.preventDefault()
-  ;(event.currentTarget as HTMLElement).classList.remove('drop-target')
-  engine().loadRecording(recordingFile(event.dataTransfer!.files))
-}
+const recordingDrop = useRecordingDrop()
 // A choice that did not take is shown as it still is
 async function viewChosen(event: Event) {
   const select = event.target as HTMLSelectElement
@@ -106,9 +89,7 @@ function configChosen() {
     :name="t('Panels.Connection.Title')"
     heading-class=""
     :aria-label="t('Panels.Connection.Title')"
-    @dragover="dragOver"
-    @dragleave="dragLeave"
-    @drop="dropped"
+    v-on="recordingDrop"
   >
     <template #heading
       ><h2>{{ t('Panels.Connection.Title') }}</h2>

@@ -192,16 +192,12 @@
       "Purge8": "x8 purge speed"
     },
     "Debug": {
-      "Title": "Debug (temporary)",
+      "Title": "Debug",
       "Label": "Debug controls",
-      "NozzleSize": "Nozzle size",
-      "NozzleLabel": "Nozzle diameter",
-      "Nozzle": "{mm}mm",
       "GateCount": "Gate count (preview)",
       "GateCountNote": "0 = actual count · visual only",
-      "HeatingPreview": "Heating preview (visual only)",
-      "SlowAnimation": "Slow animation 10× (debug)",
-      "ScaleBoundaries": "Mark scale boundaries (debug)"
+      "SlowAnimation": "Slow animation 10×",
+      "ScaleBoundaries": "Mark scale boundaries"
     },
     "Version": "Version {version}",
     "DevelopmentBuild": "Development build",
@@ -238,6 +234,8 @@
     "Gripped": "Gripped",
     "ExtruderTarget": "{degrees}°C",
     "ExtruderTargetTooltip": "Extruder target temperature",
+    "NozzleSize": "{mm}mm",
+    "NozzleSizeTooltip": "Nozzle diameter",
     "ExcessFilament": "Excess filament",
     "Residual": "Residual · {mm}mm",
     "ExtrudedFilament": "Extruded filament",
