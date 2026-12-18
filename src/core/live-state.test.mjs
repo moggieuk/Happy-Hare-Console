@@ -192,6 +192,33 @@ test('a fragment pushed on between two updates is drawn getting there', () => {
   const b = { ...a, retained_segment: { start: 20, end: 25 } }
   assert.deepEqual(liveFrame(a, b, 0.5).retained_segment, { start: 15, end: 20 })
 })
+test('a fragment is not moved until the end that pushes it has reached it', () => {
+  const r = new LiveState(),
+    base = r.accept(status(), 1)
+  const at = (tip, start) => ({
+    ...base,
+    tips: base.tips.map((t, g) => (g === base.gate ? tip : t)),
+    retained_segment: { start, end: start + 5 },
+  })
+  const a = at(5, 10),
+    b = at(20, 20)
+  assert.deepEqual(liveFrame(a, b, 1 / 3).retained_segment, { start: 10, end: 15 })
+  assert.deepEqual(liveFrame(a, b, 2 / 3).retained_segment, { start: 15, end: 20 })
+})
+test('the end of a purge pushes out the last of a fragment before the retraction that follows it', () => {
+  const r = new LiveState(),
+    base = r.accept(status(), 1),
+    nozzle = base.layout.nozzle
+  const a = {
+    ...base,
+    extruded_mm: 8.6,
+    purge_base_mm: 2,
+    retained_segment: { start: nozzle - 0.4, end: nozzle },
+  }
+  const b = { ...a, extruded_mm: 9, purge_base_mm: 9, retained_segment: null }
+  assert.ok(liveFrame(a, b, 0.1).retained_segment.start > nozzle - 0.4)
+  assert.equal(liveFrame(a, b, 0.5).retained_segment, null)
+})
 test('a tip keeps its shape until the step that changes it begins to move', () => {
   const r = new LiveState(),
     a = r.accept(status(), 1)

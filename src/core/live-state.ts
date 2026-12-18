@@ -694,12 +694,17 @@ export function liveFrame(from: Last, to: LiveScene, fraction: number): LiveScen
     // What was cut off gets to where the end pushed it as the end does
     const was = from.retained_segment,
       now = to.retained_segment
-    if (was && now && !emitted(from, to))
+    if (was && now && !emitted(from, to)) {
+      // An end that finishes against it began to push only where it met it
+      const push = now.start - was.start,
+        met = push > 0 && start < was.start && Math.abs(start + travel - now.start) < 1e-6
+      const g = met ? Math.max(0, (start + travel * f - was.start) / push) : f
       s.retained_segment = {
         ...now,
-        start: was.start + (now.start - was.start) * f,
-        end: was.end + (now.end - was.end) * f,
+        start: was.start + push * g,
+        end: was.end + (now.end - was.end) * g,
       }
+    }
     if (emitted(from, to) || dropped(from, to)) {
       // A tip still on its way to what the nozzle holds pushes nothing out until it gets there
       const lead =
@@ -714,7 +719,10 @@ export function liveFrame(from: Last, to: LiveScene, fraction: number): LiveScen
       const segment = from.retained_segment
       if (segment && emitted(from, to)) {
         // A fragment ahead of the filament is pushed out by it, as a replayed purge shows
-        const push = Math.max(0, tipOf(s, to.gate) - Math.max(start, segment.start)),
+        // The tip ends drawn back where a retraction follows, so what has come out is what pushed
+        const push = dropped(from, to)
+            ? s.extruded_mm - (from.extruded_mm || 0)
+            : Math.max(0, tipOf(s, to.gate) - Math.max(start, segment.start)),
           nozzle = to.layout.nozzle
         const head = Math.min(nozzle, segment.start + push),
           end = Math.min(nozzle, segment.end + push)
