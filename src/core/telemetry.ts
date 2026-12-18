@@ -206,6 +206,17 @@ export class TelemetryReplay extends SceneModel {
         if ((status === 0) !== (before.gate_status?.[gate] === 0)) this.moved.delete(gate)
       })
       noteFilamentPos(this, unloaded.gate, before.filament_pos, unloaded.filament_pos)
+      // A cut end the blade freed springs clear of a sensor by some of the tension the gear had pulled
+      const slot = this.slot(unloaded.gate)
+      for (const { path, value } of changes) {
+        if (value !== false || path.length !== 5 || path[2] !== 'sensors' || path[4] !== 'triggered') continue
+        const position = before.sensors[path[3]]?.position,
+          end = this.tips[slot] ?? NaN
+        if (!finite(position) || !finite(end) || end >= before.layout.extruder_gears || position >= end) continue
+        if (end - position > -number(this.excess[slot])) continue
+        this.excess[slot] += end - position
+        this.tips[slot] = position
+      }
       // Positive reports refine the cut length; zero during loading does not erase an unpurged fragment.
       for (const { path, value } of changes) {
         if (
