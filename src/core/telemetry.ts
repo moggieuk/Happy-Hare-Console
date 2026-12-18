@@ -140,6 +140,9 @@ export class TelemetryReplay extends SceneModel {
   pending = new Map<unknown, Pending>()
   pendingSelectors = new Map<unknown, Pending>()
   selectionBefore: SceneState | null = null
+  // With a buffer: how far the gear has pulled a held filament, and the tension a cut left of it
+  pulled: Record<number, number> = {}
+  taut: Record<number, number> = {}
   // Every toolhead move of the session; a step shows those from pathStart, the command it belongs to
   moves: SessionMove[] = []
   pathStart = 0
@@ -206,6 +209,19 @@ export class TelemetryReplay extends SceneModel {
         if ((status === 0) !== (before.gate_status?.[gate] === 0)) this.moved.delete(gate)
       })
       noteFilamentPos(this, unloaded.gate, before.filament_pos, unloaded.filament_pos)
+      // A cut end the blade freed springs clear of a sensor by some of the tension the gear had pulled
+      const slot = this.slot(unloaded.gate)
+      for (const { path, value } of changes) {
+        if (value !== false || path.length !== 5 || path[2] !== 'sensors' || path[4] !== 'triggered') continue
+        const position = before.sensors[path[3]]?.position,
+          end = this.tips[slot] ?? NaN
+        if (!finite(position) || !finite(end) || end >= before.layout.extruder_gears || position >= end) continue
+        const buffered = bufferDevice(before, before.unit)
+        if (end - position > (buffered ? number(this.taut[slot]) : -number(this.excess[slot]))) continue
+        if (buffered) this.taut[slot] -= end - position
+        else this.excess[slot] += end - position
+        this.tips[slot] = position
+      }
       // Positive reports refine the cut length; zero during loading does not erase an unpurged fragment.
       for (const { path, value } of changes) {
         if (
@@ -455,6 +471,7 @@ export class TelemetryReplay extends SceneModel {
           alpha: before.filament.incoming_alpha,
         }
         this.tips[gate] = blade
+        if (blade < before.layout.extruder_gears) this.taut[gate] = number(this.pulled[gate])
         this.shapes[gate] = 'square'
       }
       this.emit(record, 'cut', t('Trace.Steps.ToolheadCut'), {
@@ -551,17 +568,26 @@ export class TelemetryReplay extends SceneModel {
       const gripped = tip > gears + 0.001
       const engaging = extruding && d > 0 && tip >= gears - 0.001
       let travel = extruding ? (gripped || engaging || gearing ? d : 0) : gearing ? d : 0
+      const buffered = bufferDevice(state, state.unit)
+      // A cut made while the gear held the filament taut leaves that tension in the bowden
+      const taut = gripped ? 0 : buffered ? number(this.taut[gate]) : Math.max(0, -number(this.excess[gate]))
+      let returned = 0
       if (gearing && !extruding) {
         if (gripped) travel = 0
-        else if (d > 0) travel = Math.min(d, Math.max(0, gears - tip))
+        else if (d > 0) {
+          // Feeding returns the tension before the end moves
+          returned = Math.min(d, taut)
+          travel = Math.min(d - returned, Math.max(0, gears - tip))
+        }
       }
+      if (buffered && gearing && !extruding && !gripped) this.taut[gate] = d > 0 ? taut - returned : 0
+      this.pulled[gate] = gripped && gearing && !extruding ? Math.max(0, number(this.pulled[gate]) - d) : 0
       // Extruder-only retraction loses traction at the gears; discard further rotation.
       if (extruding && !gearing && d < 0) {
         travel = Math.max(travel, Math.min(0, gears - tip))
         details.filament_travel_mm = d
       }
       const differential = (gearing ? d : 0) - (extruding && (gripped || engaging) ? travel : 0)
-      const buffered = bufferDevice(state, state.unit)
       if (before.mmu_gripped && buffered && gearing && (extruding || !gripped) && d < 0) {
         const initial = bufferDevice(before, state.unit) || buffered
         const approach = Math.max(0, tip - gears)
@@ -581,8 +607,9 @@ export class TelemetryReplay extends SceneModel {
         this.bufferPositions[gate] =
           (initial.modeled_displacement ?? initial.displacement) + (gripped ? differential : Math.max(0, d - travel))
       } else if (before.mmu_gripped && !buffered) {
-        this.excess[gate] = gripped ? number(this.excess[gate]) + differential : Math.max(0, d - travel)
-        if (tip + travel < gears) this.excess[gate] = 0
+        if (taut > returned && (!gearing || d > 0)) this.excess[gate] = returned - taut
+        else if (tip + travel < gears) this.excess[gate] = 0
+        else this.excess[gate] = gripped ? number(this.excess[gate]) + differential : Math.max(0, d - returned - travel)
       }
       let next = tip + travel
       // Encoder reverse-homing is a series of ordinary moves; its shortfall
