@@ -90,6 +90,8 @@ export interface MachineEncoder {
   distance: number
   parameters?: { resolution?: number }
   status?: Record<string, unknown>
+  // The gates whose filament passes it, where the unit has an encoder on each gate
+  gates?: number[]
 }
 export interface MachineBuffer {
   name: string
@@ -114,6 +116,8 @@ export interface MachineUnit {
   toolhead: { name?: string; parameters: Parameters }
   extruder: MachineExtruder
   encoder?: MachineEncoder | null
+  // By name, where the unit has an encoder on each gate; `encoder` is then the selected gate's
+  encoders?: Record<string, MachineEncoder>
   buffer?: MachineBuffer | null
   espooler?: { operations?: Record<string, unknown> }
   td1_devices?: string[]
@@ -217,6 +221,7 @@ export interface EncoderDevice {
   encoder_pos: number
   rotation?: number
   resolution?: number
+  gates?: number[]
 }
 export interface BufferSummary {
   gates: number[]

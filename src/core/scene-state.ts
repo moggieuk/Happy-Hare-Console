@@ -24,6 +24,8 @@ import type {
   Cutter,
   Facts,
   FilamentSegment,
+  MachineEncoder,
+  MachineUnit,
   MmuStatus,
   Offcut,
   PathLayout,
@@ -160,6 +162,14 @@ export function pendingDriver(
   return { driver, td1, nfc }
 }
 
+// A unit with an encoder on each gate: the one a gate's filament passes
+export const gateEncoder = (unit: MachineUnit, gate: number) =>
+  Object.values(unit.encoders ?? {}).find((encoder) => encoder.gates?.includes(gate)) ??
+  (unit.encoder as MachineEncoder)
+// What an encoder's turns are counted under: the unit, or each of its encoders where there is one on each gate
+export const encoderTurnsKey = (name: string, unit: MachineUnit, encoder: MachineEncoder) =>
+  unit.encoders ? `${name}/${encoder.name}` : name
+
 export class SceneModel implements GateMemory {
   // Set by whatever reads the source, before the first snapshot
   facts!: Facts
@@ -245,7 +255,13 @@ export class SceneModel implements GateMemory {
     const bowden = unit.bowden_lengths[m.gate]
     const gateEndstop = short(up.gate_homing_endstop || '').replace(/_\d+$/, '')
     const preloadEndstop = short(up.gate_preload_endstop || '').replace(/_\d+$/, '')
-    const gateHome = gateEndstop === 'mmu_shared_exit' ? 10 : gateEndstop === 'encoder' ? 20 : 0
+    // An encoder on each gate is on the gate's own path, before the shared exit
+    const encoderAt = !unit.encoders
+      ? 20
+      : gateEndstop === 'mmu_exit' && number(up.gate_endstop_to_encoder) < 0
+        ? -5
+        : 5
+    const gateHome = gateEndstop === 'mmu_shared_exit' ? 10 : gateEndstop === 'encoder' ? encoderAt : 0
     const gears = gateHome + (finite(bowden) && bowden > 0 ? bowden : 700)
     const entry = gears,
       entrySensor = gears - number(p.toolhead_entry_to_extruder)
@@ -254,7 +270,7 @@ export class SceneModel implements GateMemory {
       mmu_entry: -150,
       mmu_exit: 0,
       mmu_shared_exit: 10,
-      mmu_encoder: 20,
+      mmu_encoder: encoderAt,
       extruder_entry: entry,
       extruder_gears: gears,
       nozzle,
@@ -381,13 +397,17 @@ export class SceneModel implements GateMemory {
     for (const name of units) {
       const u = machine.units[name]
       if (u.encoder) {
-        devices[`${name}:encoder`] = {
-          encoder_pos: u.encoder.distance,
-          ...(this.encoderTurns && { rotation: this.encoderTurns[name] || 0 }),
-          resolution: u.encoder.parameters?.resolution,
-        }
-        if (name === m.unit)
-          object_status[`mmu_encoder ${u.encoder.name}`] = u.encoder.status || { encoder_pos: u.encoder.distance }
+        const device = (encoder: MachineEncoder) => ({
+          encoder_pos: encoder.distance,
+          ...(this.encoderTurns && { rotation: this.encoderTurns[encoderTurnsKey(name, u, encoder)] || 0 }),
+          resolution: encoder.parameters?.resolution,
+        })
+        // The unit's encoder is the selected gate's, where each gate has its own
+        const own = name === m.unit ? gateEncoder(u, m.gate) : u.encoder
+        devices[`${name}:encoder`] = device(own)
+        for (const encoder of Object.values(u.encoders ?? {}))
+          devices[`${name}:gate_encoder:${encoder.name}`] = { ...device(encoder), gates: encoder.gates }
+        if (name === m.unit) object_status[`mmu_encoder ${own.name}`] = own.status || { encoder_pos: own.distance }
       }
       if (u.buffer) {
         const b = u.buffer,

@@ -15,7 +15,7 @@
  */
 
 import { TD1_TOP, EXTRUDER_X as E } from '../../core/scene-geometry.ts'
-import { mergedDevicePositions, encoderReference, gateDevicePositions } from '../../core/parking.ts'
+import { mergedDevicePositions, encoderReference, gateDevicePositions, gateEncoders } from '../../core/parking.ts'
 import { measurePath } from '../../core/path-measure.ts'
 import type { MeasuredPath } from '../../core/path-measure.ts'
 import { finite, short as sensorName } from '../../core/util.ts'
@@ -133,7 +133,33 @@ export function pathSensors(c: Context) {
   )
   const sharedSensor = unitSensors.find(([name, d]) => finite(d.position) && sensorName(name) === 'mmu_shared_exit')
   const isBufferSensor = (name: string) => /(?:^|:)filament_(compression|tension)$/.test(name)
+  // An encoder on each gate is on the gate's branch: in the exit sensor's place where there is none, else just past
+  // it, or just before it where it is measured back from that sensor
+  const before = encoderAnchor && sensorName(encoderAnchor.name) !== 'mmu_shared_exit' && encoderAnchor.offset < 0
+  const branchEncoderY = !virtual
+    ? null
+    : !finite(gateSlots.exit)
+      ? exitY
+      : before
+        ? exitPast
+          ? virtual.refs.A
+          : exitY + 26
+        : exitPast
+          ? exitY - 28
+          : virtual.refs.B
+  const wheeled = virtual ? gateEncoders(s) : []
+  const encoderPoints = merged
+    ? merged.branches
+        .filter((branch) => wheeled.includes(branch.gate))
+        .map((branch) => {
+          const y = branchEncoderY as number
+          const x =
+            y >= merged.refs.A ? branch.x : branchRoute(branch.x).getPointAtLength(heightOn(branchRoute(branch.x), y)).x
+          return { gate: branch.gate, x, y }
+        })
+    : []
   const encoderPoint = () => {
+    if (encoderPoints.length) return encoderPoints.find((point) => point.gate === gate) ?? encoderPoints[0]
     const y = gateSlots.encoder ?? 360 + hardwareOffset
     return { x: descentX(y), y }
   }
@@ -187,6 +213,7 @@ export function pathSensors(c: Context) {
     schematicAt,
     isBufferSensor,
     encoderPoint,
+    encoderPoints,
     scanners,
     scannerLabel,
     entrySensor,

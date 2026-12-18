@@ -922,6 +922,17 @@ test('buffer excess survives the settled snapshot and small nonzero values', () 
   }
 })
 
+test("with an encoder on each gate, the wheels are before the shared exit and only the loaded gate's turns", () => {
+  const r = new TelemetryReplay()
+  r.accept(fixture('qidi-plus4-per-gate'))
+  const turned = (gate) =>
+    Math.max(...r.events.map((e) => Math.abs(e.state.devices[`unit0:gate_encoder:unit0_encoder${gate}`].rotation)))
+  assert.ok(turned(0) > 100)
+  assert.deepEqual([1, 2, 3].map(turned), [0, 0, 0])
+  const { layout } = r.snapshot()
+  assert.ok(layout.mmu_encoder < layout.mmu_shared_exit)
+})
+
 test('with a buffer, a filament cut while pulled taut stays at the blade as the gear returns the tension', () => {
   const h = structuredClone(fixture('emu')[0])
   h.state.printer.mmu.filament_grip_state = 1

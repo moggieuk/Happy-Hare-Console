@@ -22,17 +22,24 @@ defineProps<{ encoder: NonNullable<ReturnType<typeof devices>['deviceDrawing']['
 
 <template>
   <g id="encoder-marker">
-    <g :transform="`rotate(${encoder.angle} ${encoder.x} ${encoder.y})`">
-      <circle :cx="encoder.x" :cy="encoder.y" r="11" fill="#faf4d9" stroke="#9d8e52" />
+    <g
+      v-for="wheel in encoder.wheels"
+      :key="wheel.gate ?? -1"
+      :data-part="wheel.gate === null ? undefined : 'encoder-wheel'"
+      :data-gate="wheel.gate ?? undefined"
+      :opacity="wheel.gate === null ? undefined : wheel.lit"
+      :transform="`rotate(${wheel.angle} ${wheel.x} ${wheel.y})`"
+    >
+      <circle :cx="wheel.x" :cy="wheel.y" r="11" fill="#faf4d9" stroke="#9d8e52" />
       <path
-        :d="`M${encoder.x - 7} ${encoder.y} H${encoder.x + 7} M${encoder.x} ${encoder.y - 7} V${encoder.y + 7}`"
+        :d="`M${wheel.x - 7} ${wheel.y} H${wheel.x + 7} M${wheel.x} ${wheel.y - 7} V${wheel.y + 7}`"
         stroke="#9d8e52"
       />
-      <circle :cx="encoder.x - 7" :cy="encoder.y" r="2" fill="#9d8e52" />
+      <circle :cx="wheel.x - 7" :cy="wheel.y" r="2" fill="#9d8e52" />
     </g>
     <text
       id="encoder-label"
-      :x="encoder.x - 46"
+      :x="encoder.labelX"
       :y="encoder.reading ? encoder.y - 6.5 : encoder.y"
       dominant-baseline="central"
       text-anchor="middle"
@@ -40,7 +47,7 @@ defineProps<{ encoder: NonNullable<ReturnType<typeof devices>['deviceDrawing']['
       fill="var(--scene-text, #456078)"
     >
       <tspan>{{ t('Scene.Encoder') }}</tspan>
-      <tspan v-if="encoder.reading" :x="encoder.x - 46" dy="13">{{ encoder.reading }}</tspan>
+      <tspan v-if="encoder.reading" :x="encoder.labelX" dy="13">{{ encoder.reading }}</tspan>
     </text>
   </g>
 </template>
