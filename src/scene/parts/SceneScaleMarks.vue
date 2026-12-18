@@ -17,12 +17,13 @@
 <script setup lang="ts">
 import type { scaleMarks } from '../model/scale-marks.ts'
 
-defineProps<{ marks: ReturnType<typeof scaleMarks>['scaleMarkDrawing'] }>()
+defineProps<{ drawing: ReturnType<typeof scaleMarks>['scaleMarkDrawing'] }>()
 </script>
 
 <template>
   <g id="scale-marks" fill="#e0218a" font-size="6">
-    <g v-for="mark in marks" :key="mark.key" :data-tooltip="mark.label">
+    <path id="scale-ticks" :d="drawing.ticks" stroke="#e0218a" stroke-width="0.75" opacity="0.55" />
+    <g v-for="mark in drawing.marks" :key="mark.key" :data-tooltip="mark.label">
       <path :d="mark.d" stroke="#e0218a" stroke-width="1.5" />
       <!-- Sized by the letter count: nothing here is measured -->
       <rect

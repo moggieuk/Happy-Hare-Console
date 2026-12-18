@@ -16,7 +16,7 @@
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { scaleBoundaries } from './scale-marks.ts'
+import { scaleBoundaries, scaleTicks } from './scale-marks.ts'
 
 const close = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-6, `${actual} is not ${expected}`)
 
@@ -37,4 +37,10 @@ test('a stretch with no fixed scale is marked at both ends', () => {
   assert.deepEqual([start.position, start.after, end.position, end.before], [20, null, 60, null])
   close(start.before, 1)
   close(end.after, 3)
+})
+
+test('the smaller marks are every 10mm from the origin, thinned where the scale packs them together', () => {
+  // 2 a mm up to 40mm, then 0.05 a mm
+  const drawn = (p) => (p < 40 ? 2 * p : 80 + 0.05 * (p - 40))
+  assert.deepEqual(scaleTicks(drawn, 5, 200, 5), [30, 50, 70, 80.25, 82.25, 84.25, 86.25])
 })
