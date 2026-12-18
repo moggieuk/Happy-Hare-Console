@@ -113,16 +113,16 @@ test('an unload driven by Bowden progress never moves the tip forward', () => {
 })
 // With a calibrated Bowden the live position places the tip: from where a load began, and from the nozzle on an unload
 const frame = { calibrated: true, nozzle: 750 }
-const follow = (steps, with_ = frame) => {
+const follow = (steps, with_ = frame, s = scene(), place = at) => {
   let memory = null
-  return steps.map(([filament_pos, filament_position_live, filament_direction = 1, extra = {}]) => {
+  return steps.map(([filament_pos, filament_position_live, filament_direction = 1, extra = {}, over = {}]) => {
     const r = resolveTip(
       memory,
       { bowden_progress: -1, filament_pos, filament_position_live, filament_direction, ...extra },
-      scene(),
-      at,
+      s,
+      place,
       0,
-      with_,
+      { ...with_, ...over },
     )
     memory = r.memory
     return r
@@ -194,6 +194,84 @@ test('only the MMU gear draws a loaded filament back out of the extruder gears, 
     follow(steps, { ...frame, bufferSlack: 6 }).map((r) => r.tip),
     [750, 710, 700, 698, 697],
   )
+})
+test('with no toolhead sensor a filament at the extruder gears is followed on to the nozzle', () => {
+  const tips = follow([
+    [0, 0],
+    [3, 690],
+    [6, 710],
+    [6, 745],
+  ]).map((r) => r.tip)
+  assert.deepEqual(tips, [-10, 680, 700, 735])
+})
+test('an unloading filament homed at the gate is followed back to its park', () => {
+  const tips = follow([
+    [10, 757],
+    [10, 0, -1],
+    [3, -400, -1],
+    [1, -750, -1],
+    [1, -756, -1],
+    [0, -760, -1],
+  ]).map((r) => r.tip)
+  assert.deepEqual(tips, [750, 750, 350, 0, -6, -10])
+})
+// Parked 4mm back from the nozzle, with a cutter 92mm back, before the gears at 72mm and after a sensor at 96mm
+const parked = (pos) => ({ 5: 654, 6: 678, 10: 746 })[pos] ?? at(pos)
+test('a loaded filament parked with a retraction is drawn back from where it was parked', () => {
+  const tips = follow(
+    [
+      [10, 757],
+      [10, -10, -1],
+      [10, -46, -1],
+    ],
+    frame,
+    scene(),
+    parked,
+  ).map((r) => r.tip)
+  assert.deepEqual(tips, [746, 736, 700])
+})
+test('a cut before the extruder holds the tip as the gear pulls it taut, leaves the end at the blade and pushes on what it cut off', () => {
+  const cutting = (sync_mode, filament_position, extra = {}) => ({
+    action: 'Cutting Tip',
+    sync_mode,
+    filament_position,
+    ...extra,
+  })
+  const cut = { blade: 658, retract: 50, pressed: false }
+  const steps = follow(
+    [
+      [10, 757],
+      [10, 0, -1, cutting(3, 0)],
+      [10, -46, -1, cutting(3, -46)],
+      [10, -50, -1, cutting(0, -56)],
+      [10, -56, -1, cutting(3, -56)],
+      [10, -56, -1, cutting(3, -56), { cut: { ...cut, pressed: true } }],
+      [10, -55, -1, cutting(2, -55)],
+      [10, -45, -1, cutting(0, -45)],
+      [10, -20, -1, cutting(1, -20)],
+      [10, -45, -1, cutting(1, -45)],
+      [10, -92, -1, cutting(0, -106, { homing: { endstops: ['u:extruder'], triggered: false } })],
+    ],
+    { ...frame, cut },
+    scene({ extruder: [654, true] }),
+    parked,
+  )
+  assert.deepEqual(
+    steps.map((r) => r.tip),
+    [746, 746, 700, 700, 700, 658, 658, 658, 683, 658, 658],
+  )
+  assert.deepEqual(
+    steps.map((r) => r.memory.tension ?? 0),
+    [0, 0, 0, 4, 10, 10, 10, 0, 0, 0, 0],
+  )
+  assert.deepEqual(steps.map((r) => r.memory.fragment ?? null).slice(4, 10), [
+    null,
+    { start: 658, end: 700 },
+    { start: 658, end: 700 },
+    { start: 658, end: 700 },
+    { start: 683, end: 725 },
+    { start: 683, end: 725 },
+  ])
 })
 test('a filament drawn back is kept in an encoder that is still measuring it', () => {
   const steps = [

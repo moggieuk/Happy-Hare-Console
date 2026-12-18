@@ -264,7 +264,14 @@ export class LiveState {
       const parked = retracted > 0 ? s.layout.nozzle - s.filament.residual_mm - retracted : null
       if (parked !== null && m.filament_pos === 10) model.shapes[m.gate] = 'cone'
       // A cut leaves the filament's end at the blade
-      const blade = s.cutters.find((cutter) => cutter.kind === 'toolhead' && !cutter.before_extruder)?.position
+      const toolheadCutter = s.cutters.find((cutter) => cutter.kind === 'toolhead'),
+        blade = toolheadCutter?.before_extruder ? undefined : toolheadCutter?.position
+      const cutVars = macros[machine.form_tip_macro + '_VARS'] || macros[machine.form_tip_macro] || {}
+      // The toolhead presses the cutter at the place the macro names
+      const head = this.objects.toolhead?.position,
+        pin = cutVars.pin_loc_compressed_xy
+      const pressed =
+        Array.isArray(head) && Array.isArray(pin) ? Math.hypot(head[0] - pin[0], head[1] - pin[1]) < 0.5 : undefined
       this.purge = purged(
         this.purge,
         status,
@@ -316,18 +323,33 @@ export class LiveState {
           encoder: turning ? s.layout.mmu_encoder : undefined,
           nozzle: s.layout.nozzle,
           mmuBlade: s.cutters.find((cutter) => cutter.kind === 'mmu')?.blade,
+          cut:
+            toolheadCutter?.before_extruder && finite(toolheadCutter.position)
+              ? {
+                  blade: toolheadCutter.position,
+                  pressed,
+                  retract: finite(cutVars.retract_length) ? cutVars.retract_length : undefined,
+                }
+              : undefined,
         },
       )
       this.tip = resolved.memory
-      if (resolved.trimmed) {
+      if (resolved.trimmed || resolved.memory.severed) {
         this.formed.delete(m.gate)
         model.shapes[m.gate] = 'square'
       }
       model.tips[m.gate] = resolved.tip
+      // Cut before the extruder: the tension the gear holds, and what was cut off until Happy Hare reports it
+      if (resolved.memory.tension) model.excess[m.gate] = -resolved.memory.tension
+      if (resolved.memory.fragment && !model.fragments[s.filament.extruder])
+        model.fragments[s.filament.extruder] = {
+          ...resolved.memory.fragment,
+          tip_shape: 'cone',
+          color: s.filament.retained_color,
+        }
       // A cut leaves its fragment at the blade and pushes it on by the pushback: there it stays until the next
       // filament pushes it up to the melt
       const left = !kept && model.fragments[s.filament.extruder]
-      const cutVars = macros[machine.form_tip_macro + '_VARS'] || macros[machine.form_tip_macro] || {}
       if (left && finite(blade) && finite(cutVars.pushback_length) && finite(cutVars.retract_length)) {
         const pushback = Math.max(
           0,

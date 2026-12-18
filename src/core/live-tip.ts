@@ -43,6 +43,14 @@ interface TipFrame {
   encoder?: number
   nozzle: number
   mmuBlade?: number
+  cut?: ToolheadCut
+}
+// A toolhead cutter before the extruder: its blade, whether the toolhead is pressing it, and how far back the cut
+// macro retracts the tip first
+interface ToolheadCut {
+  blade: number
+  pressed?: boolean
+  retract?: number
 }
 type Scene = Pick<SceneState, 'unit' | 'gate' | 'sensors'> &
   Partial<
@@ -75,14 +83,17 @@ export function tipRange(pos: number, at: Place): Range | null {
 // A state that says the filament has homed to a place still sees it fed on from there before the next state is
 // reported: the place it may reach by then. Only the live position can show that travel.
 const FED_ON: Record<number, number> = { 5: 6, 6: 8, 8: 10 }
+// With no toolhead sensor the filament is never reported homed at one: it is fed on from the gears to the nozzle
+const fedOn = (pos: number, toolheadSensor: boolean) => (pos === 6 && !toolheadSensor ? 10 : FED_ON[pos])
 
 // With a calibrated Bowden the live position places the tip, so it may also carry a parked or gate-homed filament
 // on, and an unloading one back, before the next state is reported: a loaded filament is drawn back as its tip is
 // formed or cut. The extruder alone cannot move it out of its own gears: only the MMU's gear, driving or homing it,
 // draws it back from them to the extruder's entry
-const FED_FROM: Record<number, number> = { 0: 6, 1: 6, ...FED_ON },
-  FED_BACK: Record<number, number> = { 10: 6, 8: 6, 6: 5 },
-  DRAWN_BACK: Record<number, number> = { 10: 5, 8: 5, 6: 5 }
+// Homed at the gate, an unloading filament is then drawn back to its park
+const FED_FROM: Record<number, number> = { 0: 6, 1: 6 },
+  FED_BACK: Record<number, number> = { 10: 6, 8: 6, 6: 5, 1: 0 },
+  DRAWN_BACK: Record<number, number> = { 10: 5, 8: 5, 6: 5, 1: 0 }
 const gearDriven = (status: Status) =>
   [1, 3].includes(status.sync_mode ?? NaN) || Boolean(status.sync_drive) || Boolean(status.homing)
 // Happy Hare restarts the position from zero at the start of a load or unload without saying so: landing on zero, or
@@ -102,6 +113,8 @@ function positionedTip(
   blade: number | undefined,
   bufferSlack = 0,
   directFeed = false,
+  toolheadSensor = true,
+  cut?: ToolheadCut,
 ) {
   const p = status.filament_position_live ?? NaN,
     direction = status.filament_direction === -1 ? -1 : 1
@@ -109,7 +122,14 @@ function positionedTip(
     anchor: number,
     ceiling = Infinity,
     tip = reference,
-    slack: number | null = null
+    slack: number | null = null,
+    offset = 0,
+    tension = 0,
+    severed = false,
+    fragment: { start: number; end: number } | null = null
+  // Which motors move the filament: the gear alone as it homes
+  const drive = status.homing ? -1 : (status.sync_mode ?? 3)
+  let cutting = false
   if (memory) {
     const last = memory.filamentPosition
     frame = memory.frame || 'anchor'
@@ -122,16 +142,73 @@ function positionedTip(
       frame = direction === -1 && memory.pos >= 7 ? 'nozzle' : 'anchor'
       anchor = ceiling = memory.tip
     }
+    // Loaded, the position counts from where the tip was parked until Happy Hare re-sets it as the filament leaves
+    if (frame === 'nozzle' && pos === 10)
+      offset = reset ? (memory.pos === 10 ? memory.tip - nozzle : 0) : (memory.offset ?? 0)
     // Homing in the extruder on a load re-sets the position to a calibrated one, not to zero: the tip is at the
     // place the new state names, or where it was, and is followed on from there
     if (reset && direction === 1 && pos >= 5 && p !== 0) {
       ceiling = pos !== memory.pos && lo === hi ? reference : memory.tip
       anchor = ceiling - p
     }
-    tip = frame === 'nozzle' ? Math.min(ceiling, nozzle + p) : anchor + p
+    tip = frame === 'nozzle' ? Math.min(ceiling, nozzle + p + offset) : anchor + p
+    cutting = !!cut && frame === 'nozzle' && pos === 10 && status.action === 'Cutting Tip' && !reset && finite(last)
+    if (cut && cutting && finite(last)) {
+      tip = memory.tip
+      tension = memory.tension ?? 0
+      severed = Boolean(memory.severed)
+      fragment = memory.fragment ? { ...memory.fragment } : null
+      const sever = () => {
+        if (tip > cut.blade) fragment = { start: cut.blade, end: tip }
+        tip = cut.blade
+        severed = true
+      }
+      // Held in the extruder's gears only the extruder moves the tip, and the gear alone pulls the filament taut
+      // behind it. Once cut, only the gear moves the end, returning that tension first: what was cut off is pushed
+      // on by the end and stays where it is left
+      const travel = (mm: number, by: number) => {
+        const extruder = by > 0,
+          gear = by !== 2
+        if (!severed && !extruder && mm > 0 && tension > 0) sever()
+        if (!severed) {
+          if (extruder) tip = Math.min(ceiling, tip + mm)
+          else tension = Math.max(0, tension - mm)
+          // The macro's retraction is over before the gear pulls
+          const short = tip - (nozzle - (cut.retract ?? NaN))
+          if (short > 0 && tension > 0) {
+            tip -= Math.min(short, tension)
+            tension -= Math.min(short, tension)
+          }
+        } else if (gear) {
+          const given = Math.max(0, Math.min(tension, mm))
+          tension -= given
+          tip += mm - given
+        }
+        if (fragment && tip > fragment.start) {
+          const length = fragment.end - fragment.start
+          fragment.start = Math.min(nozzle, tip)
+          fragment.end = Math.min(nozzle, tip + length)
+        }
+      }
+      if (cut.pressed && !severed) sever()
+      // The commanded position is a move's target: another one, or reaching it, ends the move the last update saw
+      const target = last - (memory.ahead ?? 0),
+        ended =
+          memory.drive !== -1 &&
+          ((finite(status.filament_position) && status.filament_position !== target) ||
+            (target - last) * (p - target) >= 0)
+      if (ended) travel(target - last, memory.drive ?? drive)
+      const rest = ended ? p - target : p - last
+      // Happy Hare then re-sets the position to the blade, where the end is
+      if (Math.abs(rest) > RESET_MM && Math.abs(nozzle + p - (severed ? tip : cut.blade)) < RESET_MM) {
+        if (!severed) sever()
+        tip = nozzle + p
+        tension = 0
+      } else travel(rest, drive)
+    }
     // Out of the extruder's gears, a sync-feedback buffer that is not at its tension end gives up what it holds
     // before the tip moves: as much as it held when the tip got there
-    if (frame === 'nozzle' && !reset && tip < at(6)) {
+    if (frame === 'nozzle' && !reset && !cutting && tip < at(6)) {
       slack = memory.slack ?? Math.max(0, bufferSlack)
       tip += Math.min(at(6) - tip, slack)
     }
@@ -140,7 +217,7 @@ function positionedTip(
   const loading = frame === 'anchor' && direction === 1
   // A cutter at the MMU is fed the parked filament and gives it back, while it is reported unloaded and then at the
   // start of the Bowden: it is followed from the park by what it moves, whatever the position is counted from
-  const cutting =
+  const atMmu =
     status.action === 'Cutting Filament' &&
     !!memory &&
     finite(memory.filamentPosition) &&
@@ -148,7 +225,7 @@ function positionedTip(
   // What was fed past the blade is cut off: it is gone when the filament is first drawn back from where it had come
   // to rest. A homing move that stopped short of its target only brings the live position back to where the filament is
   const ahead = finite(status.filament_position) ? p - status.filament_position : 0
-  const held = cutting ? memory : null,
+  const held = atMmu ? memory : null,
     was = held?.filamentPosition ?? NaN
   const trimmed =
     !!held && finite(blade) && p < was && held.tip > blade && !(Math.abs(held.ahead ?? NaN) > 0.05) ? blade : null
@@ -157,21 +234,30 @@ function positionedTip(
   const back = gearDriven(status) ? DRAWN_BACK : FED_BACK
   // With no bowden move the filament is drawn back to its park while still reported homed at the extruder sensor
   const low =
-    cutting || (directFeed && direction === -1 && pos === 5)
+    atMmu || (directFeed && direction === -1 && pos === 5)
       ? Math.min(lo, at(0))
-      : direction === -1 && back[pos] !== undefined
-        ? Math.min(lo, at(back[pos]))
-        : lo
-  const high = FED_FROM[pos] !== undefined && (pos > 1 || loading || cutting) ? Math.max(hi, at(FED_FROM[pos])) : hi
+      : cut && cutting
+        ? Math.min(lo, at(5), cut.blade)
+        : direction === -1 && back[pos] !== undefined
+          ? Math.min(lo, at(back[pos]))
+          : lo
+  const onward = FED_FROM[pos] ?? fedOn(pos, toolheadSensor)
+  const high = onward !== undefined && (pos > 1 || loading || atMmu) ? Math.max(hi, at(onward)) : hi
   return {
     tip: clamp(tip, low, high),
     frame,
     ceiling,
     direction: direction as 1 | -1,
-    cutting,
+    cutting: atMmu,
     trimmed: trimmed !== null,
     slack,
     ahead,
+    offset,
+    drive,
+    tension,
+    severed,
+    fragment,
+    held: cutting && !severed,
   }
 }
 
@@ -211,8 +297,9 @@ export function resolveTip(
     return { tip: at(pos), warnings, memory: remembered }
   }
   const [lo, hi, reference] = range
-  const fed = live && FED_ON[pos] !== undefined,
-    reach = fed ? Math.max(hi, at(FED_ON[pos])) : hi
+  const toolheadSensor = Object.keys(s.sensors).some((sensor) => short(sensor) === 'toolhead')
+  const fed = live && fedOn(pos, toolheadSensor) !== undefined,
+    reach = fed ? Math.max(hi, at(fedOn(pos, toolheadSensor))) : hi
   const followed =
     frame?.calibrated && live
       ? positionedTip(
@@ -225,6 +312,8 @@ export function resolveTip(
           frame.mmuBlade,
           frame.bufferSlack,
           frame.directFeed,
+          toolheadSensor,
+          frame.cut,
         )
       : null
   let tip: number
@@ -305,6 +394,14 @@ export function resolveTip(
     lower = Math.max(lower, encoder)
   if (lower > upper) warnings.push(t('Scene.Warnings.SensorsDisagree'))
   else tip = clamp(tip, lower, upper)
+  // A filament held in the extruder that a sensor before the blade no longer sees has been cut, and its end has
+  // sprung back: that much of its tension is given up
+  const blade = frame?.cut?.blade ?? NaN
+  const sprung = !!followed?.held && tip < blade && followed.tip > blade
+  const severed = followed?.severed || sprung,
+    fragment = sprung ? { start: blade, end: followed.tip } : followed?.fragment
+  const from = sprung ? blade : (followed?.tip ?? tip)
+  const tension = severed ? Math.max(0, (followed?.tension ?? 0) - Math.max(0, from - tip)) : followed?.tension
   if (pos > 0 && s.gate_status?.[s.gate] === 0) warnings.push(t('Scene.Warnings.GateEmpty', { position: name }))
   if (!followed && progress !== null && (pos < 2 || pos > 4))
     warnings.push(t('Scene.Warnings.BowdenProgress', { position: name }))
@@ -315,6 +412,11 @@ export function resolveTip(
         direction: followed.direction,
         cutting: followed.cutting,
         ahead: followed.ahead,
+        drive: followed.drive,
+        ...(followed.offset ? { offset: followed.offset } : {}),
+        ...(tension ? { tension } : {}),
+        ...(severed ? { severed: true } : {}),
+        ...(fragment ? { fragment } : {}),
         ...(followed.slack === null ? {} : { slack: followed.slack }),
         ...(followed.frame === 'anchor' ? { anchor: tip - (filamentPosition ?? NaN) } : {}),
       }
