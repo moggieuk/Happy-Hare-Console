@@ -526,12 +526,18 @@ export const exitReference = (state: References) =>
 // shared exit and the encoder take C then D in the order the filament meets them where they are known to be `APART`
 // or more; closer, or how far not known, they are the `near` pair; one alone is at C. A shared scanner is at T.
 type GateState = Configured & References & { gate: number; unit: string; devices?: Record<string, unknown> }
+// The gates of a unit that each have an encoder of their own
+export const gateEncoders = (state: Pick<GateState, 'unit' | 'devices'>) =>
+  Object.entries(state.devices ?? {}).flatMap(([name, device]) =>
+    name.startsWith(`${state.unit}:gate_encoder:`) ? ((device as { gates?: number[] }).gates ?? []) : [],
+  )
 export function mergedDevicePositions(state: GateState & ScannerState, sensors: Sensors) {
   const has = (names: string[]) => sensors.some(([name, d]) => finite(d.position) && names.includes(sensorName(name)))
   const places: Partial<Record<'exit' | 'sharedExit' | 'encoder' | 'td1', string>> = {}
   if (has(['mmu_exit', `mmu_exit_${state.gate}`])) places.exit = exitReference(state)
+  // An encoder on each gate is on its gate's branch, not among the devices past the merge
   const shared = has(['mmu_shared_exit']),
-    encoder = Boolean(state.devices?.[`${state.unit}:encoder`])
+    encoder = Boolean(state.devices?.[`${state.unit}:encoder`]) && !gateEncoders(state).length
   if (shared && encoder) {
     const reference = state.encoder_reference,
       recorded = reference?.offset,

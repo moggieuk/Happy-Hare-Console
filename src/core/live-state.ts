@@ -217,9 +217,12 @@ export class LiveState {
         this.purge.fragment > 0
       )
         u.extruder.filament_cut_fragment = kept = this.purge.fragment
-      if (u.encoder) {
-        u.encoder.status = this.objects[`mmu_encoder ${u.encoder.name}`] || {}
-        u.encoder.distance = (u.encoder.status.encoder_pos as number | undefined) ?? 0
+      // With an encoder on each gate, the unit's own is the selected gate's
+      u.encoder = Object.values(u.encoders ?? {}).find((encoder) => encoder.gates?.includes(status.gate)) ?? u.encoder
+      for (const encoder of [u.encoder, ...Object.values(u.encoders ?? {})]) {
+        if (!encoder) continue
+        encoder.status = this.objects[`mmu_encoder ${encoder.name}`] || {}
+        encoder.distance = (encoder.status.encoder_pos as number | undefined) ?? 0
       }
       if (u.buffer)
         u.buffer.value = (this.objects[`${u.buffer.name}:filament_proportional`]?.value as number | undefined) ?? null

@@ -84,6 +84,19 @@ test('macro tuning variables exclude outputs, saved state and variables macros a
   )
   assert.deepEqual(editorMacroParameters(catalog, {}), [])
 })
+test('a unit with an encoder named for each gate keeps them all, each with its gates', () => {
+  const objects = liveObjects()
+  const names = ['e0', 'e1', 'e1', 'e3']
+  for (const name of names) objects.configfile.settings[`mmu_encoder ${name}`] = { encoder_resolution: 1 }
+  objects.configfile.settings['mmu_unit unit0'].encoder = names.join(', ')
+  const unit = liveMachine(objects).units.unit0
+  assert.equal(unit.encoder.name, 'e0')
+  assert.deepEqual(
+    Object.values(unit.encoders).map((encoder) => encoder.gates),
+    [[unit.gates[0]], [unit.gates[1], unit.gates[2]], [unit.gates[3]]],
+  )
+})
+
 test('encoder resolution comes from the saved calibration, else the configured value', () => {
   const objects = liveObjects()
   objects.configfile.settings['mmu_encoder unit0'] = { encoder_resolution: 1.5 }

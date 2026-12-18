@@ -19,10 +19,12 @@
 import type { Machine, MachineBuffer, MachineEncoder, MachineUnit, Parameters, PrinterObjects } from './types.ts'
 
 // A unit as it is made here: its encoder's reading comes with the status
-interface LiveUnit extends Omit<MachineUnit, 'toolhead' | 'encoder' | 'buffer'> {
+type LiveEncoder = Omit<MachineEncoder, 'distance'> & { distance?: number }
+interface LiveUnit extends Omit<MachineUnit, 'toolhead' | 'encoder' | 'encoders' | 'buffer'> {
   heaters: unknown[]
   toolhead: { name: string; parameters: Parameters }
-  encoder: (Omit<MachineEncoder, 'distance'> & { distance?: number }) | null
+  encoder: LiveEncoder | null
+  encoders?: Record<string, LiveEncoder>
   buffer: MachineBuffer | null
 }
 interface LiveMachine extends Omit<Machine, 'units'> {
@@ -65,7 +67,11 @@ export function liveMachine(objects: PrinterObjects): LiveMachine | null {
     const heaters = list(unit.filament_heaters).filter(Boolean)
     const toolhead = text(unit.toolhead) || 'default',
       bufferName = text(unit.buffer) || (unit.filament_buffer ? name : ''),
-      encoderName = text(unit.encoder) || name
+      encoderNames = listed(unit.encoder).filter(Boolean),
+      encoderName = encoderNames[0] || name,
+      configured = (encoder: string) => effective(objects, `mmu_encoder ${encoder}`).encoder_resolution
+    // An encoder on each gate: one name per gate, the same name where gates share a wheel
+    const perGate = [...new Set(encoderNames)].filter((encoder) => settings[`mmu_encoder ${encoder}`.toLowerCase()])
     const buffer = settings[`mmu_buffer ${bufferName}`.toLowerCase()]
       ? effective(objects, `mmu_buffer ${bufferName}`)
       : null
@@ -89,11 +95,23 @@ export function liveMachine(objects: PrinterObjects): LiveMachine | null {
             name: encoderName,
             // The calibrated resolution is saved; the configured one is only the starting point
             parameters: {
-              resolution: (variables[`mmu_${name}_encoder_resolution`] ??
-                effective(objects, `mmu_encoder ${encoderName}`).encoder_resolution) as number | undefined,
+              resolution: (variables[`mmu_${name}_encoder_resolution`] ?? configured(encoderName)) as
+                number | undefined,
             },
           }
         : null,
+      ...(perGate.length > 1 && {
+        encoders: Object.fromEntries(
+          perGate.map((encoder) => [
+            encoder,
+            {
+              name: encoder,
+              parameters: { resolution: configured(encoder) as number | undefined },
+              gates: gates.filter((_, i) => encoderNames[i] === encoder),
+            },
+          ]),
+        ),
+      }),
       buffer: buffer && {
         name: bufferName,
         proportional: 'analog_pin' in buffer,

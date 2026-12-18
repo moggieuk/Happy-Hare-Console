@@ -32,7 +32,7 @@ import { visibleSteps } from '../../core/steps.ts'
 import { viewModel } from '../../core/view-model.ts'
 import { playbackFrame, duration } from '../../core/playback-timing.ts'
 
-const FIXTURES = ['emu', 'ercf-vvd', 'boxturtle-eject', 'ercf-eject']
+const FIXTURES = ['emu', 'ercf-vvd', 'boxturtle-eject', 'ercf-eject', 'qidi-plus4-per-gate']
 const VARIATIONS: Record<string, Partial<Settings>> = {
   bare: { unitLogos: false, unitNames: false, toolNumbers: false },
   narrow: { width: 500, spoolSpacing: 40, spoolAngle: 70 },
@@ -337,6 +337,17 @@ test("the extruder sensor's name moves out of the way of a toolhead blade beside
   }
   expect(await anchor(s.sensors[sensor].position + 2)).toBe('end')
   expect(await anchor(s.sensors[sensor].position + 40)).toBe('start')
+})
+
+test('a unit with an encoder on each gate has a wheel on every branch, below the shared exit', async () => {
+  const store = await recordedStore('qidi-plus4-per-gate')
+  const drawer = scene(() => {})
+  await drawer.draw(show(store, 0, false), SETTINGS)
+  const wheels = [...drawer.page.querySelectorAll('[data-part="encoder-wheel"] > circle[r="11"]')]
+  expect(wheels.map((wheel) => wheel.parentElement!.getAttribute('data-gate'))).toEqual(['0', '1', '2', '3'])
+  const shared = drawer.page.querySelector('[data-sensor$=":mmu_shared_exit"] circle')!
+  for (const wheel of wheels)
+    expect(Number(wheel.getAttribute('cy'))).toBeGreaterThan(Number(shared.getAttribute('cy')))
 })
 
 test('a gate, a scanner and a reader that is clicked opens its menu', async () => {

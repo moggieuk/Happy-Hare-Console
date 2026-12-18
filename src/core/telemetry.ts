@@ -14,7 +14,14 @@
  * This file may be distributed under the terms of the GNU GPLv3 license.
  */
 
-import { SceneModel, preloadEndstop, noteFilamentPos, sensorPlace } from './scene-state.ts'
+import {
+  SceneModel,
+  encoderTurnsKey,
+  gateEncoder,
+  preloadEndstop,
+  noteFilamentPos,
+  sensorPlace,
+} from './scene-state.ts'
 import { purgeColor } from './purge.ts'
 import { bufferDevice, encoderDevice, sensedTip, shortenedHair } from './filament-motion.ts'
 import { finite, number, short, positions } from './util.ts'
@@ -537,7 +544,11 @@ export class TelemetryReplay extends SceneModel {
     // The encoder only counts, so the direction of its wheel comes from the move
     const counted =
       (encoderDevice(state, state.unit)?.encoder_pos ?? NaN) - (encoderDevice(before, state.unit)?.encoder_pos ?? NaN)
-    if (counted > 0) this.encoderTurns[state.unit] = (this.encoderTurns[state.unit] || 0) + Math.sign(d) * counted
+    if (counted > 0) {
+      const unit = this.facts.printer.mmu_machine.units[state.unit],
+        wheel = encoderTurnsKey(state.unit, unit, gateEncoder(unit, state.gate))
+      this.encoderTurns[wheel] = (this.encoderTurns[wheel] || 0) + Math.sign(d) * counted
+    }
     const details: Partial<ReplayEvent> = {
       before,
       telemetry: {
