@@ -19,6 +19,7 @@ import Panel from '../components/Panel.vue'
 import StatusRow from '../components/StatusRow.vue'
 import TimelineTicks from '../components/TimelineTicks.vue'
 import { engine } from '../composables/useEngine'
+import { useRecordingDrop } from '../composables/useRecordingDrop'
 import { useFrame } from '../composables/useFrame'
 import { connectionControls } from '../core/telemetry-stream.ts'
 import { usePage } from '../stores/page'
@@ -31,6 +32,7 @@ const page = usePage(),
   settings = useSettings(),
   frame = useFrame()
 const list = ref<HTMLElement | null>(null)
+const recordingDrop = useRecordingDrop()
 const about = computed(() => t('Panels.Trace.About', { count: settings.values.statusHistory.toLocaleString('en-US') }))
 const save = computed(() =>
   connectionControls({
@@ -65,6 +67,7 @@ watch(
     :name="t('Panels.Trace.Title')"
     heading-class="trace-heading"
     :hidden="page.ready && page.viewMode === 'live'"
+    v-on="recordingDrop"
   >
     <template #heading>
       <h2

@@ -20,6 +20,7 @@ import { streamLabel, streamMode } from './telemetry-stream.ts'
 import { annotatedStep, toolchangeIndex } from './steps.ts'
 import { stepHeading } from './trace-text.ts'
 import { unitInfo, recordedUnitInfo, extruderTarget } from './unit-info.ts'
+import { nozzleSize } from './purge.ts'
 import { gateName } from './bypass.ts'
 import { positionLabel } from './util.ts'
 import { key, t } from './i18n.ts'
@@ -96,6 +97,10 @@ export function viewModel(
     event: e,
     state: s,
     extruderTarget: store.offline ? null : extruderTarget(store.unitObjects, s.filament?.extruder),
+    // A recording of telemetry does not carry it: the printer connected to is asked
+    nozzleDiameter: store.offline
+      ? s.nozzle_diameter
+      : nozzleSize(store.liveState.objects.configfile?.settings?.[s.filament?.extruder]?.nozzle_diameter),
     clock: sceneClock(store, e, now),
     spools: store.offline ? null : spools,
     unitInfo:

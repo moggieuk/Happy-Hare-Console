@@ -61,7 +61,7 @@ main {
   grid-template-columns: 320px 1fr;
   gap: 16px;
 }
-#connection-panel.drop-target {
+.card.drop-target {
   outline: 2px dashed #3b82c4;
   outline-offset: -4px;
 }

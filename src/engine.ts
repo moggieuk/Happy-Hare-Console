@@ -520,7 +520,7 @@ export function startEngine(shell: Shell) {
     statusView.renderTimeline()
     draw()
   })
-  // One dropped beside the Connection panel must not make the browser leave the page to open it
+  // One dropped beside a panel that takes it must not make the browser leave the page to open it
   const fileDragged = (event: DragEvent) => [...(event.dataTransfer?.types || [])].includes('Files')
   for (const type of ['dragover', 'drop'] as const)
     window.addEventListener(type, (event) => {

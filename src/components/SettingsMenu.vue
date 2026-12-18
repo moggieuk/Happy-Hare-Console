@@ -14,7 +14,7 @@
   This file may be distributed under the terms of the GNU GPLv3 license.
 -->
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useSettings, type Settings } from '../stores/settings'
 import { usePage } from '../stores/page'
 import { useLibrary } from '../stores/library'
@@ -24,8 +24,7 @@ import SpoolStylePicker from './SpoolStylePicker.vue'
 import { t } from '../composables/useI18n'
 import { LOCALES } from '../core/i18n.ts'
 
-const EVENT_WINDOWS = [500, 1000, 2500, 5000, 10000],
-  NOZZLES = [0.2, 0.4, 0.6, 0.8]
+const EVENT_WINDOWS = [500, 1000, 2500, 5000, 10000]
 const version = __CONSOLE_VERSION__
 const settings = useSettings(),
   ui = useUi(),
@@ -61,11 +60,6 @@ const bowden2 = speed('bowdenSpeed', 2),
   purge4 = speed('purgeSpeed', 4),
   purge8 = speed('purgeSpeed', 8)
 const playback = computed(() => page.viewMode !== 'live')
-// Debug (temporary): the debug controls are the simulator's alone
-watch(
-  () => page.simulator,
-  (simulator) => simulator || ui.resetDebug(),
-)
 
 function pressedElsewhere(event: Event) {
   const target = event.target as Node
@@ -77,13 +71,22 @@ function escaped(event: KeyboardEvent) {
     toggle.value?.focus()
   }
 }
+// Ctrl-D brings the debug controls out, in the open menu, and puts them away again
+function debugKey(event: KeyboardEvent) {
+  if (!event.ctrlKey || event.altKey || event.metaKey || event.shiftKey || event.key.toLowerCase() !== 'd') return
+  event.preventDefault()
+  ui.showDebug(!ui.debugShown)
+  if (ui.debugShown) open.value = true
+}
 onMounted(() => {
   document.addEventListener('pointerdown', pressedElsewhere)
   document.addEventListener('keydown', escaped)
+  document.addEventListener('keydown', debugKey)
 })
 onBeforeUnmount(() => {
   document.removeEventListener('pointerdown', pressedElsewhere)
   document.removeEventListener('keydown', escaped)
+  document.removeEventListener('keydown', debugKey)
 })
 </script>
 
@@ -193,49 +196,34 @@ onBeforeUnmount(() => {
           ><input id="compress-purge-8" v-model="purge8" type="checkbox" />{{ t('Settings.Playback.Purge8') }}</label
         >
       </div>
-      <div v-if="page.simulator" id="debug-settings">
-        <div class="settings-divider" role="separator" :aria-label="t('Settings.Debug.Label')">
-          {{ t('Settings.Debug.Title') }}
-        </div>
-        <label class="nozzle-control" for="nozzle-diameter"
-          >{{ t('Settings.Debug.NozzleSize') }}
-          <select
-            id="nozzle-diameter"
-            v-model.number="ui.debug.nozzleDiameter"
-            :aria-label="t('Settings.Debug.NozzleLabel')"
-          >
-            <option v-for="mm in NOZZLES" :key="mm" :value="mm">{{ t('Settings.Debug.Nozzle', { mm }) }}</option>
-          </select>
-        </label>
-        <div class="gate-preview-control">
-          <label for="preview-gate-count"
-            >{{ t('Settings.Debug.GateCount')
-            }}<input
-              id="preview-gate-count"
-              v-model.number="ui.debug.previewGateCount"
-              type="number"
-              min="0"
-              max="42"
-              step="1" /></label
-          ><span class="note">{{ t('Settings.Debug.GateCountNote') }}</span>
-        </div>
-        <label class="playback-option"
-          ><input id="heating-preview" v-model="ui.debug.heatingPreview" type="checkbox" />{{
-            t('Settings.Debug.HeatingPreview')
-          }}</label
-        >
-        <label class="playback-option"
-          ><input id="slow-animation" v-model="ui.debug.slowAnimation" type="checkbox" />{{
-            t('Settings.Debug.SlowAnimation')
-          }}</label
-        >
-        <label class="playback-option"
-          ><input id="scale-boundaries" v-model="ui.debug.scaleBoundaries" type="checkbox" />{{
-            t('Settings.Debug.ScaleBoundaries')
-          }}</label
-        >
-      </div>
     </template>
+    <div v-if="ui.debugShown" id="debug-settings">
+      <div class="settings-divider" role="separator" :aria-label="t('Settings.Debug.Label')">
+        {{ t('Settings.Debug.Title') }}
+      </div>
+      <div class="gate-preview-control">
+        <label for="preview-gate-count"
+          >{{ t('Settings.Debug.GateCount')
+          }}<input
+            id="preview-gate-count"
+            v-model.number="ui.debug.previewGateCount"
+            type="number"
+            min="0"
+            max="42"
+            step="1" /></label
+        ><span class="note">{{ t('Settings.Debug.GateCountNote') }}</span>
+      </div>
+      <label class="playback-option"
+        ><input id="slow-animation" v-model="ui.debug.slowAnimation" type="checkbox" />{{
+          t('Settings.Debug.SlowAnimation')
+        }}</label
+      >
+      <label class="playback-option"
+        ><input id="scale-boundaries" v-model="ui.debug.scaleBoundaries" type="checkbox" />{{
+          t('Settings.Debug.ScaleBoundaries')
+        }}</label
+      >
+    </div>
     <hr class="settings-rule" />
     <p id="console-version" class="note">
       <span>{{ version ? t('Settings.Version', { version }) : t('Settings.DevelopmentBuild') }}</span>

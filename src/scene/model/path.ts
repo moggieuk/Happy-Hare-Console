@@ -14,6 +14,7 @@
  * This file may be distributed under the terms of the GNU GPLv3 license.
  */
 
+import { nozzleSize } from '../../core/purge.ts'
 import { branchFade, gateSelectionLit, sceneLayout } from '../../core/scene-geometry.ts'
 import { dimensionParameter, sceneLinksActive, type Dimension } from '../../core/parking.ts'
 import { bowdenLengthLabel, bowdenLengthValue, bowdenProgressLabel, bowdenUnmeasured } from '../../core/trace-text.ts'
@@ -28,9 +29,9 @@ export function pathLayout(m: Memory, f: Frame) {
   const { offline, s, view } = f
   const spoolRequests = new Map<number, SpoolOptions>()
   m.renderedSpoolState = s
-  const layout = sceneLayout(s, m.settings)
+  const nozzleDiameter = nozzleSize(view.nozzleDiameter)
+  const layout = sceneLayout(s, { ...m.settings, nozzleDiameter })
   const { bodyTop, bowdenPath, mmuOffset, nozzleBody, nozzleEntrance, nozzleFunnel, path, virtual } = layout
-  const nozzleDiameter = m.settings.nozzleDiameter
   const linked = sceneLinksActive({ offline, connected: view.connected, running: Boolean(view.running) })
   const dimensionLink = (dimension: Dimension, label: string): Link => {
     const id = dimensionParameter(s, dimension)
@@ -80,6 +81,7 @@ export function pathLayout(m: Memory, f: Frame) {
     bowdenLabel: bowdenUnmeasured(s) ? [t('Scene.Dimensions.Bowden'), bowdenLengthValue(s)] : [bowdenLengthLabel(s)],
     bowdenProgress: bowdenProgressLabel(s),
     extruderTarget: finite(extruderTarget) ? extruderTarget : null,
+    nozzleSize: nozzleDiameter,
   }
   return {
     ...layout,

@@ -38,9 +38,7 @@ export interface Settings {
   dark: boolean
   width: number
   reducedMotion: boolean
-  heatingPreview: boolean
   previewGateCount: number
-  nozzleDiameter: number
   // Debug (temporary)
   scaleBoundaries: boolean
 }

@@ -176,6 +176,15 @@ test('runtime edits arrive in config_changes keyed by section and override start
   const s = r.accept({ mmu: { config_changes: { [section]: { toolhead_extruder_to_nozzle: 120 } } } }, 2)
   assert.equal(s.layout.nozzle - s.layout.extruder_gears, 120)
 })
+test('the nozzle is the size Klipper has for the extruder, and 0.4mm where it has none', () => {
+  const r = new LiveState(),
+    s = r.accept(status(), 1)
+  assert.equal(s.nozzle_diameter, 0.4)
+  r.objects.configfile.settings[s.filament.extruder] = { nozzle_diameter: 0.6 }
+  assert.equal(r.accept({ mmu: { filament_position_live: 1 } }, 2).nozzle_diameter, 0.6)
+  r.objects.configfile.settings[s.filament.extruder] = { nozzle_diameter: 'none' }
+  assert.equal(r.accept({ mmu: { filament_position_live: 2 } }, 3).nozzle_diameter, 0.4)
+})
 test('cosmetic frames land exactly on reported state and do not mutate it', () => {
   const r = new LiveState(),
     a = r.accept(status(), 1)

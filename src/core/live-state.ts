@@ -215,6 +215,7 @@ export class LiveState {
         {
           filament_remaining_color: rgb(ext.filament_remaining_color),
           target_temperature: this.objects[u.extruder.name]?.target,
+          nozzle_diameter: this.objects.configfile?.settings?.[u.extruder.name]?.nozzle_diameter,
         },
         u === selected ? { retracted_length: retracted } : {},
       )

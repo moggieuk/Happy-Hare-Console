@@ -36,9 +36,7 @@ const FIXTURES = ['emu', 'ercf-vvd', 'boxturtle-eject', 'ercf-eject', 'qidi-plus
 const VARIATIONS: Record<string, Partial<Settings>> = {
   bare: { unitLogos: false, unitNames: false, toolNumbers: false },
   narrow: { width: 500, spoolSpacing: 40, spoolAngle: 70 },
-  heating: { heatingPreview: true },
   gates: { previewGateCount: 12 },
-  nozzle: { nozzleDiameter: 0.8 },
 }
 const HOOKS = { now: () => 0, requestFrame() {}, rackHeld: () => false, rackMoved() {} }
 
