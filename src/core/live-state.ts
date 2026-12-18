@@ -57,6 +57,9 @@ interface PurgeMemory {
   outletFor?: string | null
   outletAt?: number
   outletOld?: string
+  // Where a purge that ended with the filament drawn back was commanded to, and the park retraction known then
+  ended?: number | null
+  endedRetracted?: number
 }
 export interface LiveMemory {
   tip: TipMemory | null
@@ -65,6 +68,7 @@ export interface LiveMemory {
   past: number[]
   formed: number[]
   purge: PurgeMemory
+  cutLeft?: number
 }
 type Last = LiveScene | null | undefined
 const clone = <T>(value: T): T => structuredClone(value)
@@ -106,6 +110,8 @@ export class LiveState {
   past = new Set<number>()
   formed = new Set<number>()
   purge = newPurge()
+  // How far back from the nozzle a cut left its fragment, where the cut was followed
+  cutLeft: number | null = null
   encoderPos: unknown
   accept(delta: PrinterObjects, eventtime = 0) {
     if (eventtime < this.eventtime) return null
@@ -123,6 +129,7 @@ export class LiveState {
       past: [...this.past],
       formed: [...this.formed],
       purge: { ...this.purge },
+      ...(this.cutLeft === null ? {} : { cutLeft: this.cutLeft }),
     }
   }
   restore(memory: Partial<LiveMemory> | null | undefined) {
@@ -132,6 +139,7 @@ export class LiveState {
     this.past = new Set(memory?.past || [])
     this.formed = new Set(memory?.formed || [])
     this.purge = { ...newPurge(), ...memory?.purge }
+    this.cutLeft = memory?.cutLeft ?? null
   }
   // A parked filament moved by hand stays where it was left while another gate is selected, for as long as its
   // gate holds what it did
@@ -264,7 +272,14 @@ export class LiveState {
       const parked = retracted > 0 ? s.layout.nozzle - s.filament.residual_mm - retracted : null
       if (parked !== null && m.filament_pos === 10) model.shapes[m.gate] = 'cone'
       // A cut leaves the filament's end at the blade
-      const blade = s.cutters.find((cutter) => cutter.kind === 'toolhead' && !cutter.before_extruder)?.position
+      const toolheadCutter = s.cutters.find((cutter) => cutter.kind === 'toolhead'),
+        blade = toolheadCutter?.before_extruder ? undefined : toolheadCutter?.position
+      const cutVars = macros[machine.form_tip_macro + '_VARS'] || macros[machine.form_tip_macro] || {}
+      // The toolhead presses the cutter at the place the macro names
+      const head = this.objects.toolhead?.position,
+        pin = cutVars.pin_loc_compressed_xy
+      const pressed =
+        Array.isArray(head) && Array.isArray(pin) ? Math.hypot(head[0] - pin[0], head[1] - pin[1]) < 0.5 : undefined
       this.purge = purged(
         this.purge,
         status,
@@ -316,24 +331,42 @@ export class LiveState {
           encoder: turning ? s.layout.mmu_encoder : undefined,
           nozzle: s.layout.nozzle,
           mmuBlade: s.cutters.find((cutter) => cutter.kind === 'mmu')?.blade,
+          cut:
+            toolheadCutter && finite(toolheadCutter.position)
+              ? {
+                  blade: toolheadCutter.position,
+                  before: Boolean(toolheadCutter.before_extruder),
+                  extruded: Array.isArray(head) && finite(head[3]) ? head[3] : undefined,
+                  pressed,
+                  retract: finite(cutVars.retract_length) ? cutVars.retract_length : undefined,
+                }
+              : undefined,
         },
       )
       this.tip = resolved.memory
-      if (resolved.trimmed) {
+      if (resolved.trimmed || resolved.memory.severed) {
         this.formed.delete(m.gate)
         model.shapes[m.gate] = 'square'
       }
       model.tips[m.gate] = resolved.tip
+      // As the toolhead cuts: the tension the gear holds, and what was cut off until Happy Hare reports it
+      if (resolved.memory.tension) model.excess[m.gate] = -resolved.memory.tension
+      const cutOff = resolved.memory.fragment
+      if (cutOff && !model.fragments[s.filament.extruder])
+        model.fragments[s.filament.extruder] = { ...cutOff, tip_shape: 'cone', color: s.filament.retained_color }
+      // Where it was left is kept for as long as there is a fragment
+      if (cutOff) this.cutLeft = s.layout.nozzle - cutOff.start
+      else if (!(s.filament.fragment_mm > 0)) this.cutLeft = null
       // A cut leaves its fragment at the blade and pushes it on by the pushback: there it stays until the next
       // filament pushes it up to the melt
       const left = !kept && model.fragments[s.filament.extruder]
-      const cutVars = macros[machine.form_tip_macro + '_VARS'] || macros[machine.form_tip_macro] || {}
       if (left && finite(blade) && finite(cutVars.pushback_length) && finite(cutVars.retract_length)) {
         const pushback = Math.max(
           0,
           Math.min(cutVars.pushback_length, cutVars.retract_length - s.filament.residual_mm - retracted),
         )
-        const start = Math.min(left.start, Math.max(blade + pushback, resolved.tip)),
+        const pushed = this.cutLeft === null ? blade + pushback : s.layout.nozzle - this.cutLeft
+        const start = Math.min(left.start, Math.max(pushed, resolved.tip)),
           length = left.end - left.start
         Object.assign(left, { start, end: start + length })
       }
@@ -467,8 +500,16 @@ export function purged(
   }
   // Only the furthest the filament has been fed counts: a purge retracts and primes again as it goes
   let reached = position
-  if (p.active && !purging && position !== null && position < (p.position ?? 0))
+  if (p.active && !purging && position !== null && position < (p.position ?? 0)) {
     reached = (commanded ?? position) + retracted
+    Object.assign(p, { ended: commanded ?? position, endedRetracted: retracted })
+  }
+  // The park macro may report its retraction an update after the purge it ended
+  if (!purging && !p.active && finite(p.ended) && p.origin !== null && retracted > (p.endedRetracted ?? 0)) {
+    p.extruded = Math.max(p.extruded, round(p.from + p.ended + retracted - p.origin))
+    p.endedRetracted = retracted
+  }
+  if (purging || status.filament_pos !== 10) p.ended = null
   if (p.active && reached !== null && p.origin !== null)
     p.extruded = Math.max(p.extruded, round(p.from + reached - p.origin))
   if (purging) p.amount = Math.max(p.amount, (Number(status.toolchange_purge_volume) || 0) / FILAMENT_AREA)
@@ -650,6 +691,20 @@ export function liveFrame(from: Last, to: LiveScene, fraction: number): LiveScen
     s.motors = Object.fromEntries(
       Object.entries(to.motors).map(([n, v]) => [n, (from.motors[n] || 0) + (v - (from.motors[n] || 0)) * f]),
     )
+    // What was cut off gets to where the end pushed it as the end does
+    const was = from.retained_segment,
+      now = to.retained_segment
+    if (was && now && !emitted(from, to)) {
+      // An end that finishes against it began to push only where it met it
+      const push = now.start - was.start,
+        met = push > 0 && start < was.start && Math.abs(start + travel - now.start) < 1e-6
+      const g = met ? Math.max(0, (start + travel * f - was.start) / push) : f
+      s.retained_segment = {
+        ...now,
+        start: was.start + push * g,
+        end: was.end + (now.end - was.end) * g,
+      }
+    }
     if (emitted(from, to) || dropped(from, to)) {
       // A tip still on its way to what the nozzle holds pushes nothing out until it gets there
       const lead =
@@ -664,7 +719,10 @@ export function liveFrame(from: Last, to: LiveScene, fraction: number): LiveScen
       const segment = from.retained_segment
       if (segment && emitted(from, to)) {
         // A fragment ahead of the filament is pushed out by it, as a replayed purge shows
-        const push = Math.max(0, tipOf(s, to.gate) - Math.max(start, segment.start)),
+        // The tip ends drawn back where a retraction follows, so what has come out is what pushed
+        const push = dropped(from, to)
+            ? s.extruded_mm - (from.extruded_mm || 0)
+            : Math.max(0, tipOf(s, to.gate) - Math.max(start, segment.start)),
           nozzle = to.layout.nozzle
         const head = Math.min(nozzle, segment.start + push),
           end = Math.min(nozzle, segment.end + push)

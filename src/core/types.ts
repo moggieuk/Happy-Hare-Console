@@ -551,6 +551,16 @@ export interface TipMemory {
   cutting?: boolean
   ahead?: number
   slack?: number
+  // A loaded filament being cut before the extruder: what the position is counted from, which motors moved it last,
+  // the tension the gear holds, and the cut once made with what it cut off
+  offset?: number
+  drive?: number
+  tension?: number
+  severed?: boolean
+  fragment?: { start: number; end: number }
+  // The extruder's commanded position, and what the live position is counted from it
+  extruded?: number
+  counted?: number
   // What a parked filament moved by hand is followed from: the commanded position, the gate's status, what its
   // sensors read, and that it has been moved
   commanded?: number
