@@ -560,6 +560,8 @@ export const gateChanged = (from: Last, to: LiveScene) =>
 // What has come out between two states: a count that starts again, as after a reconnect, has put nothing back
 const emitted = (from: LiveScene, to: LiveScene) => Math.max(0, (to.extruded_mm || 0) - (from.extruded_mm || 0))
 const dropped = (from: LiveScene, to: LiveScene) => (to.purge_base_mm || 0) > (from.purge_base_mm || 0)
+// How near its fragment an end is to be pushing it
+const CONTACT_MM = 2
 const DROP_MS = 650,
   purgeMs = (from: LiveScene, to: LiveScene) => Math.min(4000, emitted(from, to) * 400)
 const sameGate = (from: Last, to: LiveScene) => !!from && from.unit === to.unit && from.gate === to.gate && to.gate >= 0
@@ -695,10 +697,17 @@ export function liveFrame(from: Last, to: LiveScene, fraction: number): LiveScen
     const was = from.retained_segment,
       now = to.retained_segment
     if (was && now && !emitted(from, to)) {
-      // An end that finishes against it began to push only where it met it
+      // An end that finishes at or behind where the fragment was pushed to went that far, and back: it began to
+      // push only where it met the fragment
       const push = now.start - was.start,
-        met = push > 0 && start < was.start && Math.abs(start + travel - now.start) < 1e-6
-      const g = met ? Math.max(0, (start + travel * f - was.start) / push) : f
+        stop = start + travel,
+        out = now.start - start,
+        back = now.start - stop
+      const pushing = push > 0 && back > -1e-6 && (back < 1e-6 ? start < was.start : was.start - start < CONTACT_MM)
+      const at = f * (out + back),
+        tip = at < out ? start + at : now.start - (at - out)
+      if (pushing) s.tips[to.gate] = tip
+      const g = pushing ? Math.max(0, ((at < out ? tip : now.start) - was.start) / push) : f
       s.retained_segment = {
         ...now,
         start: was.start + push * g,
@@ -707,8 +716,7 @@ export function liveFrame(from: Last, to: LiveScene, fraction: number): LiveScen
     }
     if (emitted(from, to) || dropped(from, to)) {
       // A tip still on its way to what the nozzle holds pushes nothing out until it gets there
-      const lead =
-        !dropped(from, to) && !from.retained_segment && travel > emitted(from, to) ? 1 - emitted(from, to) / travel : 0
+      const lead = !dropped(from, to) && travel > emitted(from, to) ? 1 - emitted(from, to) / travel : 0
       s.extruded_mm =
         (from.extruded_mm || 0) +
         emitted(from, to) * (lead ? Math.max(0, (f - lead) / (1 - lead)) : out ? Math.min(1, f / out) : 1)
