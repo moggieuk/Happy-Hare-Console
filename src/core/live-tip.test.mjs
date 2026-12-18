@@ -237,7 +237,7 @@ test('a cut before the extruder holds the tip as the gear pulls it taut, leaves 
     filament_position,
     ...extra,
   })
-  const cut = { blade: 658, retract: 50, pressed: false }
+  const cut = { blade: 658, before: true, retract: 50, pressed: false }
   const steps = follow(
     [
       [10, 757],
@@ -247,6 +247,7 @@ test('a cut before the extruder holds the tip as the gear pulls it taut, leaves 
       [10, -56, -1, cutting(3, -56)],
       [10, -56, -1, cutting(3, -56), { cut: { ...cut, pressed: true } }],
       [10, -55, -1, cutting(2, -55)],
+      [10, -50, -1, cutting(0, -45)],
       [10, -45, -1, cutting(0, -45)],
       [10, -20, -1, cutting(1, -20)],
       [10, -45, -1, cutting(1, -45)],
@@ -258,20 +259,49 @@ test('a cut before the extruder holds the tip as the gear pulls it taut, leaves 
   )
   assert.deepEqual(
     steps.map((r) => r.tip),
-    [746, 746, 700, 700, 700, 658, 658, 658, 683, 658, 658],
+    [746, 746, 700, 700, 700, 658, 658, 658, 658, 683, 658, 658],
   )
   assert.deepEqual(
     steps.map((r) => r.memory.tension ?? 0),
-    [0, 0, 0, 4, 10, 10, 10, 0, 0, 0, 0],
+    [0, 0, 0, 4, 10, 10, 10, 5, 0, 0, 0, 0],
   )
-  assert.deepEqual(steps.map((r) => r.memory.fragment ?? null).slice(4, 10), [
+  assert.deepEqual(steps.map((r) => r.memory.fragment ?? null).slice(4, 11), [
     null,
+    { start: 658, end: 700 },
     { start: 658, end: 700 },
     { start: 658, end: 700 },
     { start: 658, end: 700 },
     { start: 683, end: 725 },
     { start: 683, end: 725 },
   ])
+})
+test('a cut after the extruder leaves the end at the blade, and the extruder pushes on what it cut off as far as its move went', () => {
+  // The extruder moves by G-code while the gear is unsynced: its commanded position carries each move's target
+  const moved = (position) => ({ action: 'Cutting Tip', sync_mode: 0, filament_position: position })
+  const cut = (extruded, pressed = false) => ({
+    cut: { blade: 712.5, before: false, retract: 32.5, pressed, extruded },
+  })
+  const steps = follow(
+    [
+      [10, 757, 1, {}, cut(100)],
+      [10, 0, -1, moved(0), cut(100)],
+      [10, -28.5, -1, moved(-28.5), cut(71.5)],
+      [10, -28.6, -1, moved(-28.6), cut(70.5, true)],
+      [10, -29.5, -1, moved(-29.5), cut(70.5)],
+      [10, -17, -1, moved(-17), cut(85.5)],
+      [10, -18.25, -1, moved(-18.25), cut(70.5)],
+      [10, -29.5, -1, moved(-29.5), cut(70.5)],
+    ],
+    frame,
+    scene(),
+    parked,
+  )
+  assert.deepEqual(
+    steps.map((r) => Math.round(r.tip * 100) / 100),
+    [746, 746, 717.5, 712.4, 711.5, 724, 722.75, 711.5],
+  )
+  assert.deepEqual(steps[3].memory.fragment, { start: 712.5, end: 717.5 })
+  assert.deepEqual(steps.at(-1).memory.fragment, { start: 726.5, end: 731.5 })
 })
 test('a filament drawn back is kept in an encoder that is still measuring it', () => {
   const steps = [

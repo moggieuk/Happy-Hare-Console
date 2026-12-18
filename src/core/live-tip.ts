@@ -45,10 +45,12 @@ interface TipFrame {
   mmuBlade?: number
   cut?: ToolheadCut
 }
-// A toolhead cutter before the extruder: its blade, whether the toolhead is pressing it, and how far back the cut
-// macro retracts the tip first
+// A toolhead cutter: its blade, whether that is before the extruder, whether the toolhead is pressing it, and how
+// far back the cut macro retracts the tip first
 interface ToolheadCut {
   blade: number
+  before: boolean
+  extruded?: number
   pressed?: boolean
   retract?: number
 }
@@ -126,9 +128,14 @@ function positionedTip(
     offset = 0,
     tension = 0,
     severed = false,
-    fragment: { start: number; end: number } | null = null
-  // Which motors move the filament: the gear alone as it homes
-  const drive = status.homing ? -1 : (status.sync_mode ?? 3)
+    fragment: { start: number; end: number } | null = null,
+    counted: number | undefined
+  // How far the live position is from the commanded one: a move Happy Hare makes is commanded to its target
+  const ahead = finite(status.filament_position) ? p - status.filament_position : 0
+  // Which motors move the filament: the gear alone as it homes. Unsynced, with no move of Happy Hare's under way,
+  // it is the extruder moved by G-code
+  const mode = status.sync_mode ?? 3
+  const drive = status.homing ? -1 : mode === 0 && Math.abs(ahead) < 0.05 ? 2 : mode
   let cutting = false
   if (memory) {
     const last = memory.filamentPosition
@@ -142,6 +149,12 @@ function positionedTip(
       frame = direction === -1 && memory.pos >= 7 ? 'nozzle' : 'anchor'
       anchor = ceiling = memory.tip
     }
+    // The live position restarts from zero where the extruder was, and both are at rest when neither has changed:
+    // that places the extruder's commanded position in the live one, until a move of Happy Hare's own
+    const e = cut?.extruded
+    if (reset) counted = finite(memory.extruded) ? -memory.extruded : undefined
+    else if (Math.abs(ahead) > 0.05) counted = undefined
+    else counted = finite(e) && e === memory.extruded && p === last ? p - e : memory.counted
     // Loaded, the position counts from where the tip was parked until Happy Hare re-sets it as the filament leaves
     if (frame === 'nozzle' && pos === 10)
       offset = reset ? (memory.pos === 10 ? memory.tip - nozzle : 0) : (memory.offset ?? 0)
@@ -164,18 +177,18 @@ function positionedTip(
         severed = true
       }
       // Held in the extruder's gears only the extruder moves the tip, and the gear alone pulls the filament taut
-      // behind it. Once cut, only the gear moves the end, returning that tension first: what was cut off is pushed
-      // on by the end and stays where it is left
+      // behind it. Cut before the extruder, only the gear moves the end, returning that tension first. What was cut
+      // off is pushed on by the end and stays where it is left
       const travel = (mm: number, by: number) => {
         const extruder = by > 0,
           gear = by !== 2
-        if (!severed && !extruder && mm > 0 && tension > 0) sever()
-        if (!severed) {
-          if (extruder) tip = Math.min(ceiling, tip + mm)
-          else tension = Math.max(0, tension - mm)
+        if (cut.before && !severed && !extruder && mm > 0 && tension > 0) sever()
+        if (!severed || !cut.before) {
+          if (extruder) tip = severed ? tip + mm : Math.min(ceiling, tip + mm)
+          else if (cut.before) tension = Math.max(0, tension - mm)
           // The macro's retraction is over before the gear pulls
           const short = tip - (nozzle - (cut.retract ?? NaN))
-          if (short > 0 && tension > 0) {
+          if (!severed && short > 0 && tension > 0) {
             tip -= Math.min(short, tension)
             tension -= Math.min(short, tension)
           }
@@ -191,16 +204,20 @@ function positionedTip(
         }
       }
       if (cut.pressed && !severed) sever()
-      // The commanded position is a move's target: another one, or reaching it, ends the move the last update saw
-      const target = last - (memory.ahead ?? 0),
+      // The commanded position is a move's target: another one, or reaching it, ends the move the last update saw.
+      // A G-code move of the extruder has its target in the toolhead's position, and ends as another is commanded
+      const own = Math.abs(memory.ahead ?? 0) > 0.05 || Math.abs(ahead) > 0.05
+      const gcode = !own && finite(counted) && finite(memory.extruded) && cut.extruded !== memory.extruded
+      const target = gcode ? (memory.extruded ?? 0) + (counted ?? 0) : last - (memory.ahead ?? 0),
         ended =
-          memory.drive !== -1 &&
-          ((finite(status.filament_position) && status.filament_position !== target) ||
-            (target - last) * (p - target) >= 0)
+          gcode ||
+          (memory.drive !== -1 &&
+            ((finite(status.filament_position) && status.filament_position !== target) ||
+              (target - last) * (p - target) >= 0))
       if (ended) travel(target - last, memory.drive ?? drive)
       const rest = ended ? p - target : p - last
       // Happy Hare then re-sets the position to the blade, where the end is
-      if (Math.abs(rest) > RESET_MM && Math.abs(nozzle + p - (severed ? tip : cut.blade)) < RESET_MM) {
+      if (cut.before && Math.abs(rest) > RESET_MM && Math.abs(nozzle + p - (severed ? tip : cut.blade)) < RESET_MM) {
         if (!severed) sever()
         tip = nozzle + p
         tension = 0
@@ -224,7 +241,6 @@ function positionedTip(
     (memory.pos === 0 || Boolean(memory.cutting))
   // What was fed past the blade is cut off: it is gone when the filament is first drawn back from where it had come
   // to rest. A homing move that stopped short of its target only brings the live position back to where the filament is
-  const ahead = finite(status.filament_position) ? p - status.filament_position : 0
   const held = atMmu ? memory : null,
     was = held?.filamentPosition ?? NaN
   const trimmed =
@@ -257,7 +273,9 @@ function positionedTip(
     tension,
     severed,
     fragment,
-    held: cutting && !severed,
+    held: cutting && !severed && !!cut?.before,
+    counted,
+    extruded: cut?.extruded,
   }
 }
 
@@ -416,6 +434,8 @@ export function resolveTip(
         ...(followed.offset ? { offset: followed.offset } : {}),
         ...(tension ? { tension } : {}),
         ...(severed ? { severed: true } : {}),
+        ...(finite(followed.counted) ? { counted: followed.counted } : {}),
+        ...(finite(followed.extruded) ? { extruded: followed.extruded } : {}),
         ...(fragment ? { fragment } : {}),
         ...(followed.slack === null ? {} : { slack: followed.slack }),
         ...(followed.frame === 'anchor' ? { anchor: tip - (filamentPosition ?? NaN) } : {}),

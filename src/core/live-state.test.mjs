@@ -186,6 +186,12 @@ test('cosmetic frames land exactly on reported state and do not mutate it', () =
   assert.deepEqual(b, before)
   assert.equal(liveFrame(a, b, 1), b)
 })
+test('a fragment pushed on between two updates is drawn getting there', () => {
+  const r = new LiveState(),
+    a = { ...r.accept(status(), 1), retained_segment: { start: 10, end: 15 } }
+  const b = { ...a, retained_segment: { start: 20, end: 25 } }
+  assert.deepEqual(liveFrame(a, b, 0.5).retained_segment, { start: 15, end: 20 })
+})
 test('a tip keeps its shape until the step that changes it begins to move', () => {
   const r = new LiveState(),
     a = r.accept(status(), 1)
@@ -334,6 +340,27 @@ test('a purge whose first and last movement fall between updates is still counte
   assert.deepEqual(
     run.map((p) => p.extruded),
     [0, 0.3, 6.6, 7],
+  )
+})
+test('a park retraction reported an update after the purge ended is still added back', () => {
+  const at = (action, position) => ({
+    action,
+    filament_pos: 10,
+    filament_position: position,
+    filament_position_live: position,
+  })
+  const steps = [
+    [at('Loading Ext', 100), 0],
+    [at('Purging', 100.3), 0],
+    [at('Purging', 106.6), 0],
+    [at('Loading', 105), 0],
+    [at('Idle', 105), 2],
+  ]
+  const start = { extruded: 0, base: 0, start: 0, active: false, from: 0, amount: 0, position: null, commanded: null }
+  const run = steps.reduce((all, step) => [...all, purged(all.at(-1), ...step)], [{ ...start, origin: null }]).slice(1)
+  assert.deepEqual(
+    run.map((p) => p.extruded),
+    [0, 0.3, 6.6, 6.6, 7],
   )
 })
 test('Happy Hare naming the loaded filament as what remains marks it purged through, and the colour that was there is kept for the fade', () => {
