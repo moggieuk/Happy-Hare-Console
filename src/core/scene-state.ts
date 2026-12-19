@@ -620,6 +620,7 @@ export class SceneModel implements GateMemory {
         active_sensors: state.active_sensors?.filter(toolhead),
         unit_sensors: state.unit_sensors?.filter(toolhead),
         devices: {},
+        cutters: state.cutters?.filter((cutter) => cutter.kind !== 'mmu'),
         mmu_gripped: false,
         synced: false,
       }
