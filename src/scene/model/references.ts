@@ -378,11 +378,15 @@ export function parking(c: Context) {
         length = offcutSpan(cutter.cut_length, pastHome(cutter.position + cutter.cut_length) - drawn)
       const endY = virtual ? bladeY - length : tube.getPointAtLength(drawn + length).y
       const way = Math.sign(endY - bladeY) || -1
+      // In a column of its own, nearer the tube than the blade position's
+      const x = at - 14,
+        top = Math.min(bladeY, endY),
+        bottom = Math.max(bladeY, endY)
       dimensions.push({
         part: 'cut-length-dimension',
         endstop: null,
         open: false,
-        d: `M${at - 6} ${endY} H${at + 6} ${Math.abs(endY - bladeY) >= 14 ? spanArrow(at, bladeY, endY) : dimensionArrow(at, Math.min(bladeY, endY), Math.max(bladeY, endY), -4)}`,
+        d: `M${x - 5} ${bladeY} H${x + 5} M${x - 5} ${endY} H${x + 5} ${bottom - top >= 14 ? spanArrow(x, bladeY, endY) : dimensionArrow(x, top, bottom, -4)}`,
         link: dimensionLink('cut-length', t('Scene.Dimensions.CutLength')),
         x: at + 10,
         // Its two lines stay clear of the blade position's
