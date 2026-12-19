@@ -85,15 +85,15 @@ test('parks at the same place are each marked, with a name of their own joined t
   const { markup } = toolheadMapChart({ limits, markers })
   assert.match(markup, /data-id="park_pause"[^>]*data-parameter="macro:_MMU_SEQUENCE_VARS:park_pause"/)
   assert.match(markup, /data-id="park_complete"[^>]*data-parameter="macro:_MMU_SEQUENCE_VARS:park_complete"/)
-  // Both names start at one place, each on a line of its own: level, or at 45 degrees and then level
-  const pointers = [...markup.matchAll(/data-part="thm-pointer" d="([^"]+)"/g)].map((m) =>
+  // Both names start at one place, each on a line of its own: level, or at 40 degrees and then level
+  const pointers = [...markup.matchAll(/data-part="thm-pointer"(?: data-block="\d")? d="([^"]+)"/g)].map((m) =>
     m[1].match(/-?[\d.]+/g).map(Number),
   )
   assert.equal(pointers.length, 2)
   assert.equal(pointers[0].at(-2), pointers[1].at(-2))
   const [x1, y1, x2, y2, x3] = pointers.find((p) => p.length === 6)
-  assert.equal(Math.abs(x2 - x1), Math.abs(y2 - y1))
-  assert.ok(Math.abs(x3 - x2) >= 2)
+  assert.ok(Math.abs(Math.abs(y2 - y1) / Math.abs(x2 - x1) - Math.tan((40 * Math.PI) / 180)) < 0.08)
+  assert.ok(Math.abs(x3 - x2) >= 1.5)
 })
 
 test('the cut starts beside the pin along the cutting axis', () => {
@@ -115,8 +115,18 @@ test('Blobifier and its brush are placed from the back of the travel', () => {
     [
       ['blobifier', 10, undefined, 348],
       ['brush', 67, 102, 350],
+      ['y_offset', 0, undefined, 348],
+      ['brush_y_offset', 0, undefined, 350],
     ],
   )
+  // The offsets from the back are a tick with a ring on it, outside the plate, level with what they place
+  const { markup } = toolheadMapChart({ limits, markers })
+  assert.match(marker(markup, 'y_offset'), /data-parameter="macro:_BLOBIFIER_VARS:y_offset"/)
+  assert.match(
+    marker(markup, 'y_offset'),
+    /<path d="M -3 9.3 L -0.5 9.3 M 2.5 9.3 L 5 9.3"\/><circle cx="1" cy="9.3" r="1.5"\/>/,
+  )
+  assert.match(marker(markup, 'blobifier'), /<circle cx="[\d.]+" cy="9.3" r="3"\/>/)
 })
 
 test('the saved and next positions are marked only while parking holds them', () => {
@@ -153,7 +163,7 @@ test("the toolhead's way in to the cut and to the brush, and the shaker when it 
   const blob = { brush_start: 67, brush_clearance_x: 20, y_offset: 2, shaker_pos_x: 5 }
   const at = (vars) =>
     keyPositions({ _BLOBIFIER_VARS: vars }, limits)
-      .filter((m) => m.kind === 'park')
+      .filter((m) => m.kind === 'park' || m.kind === 'derived')
       .map(({ id, x, y }) => [id, x, y])
   assert.deepEqual(at(blob), [['brush_approach', 47, 348]])
   assert.deepEqual(at({ ...blob, brush_start: 40, enable_shaker: 1 }), [
@@ -192,7 +202,7 @@ test("Blobifier's working heights are marks that link to their variables, and cl
   )
   assert.match(
     markup,
-    /<path data-part="thm-pointer" d="M 290 [\d.]+ L 295 [\d.]+"\/><text x="296" y="[\d.]+">Brush · 6\.0mm<\/text>/,
+    /<path data-part="thm-pointer"(?: data-block="\d")? d="M 290 [\d.]+ L 295 [\d.]+"\/><text x="296" y="[\d.]+">Brush · 6\.0mm<\/text>/,
   )
   assert.equal(new Set([...markup.matchAll(/<text x="([\d.]+)" y="[\d.]+">[A-Z][a-z]+ · /g)].map((m) => m[1])).size, 1)
 })
@@ -228,6 +238,12 @@ test('names that would lie over each other or over a marker are moved apart and 
   )
   const { markup } = toolheadMapChart({ limits, markers })
   const named = ['pin', 'pin_park', 'pin_compressed'].map((id) => marker(markup, id))
+  // A place set outright is an open circle, one worked out from another a small diamond
+  assert.match(named[0], /data-kind="park".*<circle /)
+  assert.match(
+    named[1],
+    /data-kind="derived".*<path d="M [\d.]+ [\d.]+ L [\d.]+ [\d.]+ L [\d.]+ [\d.]+ L [\d.]+ [\d.]+ Z"/,
+  )
   const rows = named.map((text) => Number(text.match(/<text x="[\d.]+" y="([\d.]+)"/)[1]))
   assert.equal(new Set(rows).size, 3)
   assert.equal(named.filter((text) => /data-part="thm-pointer"/.test(text)).length, 2)
@@ -239,17 +255,69 @@ test('names that would lie over each other or over a marker are moved apart and 
   )
   assert.match(
     marker(markup, 'pin_compressed'),
-    /data-part="thm-pointer" d="M [\d.]+ [\d.]+ L ([\d.]+) ([\d.]+) L [\d.]+ \2"/,
+    /data-part="thm-pointer"(?: data-block="\d")? d="M [\d.]+ [\d.]+ L ([\d.]+) ([\d.]+) L [\d.]+ \2"/,
   )
   const [, x1, y1, x2, y2] = marker(markup, 'pin_compressed')
     .match(/d="M ([\d.]+) ([\d.]+) L ([\d.]+) ([\d.]+)/)
     .map(Number)
-  assert.ok(x2 > x1 && Math.abs(x2 - x1 - Math.abs(y2 - y1)) < 0.11, `${x1},${y1} to ${x2},${y2}`)
+  assert.ok(
+    x2 > x1 && Math.abs(Math.abs(y2 - y1) / (x2 - x1) - Math.tan((40 * Math.PI) / 180)) < 0.08,
+    `${x1},${y1} to ${x2},${y2}`,
+  )
   // One on its own keeps its name beside it, with no line
   const alone = toolheadMapChart({ limits, markers: [{ id: 'a', label: 'A', kind: 'park', x: 100, y: 100 }] }).markup
   assert.doesNotMatch(alone, /thm-pointer/)
 })
 
+test('a stack of names with no clear place is moved clear of the stack in its way, and each stays a stack of its own', () => {
+  const travel = { min: [-2, -2, 0], max: [350, 350, 340] }
+  const markers = keyPositions(
+    {
+      _MMU_SEQUENCE_VARS: { park_pause: [50, 30, 5, 0, 2], park_complete: [50, 50, 10, 0, 5] },
+      _MMU_CUT_TIP_VARS: {
+        cutting_axis: 'x',
+        pin_loc_xy: [15, 0.5],
+        pin_park_dist: 5,
+        pin_loc_compressed_xy: [-0.5, 0.5],
+        safe_margin_xy: [30, 30],
+      },
+    },
+    travel,
+  )
+  const text = 1.57
+  const { markup } = toolheadMapChart({ limits: travel, markers, text })
+  const names = markers.map(({ id, label }) => {
+    const [, x, y, anchor] = marker(markup, id).match(/<text x="([\d.]+)" y="([\d.]+)" text-anchor="(start|end)"/)
+    const wide = label.length * 2.7 * text,
+      left = anchor === 'end' ? Number(x) - wide : Number(x)
+    return { id, x, left, right: left + wide, row: Number(y) }
+  })
+  const over = names.flatMap((a, i) =>
+    names
+      .slice(i + 1)
+      .filter((b) => a.left < b.right && b.left < a.right && Math.abs(a.row - b.row) < 5.5 * text - 0.11)
+      .map((b) => `${a.id} over ${b.id}`),
+  )
+  assert.deepEqual(over, [])
+  // The cutter's names keep their column
+  const cutter = names.filter(({ id }) => id.startsWith('pin'))
+  assert.equal(new Set(cutter.map(({ x }) => x)).size, 1)
+  // Every line leaves its marker the same way, each group's at an angle and in a color of its own
+  const lines = markers
+    .map(({ id }) =>
+      marker(markup, id).match(/thm-pointer" data-block="(\d)" d="M ([\d.]+) ([\d.]+) L ([\d.]+) ([\d.]+)/),
+    )
+    .filter(Boolean)
+    .map(([, block, x1, y1, x2, y2]) => ({ block, right: x2 - x1 > 0, up: y2 - y1 <= 0, slope: (y1 - y2) / (x2 - x1) }))
+  assert.ok(lines.every(({ right, up }) => right && up))
+  const steep = lines.filter(({ slope }) => slope > 0)
+  assert.ok(new Set(steep.map(({ block }) => block)).size > 1)
+  const angles = steep.map(({ slope }) =>
+    [40, 50, 60].find((angle) => Math.abs(slope - Math.tan((angle * Math.PI) / 180)) < 0.08),
+  )
+  assert.ok(angles.every(Boolean), `slopes ${steep.map(({ slope }) => slope)}`)
+  assert.equal(new Set(angles).size, new Set(steep.map(({ block }) => block)).size)
+})
 test("a name is not written across the plate's outline: beside a marker on the edge it starts a row in", () => {
   const { markup } = toolheadMapChart({ limits, markers: [{ id: 'a', label: 'A', kind: 'park', x: 100, y: 350 }] })
   assert.match(
@@ -286,10 +354,15 @@ test("the plate keeps the travel's proportions, with Y running up", () => {
   assert.match(marker(markup, 'b'), /<circle cx="240" cy="8" r="3"\/>/)
 })
 
-test('an origin inside the travel is marked where it is', () => {
-  const { markup } = toolheadMapChart({ limits: { min: [-100, -100, 0], max: [100, 100, 200] } })
-  assert.match(markup, /<g data-part="thm-origin"><path d="M 139 123 L 125 123 L 125 109"\/>/)
-  assert.doesNotMatch(toolheadMapChart({ limits: { min: [5, 5, 0], max: [100, 100, 200] } }).markup, /thm-origin/)
+test('the axes are drawn just outside the plate, from the corner the travel starts at, wherever 0,0 is', () => {
+  const axes = (limits, flips = {}) =>
+    toolheadMapChart({ limits, ...flips }).markup.match(/<g data-part="thm-origin"><path d="([^"]+)"/)[1]
+  assert.equal(axes({ min: [-100, -100, 0], max: [100, 100, 200] }), 'M 14 248 L 0 248 L 0 234')
+  assert.equal(axes({ min: [5, 5, 0], max: [205, 205, 200] }), 'M 14 248 L 0 248 L 0 234')
+  assert.equal(
+    axes({ min: [0, 0, 0], max: [200, 200, 200] }, { flipX: true, flipY: true }),
+    'M 236 -2 L 250 -2 L 250 12',
+  )
 })
 
 test('the origin corner flips the axes it is told to', () => {

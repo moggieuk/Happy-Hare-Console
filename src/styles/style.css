@@ -1969,7 +1969,7 @@ body.dragging-ttg * {
   stroke-width: 3;
   stroke-linecap: round;
 }
-#thm-map [data-part='thm-marker'][data-kind='pin'] path:not([data-part]) {
+#thm-map [data-part='thm-marker'][data-kind='derived'] path:not([data-part]) {
   fill: #808080;
 }
 #thm-map [data-part='thm-path'],
@@ -1986,6 +1986,22 @@ body.dragging-ttg * {
   stroke-linejoin: round;
   opacity: 0.7;
 }
+/* The lines of each group of names are a color of their own */
+#thm-map path[data-part='thm-pointer'][data-block='1'] {
+  stroke: #7f93a8;
+}
+#thm-map path[data-part='thm-pointer'][data-block='2'] {
+  stroke: #a8937f;
+}
+#thm-map path[data-part='thm-pointer'][data-block='3'] {
+  stroke: #86a08a;
+}
+#thm-map path[data-part='thm-pointer'][data-block='4'] {
+  stroke: #9a8aa8;
+}
+#thm-map path[data-part='thm-pointer'][data-block='5'] {
+  stroke: #a8a37f;
+}
 /* A position that opens its variable reads as the scene's dimension links do */
 #thm-map [data-parameter] {
   outline: none;
@@ -1994,6 +2010,22 @@ body.dragging-ttg * {
 #thm-map [data-parameter]:focus-visible text {
   text-decoration: underline;
   fill: var(--scene-text, #304c65);
+}
+/* With the place it names and the line to it picked out */
+#thm-map [data-parameter]:is(:hover, :focus-visible) path[data-part='thm-pointer'] {
+  stroke: var(--scene-text, #304c65);
+  stroke-width: 1.2;
+  opacity: 1;
+}
+#thm-map [data-parameter]:is(:hover, :focus-visible) :is(circle, rect, path:not([data-part])) {
+  stroke: var(--scene-text, #304c65);
+  stroke-width: 1.8;
+}
+#thm-map [data-parameter][data-kind='derived']:is(:hover, :focus-visible) path:not([data-part]) {
+  fill: var(--scene-text, #304c65);
+}
+#thm-map [data-parameter][data-kind='span']:is(:hover, :focus-visible) path:not([data-part]) {
+  stroke-width: 4;
 }
 #thm-map [data-part='thm-move'],
 #thm-map [data-part='thm-profile'] {
