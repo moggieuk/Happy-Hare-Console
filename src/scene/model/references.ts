@@ -68,6 +68,13 @@ const arrowTo = (x: number, from: number, to: number) => {
   const back = Math.sign(from - to) * 4
   return `M${x} ${from} V${to} M${x - 3} ${to + back} L${x} ${to} L${x + 3} ${to + back}`
 }
+// A distance from the homing point: one head, at its far end, outside a span too short to hold it
+const fromHome = (x: number, home: number, to: number) => {
+  const way = Math.sign(to - home) || 1
+  return Math.abs(to - home) >= 14
+    ? arrowTo(x, home, to - way * 2)
+    : `M${x} ${home} V${to} M${x - 3} ${to + way * 4} L${x} ${to} L${x + 3} ${to + way * 4}`
+}
 // Where the spans left of the toolhead stand: the references' own, and one nearer the filament
 const SPAN_X = E - 55,
   NEAR_X = E - 40
@@ -326,15 +333,9 @@ export function parking(c: Context) {
       previousEndstop = d.endstop
       const labelY = clearLabelY((from.y + parkY) / 2, previousLabelY)
       previousLabelY = labelY
-      // Too short a span for arrowheads inside it has them outside, pointing in
-      const span = Math.abs(parkY - from.y),
-        top = Math.min(from.y, parkY),
-        bottom = Math.max(from.y, parkY)
       shape =
         `M${at - 6} ${from.y} H${at + 6}` +
-        (span < 1
-          ? ''
-          : ` M${at - 6} ${parkY} H${at + 6} ${span >= 14 ? spanArrow(at, from.y, parkY) : dimensionArrow(at, top, bottom, -4)}`)
+        (Math.abs(parkY - from.y) < 1 ? '' : ` M${at - 6} ${parkY} H${at + 6} ${fromHome(at, from.y, parkY)}`)
       x = labelX
       y = labelY
     }
@@ -358,14 +359,11 @@ export function parking(c: Context) {
       ? from.y - (pastHome(cutter.position) - pastHome(home))
       : tube.getPointAtLength(pastHome(cutter.position)).y
     const at = virtual ? besideTubes(Math.max(from.y, bladeY)) : descentX(360 + hardwareOffset) + 30
-    const span = Math.abs(bladeY - from.y),
-      top = Math.min(from.y, bladeY),
-      bottom = Math.max(from.y, bladeY)
     dimensions.push({
       part: 'blade-dimension',
       endstop: null,
       open: false,
-      d: `M${at - 6} ${from.y} H${at + 6} M${at - 6} ${bladeY} H${at + 6} ${span >= 14 ? spanArrow(at, from.y, bladeY) : dimensionArrow(at, top, bottom, -4)}`,
+      d: `M${at - 6} ${from.y} H${at + 6} M${at - 6} ${bladeY} H${at + 6} ${fromHome(at, from.y, bladeY)}`,
       link: dimensionLink('blade-position', t('Scene.Dimensions.BladePosition')),
       x: at + 10,
       y: (from.y + bladeY) / 2,
