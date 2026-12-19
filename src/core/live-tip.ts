@@ -129,7 +129,8 @@ function positionedTip(
     tension = 0,
     severed = false,
     fragment: { start: number; end: number } | null = null,
-    counted: number | undefined
+    counted: number | undefined,
+    taken = memory?.taken ?? 0
   // How far the live position is from the commanded one: a move Happy Hare makes is commanded to its target
   const ahead = finite(status.filament_position) ? p - status.filament_position : 0
   // Which motors move the filament: the gear alone as it homes. Unsynced, with no move of Happy Hare's under way,
@@ -175,7 +176,9 @@ function positionedTip(
         ((finite(status.filament_position) && status.filament_position !== target) ||
           (target - last) * (p - target) >= 0)
       const first = ended ? Math.sign(moved) * Math.min(Math.abs(moved), Math.abs(target - last)) : moved
-      anchor -= (memory.alone ? first : 0) + (alone ? moved - first : 0)
+      const kept = (memory.alone ? first : 0) + (alone ? moved - first : 0)
+      anchor -= kept
+      taken += kept
     }
     tip = frame === 'nozzle' ? Math.min(ceiling, nozzle + p + offset) : anchor + p
     cutting = !!cut && frame === 'nozzle' && pos === 10 && status.action === 'Cutting Tip' && !reset && finite(last)
@@ -284,6 +287,7 @@ function positionedTip(
     offset,
     drive,
     alone,
+    taken,
     tension,
     severed,
     fragment,
@@ -446,6 +450,7 @@ export function resolveTip(
         ahead: followed.ahead,
         drive: followed.drive,
         ...(followed.alone ? { alone: true } : {}),
+        ...(followed.taken ? { taken: followed.taken } : {}),
         ...(followed.offset ? { offset: followed.offset } : {}),
         ...(tension ? { tension } : {}),
         ...(severed ? { severed: true } : {}),

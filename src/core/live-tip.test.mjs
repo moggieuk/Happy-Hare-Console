@@ -14,6 +14,7 @@
  * This file may be distributed under the terms of the GNU GPLv3 license.
  */
 
+import { motorsFrom } from './session.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { resolveTip, tipRange, lastingWarnings } from './live-tip.ts'
@@ -174,6 +175,25 @@ test('held in the extruder gears, a move of the gear alone leaves the tip where 
     [6, 730, 1, { sync_mode: 0, filament_position: 732 }],
   ]).map((r) => r.tip)
   assert.deepEqual(tips, [700, 715, 720, 720])
+})
+test('a move of the gear alone that leaves the tip where it is still turns the gear, and not the extruder', () => {
+  const homing = { endstops: ['u:filament_tension'], triggered: false }
+  const [before, after] = follow([
+    [6, 700, 1, { sync_mode: 1, filament_position: 720 }],
+    [6, 715, 1, { sync_mode: 1, filament_position: 720 }],
+    [6, 724, 1, { sync_mode: 0, filament_position: 732, homing }],
+    [6, 730, 1, { sync_mode: 0, filament_position: 732 }],
+  ])
+    .slice(2)
+    .map((r) => ({
+      unit: 'u',
+      gate: 0,
+      filament_pos: 6,
+      tips: [r.tip],
+      motors: { gear: 0, extruder: 0 },
+      gear_taken_mm: r.memory.taken,
+    }))
+  assert.deepEqual(motorsFrom(before, after), { gear: 6, extruder: 0 })
 })
 test('only the MMU gear draws a loaded filament back out of the extruder gears, a sprung buffer giving up its slack first', () => {
   const geared = { sync_mode: 1 }

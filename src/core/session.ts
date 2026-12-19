@@ -104,7 +104,14 @@ const liveMotors = (from: LiveScene | null | undefined, next: LiveScene, distanc
 // How far the motors have turned by `next`: filament moved at the same gate is taken to have been driven
 export function motorsFrom(from: LiveScene | null | undefined, next: LiveScene) {
   const sameGate = from?.unit === next.unit && from?.gate === next.gate && next.gate >= 0
-  return liveMotors(from, next, from && sameGate ? (next.tips[next.gate] ?? NaN) - (from.tips[next.gate] ?? NaN) : 0)
+  const motors = liveMotors(
+    from,
+    next,
+    from && sameGate ? (next.tips[next.gate] ?? NaN) - (from.tips[next.gate] ?? NaN) : 0,
+  )
+  // Held in the extruder, what the gear alone turns goes into the buffer
+  if (from && sameGate) motors.gear += (next.gear_taken_mm ?? 0) - (from.gear_taken_mm ?? 0)
+  return motors
 }
 
 export function createSession(store: Store, { rpc, stream, now, page }: Parts) {

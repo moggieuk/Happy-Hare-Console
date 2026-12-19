@@ -488,6 +488,7 @@ export class LiveState {
     s.filament_position_live = status.filament_position_live
     s.tip_resolved = true
     s.tip_followed = followed
+    if (this.tip?.taken) s.gear_taken_mm = this.tip.taken
     s.live_warnings = warnings
     return s
   }
