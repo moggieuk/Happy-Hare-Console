@@ -328,9 +328,18 @@ export function parking(c: Context) {
       // the slanted Bowden. The names of the sensors and the encoder are on the other side
       const first = virtual ? besideTubes(Math.max(from.y, parkY)) : descentX(360 + hardwareOffset) + 30,
         at = first + (d.endstop === previousEndstop ? 12 : 0)
-      const labelX = first + 10 + (parks.filter((other) => other.endstop === d.endstop).length > 1 ? 12 : 0)
+      const shared = parks.filter((other) => other.endstop === d.endstop).length > 1,
+        labelX = first + 10 + (shared ? 12 : 0)
+      // Two from one endstop are each named at their own end, and share what they are moved apart by
+      const wanted = shared ? parkY : (from.y + parkY) / 2
+      let labelY = clearLabelY(wanted, previousLabelY)
+      const before = dimensions[dimensions.length - 1]
+      if (d.endstop === previousEndstop && before && labelY !== wanted) {
+        const half = (labelY - wanted) / 2
+        labelY -= half
+        before.y -= half
+      }
       previousEndstop = d.endstop
-      const labelY = clearLabelY((from.y + parkY) / 2, previousLabelY)
       previousLabelY = labelY
       shape =
         `M${at - 6} ${from.y} H${at + 6}` +
