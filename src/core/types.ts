@@ -552,6 +552,10 @@ export interface TipMemory {
   direction?: 1 | -1
   cutting?: boolean
   ahead?: number
+  // That the gear alone was moving it
+  alone?: boolean
+  // How far the gear has turned without moving it
+  taken?: number
   slack?: number
   // A loaded filament being cut before the extruder: what the position is counted from, which motors moved it last,
   // the tension the gear holds, and the cut once made with what it cut off
@@ -580,6 +584,8 @@ export interface LiveScene extends SceneFrame {
   filament_position_live?: number
   tip_resolved?: boolean
   tip_followed?: boolean
+  // How far the gear has turned without moving the filament end
+  gear_taken_mm?: number
   live_warnings?: string[]
   cutter_stroke?: { toolhead: number; mmu: number }
   cutter_release?: number

@@ -137,14 +137,4 @@ const shade = () => props.drawing.branchMask?.shade
     :data-tooltip="t('Scene.ExtruderTargetTooltip')"
     >{{ t('Scene.ExtruderTarget', { degrees: round1(drawing.extruderTarget) }) }}</text
   >
-  <text
-    id="nozzle-size"
-    :x="E + 42"
-    y="426"
-    text-anchor="end"
-    font-size="8"
-    fill="var(--scene-text, #304c65)"
-    :data-tooltip="t('Scene.NozzleSizeTooltip')"
-    >{{ t('Scene.NozzleSize', { mm: drawing.nozzleSize }) }}</text
-  >
 </template>

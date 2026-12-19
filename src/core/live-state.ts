@@ -57,6 +57,9 @@ interface PurgeMemory {
   outletFor?: string | null
   outletAt?: number
   outletOld?: string
+  // What the outlet held when the filament was last loaded, and which filament that was
+  left?: string
+  leftFor?: string | null
   // Where a purge that ended with the filament drawn back was commanded to, and the park retraction known then
   ended?: number | null
   endedRetracted?: number
@@ -69,6 +72,7 @@ export interface LiveMemory {
   formed: number[]
   purge: PurgeMemory
   cutLeft?: number
+  buffered?: { gate: number; at: number }
 }
 type Last = LiveScene | null | undefined
 const clone = <T>(value: T): T => structuredClone(value)
@@ -113,6 +117,8 @@ export class LiveState {
   // How far back from the nozzle a cut left its fragment, where the cut was followed
   cutLeft: number | null = null
   encoderPos: unknown
+  // Where the selected gate's buffer was last put
+  buffered: { gate: number; at: number } | null = null
   accept(delta: PrinterObjects, eventtime = 0) {
     if (eventtime < this.eventtime) return null
     this.eventtime = eventtime
@@ -130,6 +136,7 @@ export class LiveState {
       formed: [...this.formed],
       purge: { ...this.purge },
       ...(this.cutLeft === null ? {} : { cutLeft: this.cutLeft }),
+      ...(this.buffered ? { buffered: { ...this.buffered } } : {}),
     }
   }
   restore(memory: Partial<LiveMemory> | null | undefined) {
@@ -140,6 +147,7 @@ export class LiveState {
     this.formed = new Set(memory?.formed || [])
     this.purge = { ...newPurge(), ...memory?.purge }
     this.cutLeft = memory?.cutLeft ?? null
+    this.buffered = memory?.buffered ?? null
   }
   // A parked filament moved by hand stays where it was left while another gate is selected, for as long as its
   // gate holds what it did
@@ -204,7 +212,8 @@ export class LiveState {
               ?.retracted_length,
         )
         .find(finite) || 0
-    // Happy Hare forgets a cut fragment once the filament is loaded, before the purge that pushes it out
+    // Happy Hare forgets a cut fragment as the next filament reaches it, before the purge that pushes it out
+    const reached = status.filament_pos === 10 || (status.filament_pos >= 6 && status.filament_direction === 1)
     let kept = 0
     for (const u of Object.values(machine.units)) {
       const ext: Partial<MachineExtruder> =
@@ -219,12 +228,7 @@ export class LiveState {
         },
         u === selected ? { retracted_length: retracted } : {},
       )
-      if (
-        u === selected &&
-        status.filament_pos === 10 &&
-        !((ext.filament_cut_fragment ?? NaN) > 0) &&
-        this.purge.fragment > 0
-      )
+      if (u === selected && reached && !((ext.filament_cut_fragment ?? NaN) > 0) && this.purge.fragment > 0)
         u.extruder.filament_cut_fragment = kept = this.purge.fragment
       // With an encoder on each gate, the unit's own is the selected gate's
       u.encoder = Object.values(u.encoders ?? {}).find((encoder) => encoder.gates?.includes(status.gate)) ?? u.encoder
@@ -371,6 +375,13 @@ export class LiveState {
           length = left.end - left.start
         Object.assign(left, { start, end: start + length })
       }
+      // The next filament pushes it on ahead of its end
+      const ahead = model.fragments[s.filament.extruder]
+      if (ahead && resolved.tip > ahead.start) {
+        const length = ahead.end - ahead.start
+        ahead.start = Math.min(s.layout.nozzle, resolved.tip)
+        ahead.end = Math.min(s.layout.nozzle, resolved.tip + length)
+      }
       warnings = resolved.warnings
       followed = Boolean(resolved.memory.frame)
       const hotend = model.hotends[s.filament.extruder]
@@ -388,8 +399,10 @@ export class LiveState {
         hotend.nozzle = purgeColor({ purge_transition: hotend.plan }, hotend.extruded)
         // Pushed right through, the filament has reached the nozzle's outlet. That keeps the fade to what was there
         // until it is flushed or another filament is chosen, through an unload and a load of the same one
+        // Reported purged through, it has got there however much of the purge was counted
         const incoming = s.filament.incoming_color,
-          reached = (this.purge.loaded ?? 0) + hotend.plan.retained_mm
+          through = (this.purge.loaded ?? 0) + hotend.plan.retained_mm,
+          reached = this.purge.flushed ? Math.min(through, hotend.extruded) : through
         if (
           this.purge.loaded !== null &&
           hotend.extruded >= reached &&
@@ -403,6 +416,13 @@ export class LiveState {
             old_color: this.purge.outletOld,
             start_mm: Math.min(hotend.plan.start_mm, (this.purge.outletAt ?? NaN) - hotend.plan.retained_mm),
           })
+        // What the outlet holds is as it was left when the filament leaves, until another is chosen
+        if (m.filament_pos === 10)
+          Object.assign(this.purge, {
+            leftFor: incoming,
+            left: purgeOutletColor({ purge_transition: hotend.plan }, hotend.extruded),
+          })
+        else if (this.purge.leftFor === incoming && this.purge.left) hotend.outlet = this.purge.left
       }
     } else {
       this.tip = null
@@ -412,11 +432,47 @@ export class LiveState {
         model.tips[slot] = model.logicalTip({ ...s, gate: slot, bypass_gate: slot }, m.filament_pos, true)
       }
     }
-    // Buffer position is reported state, never a result of integrating motor travel.
+    // Buffer position is reported state, never a result of integrating motor travel. A switch says only that the
+    // buffer is at or past it: one sprung to an end stays there while its switch is set, and goes back there when
+    // the extruder lets go of the filament
     model.bufferPositions = {}
-    const buffer = selected.buffer
-    if (buffer && m.gate >= 0 && (model.tips[m.gate] ?? NaN) >= 0)
-      model.bufferPositions[m.gate] = center(buffer) + (bufferReading(buffer, m.sensors) * reach(buffer)) / 2
+    const buffer = selected.buffer,
+      tip = model.tips[m.gate] ?? NaN
+    if (buffer && m.gate >= 0 && tip >= 0) {
+      const reading = bufferReading(buffer, m.sensors),
+        low = center(buffer) - reach(buffer) / 2,
+        high = center(buffer) + reach(buffer) / 2
+      const rest =
+        buffer.buffer_spring_state === 'tension'
+          ? 0
+          : buffer.buffer_spring_state === 'compression'
+            ? (buffer.buffer_maxrange ?? NaN)
+            : center(buffer)
+      const gripped = tip >= s.layout.extruder_gears,
+        held = this.buffered?.gate === m.gate && gripped
+      const was = held ? (this.buffered?.at ?? rest) : rest
+      // Free of the extruder it is at its sprung end, which only a switch fitted there can report
+      const end = rest < low ? 'tension' : rest > high ? 'compression' : null
+      const unseen = !gripped && end && !m.sensors[`${buffer.name}:filament_${end}`]?.enabled
+      // Homed off a switch it is still at it, until the move that centers it
+      const off =
+        !reading && status.homing?.endstops.map(sensorName).find((n) => /^filament_(tension|compression)$/.test(n))
+      const at = buffer.proportional
+        ? center(buffer) + (reading * reach(buffer)) / 2
+        : reading < 0
+          ? Math.min(was, low)
+          : reading > 0
+            ? Math.max(was, high)
+            : off
+              ? off.endsWith('tension')
+                ? low
+                : high
+              : unseen
+                ? rest
+                : center(buffer)
+      this.buffered = { gate: m.gate, at }
+      model.bufferPositions[m.gate] = at
+    } else this.buffered = null
     s = model.snapshot()
     // A released MMU grip does not invalidate a directly reported buffer position.
     const d = bufferDevice(s, unitName)
@@ -439,6 +495,7 @@ export class LiveState {
     s.filament_position_live = status.filament_position_live
     s.tip_resolved = true
     s.tip_followed = followed
+    if (this.tip?.taken) s.gear_taken_mm = this.tip.taken
     s.live_warnings = warnings
     return s
   }
@@ -666,7 +723,8 @@ export function liveProgress(elapsed: number, total: number, settled: boolean) {
 }
 
 // Cosmetic smoothing only: the target always comes from subscribed state.
-export function liveFrame(from: Last, to: LiveScene, fraction: number): LiveScene {
+// `cut` is whether the blade has come down, for a step that ends with the filament cut
+export function liveFrame(from: Last, to: LiveScene, fraction: number, cut = true): LiveScene {
   if (!from || fraction >= 1) return to
   const transition = liveTransition(from, to)
   if (gateChanged(from, to))
@@ -694,14 +752,26 @@ export function liveFrame(from: Last, to: LiveScene, fraction: number): LiveScen
     s.motors = Object.fromEntries(
       Object.entries(to.motors).map(([n, v]) => [n, (from.motors[n] || 0) + (v - (from.motors[n] || 0)) * f]),
     )
-    // What was cut off gets to where the end pushed it as the end does
     const was = from.retained_segment,
       now = to.retained_segment
+    // A cut takes its piece off at once: the end is square and at the blade from then, and moves only from there.
+    // Until the blade is down the filament is as it was
+    const stop = start + travel
+    if (!was && now && start > now.start + 1e-6 && stop <= now.start + 1e-6) {
+      if (cut) {
+        s.tips[to.gate] = now.start + (stop - now.start) * f
+        s.tip_shapes = to.tip_shapes
+      } else {
+        s.tips[to.gate] = start
+        s.retained_segment = null
+        s.tip_shapes = from.tip_shapes ?? to.tip_shapes
+      }
+    }
+    // What was cut off gets to where the end pushed it as the end does
     if (was && now && !emitted(from, to)) {
       // An end that finishes at or behind where the fragment was pushed to went that far, and back: it began to
       // push only where it met the fragment
       const push = now.start - was.start,
-        stop = start + travel,
         out = now.start - start,
         back = now.start - stop
       const pushing = push > 0 && back > -1e-6 && (back < 1e-6 ? start < was.start : was.start - start < CONTACT_MM)

@@ -50,6 +50,8 @@ export type HeldOffcut = Offcut & { peak: number }
 // The action is reported before the macro has moved the filament to the blade. `still`, where the filament is
 // followed, is whether it has moved since the action began and for how long it has been at rest: the blade comes
 // down once it has moved and stopped, and lifts as it moves again. A cut that moves nothing first strokes as before
+// How long the filament is at rest before the blade is down
+export const PRESSED_MS = STILL_MS + PRESS_MS
 export const cuts = (action: string | null | undefined) => action === 'Cutting Tip' || action === 'Cutting Filament'
 export function actionMotion(action: string | null | undefined, elapsed: number, still: Still | null = null): Motion {
   if (cuts(action)) {

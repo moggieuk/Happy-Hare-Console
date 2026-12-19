@@ -81,7 +81,6 @@ export function pathLayout(m: Memory, f: Frame) {
     bowdenLabel: bowdenUnmeasured(s) ? [t('Scene.Dimensions.Bowden'), bowdenLengthValue(s)] : [bowdenLengthLabel(s)],
     bowdenProgress: bowdenProgressLabel(s),
     extruderTarget: finite(extruderTarget) ? extruderTarget : null,
-    nozzleSize: nozzleDiameter,
   }
   return {
     ...layout,

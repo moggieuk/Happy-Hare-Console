@@ -96,12 +96,12 @@ export function nozzle(c: Context) {
     cutJoint && !cutJoint.residual_only && cutJoint.start < end - 0.01 && tip >= cutJoint.start - 0.01
       ? { y: yAt(cutJoint.start), opacity: Math.max(0, Math.min(1, (end - cutJoint.start) / 5)) }
       : null
-  const flooding = s.nozzle_fill_fraction != null && s.nozzle_fill_fraction < 1 && tip >= end - 0.001
+  const arrived = tip >= end - 0.01
+  const flooding = s.nozzle_fill_fraction != null && s.nozzle_fill_fraction < 1 && arrived
   // Once the incoming end reaches zero, do not leave an old-color rim around its cone.
-  const funnelColor =
-    tip >= end - 0.01
-      ? incomingShade(s)
-      : meltShade(s, s.nozzle_outlet_color || purgeOutletColor(s, s.extruded_mm || 0))
+  const funnelColor = arrived
+    ? incomingShade(s)
+    : meltShade(s, s.nozzle_outlet_color || purgeOutletColor(s, s.extruded_mm || 0))
   const plan = s.purge_transition
   // The tip is seen in the melt until all of the old melt has been pushed out: it has then become the melt, which is
   // drawn as the fade to what the outlet still holds

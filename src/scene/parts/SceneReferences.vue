@@ -17,6 +17,7 @@
 <script setup lang="ts">
 import { EXTRUDER_X as E } from '../../core/scene-geometry.ts'
 import type { references } from '../model/references.ts'
+import { t } from '../../composables/useI18n'
 
 defineProps<{ drawing: ReturnType<typeof references>['referenceDrawing'] }>()
 const BORDER = 'var(--scene-border, #96abba)',
@@ -38,6 +39,17 @@ const BORDER = 'var(--scene-border, #96abba)',
       <tspan v-if="line.titled" class="reference-title">{{ line.text }}</tspan>
       <template v-else>{{ line.text }}</template>
     </text>
+    <text
+      v-if="line.note"
+      id="nozzle-size"
+      :x="line.note.x"
+      :y="line.note.y"
+      text-anchor="end"
+      font-size="8"
+      :fill="MUTED"
+      :data-tooltip="t('Scene.NozzleSizeTooltip')"
+      >{{ line.note.text }}</text
+    >
   </g>
   <g v-if="drawing.cooling" class="cooling-measurements" :fill="MUTED" font-size="10">
     <path
