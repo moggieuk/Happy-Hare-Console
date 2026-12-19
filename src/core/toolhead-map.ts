@@ -32,7 +32,7 @@ interface Named {
   label: string
   param?: string
 }
-type PointMarker = Named & { kind: 'park' | 'pin' | 'purge' | 'saved'; x: number; y: number }
+type PointMarker = Named & { kind: 'park' | 'derived' | 'edge' | 'purge' | 'saved'; x: number; y: number }
 type SpanMarker = Named & { kind: 'span'; x: number; x2: number; y: number }
 type LineMarker = Named & { kind: 'line'; axis: 'x' | 'y'; value: number }
 type Placed = PointMarker | SpanMarker
@@ -88,8 +88,8 @@ const PARKS: [string, MessageKey][] = [
 const pair = (value: unknown): number[] | null =>
   Array.isArray(value) && finite(value[0]) && finite(value[1]) ? value : null
 
-// Where the macros send the toolhead, in gcode coordinates: [{id, label, kind, x, y}] with kind 'park', 'pin',
-// 'purge' or 'saved'; {kind: 'line', axis, value} for a park that moves one axis only; and {kind: 'span', x, x2, y}
+// Where the macros send the toolhead, in gcode coordinates: [{id, label, kind, x, y}] with kind 'park' for a place
+// set outright, 'derived' for one worked out from another, 'edge' for an offset marked beside the plate, 'purge' or 'saved'; {kind: 'line', axis, value} for a park that moves one axis only; and {kind: 'span', x, x2, y}
 // for the brush. `param` is the runtime parameter that sets it, where one does. `macros` is {macro name: its variables}; `limits` is {min, max} of the toolhead's travel
 export function keyPositions(macros: Macros = {}, limits?: Partial<Limits> | null) {
   // Parks along one line share its name; those at one point are each named, since each is set by its own variable
@@ -121,7 +121,7 @@ export function keyPositions(macros: Macros = {}, limits?: Partial<Limits> | nul
     add({
       id: 'pin',
       label: t('Toolhead.Markers.CutterPin'),
-      kind: 'pin',
+      kind: 'park',
       x: pin[0],
       y: pin[1],
       param: 'macro:_MMU_CUT_TIP_VARS:pin_loc_xy',
@@ -134,8 +134,8 @@ export function keyPositions(macros: Macros = {}, limits?: Partial<Limits> | nul
     if (start)
       add({
         id: 'pin_park',
-        label: t('Toolhead.Markers.CutStart'),
-        kind: 'park',
+        label: t('Toolhead.Markers.PinPark'),
+        kind: 'derived',
         param: 'macro:_MMU_CUT_TIP_VARS:pin_park_dist',
         ...start,
       })
@@ -144,8 +144,8 @@ export function keyPositions(macros: Macros = {}, limits?: Partial<Limits> | nul
     if (start && margin)
       add({
         id: 'pin_approach',
-        label: t('Toolhead.Markers.CutApproach'),
-        kind: 'park',
+        label: t('Toolhead.Markers.SafeMargin'),
+        kind: 'derived',
         param: 'macro:_MMU_CUT_TIP_VARS:safe_margin_xy',
         x: Math.max(limits?.min?.[0] ?? -Infinity, Math.min(limits?.max?.[0] ?? Infinity, start.x + margin[0])),
         y: start.y,
@@ -155,7 +155,7 @@ export function keyPositions(macros: Macros = {}, limits?: Partial<Limits> | nul
     add({
       id: 'pin_compressed',
       label: t('Toolhead.Markers.PinCompressed'),
-      kind: 'pin',
+      kind: 'park',
       x: compressed[0],
       y: compressed[1],
       param: 'macro:_MMU_CUT_TIP_VARS:pin_loc_compressed_xy',
@@ -168,7 +168,7 @@ export function keyPositions(macros: Macros = {}, limits?: Partial<Limits> | nul
   if (finite(purgeX) && finite(back))
     add({
       id: 'blobifier',
-      label: t('Toolhead.Markers.Blobifier'),
+      label: t('Toolhead.Markers.Purge'),
       kind: 'purge',
       x: purgeX,
       y: back - number(blob.y_offset),
@@ -178,8 +178,8 @@ export function keyPositions(macros: Macros = {}, limits?: Partial<Limits> | nul
   if (finite(brushStart) && finite(brushClearance) && finite(back))
     add({
       id: 'brush_approach',
-      label: t('Toolhead.Markers.BrushApproach'),
-      kind: 'park',
+      label: t('Toolhead.Markers.BrushClearance'),
+      kind: 'derived',
       x: Math.max(brushStart - brushClearance, 30),
       y: back - number(blob.y_offset),
       param: 'macro:_BLOBIFIER_VARS:brush_clearance_x',
@@ -203,6 +203,29 @@ export function keyPositions(macros: Macros = {}, limits?: Partial<Limits> | nul
       y: back - number(blob.brush_y_offset),
       param: 'macro:_BLOBIFIER_VARS:brush_start',
     })
+  // How far from the back its macros work, marked beside the plate on the side Blobifier is nearer
+  const [left, right] = [limits?.min?.[0], limits?.max?.[0]]
+  if (finite(left) && finite(right) && finite(back)) {
+    const edge = finite(purgeX) && purgeX - left > right - purgeX ? right : left
+    if (finite(purgeX) && finite(blob.y_offset))
+      add({
+        id: 'y_offset',
+        label: t('Toolhead.Markers.YOffset'),
+        kind: 'edge',
+        x: edge,
+        y: back - blob.y_offset,
+        param: 'macro:_BLOBIFIER_VARS:y_offset',
+      })
+    if (finite(brushStart) && finite(brushWidth) && finite(blob.brush_y_offset))
+      add({
+        id: 'brush_y_offset',
+        label: t('Toolhead.Markers.BrushYOffset'),
+        kind: 'edge',
+        x: edge,
+        y: back - blob.brush_y_offset,
+        param: 'macro:_BLOBIFIER_VARS:brush_y_offset',
+      })
+  }
   const park = macros._MMU_PARK || {},
     saved = pair(park.saved_xyz),
     next = pair(park.next_xy)
@@ -417,25 +440,27 @@ export function toolheadMapChart({
   const shifted = (point: number[], by?: number[]) => point.map((value, i) => value + (by?.[i] || 0))
   const moves = path.map((move) => ({ from: shifted(move.from, move.origin), to: shifted(move.to, move.origin) }))
   const out = [`<rect data-part="thm-plate" x="${LEFT}" y="${TOP}" width="${PLATE}" height="${height}" rx="2"/>`]
-  // Where 0,0 is, and which way each axis runs
-  if (minX <= 0 && maxX >= 0 && minY <= 0 && maxY >= 0) {
-    const x = px(0),
-      y = py(0),
-      dx = flipX ? -14 : 14,
-      dy = flipY ? 14 : -14
-    out.push(
-      `<g data-part="thm-origin"><path d="M ${x + dx} ${y} L ${x} ${y} L ${x} ${y + dy}"/>`,
-      `<text x="${x + dx + (flipX ? -2 : 2)}" y="${Number((y + 2.5 * text).toFixed(1))}" text-anchor="${flipX ? 'end' : 'start'}">X</text>`,
-      `<text x="${x}" y="${Number((y + dy + (flipY ? 7 * text : -2)).toFixed(1))}" text-anchor="middle">Y</text></g>`,
-    )
-  }
+  // Which way each axis runs, from the corner the travel starts at, just outside the plate
+  const axes = { x: flipX ? LEFT + PLATE + 10 : LEFT - 10, y: flipY ? TOP - 10 : TOP + height + 10 },
+    dx = flipX ? -14 : 14,
+    dy = flipY ? 14 : -14
+  out.push(
+    `<g data-part="thm-origin"><path d="M ${axes.x + dx} ${axes.y} L ${axes.x} ${axes.y} L ${axes.x} ${axes.y + dy}"/>`,
+    `<text x="${axes.x + dx + (flipX ? -2 : 2)}" y="${Number((axes.y + 1.7 * text).toFixed(1))}" text-anchor="${flipX ? 'end' : 'start'}">X</text>`,
+    `<text x="${axes.x}" y="${Number((axes.y + dy + (flipY ? 5 * text : -2)).toFixed(1))}" text-anchor="middle">Y</text></g>`,
+  )
   const middle = LEFT + PLATE / 2
   // Names are kept clear of each other and of the other markers. Those of markers too close for a name beside each
   // are stacked in one column next to the group, each joined to its marker by a line
   const width = (label: string) => label.length * letter,
     hits = (a: Box, b: Box) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]
+  // A mark for the edge sits just outside the plate
+  const across = (marker: Placed) => {
+    const x = px(marker.x + origin[0])
+    return marker.kind === 'edge' ? x + (x > middle ? 9 : -9) : x
+  }
   const glyph = (marker: Placed): Box => {
-    const x = px(marker.x + origin[0]),
+    const x = across(marker),
       y = py(marker.y + origin[1]),
       x2 = marker.kind === 'span' ? px(marker.x2 + origin[0]) : x
     return [Math.min(x, x2) - 4, y - 4, Math.max(x, x2) + 4, y + 4]
@@ -472,8 +497,52 @@ export function toolheadMapChart({
     for (const group of joined) groups.splice(groups.indexOf(group), 1)
     groups.push([...joined.flat(), marker])
   }
-  const names = new Map<Placed, { row: number; side: boolean; x: number; beside: boolean }>()
-  for (const group of groups) {
+  type Name = { row: number; side: boolean; x: number; beside: boolean; block: number; angle: number }
+  const names = new Map<Placed, Name>()
+  // The line from a marker to its name: it leaves the marker on a diagonal toward the column, then runs level to
+  // the name. None for a name beside its marker
+  const pointer = (marker: Placed, { row, side, x, beside, angle }: Name): number[][] | null => {
+    if (beside) return null
+    const own = boxOf(marker),
+      y = level(marker),
+      to = x + (side ? 1 : -1)
+    if (row === y) return [[side ? own[0] : own[2], y], [to, row]] // prettier-ignore
+    // It starts just off the marker, on a line through its middle
+    const out1 = side ? -1 : 1,
+      lean = (angle * Math.PI) / 180,
+      slope = Math.tan(lean),
+      startX = Number(((side ? own[0] + 4 : own[2] - 4) + out1 * 3.5 * Math.cos(lean)).toFixed(1)),
+      startY = Number((y + Math.sign(row - y) * 3.5 * Math.sin(lean)).toFixed(1))
+    const bend = Number(
+      (startX + out1 * Math.min(Math.abs(row - startY) / slope, Math.max(0, out1 * (to - startX)))).toFixed(1),
+    )
+    return [[startX, startY], [bend, row], [to, row]] // prettier-ignore
+  }
+  // Whether a run of line crosses another, or a box
+  const turn = (a: number[], b: number[], c: number[]) => (c[1] - a[1]) * (b[0] - a[0]) - (b[1] - a[1]) * (c[0] - a[0])
+  const crosses = (a: number[][], b: number[][]) =>
+    a.some(
+      (from, i) =>
+        i > 0 &&
+        b.some(
+          (other, j) =>
+            j > 0 &&
+            turn(a[i - 1], from, b[j - 1]) * turn(a[i - 1], from, other) < 0 &&
+            turn(b[j - 1], other, a[i - 1]) * turn(b[j - 1], other, from) < 0,
+        ),
+    )
+  const through = (line: number[][], [x1, y1, x2, y2]: Box) =>
+    line.some((at) => at[0] > x1 && at[0] < x2 && at[1] > y1 && at[1] < y2) ||
+    crosses(line, [[x1, y1], [x2, y1], [x2, y2], [x1, y2], [x1, y1]]) // prettier-ignore
+  // The names and lines each placed group took. A group takes the nearest place where its column is clear of the
+  // others. With none, it takes the place of the groups in its way where only their names and lines are, and they
+  // are placed again around it; failing that, the place where the least is drawn over
+  type Held = { boxes: Box[]; ink: Box[]; lines: number[][][]; side: boolean; way: number; reach: number[] }
+  const held = new Map<Placed[], Held>(),
+    moved = new Set<Placed[]>()
+  const pending = [...groups]
+  while (pending.length) {
+    const group = pending.shift() as Placed[]
     const boxes = group.map(boxOf),
       wide = Math.max(...group.map((marker) => width(marker.label)))
     const reach = [
@@ -484,64 +553,145 @@ export function toolheadMapChart({
     ]
     const left = (reach[0] + reach[2]) / 2 > middle,
       down = (reach[1] + reach[3]) / 2 < TOP + height / 2 ? 1 : -1
-    let chosen: { order: Placed[]; rows: number[]; side: boolean; x: number; gap: number } | null = null
-    search: for (const shift of [0, 1, 2, 3, 4])
-      for (const side of [left, !left])
-        for (const way of [down, -down]) {
-          // The column runs away from the marker nearest it, so no line crosses another
-          const order = [...group].sort(
-            (a, b) =>
-              way * (Math.round(level(a)) - Math.round(level(b))) ||
-              (side ? boxOf(a)[0] - boxOf(b)[0] : boxOf(b)[2] - boxOf(a)[2]),
-          )
-          const rows = order.map((marker, i) => level(order[0]) + way * (shift + i) * pitch)
-          // Far enough out that the line to a name on another row leaves its marker at 45 degrees and ends level
-          const edge = (marker: Placed) => (side ? boxOf(marker)[0] === reach[0] : boxOf(marker)[2] === reach[2])
-          const gap = Math.max(
-            NAME_GAP,
-            ...order.map((marker, i) => (edge(marker) ? Math.abs(rows[i] - level(marker)) : 0)),
-          )
-          const x = side ? reach[0] - gap : reach[2] + gap
-          const box: Box = [
-            side ? x - wide : x,
-            Math.min(...rows) - above,
-            side ? x : x + wide,
-            Math.max(...rows) + below,
-          ]
-          chosen ||= { order, rows, side, x, gap }
-          if (box[0] < 1 || box[2] > LEFT + PLATE + GAP - 2 || box[1] < 0 || box[3] > TOP + height + BOTTOM * text)
-            continue
-          // Not across the plate's outline: a column beside markers on an edge starts a row in from it
-          if (
-            [TOP, TOP + height].some((edge) => box[1] < edge && edge < box[3]) ||
-            [LEFT, LEFT + PLATE].some((edge) => box[0] < edge && edge < box[2])
-          )
-            continue
-          if (
-            taken.some((other) => hits(box, other)) ||
-            [...glyphs].some(([other, at]) => !group.includes(other) && hits(box, at))
-          )
-            continue
-          chosen = { order, rows, side, x, gap }
-          break search
-        }
-    if (!chosen) continue
-    const { order, rows, side, x, gap } = chosen
-    order.forEach((marker, i) => {
-      const row = Number(rows[i].toFixed(1)),
-        own = boxOf(marker)
-      names.set(marker, {
-        row,
-        side,
-        x,
-        beside: gap === NAME_GAP && row === level(marker) && (side ? own[0] === reach[0] : own[2] === reach[2]),
+    type Column = { order: Placed[]; rows: number[]; side: boolean; way: number; x: number; gap: number; angle: number }
+    // Each group's diagonals are steeper than those of the groups placed before it, so the lines of two groups that
+    // run together can be told apart
+    const block = groups.indexOf(group),
+      base = 40 + 10 * Math.min(2, [...held.values()].filter((at) => at.lines.length).length)
+    // Where a column puts each name, and the lines to them
+    const place = ({ order, rows, side, x, gap, angle }: Column) => {
+      const each = order.map((marker, i): [Placed, Name] => {
+        const row = Number(rows[i].toFixed(1)),
+          own = boxOf(marker)
+        const beside = gap === NAME_GAP && row === level(marker) && (side ? own[0] === reach[0] : own[2] === reach[2])
+        return [marker, { row, side, x, beside, block, angle }]
       })
-      taken.push(
-        side
-          ? [x - width(marker.label), row - above, x, row + below]
-          : [x, row - above, x + width(marker.label), row + below],
-      )
-    })
+      return {
+        each,
+        boxes: each.map(([marker, { row }]): Box =>
+          side
+            ? [x - width(marker.label), row - above, x, row + below]
+            : [x, row - above, x + width(marker.label), row + below],
+        ),
+        // Where the letters are, which a line must not run through
+        ink: each.map(([marker, { row }]): Box =>
+          side
+            ? [x - width(marker.label), row - 2.2 * text, x, row + 2.4 * text]
+            : [x, row - 2.2 * text, x + width(marker.label), row + 2.4 * text],
+        ),
+        lines: each.map(([marker, name]) => pointer(marker, name)).filter((line) => line !== null),
+      }
+    }
+    let chosen: Column | null = null,
+      first: Column | null = null,
+      least: { column: Column; cost: number } | null = null,
+      displaced: { column: Column; cost: number; others: Placed[][] } | null = null
+    // Nearest first: a row at a time along the column, then the whole column further out
+    search: for (const out of [0, 1, 2, 3, 4, 5, 6])
+      for (const shift of [0, 1, 2, 3, 4])
+        for (const side of [left, !left])
+          for (const way of [down, -down]) {
+            // The column runs away from the marker nearest it, so no line crosses another
+            const order = [...group].sort(
+              (a, b) =>
+                way * (Math.round(level(a)) - Math.round(level(b))) ||
+                (side ? boxOf(a)[0] - boxOf(b)[0] : boxOf(b)[2] - boxOf(a)[2]),
+            )
+            const rows = order.map((marker, i) => level(order[0]) + way * (shift + i) * pitch)
+            // Far enough out that the line to a name on another row leaves its marker at 45 degrees and ends level
+            const edge = (marker: Placed) => (side ? boxOf(marker)[0] === reach[0] : boxOf(marker)[2] === reach[2])
+            const gap =
+              Math.max(NAME_GAP, ...order.map((marker, i) => (edge(marker) ? Math.abs(rows[i] - level(marker)) : 0))) +
+              out * 2 * pitch
+            const x = side ? reach[0] - gap : reach[2] + gap
+            const box: Box = [
+              side ? x - wide : x,
+              Math.min(...rows) - above,
+              side ? x : x + wide,
+              Math.max(...rows) + below,
+            ]
+            first ||= { order, rows, side, way, x, gap, angle: base }
+            if (box[0] < 1 || box[2] > LEFT + PLATE + GAP - 2 || box[1] < 0 || box[3] > TOP + height + BOTTOM * text)
+              continue
+            // Not across the plate's outline: a column beside markers on an edge starts a row in from it
+            if (
+              [TOP, TOP + height].some((edge) => box[1] < edge && edge < box[3]) ||
+              [LEFT, LEFT + PLATE].some((edge) => box[0] < edge && edge < box[2])
+            )
+              continue
+            if (taken.some((other) => hits(box, other))) continue
+            const column = { order, rows, side, way, x, gap, angle: base }
+            const placed = place(column)
+            if (placed.lines.some((line) => taken.some((other) => through(line, other)))) continue
+            // What would be drawn over: a name on a name or a marker is worst, then a line through a name, a line
+            // between the names of another column, a line through a marker, and lines that cross. Lines that leave their markers another way than those of a
+            // group nearby count too, so that the groups in one corner run the same way
+            const count = <T>(all: T[], is: (one: T) => boolean) => all.filter(is).length
+            const span = (all: Box[]): Box => [
+              Math.min(...all.map((at) => at[0])),
+              Math.min(...all.map((at) => at[1])),
+              Math.max(...all.map((at) => at[2])),
+              Math.max(...all.map((at) => at[3])),
+            ]
+            const others: Placed[][] = []
+            let cost = 0
+            for (const [other, at] of held) {
+              const over =
+                100 * count(at.boxes, (name) => placed.boxes.some((own) => hits(own, name))) +
+                30 * count(at.ink, (name) => placed.lines.some((line) => through(line, name))) +
+                30 * count(at.lines, (line) => placed.ink.some((own) => through(line, own))) +
+                12 * count(placed.lines, (line) => through(line, span(at.boxes))) +
+                12 * count(at.lines, (line) => through(line, span(placed.boxes))) +
+                3 * count(at.lines, (line) => placed.lines.some((own) => crosses(own, line)))
+              if (over) others.push(other)
+              cost += over
+            }
+            const marks = [...held.keys(), ...pending].flat().map(boxOf)
+            // A name close beside another group's marker leaves that marker no room for a line of its own
+            const room = 1.5 * pitch
+            const marked =
+              100 * count(marks, (at) => placed.boxes.some((own) => hits(own, at))) +
+              15 *
+                count(placed.boxes, (own) =>
+                  marks.some((at) => hits(own, [at[0] - room, at[1], at[2] + room, at[3]])),
+                ) +
+              10 * count(marks, (at) => placed.lines.some((line) => through(line, at)))
+            const near = 40 * text,
+              apart =
+                placed.lines.length > 0 &&
+                [...held.values()].some(
+                  (at) =>
+                    at.lines.length > 0 &&
+                    (at.side !== side || at.way !== way) &&
+                    hits([reach[0] - near, reach[1] - near, reach[2] + near, reach[3] + near], at.reach as Box),
+                )
+            if (apart) cost += 20
+            // A place further from the markers has to be that much clearer
+            const far = 4 * shift + 3 * out
+            if (!cost && !marked && !far) {
+              chosen = column
+              break search
+            }
+            if (!least || cost + marked + far < least.cost) least = { column, cost: cost + marked + far }
+            if (others.length && (!displaced || marked + far < displaced.cost))
+              displaced = { column, cost: marked + far, others }
+          }
+    if (!chosen && displaced && least && displaced.cost < least.cost && !moved.has(group)) {
+      for (const other of displaced.others) {
+        for (const marker of other) names.delete(marker)
+        held.delete(other)
+        moved.add(other)
+        pending.push(other)
+      }
+      chosen = displaced.column
+    }
+    chosen ||= least?.column ?? null
+    chosen ||= first
+    if (!chosen) continue
+    const { side, way } = chosen
+    const { each, boxes: taking, ink, lines } = place(chosen)
+    for (const [marker, name] of each) names.set(marker, name)
+    held.set(group, { boxes: taking, ink, lines, side, way, reach })
   }
   for (const marker of markers) {
     const title = `<title>${escape(
@@ -572,37 +722,29 @@ export function toolheadMapChart({
       )
       continue
     }
-    const x = px(marker.x + origin[0]),
+    const x = across(marker),
       y = py(marker.y + origin[1])
     const shape =
       marker.kind === 'span'
         ? `<path d="M ${x} ${y} L ${px(marker.x2 + origin[0])} ${y}"/>`
-        : marker.kind === 'pin'
-          ? `<path d="M ${x} ${y - 3.5} L ${x + 3.5} ${y} L ${x} ${y + 3.5} L ${x - 3.5} ${y} Z"/>`
-          : marker.kind === 'saved'
-            ? `<rect x="${x - 3}" y="${y - 3}" width="6" height="6"/>`
-            : `<circle cx="${x}" cy="${y}" r="3"/>`
+        : marker.kind === 'edge'
+          ? `<path d="M ${x - 4} ${y} L ${Number((x - 1.5).toFixed(1))} ${y} M ${Number((x + 1.5).toFixed(1))} ${y} L ${x + 4} ${y}"/><circle cx="${x}" cy="${y}" r="1.5"/>`
+          : marker.kind === 'derived'
+            ? `<path d="M ${x} ${y - 2.5} L ${x + 2.5} ${y} L ${x} ${y + 2.5} L ${x - 2.5} ${y} Z"/>`
+            : marker.kind === 'saved'
+              ? `<rect x="${x - 3}" y="${y - 3}" width="6" height="6"/>`
+              : `<circle cx="${x}" cy="${y}" r="3"/>`
     const name = names.get(marker)
     if (!name) continue
-    const { row, side, x: textX, beside: adjacent } = name,
-      own = boxOf(marker),
-      from = side ? own[0] + 4 : own[2] - 4,
-      to = textX + (side ? 1 : -1)
-    // The line leaves the marker on a diagonal toward the column, then runs level to the name
-    const out1 = side ? -1 : 1,
-      up = Math.sign(row - y),
-      startX = from + out1 * 2.5,
-      startY = y + up * 2.5
-    const bend = Number(
-      (startX + out1 * Math.min(Math.abs(row - startY), Math.max(0, out1 * (to - startX)))).toFixed(1),
-    )
-    const pointer = adjacent
-      ? ''
-      : `<path data-part="thm-pointer" d="${row === y ? `M ${side ? own[0] : own[2]} ${y}` : `M ${startX} ${startY} L ${bend} ${row}`} L ${to} ${row}"/>`
+    const { row, side, x: textX } = name,
+      line = pointer(marker, name)
+    const drawn = line
+      ? `<path data-part="thm-pointer" data-block="${name.block % 6}" d="${line.map(([px, py], i) => `${i ? 'L' : 'M'} ${px} ${py}`).join(' ')}"/>`
+      : ''
     out.push(
       open,
       shape,
-      pointer,
+      drawn,
       `<text x="${textX}" y="${Number((row + baseline).toFixed(1))}" text-anchor="${side ? 'end' : 'start'}">${escape(marker.label)}</text>`,
       '</g>',
     )
