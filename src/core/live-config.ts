@@ -125,14 +125,17 @@ export function liveMachine(objects: PrinterObjects): LiveMachine | null {
   // As Klipper decides it: a post-unload extension that names a cutter
   const extension = settings['gcode_macro _mmu_sequence_vars']?.variable_user_post_unload_extension
   // The variable as it is now, where it is subscribed to; else as configured
-  const blade = Number(
-    objects['gcode_macro _MMU_SERVO_CUTTER_VARS']?.blade_pos ??
-      settings['gcode_macro _mmu_servo_cutter_vars']?.variable_blade_pos,
-  )
+  const cutter = (name: string) => {
+    const value = Number(
+      objects['gcode_macro _MMU_SERVO_CUTTER_VARS']?.[name] ??
+        settings['gcode_macro _mmu_servo_cutter_vars']?.[`variable_${name}`],
+    )
+    return Number.isFinite(value) ? value : null
+  }
   const mmu_cutter = String(extension || '')
     .toLowerCase()
     .includes('cut')
-    ? { blade_pos: Number.isFinite(blade) ? blade : null }
+    ? { blade_pos: cutter('blade_pos'), cut_length: cutter('cut_length') }
     : null
   return {
     num_gates: gate,

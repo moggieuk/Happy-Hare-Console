@@ -251,13 +251,13 @@ const EXTRAS: [fixture: string, name: string, change: (parts: Parts) => void, sh
       Object.assign(s, {
         cutters: [
           ...(s.cutters as Loose[]).filter((cutter) => cutter.kind !== 'mmu'),
-          { kind: 'mmu', position: 30, blade_pos: 12 },
+          { kind: 'mmu', position: 30, blade_pos: 12, cut_length: 10 },
         ],
         mmu_cutter_pressed: true,
         mmu_offcut: { length: 15, color: 'ff8800', tip_shape: 'cone', hair_length: 5 },
       })
     },
-    ['mmu-cut-section', 'mmu-offcut', 'mmu-offcut-tip', 'blade-dimension'],
+    ['mmu-cut-section', 'mmu-offcut', 'mmu-offcut-tip', 'blade-dimension', 'cut-length-dimension'],
   ],
   [
     'ercf-vvd',

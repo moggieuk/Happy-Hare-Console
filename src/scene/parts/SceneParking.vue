@@ -15,19 +15,9 @@
   This file may be distributed under the terms of the GNU GPLv3 license.
 -->
 <script setup lang="ts">
-import { onMounted, onUpdated, ref } from 'vue'
 import type { parking } from '../model/references.ts'
 
 defineProps<{ dimensions: ReturnType<typeof parking>['parkingDrawing'] }>()
-// Each value sits under its label, centered on it once the label has been measured
-const titles = ref<SVGTSpanElement[]>([]),
-  lengths = ref<number[]>([])
-function measure() {
-  const measured = titles.value.map((title) => title.getComputedTextLength?.() ?? 0)
-  if (measured.join() !== lengths.value.join()) lengths.value = measured
-}
-onMounted(measure)
-onUpdated(measure)
 </script>
 
 <template>
@@ -42,17 +32,8 @@ onUpdated(measure)
     font-size="10"
   >
     <path :d="dimension.d" fill="none" stroke="var(--scene-border, #96abba)" />
-    <text
-      v-bind="dimension.link"
-      :x="dimension.x"
-      :y="dimension.y - 6.5"
-      text-anchor="start"
-      dominant-baseline="middle"
-    >
-      <tspan ref="titles" class="parking-title">{{ dimension.title }}</tspan>
-      <tspan class="parking-value" :x="dimension.x + (lengths[index] ?? 0) / 2" dy="13" text-anchor="middle">{{
-        dimension.value
-      }}</tspan>
+    <text v-bind="dimension.link" :x="dimension.x" :y="dimension.y" text-anchor="start" dominant-baseline="middle">
+      {{ dimension.title }}
     </text>
   </g>
 </template>

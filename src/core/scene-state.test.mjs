@@ -207,7 +207,10 @@ test('the bypass is the slot after the last gate, in the unit that shows it or e
   mmu.filament_pos = 10
   assert.equal(r.snapshot().gate_status[slot], 1)
   // With no unit showing it, its lane has none of the selected unit's hardware
+  machine.mmu_cutter = { blade_pos: 35 }
+  assert.ok(r.snapshot().cutters.some((cutter) => cutter.kind === 'mmu'))
   machine.units[units[0]].has_bypass = false
   s = r.snapshot()
   assert.deepEqual([s.rack_unit, s.unit_gates, s.devices], ['(bypass)', [slot], {}])
+  assert.ok(!s.cutters.some((cutter) => cutter.kind === 'mmu'))
 })
