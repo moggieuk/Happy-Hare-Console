@@ -75,4 +75,18 @@ const BORDER = 'var(--scene-border, #96abba)',
       >{{ drawing.cooling.length.text }}</text
     >
   </g>
+  <g v-if="drawing.cut" class="cut-measurements" :fill="MUTED" font-size="10">
+    <path
+      :d="`M${E + 50} ${drawing.cut.startY} H${E + 62} M${E + 50} ${drawing.cut.endY} H${E + 62}`"
+      fill="none"
+      :stroke="BORDER"
+    />
+    <path data-part="cut-fragment-arrow" :d="drawing.cut.arrow" fill="none" :stroke="BORDER" />
+    <text v-bind="drawing.cut.pushback.link" :x="E + 66" :y="drawing.cut.startY" dominant-baseline="middle">{{
+      drawing.cut.pushback.text
+    }}</text>
+    <text v-bind="drawing.cut.fragment.link" :x="E + 66" :y="drawing.cut.fragment.y" dominant-baseline="middle">{{
+      drawing.cut.fragment.text
+    }}</text>
+  </g>
 </template>

@@ -261,6 +261,20 @@ const EXTRAS: [fixture: string, name: string, change: (parts: Parts) => void, sh
   ],
   [
     'ercf-vvd',
+    "what the toolhead's cut is expected to leave",
+    ({ s }) => {
+      const configuration = s.configuration as { parameters: Loose[]; macros: Loose }
+      configuration.parameters[0].form_tip_macro = '_MMU_CUT_TIP'
+      Object.assign(configuration.macros, {
+        'macro:_MMU_CUT_TIP_VARS:blade_pos': 37.5,
+        'macro:_MMU_CUT_TIP_VARS:retract_length': 32.5,
+        'macro:_MMU_CUT_TIP_VARS:pushback_length': 15,
+      })
+    },
+    ['cut-fragment-arrow'],
+  ],
+  [
+    'ercf-vvd',
     'excess filament and progress along the Bowden',
     ({ s }) => Object.assign(s, { bowden_unabsorbed_mm: 14.2, bowden_progress: 40 }),
     ['bowden-excess', 'bowden-progress'],
