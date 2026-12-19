@@ -52,15 +52,37 @@ interface Reference {
   y: number
   text: string
   titled: boolean
+  // Beside a span of its own, with no line to it
+  beside?: boolean
+  // The span of one that follows from another setting, drawn dimmer with its name
+  derived?: string
+  // What sets it, drawn and named only while it is pointed at
+  hint?: { d: string; x: number; y: number; text: string }
   // A smaller line of its own beside the nozzle tip, level with the retraction on its other side
   note?: { text: string; x: number; y: number }
 }
 
+// An arrow from one height to another, with its head where it ends
+const arrowTo = (x: number, from: number, to: number) => {
+  const back = Math.sign(from - to) * 4
+  return `M${x} ${from} V${to} M${x - 3} ${to + back} L${x} ${to} L${x + 3} ${to + back}`
+}
+// Where the spans left of the toolhead stand: the references' own, and one nearer the filament
+const SPAN_X = E - 55,
+  NEAR_X = E - 40
+// Where a cut fragment's stop lines end, just short of the heater block
+const STOP_X = E - 51
+// From the references' spans out to a cut fragment's
+const FRAGMENT_GAP = 7
+// From the filament to just clear of the extruder's gears on the cutter's side, under its wedge
+const PAST_GEARS = 38
+
 export function references(c: Context) {
   const { s, dimensionLink, tube, length, progress, extruderGearY, nozzleDiameter } = c
   // Nozzle-relative reference guides, matching the documentation diagrams.
+  const at = (position: number) => tube.getPointAtLength(progress(position) * length).y
   const refs = toolheadReferences(s)
-    .map((ref) => ({ ...ref, y: tube.getPointAtLength(progress(ref.position) * length).y }))
+    .map((ref) => ({ ...ref, y: at(ref.position) }))
     .sort((a, b) => a.y - b.y)
   let previousLabelY = -Infinity
   const lines: Reference[] = []
@@ -104,6 +126,87 @@ export function references(c: Context) {
         : {}),
     })
   }
+  // What a cut leaves: an arrow down from the blade as far as what is cut off is pushed on, and a span over where it
+  // then lies. Pointing at the span shows the retract that sets its length, up from the nozzle
+  const cut = cutMeasurements(s)
+  let pushback: string | null = null
+  if (cut) {
+    const bladeY = at(cut.blade),
+      pushedY = at(cut.pushed),
+      restY = at(cut.rest),
+      nozzleY = at(cut.nozzle),
+      drawnY = at(cut.drawn)
+    // The fragment's span is left of the references' own, where its retract appears; nearer the filament instead
+    // where it would lie across theirs
+    const gearsY = refs.find((ref) => ref.kind === 'extruder-entry')?.y,
+      sensor = refs.find((ref) => ref.kind === 'extruder-sensor' && ref.gap != null)
+    const across =
+      sensor && finite(gearsY) && pushedY < Math.max(sensor.y, gearsY) && restY > Math.min(sensor.y, gearsY)
+    const x = across ? NEAR_X : SPAN_X - FRAGMENT_GAP
+    // Its stop lines run out to the names, or are short ones about a span nearer the filament
+    const stopX = across ? x + 6 : STOP_X,
+      stopEnd = across ? x - 6 : E - 70
+    const names = lines.filter((line) => line.x < E).map((line) => line.y)
+    const clear = (y: number) => names.every((other) => Math.abs(other - y) >= 12)
+    // A name beside a span on the left, at the clear height nearest its middle; failing that below it, at the end
+    // of a line
+    const named = (x: number, top: number, bottom: number) => {
+      const middle = (top + bottom) / 2,
+        reach = Math.max(0, (bottom - top) / 2 - 4)
+      let y: number | undefined
+      for (let off = 0; off <= reach && y === undefined; off++) y = [middle + off, middle - off].find(clear)
+      const found = y !== undefined
+      for (let down = 0; y === undefined; down++) if (clear(bottom + down)) y = bottom + down
+      names.push(y)
+      return { d: found ? null : `M${x} ${middle} L${E - 70} ${y}`, beside: found, x: found ? x - 8 : E - 76, y }
+    }
+    // The pushback is beside the cutter where that is above the gears, clear of them; below them it carries on down
+    // from the blade's own line, into the fragment's span. One of nothing is still named, to be set
+    const pushes = pushedY - bladeY >= 0.5
+    const pushbackName = {
+      link: dimensionLink('pushback', t('Scene.Dimensions.CutPushback')),
+      text: t('Scene.Measured', { name: t('Scene.Dimensions.CutPushback'), mm: round1(cut.pushback) }),
+      titled: false,
+    }
+    if (bladeY < extruderGearY) {
+      const past = tube.getPointAtLength(progress(cut.blade) * length).x + PAST_GEARS
+      pushback = pushes
+        ? arrowTo(past, bladeY, pushedY)
+        : `M${past} ${bladeY} V${bladeY + 8} M${past - 3} ${bladeY + 8} H${past + 3}`
+      lines.push({ ...pushbackName, d: null, x: past + 8, y: Math.max((bladeY + pushedY) / 2, bladeY + 13) })
+    } else if (pushes) {
+      pushback = arrowTo(x, bladeY, pushedY)
+      lines.push({ ...pushbackName, ...named(x, bladeY, pushedY) })
+    } else {
+      // Under the blade's name, on a line from the blade's
+      let y = bladeY + 14
+      while (!clear(y)) y++
+      names.push(y)
+      lines.push({ ...pushbackName, d: `M${SPAN_X} ${bladeY} L${E - 70} ${y}`, x: E - 76, y })
+    }
+    // Too short a span for arrowheads inside it has them outside, pointing in
+    const inside = restY - pushedY >= 14
+    const fragmentName = named(x, pushedY, restY)
+    // The retract is named at its middle, or below the fragment's arrow where that reaches lower, clear of the names
+    const lowest = nozzleY - 12
+    let hintY = Math.min(lowest, Math.max((drawnY + nozzleY) / 2, restY + (inside ? 8 : 12)))
+    while (hintY < lowest && !clear(hintY)) hintY++
+    lines.push({
+      ...fragmentName,
+      derived:
+        `M${stopX} ${pushedY} H${stopEnd} M${stopX} ${restY} H${stopEnd} ` +
+        (inside ? spanArrow(x, pushedY, restY) : dimensionArrow(x, pushedY, restY, -4)),
+      link: dimensionLink('cut-fragment', t('Scene.Dimensions.CutFragment')),
+      text: t('Scene.Measured', { name: t('Scene.Dimensions.CutFragment'), mm: round1(cut.fragment) }),
+      titled: false,
+      hint: {
+        d: arrowTo(SPAN_X, nozzleY, drawnY),
+        x: (hintY > restY + 6 ? SPAN_X : Math.min(x, SPAN_X)) - 8,
+        y: hintY,
+        text: t('Scene.Measured', { name: t('Scene.Dimensions.CutRetract'), mm: round1(cut.retract) }),
+      },
+    })
+  }
   const measured = coolingTubeMeasurements(s)
   let cooling = null
   if (measured) {
@@ -124,28 +227,13 @@ export function references(c: Context) {
       },
     }
   }
-  // What a cut is expected to leave, where it is pushed to: beside the toolhead, clear of the blade and its name
-  const left = cutMeasurements(s)
-  let cut = null
-  if (left) {
-    const startY = tube.getPointAtLength(progress(left.start) * length).y
-    const endY = tube.getPointAtLength(progress(left.end) * length).y
-    cut = {
-      startY,
-      endY,
-      arrow: spanArrow(E + 56, startY, endY),
-      pushback: {
-        link: dimensionLink('pushback', t('Scene.Dimensions.Pushback')),
-        text: t('Scene.Measured', { name: t('Scene.Dimensions.Pushback'), mm: round1(left.pushback) }),
-      },
-      fragment: {
-        link: dimensionLink('cut-fragment', t('Scene.Dimensions.CutFragment')),
-        y: Math.max((startY + endY) / 2, startY + 12),
-        text: t('Scene.Measured', { name: t('Scene.Dimensions.CutFragment'), mm: round1(left.fragment) }),
-      },
-    }
+  return {
+    referenceDrawing: {
+      lines,
+      cooling,
+      pushback,
+    },
   }
-  return { referenceDrawing: { lines, cooling, cut } }
 }
 
 // From the center of a merged selector's right-most tube to a parking dimension beside it

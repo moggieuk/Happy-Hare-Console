@@ -1399,8 +1399,25 @@ select option:disabled,
 }
 
 #scene.hide-dimensions
-  :is(.toolhead-reference, .cooling-measurements, #encoder-offset, .parking-dimension, .buffer-dimensions) {
+  :is(
+    .toolhead-reference,
+    .cooling-measurements,
+    .cut-measurements,
+    #encoder-offset,
+    .parking-dimension,
+    .buffer-dimensions
+  ) {
   visibility: hidden;
+}
+.toolhead-reference .reference-derived {
+  opacity: 0.6;
+}
+.toolhead-reference .reference-hint {
+  visibility: hidden;
+  pointer-events: none;
+}
+.toolhead-reference:hover .reference-hint {
+  visibility: visible;
 }
 #scene:not(.hide-dimensions) #sync-buffer:has(.buffer-dimensions) .buffer-title {
   visibility: hidden;

@@ -27,18 +27,39 @@ const BORDER = 'var(--scene-border, #96abba)',
 <template>
   <g v-for="(line, index) in drawing.lines" :key="index" class="toolhead-reference">
     <path v-if="line.d" :d="line.d" fill="none" :stroke="BORDER" :stroke-width="line.titled ? 1 : undefined" />
+    <path
+      v-if="line.derived"
+      class="reference-derived"
+      data-part="cut-fragment-span"
+      :d="line.derived"
+      fill="none"
+      :stroke="BORDER"
+    />
     <text
       v-bind="line.link"
+      :class="line.derived ? 'reference-derived' : undefined"
       :x="line.x"
       :y="line.y"
-      :text-anchor="line.d ? 'end' : 'start'"
+      :text-anchor="line.d || line.beside ? 'end' : 'start'"
       dominant-baseline="middle"
-      font-size="10"
+      :font-size="line.derived ? 9 : 10"
       :fill="MUTED"
     >
       <tspan v-if="line.titled" class="reference-title">{{ line.text }}</tspan>
       <template v-else>{{ line.text }}</template>
     </text>
+    <g v-if="line.hint" class="reference-hint">
+      <path :d="line.hint.d" fill="none" :stroke="BORDER" />
+      <text
+        :x="line.hint.x"
+        :y="line.hint.y"
+        text-anchor="end"
+        dominant-baseline="middle"
+        font-size="10"
+        :fill="MUTED"
+        >{{ line.hint.text }}</text
+      >
+    </g>
     <text
       v-if="line.note"
       id="nozzle-size"
@@ -75,18 +96,12 @@ const BORDER = 'var(--scene-border, #96abba)',
       >{{ drawing.cooling.length.text }}</text
     >
   </g>
-  <g v-if="drawing.cut" class="cut-measurements" :fill="MUTED" font-size="10">
-    <path
-      :d="`M${E + 50} ${drawing.cut.startY} H${E + 62} M${E + 50} ${drawing.cut.endY} H${E + 62}`"
-      fill="none"
-      :stroke="BORDER"
-    />
-    <path data-part="cut-fragment-arrow" :d="drawing.cut.arrow" fill="none" :stroke="BORDER" />
-    <text v-bind="drawing.cut.pushback.link" :x="E + 66" :y="drawing.cut.startY" dominant-baseline="middle">{{
-      drawing.cut.pushback.text
-    }}</text>
-    <text v-bind="drawing.cut.fragment.link" :x="E + 66" :y="drawing.cut.fragment.y" dominant-baseline="middle">{{
-      drawing.cut.fragment.text
-    }}</text>
-  </g>
+  <path
+    v-if="drawing.pushback"
+    class="cut-measurements"
+    data-part="cut-pushback-arrow"
+    :d="drawing.pushback"
+    fill="none"
+    :stroke="BORDER"
+  />
 </template>

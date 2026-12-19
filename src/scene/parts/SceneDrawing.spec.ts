@@ -271,7 +271,7 @@ const EXTRAS: [fixture: string, name: string, change: (parts: Parts) => void, sh
         'macro:_MMU_CUT_TIP_VARS:pushback_length': 15,
       })
     },
-    ['cut-fragment-arrow'],
+    ['cut-pushback-arrow', 'cut-fragment-span'],
   ],
   [
     'ercf-vvd',
