@@ -247,7 +247,7 @@ export function references(c: Context) {
 
 // From the center of a merged selector's right-most tube to a parking dimension beside it
 const PARK_DIMENSION_GAP = 22
-// A dimension: its line, and its label with the value under it, centered once the label has been measured
+// A dimension: its line, and its name with the value on one line
 interface Dimension {
   part: string
   endstop: string | null
@@ -257,8 +257,6 @@ interface Dimension {
   x: number
   y: number
   title: string
-  // Under the title; a dimension without one is a single line
-  value?: string
 }
 
 export function parking(c: Context) {
@@ -350,10 +348,7 @@ export function parking(c: Context) {
       link: dimensionLink(d.preload ? 'preload-parking' : 'gate-parking', d.label),
       x,
       y,
-      // The gate's own park is named on one line
-      ...(d.preload
-        ? { title: d.label, value: t('Scene.Length', { mm }) }
-        : { title: t('Scene.Measured', { name: t('Scene.Dimensions.Parking'), mm }) }),
+      title: t('Scene.Measured', { name: d.preload ? d.label : t('Scene.Dimensions.Parking'), mm }),
     })
   }
   // The cutter at the MMU is measured from the gate homing endstop, the other way from the parks
