@@ -45,14 +45,19 @@ onUpdated(measure)
     <text
       v-bind="dimension.link"
       :x="dimension.x"
-      :y="dimension.y - 6.5"
+      :y="dimension.y - (dimension.value ? 6.5 : 0)"
       text-anchor="start"
       dominant-baseline="middle"
     >
       <tspan ref="titles" class="parking-title">{{ dimension.title }}</tspan>
-      <tspan class="parking-value" :x="dimension.x + (lengths[index] ?? 0) / 2" dy="13" text-anchor="middle">{{
-        dimension.value
-      }}</tspan>
+      <tspan
+        v-if="dimension.value"
+        class="parking-value"
+        :x="dimension.x + (lengths[index] ?? 0) / 2"
+        dy="13"
+        text-anchor="middle"
+        >{{ dimension.value }}</tspan
+      >
     </text>
   </g>
 </template>

@@ -256,7 +256,8 @@ interface Dimension {
   x: number
   y: number
   title: string
-  value: string
+  // Under the title; a dimension without one is a single line
+  value?: string
 }
 
 export function parking(c: Context) {
@@ -387,10 +388,9 @@ export function parking(c: Context) {
         d: `M${x - 5} ${bladeY} H${x + 5} M${x - 5} ${endY} H${x + 5} ${bottom - top >= 14 ? spanArrow(x, bladeY, endY) : dimensionArrow(x, top, bottom, -4)}`,
         link: dimensionLink('cut-length', t('Scene.Dimensions.CutLength')),
         x: at + 10,
-        // Its two lines stay clear of the blade position's
-        y: (from.y + bladeY) / 2 + way * Math.max(Math.abs(endY - from.y) / 2, 28),
-        title: t('Scene.Dimensions.CutLength'),
-        value: t('Scene.Length', { mm: round1(cutter.cut_length) }),
+        // Clear of the blade position's two lines
+        y: (from.y + bladeY) / 2 + way * Math.max(Math.abs(endY - from.y) / 2, 22),
+        title: t('Scene.Measured', { name: t('Scene.Dimensions.CutLength'), mm: round1(cutter.cut_length) }),
       })
     }
   }
