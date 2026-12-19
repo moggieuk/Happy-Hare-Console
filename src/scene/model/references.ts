@@ -29,7 +29,7 @@ import {
 } from '../../core/parking.ts'
 import { parkedAt, preloadPark } from '../../core/scene-state.ts'
 import { offcutSpan } from '../../core/filament-motion.ts'
-import { finite, short as sensorName, round1, dimensionArrow, spanArrow } from '../../core/util.ts'
+import { finite, short as sensorName, round1, dimensionArrow, spanArrow, SPAN_HEADS_INSIDE } from '../../core/util.ts'
 import { t } from '../../core/i18n.ts'
 import { BYPASS_UNIT } from '../../core/bypass.ts'
 import type { Frame, Link } from './context.ts'
@@ -69,11 +69,12 @@ const arrowTo = (x: number, from: number, to: number) => {
   const back = Math.sign(from - to) * 4
   return `M${x} ${from} V${to} M${x - 3} ${to + back} L${x} ${to} L${x + 3} ${to + back}`
 }
-// A distance from the homing point: one head, at its far end, outside a span too short to hold it
+// A distance from the homing point: one head, at its far end, outside only where the span is shorter than the head
 const fromHome = (x: number, home: number, to: number) => {
-  const way = Math.sign(to - home) || 1
-  return Math.abs(to - home) >= 14
-    ? arrowTo(x, home, to - way * 2)
+  const way = Math.sign(to - home) || 1,
+    span = Math.abs(to - home)
+  return span >= 5
+    ? arrowTo(x, home, to - (span >= 14 ? way * 2 : 0))
     : `M${x} ${home} V${to} M${x - 3} ${to + way * 4} L${x} ${to} L${x + 3} ${to + way * 4}`
 }
 // Where the spans left of the toolhead stand: the references' own, and one nearer the filament
@@ -193,8 +194,7 @@ export function references(c: Context) {
       names.push(y)
       lines.push({ ...pushbackName, d: `M${SPAN_X} ${bladeY} L${E - 70} ${y}`, x: E - 76, y })
     }
-    // Too short a span for arrowheads inside it has them outside, pointing in
-    const inside = restY - pushedY >= 14
+    const inside = restY - pushedY >= SPAN_HEADS_INSIDE
     const fragmentName = named(x, pushedY, restY)
     // The retract is named at its middle, or below the fragment's arrow where that reaches lower, clear of the names
     const lowest = nozzleY - 12
@@ -202,9 +202,7 @@ export function references(c: Context) {
     while (hintY < lowest && !clear(hintY)) hintY++
     lines.push({
       ...fragmentName,
-      derived:
-        `M${stopX} ${pushedY} H${stopEnd} M${stopX} ${restY} H${stopEnd} ` +
-        (inside ? spanArrow(x, pushedY, restY) : dimensionArrow(x, pushedY, restY, -4)),
+      derived: `M${stopX} ${pushedY} H${stopEnd} M${stopX} ${restY} H${stopEnd} ` + spanArrow(x, pushedY, restY),
       link: dimensionLink('cut-fragment', t('Scene.Dimensions.CutFragment')),
       text: t('Scene.Measured', { name: t('Scene.Dimensions.CutFragment'), mm: round1(cut.fragment) }),
       titled: false,
@@ -382,13 +380,11 @@ export function parking(c: Context) {
         length = offcutSpan(cutter.cut_length, pastHome(cutter.position + cutter.cut_length) - drawn)
       const endY = virtual ? bladeY - length : tube.getPointAtLength(drawn + length).y
       const way = Math.sign(endY - bladeY) || -1
-      const top = Math.min(bladeY, endY),
-        bottom = Math.max(bladeY, endY)
       dimensions.push({
         part: 'cut-length-dimension',
         endstop: null,
         open: false,
-        d: `M${cutX - 4} ${bladeY} H${bladeX - 4} M${cutX - 4} ${endY} H${cutX + 4} ${bottom - top >= 14 ? spanArrow(cutX, bladeY, endY) : dimensionArrow(cutX, top, bottom, -4)}`,
+        d: `M${cutX - 4} ${bladeY} H${bladeX - 4} M${cutX - 4} ${endY} H${cutX + 4} ${spanArrow(cutX, bladeY, endY)}`,
         link: dimensionLink('cut-length', t('Scene.Dimensions.CutLength')),
         x: cutX + 8,
         // Clear of the blade's line
