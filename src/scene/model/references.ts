@@ -289,7 +289,7 @@ export function parking(c: Context) {
           )
     if (d.endstop !== 'encoder' && !sensor) continue
     const from = sensor ? sensorPoint(...sensor) : encoderPoint()
-    const value = t('Scene.Length', { mm: `${d.distance > 0 ? '+' : ''}${round1(d.distance)}` })
+    const mm = `${d.distance > 0 ? '+' : ''}${round1(d.distance)}`
     const open = d.endstop === 'extruder'
     let shape, x, y
     if (open && directFeed) {
@@ -350,8 +350,10 @@ export function parking(c: Context) {
       link: dimensionLink(d.preload ? 'preload-parking' : 'gate-parking', d.label),
       x,
       y,
-      title: d.label,
-      value,
+      // The gate's own park is named on one line
+      ...(d.preload
+        ? { title: d.label, value: t('Scene.Length', { mm }) }
+        : { title: t('Scene.Measured', { name: t('Scene.Dimensions.Parking'), mm }) }),
     })
   }
   // The cutter at the MMU is measured from the gate homing endstop, the other way from the parks
