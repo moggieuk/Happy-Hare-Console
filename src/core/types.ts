@@ -552,6 +552,8 @@ export interface TipMemory {
   direction?: 1 | -1
   cutting?: boolean
   ahead?: number
+  // That the gear alone was moving it
+  alone?: boolean
   slack?: number
   // A loaded filament being cut before the extruder: what the position is counted from, which motors moved it last,
   // the tension the gear holds, and the cut once made with what it cut off

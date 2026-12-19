@@ -337,6 +337,19 @@ test("the extruder sensor's name moves out of the way of a toolhead blade beside
   expect(await anchor(s.sensors[sensor].position + 40)).toBe('start')
 })
 
+test('the nozzle keeps what it held as the incoming end closes the last hundredth of a millimeter on it', async () => {
+  const store = await recordedStore('ercf-vvd')
+  const loaded = store.events.findIndex((event) => event.state.filament_pos === 10)
+  const view = show(store, loaded, false)
+  const s = view.state as unknown as Loose & { tips: number[]; gate: number; layout: { nozzle: number } }
+  const funnel = (short: number) => {
+    Object.assign(s, { nozzle_fill_fraction: 0, nozzle_fill_from: '112233' })
+    s.tips[s.gate] = s.layout.nozzle - short
+    return createSceneModel(HOOKS).render(view, SETTINGS).nozzle.funnel
+  }
+  expect(funnel(0.005)).toBe(funnel(0))
+})
+
 test('a unit with an encoder on each gate has a wheel on every branch, below the shared exit', async () => {
   const store = await recordedStore('qidi-plus4-per-gate')
   const drawer = scene(() => {})

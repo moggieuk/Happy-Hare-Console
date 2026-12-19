@@ -161,6 +161,20 @@ test('a completed MMU move starts the next animation on the next frame without a
   assert.equal(c.store.playing.start, 1016)
 })
 
+test('a status update jumped to shows the blade where it is, without easing it there', () => {
+  const c = harness()
+  const at = (action, filament_position_live) => ({ ...c.store.displayed, action, filament_position_live })
+  Object.assign(c.store, { viewMode: 'live', playing: null })
+  const updates = [at('Cutting Tip', 0), at('Cutting Tip', -5), at('Cutting Tip', -5), at('Idle', -5)]
+  updates.forEach((state, i) => c.store.replay.record(state, i < 2 ? i / 4 : i * 2))
+  c.store.replay.seek(1)
+  c.animate()
+  assert.equal(c.store.displayed.cutter_stroke.toolhead, 1)
+  c.store.replay.seek(2)
+  c.now += 16
+  c.animate()
+  assert.equal(c.store.displayed.cutter_stroke, undefined)
+})
 test('a frame that throws is reported once and the loop keeps running', () => {
   const c = harness()
   c.render = () => {

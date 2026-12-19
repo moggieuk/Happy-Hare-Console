@@ -88,12 +88,13 @@ export function createFrameLoop(
     position: number | undefined,
     target: number | undefined,
     still: Still = null,
+    eased = true,
   ): Motion {
     const progress = (store.liveAction = actionProgress(store.liveAction, action, position, now, target, !still))
     store.liveMotion = settleMotion(
       store.liveMotion || {},
       actionMotion(action, now - progress.start, still || { moved: progress.moved, ms: now - progress.stillSince }),
-      now - (store.liveMotionAt ?? now),
+      eased ? now - (store.liveMotionAt ?? now) : Infinity,
     )
     store.liveMotionAt = now
     return store.liveMotion
@@ -141,6 +142,8 @@ export function createFrameLoop(
         reportedAt(replayed),
         undefined,
         store.replay.still?.(now) || { moved: false, ms: 0 },
+        // An update jumped to is shown as it is: only a step being played eases
+        Boolean(store.replay.playing),
       )
       const shown = withMotion(replayed, motion, (store.liveOffcut = offcutHeld(store.liveOffcut, motion, replayed)))
       if (shown !== store.displayed || replayed.homing) draw()

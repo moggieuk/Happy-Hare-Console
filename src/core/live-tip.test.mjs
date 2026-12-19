@@ -163,7 +163,17 @@ test('a loaded filament is drawn back and forth by the live position as its tip 
     [10, -16, -1],
     [9, -38, -1],
   ]).map((r) => r.tip)
-  assert.deepEqual(tips, [750, 745, 722, 734, 730])
+  assert.deepEqual(tips, [750, 745, 722, 734, 712])
+})
+test('held in the extruder gears, a move of the gear alone leaves the tip where it is', () => {
+  const homing = { endstops: ['u:filament_tension'], triggered: false }
+  const tips = follow([
+    [6, 700, 1, { sync_mode: 1, filament_position: 720 }],
+    [6, 715, 1, { sync_mode: 1, filament_position: 720 }],
+    [6, 724, 1, { sync_mode: 0, filament_position: 732, homing }],
+    [6, 730, 1, { sync_mode: 0, filament_position: 732 }],
+  ]).map((r) => r.tip)
+  assert.deepEqual(tips, [700, 715, 720, 720])
 })
 test('only the MMU gear draws a loaded filament back out of the extruder gears, a sprung buffer giving up its slack first', () => {
   const geared = { sync_mode: 1 }

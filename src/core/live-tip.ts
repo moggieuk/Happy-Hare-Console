@@ -94,8 +94,8 @@ const fedOn = (pos: number, toolheadSensor: boolean) => (pos === 6 && !toolheadS
 // draws it back from them to the extruder's entry
 // Homed at the gate, an unloading filament is then drawn back to its park
 const FED_FROM: Record<number, number> = { 0: 6, 1: 6 },
-  FED_BACK: Record<number, number> = { 10: 6, 8: 6, 6: 5, 1: 0 },
-  DRAWN_BACK: Record<number, number> = { 10: 5, 8: 5, 6: 5, 1: 0 }
+  FED_BACK: Record<number, number> = { 10: 6, 9: 6, 8: 6, 6: 5, 1: 0 },
+  DRAWN_BACK: Record<number, number> = { 10: 5, 9: 5, 8: 5, 6: 5, 1: 0 }
 const gearDriven = (status: Status) =>
   [1, 3].includes(status.sync_mode ?? NaN) || Boolean(status.sync_drive) || Boolean(status.homing)
 // Happy Hare restarts the position from zero at the start of a load or unload without saying so: landing on zero, or
@@ -136,6 +136,7 @@ function positionedTip(
   // it is the extruder moved by G-code
   const mode = status.sync_mode ?? 3
   const drive = status.homing ? -1 : mode === 0 && Math.abs(ahead) < 0.05 ? 2 : mode
+  const alone = mode === 0 && (Boolean(status.homing) || Math.abs(ahead) > 0.05)
   let cutting = false
   if (memory) {
     const last = memory.filamentPosition
@@ -163,6 +164,18 @@ function positionedTip(
     if (reset && direction === 1 && pos >= 5 && p !== 0) {
       ceiling = pos !== memory.pos && lo === hi ? reference : memory.tip
       anchor = ceiling - p
+    }
+    // Held in the extruder's gears, the gear alone moves only what the buffer takes up: the tip stays where it is.
+    // The commanded position is a move's target: another one, or reaching it, ends the move the last update saw
+    if (frame === 'anchor' && !reset && finite(last) && memory.tip > at(6) + 1) {
+      const moved = p - last,
+        target = last - (memory.ahead ?? 0)
+      const ended =
+        memory.drive !== -1 &&
+        ((finite(status.filament_position) && status.filament_position !== target) ||
+          (target - last) * (p - target) >= 0)
+      const first = ended ? Math.sign(moved) * Math.min(Math.abs(moved), Math.abs(target - last)) : moved
+      anchor -= (memory.alone ? first : 0) + (alone ? moved - first : 0)
     }
     tip = frame === 'nozzle' ? Math.min(ceiling, nozzle + p + offset) : anchor + p
     cutting = !!cut && frame === 'nozzle' && pos === 10 && status.action === 'Cutting Tip' && !reset && finite(last)
@@ -270,6 +283,7 @@ function positionedTip(
     ahead,
     offset,
     drive,
+    alone,
     tension,
     severed,
     fragment,
@@ -431,6 +445,7 @@ export function resolveTip(
         cutting: followed.cutting,
         ahead: followed.ahead,
         drive: followed.drive,
+        ...(followed.alone ? { alone: true } : {}),
         ...(followed.offset ? { offset: followed.offset } : {}),
         ...(tension ? { tension } : {}),
         ...(severed ? { severed: true } : {}),

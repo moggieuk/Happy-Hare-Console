@@ -201,6 +201,17 @@ test('a fragment pushed on between two updates is drawn getting there', () => {
   const b = { ...a, retained_segment: { start: 20, end: 25 } }
   assert.deepEqual(liveFrame(a, b, 0.5).retained_segment, { start: 15, end: 20 })
 })
+test('a cut takes its piece off at once, and the end moves on only from the blade', () => {
+  const r = new LiveState(),
+    base = r.accept(status(), 1)
+  const at = (tip, retained_segment) => ({
+    ...base,
+    tips: base.tips.map((t, g) => (g === base.gate ? tip : t)),
+    retained_segment,
+  })
+  const half = liveFrame(at(30, null), at(8, { start: 10, end: 30 }), 0.5)
+  assert.equal(half.tips[base.gate], 9)
+})
 test('a fragment is not moved until the end that pushes it has reached it', () => {
   const r = new LiveState(),
     base = r.accept(status(), 1)
@@ -473,6 +484,20 @@ test('Happy Hare naming the loaded filament as what remains marks it purged thro
     ],
   )
 })
+test('a purge Happy Hare reports through has reached the outlet, however much of it was counted', () => {
+  const r = new LiveState()
+  r.accept(status(), 1)
+  const sensors = { mmu_entry: true, encoder: false, extruder: true, toolhead: true }
+  const at = (mm) => ({ filament_position: mm, filament_position_live: mm })
+  const purging = r.accept(
+    { mmu: { filament_pos: 10, action: 'Purging', filament_remaining_color: 'aa0000', sensors, ...at(100) } },
+    2,
+  )
+  const short = r.accept({ mmu: at(100 + purging.filament.residual_mm / 2) }, 3)
+  assert.equal(short.purge_transition.nozzle_arrival_mm, undefined)
+  const through = r.accept({ mmu: { action: 'Idle', filament_remaining_color: purging.filament.incoming_color } }, 4)
+  assert.equal(through.purge_transition.nozzle_arrival_mm, through.extruded_mm)
+})
 test('the nozzle keeps the colour that was in it until the purge, and the pile falls at the park retraction, even one reported as the purge ends', () => {
   const area = Math.PI * (1.75 / 2) ** 2,
     start = {
@@ -538,6 +563,31 @@ test('a cut fragment left in the extruder stops the loaded filament short, and t
   const half = liveFrame(loaded, purged, 0.5)
   assert.equal(half.tips[half.gate], nozzle - (residual + 5) / 2)
   assert.deepEqual([half.retained_segment.start, half.retained_segment.end], [half.tips[half.gate], nozzle])
+})
+test('a cut fragment Happy Hare forgets as the next filament reaches it is still there to be pushed out', () => {
+  const r = new LiveState()
+  r.accept(status(), 1)
+  const cut = r.accept({ mmu: { filament_cut_fragment: 5 } }, 2)
+  const reached = r.accept({ mmu: { filament_pos: 6, filament_direction: 1, filament_cut_fragment: 0 } }, 3)
+  assert.deepEqual(reached.retained_segment, cut.retained_segment)
+})
+test('a sprung buffer stays at its end while its switch is set, and is at the switch once homed off it', () => {
+  const r = new LiveState()
+  r.accept(status('boxturtle-eject'), 1)
+  const sensors = { mmu_entry: true, filament_tension: true, filament_compression: false, extruder: false }
+  const buffer = (s) => s.devices['unit0:buffer']
+  const fed = buffer(r.accept({ mmu: { filament_pos: 3, sensors } }, 2))
+  assert.equal(fed.travel, 0)
+  const homing = { endstops: ['unit0:filament_tension'], triggered: false }
+  const off = r.accept({ mmu: { filament_pos: 6, homing, sensors: { ...sensors, filament_tension: false } } }, 3)
+  assert.equal(buffer(off).travel, (fed.maximum - fed.range) / 2)
+  assert.equal(buffer(r.accept({ mmu: { homing: null } }, 4)).travel, fed.maximum / 2)
+})
+test('a sprung buffer with no switch at its sprung end is there while the filament is free of the extruder', () => {
+  const r = new LiveState()
+  r.accept(status('boxturtle-eject'), 1)
+  const sensors = { mmu_entry: true, filament_tension: null, filament_compression: false, extruder: false }
+  assert.equal(r.accept({ mmu: { filament_pos: 3, sensors } }, 2).devices['unit0:buffer'].travel, 0)
 })
 test('a cut fragment lies where the pushback left it, as telemetry shows it, until the next filament pushes it to the melt', () => {
   const r = new LiveState(),

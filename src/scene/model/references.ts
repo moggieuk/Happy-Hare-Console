@@ -51,10 +51,12 @@ interface Reference {
   y: number
   text: string
   titled: boolean
+  // A smaller line of its own beside the nozzle tip, level with the retraction on its other side
+  note?: { text: string; x: number; y: number }
 }
 
 export function references(c: Context) {
-  const { s, dimensionLink, tube, length, progress, extruderGearY } = c
+  const { s, dimensionLink, tube, length, progress, extruderGearY, nozzleDiameter } = c
   // Nozzle-relative reference guides, matching the documentation diagrams.
   const refs = toolheadReferences(s)
     .map((ref) => ({ ...ref, y: tube.getPointAtLength(progress(ref.position) * length).y }))
@@ -96,6 +98,9 @@ export function references(c: Context) {
       y: labelY,
       text: t('Scene.Measured', { name: ref.label, mm: round1(ref.distance) }),
       titled: true,
+      ...(ref.kind === 'nozzle'
+        ? { note: { text: t('Scene.NozzleSize', { mm: nozzleDiameter }), x: E - 19, y: 462.5 } }
+        : {}),
     })
   }
   const measured = coolingTubeMeasurements(s)

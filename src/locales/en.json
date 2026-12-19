@@ -197,7 +197,7 @@
       "GateCount": "Gate count (preview)",
       "GateCountNote": "0 = actual count · visual only",
       "SlowAnimation": "Slow animation 10×",
-      "ScaleBoundaries": "Mark scale boundaries"
+      "ScaleBoundaries": "Mark bowden scale boundaries"
     },
     "Version": "Version {version}",
     "DevelopmentBuild": "Development build",
