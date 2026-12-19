@@ -31,6 +31,7 @@ import { parkedAt, preloadPark } from '../../core/scene-state.ts'
 import { offcutSpan } from '../../core/filament-motion.ts'
 import { finite, short as sensorName, round1, dimensionArrow, spanArrow } from '../../core/util.ts'
 import { t } from '../../core/i18n.ts'
+import { BYPASS_UNIT } from '../../core/bypass.ts'
 import type { Frame, Link } from './context.ts'
 import type { pathLayout } from './path.ts'
 import type { pathSensors } from './sensors.ts'
@@ -265,7 +266,8 @@ export function parking(c: Context) {
   const { tube, dimensionLink, virtual, encoderPark, descentX, hardwareOffset, pastHome, selectedTip } = c
   const { constrained, directFeed } = c
   const dimensions: Dimension[] = []
-  if (!(s.gate >= 0) || !gateScale) return { parkingDrawing: dimensions }
+  // A bypass of its own passes no gate: nothing parks on it
+  if (!(s.gate >= 0) || !gateScale || s.rack_unit === BYPASS_UNIT) return { parkingDrawing: dimensions }
   const merged = virtual as NonNullable<typeof virtual>
   const home = (homeEndstop === 'encoder' ? s.layout.mmu_encoder : homeSensor?.[1].position) as number
   let previousLabelY = -Infinity,
@@ -368,8 +370,10 @@ export function parking(c: Context) {
       link: dimensionLink('blade-position', t('Scene.Dimensions.BladePosition')),
       x: at + 10,
       y: (from.y + bladeY) / 2,
-      title: t('Scene.Dimensions.BladePosition'),
-      value: t('Scene.Length', { mm: `${cutter.blade_pos > 0 ? '+' : ''}${round1(cutter.blade_pos)}` }),
+      title: t('Scene.Measured', {
+        name: t('Scene.Dimensions.BladePos'),
+        mm: `${cutter.blade_pos > 0 ? '+' : ''}${round1(cutter.blade_pos)}`,
+      }),
     })
     // What is fed past the blade to be cut off carries on from it, as long as the offcut is drawn
     if (finite(cutter.cut_length) && cutter.cut_length > 0) {
@@ -388,8 +392,8 @@ export function parking(c: Context) {
         d: `M${x - 5} ${bladeY} H${x + 5} M${x - 5} ${endY} H${x + 5} ${bottom - top >= 14 ? spanArrow(x, bladeY, endY) : dimensionArrow(x, top, bottom, -4)}`,
         link: dimensionLink('cut-length', t('Scene.Dimensions.CutLength')),
         x: at + 10,
-        // Clear of the blade position's two lines
-        y: (from.y + bladeY) / 2 + way * Math.max(Math.abs(endY - from.y) / 2, 22),
+        // Clear of the blade position's name
+        y: (from.y + bladeY) / 2 + way * Math.max(Math.abs(endY - from.y) / 2, 14),
         title: t('Scene.Measured', { name: t('Scene.Dimensions.CutLength'), mm: round1(cutter.cut_length) }),
       })
     }

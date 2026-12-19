@@ -266,6 +266,7 @@
       "GateParking": "Gate parking",
       "PreloadParking": "Preload parking",
       "BladePosition": "Blade position",
+      "BladePos": "Blade pos",
       "CutLength": "Cut length"
     },
     "EncoderOffsetValue": "encoder · {mm}mm",
