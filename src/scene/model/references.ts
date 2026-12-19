@@ -371,7 +371,8 @@ export function parking(c: Context) {
       open: false,
       d: `M${bladeX - 4} ${from.y} H${at + 6} M${bladeX - 4} ${bladeY} H${bladeX + 4} ${fromHome(bladeX, from.y, bladeY)}`,
       link: dimensionLink('blade-position', t('Scene.Dimensions.BladePosition')),
-      x: at + 10,
+      // Beside its own line, unless a park's line runs the same way from the endstop
+      x: virtual || parks.some((park) => park.distance > 0) ? at + 10 : bladeX + 8,
       y: (from.y + bladeY) / 2,
       title: t('Scene.Measured', {
         name: t('Scene.Dimensions.BladePos'),
@@ -392,9 +393,9 @@ export function parking(c: Context) {
         open: false,
         d: `M${cutX - 4} ${bladeY} H${bladeX - 4} M${cutX - 4} ${endY} H${cutX + 4} ${bottom - top >= 14 ? spanArrow(cutX, bladeY, endY) : dimensionArrow(cutX, top, bottom, -4)}`,
         link: dimensionLink('cut-length', t('Scene.Dimensions.CutLength')),
-        x: at + 10,
-        // Clear of the blade position's name
-        y: (from.y + bladeY) / 2 + way * Math.max(Math.abs(endY - from.y) / 2, 14),
+        x: cutX + 8,
+        // Clear of the blade's line
+        y: bladeY + way * Math.max(Math.abs(endY - bladeY) / 2, 8),
         title: t('Scene.Measured', { name: t('Scene.Dimensions.CutLength'), mm: round1(cutter.cut_length) }),
       })
     }
