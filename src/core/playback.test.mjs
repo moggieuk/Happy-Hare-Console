@@ -109,6 +109,7 @@ import {
   encoderFilamentDistance,
   toolheadReferences,
   coolingTubeMeasurements,
+  cutMeasurements,
   dimensionParameter,
   lastEncoderReading,
   encoderReference,
@@ -404,7 +405,45 @@ test('cooling tube length starts at the configured cooling position', () => {
   assert.deepEqual(coolingTubeMeasurements(s), { position: 35, length: 15, start: 745, end: 730 })
   s.configuration.parameters[0].form_tip_macro = '_MMU_CUT_TIP'
   assert.equal(coolingTubeMeasurements(s), null)
+  // Another macro with the same variables is not measured
+  s.configuration.macros = { 'macro:MY_TIP:cooling_tube_position': 35, 'macro:MY_TIP:cooling_tube_length': 15 }
+  s.configuration.parameters[0].form_tip_macro = 'MY_TIP'
+  assert.equal(coolingTubeMeasurements(s), null)
   assert.equal(coolingTubeMeasurements({}), null)
+})
+
+test("a cut's fragment and where it is pushed to are worked out as Happy Hare's cut macro leaves them", () => {
+  const cut = (vars, parameters = {}, retracted = 0) =>
+    cutMeasurements({
+      unit: 'unit0',
+      units: ['unit0'],
+      layout: { nozzle: 780 },
+      filament: { retracted_length: retracted },
+      configuration: {
+        parameters: {
+          0: {
+            form_tip_macro: '_MMU_CUT_TIP',
+            toolhead_extruder_to_nozzle: 72,
+            toolhead_residual_filament: 2,
+            ...parameters,
+          },
+        },
+        macros: Object.fromEntries(
+          Object.entries(vars).map(([name, value]) => [`macro:_MMU_CUT_TIP_VARS:${name}`, value]),
+        ),
+      },
+    })
+  // Before the gears: pushed the whole pushback from the blade
+  const before = { blade_pos: 92, retract_length: 50, pushback_length: 25, rip_length: 1, cutter_before_extruder: true }
+  assert.deepEqual(cut(before), { fragment: 42, pushback: 25, start: 713, end: 755 })
+  // Past the gears: the rip is taken from the push
+  const past = { blade_pos: 37.5, retract_length: 32.5, pushback_length: 15, rip_length: 1 }
+  assert.deepEqual(cut(past), { fragment: 5, pushback: 15, start: 756.5, end: 761.5 })
+  // Drawn back further than the retract already: the fragment is what is left above that, and nothing is pushed
+  assert.deepEqual(cut(past, {}, 35), { fragment: 0.5, pushback: 0, start: 742.5, end: 743 })
+  // A blade set beyond the gears it is said to be past, and another macro with the same variables
+  assert.equal(cut({ ...past, blade_pos: 80 }), null)
+  assert.equal(cut(past, { form_tip_macro: 'MY_CUT' }), null)
 })
 
 test('dimension shortcuts select the parameter or configured macro variable', () => {
@@ -427,6 +466,10 @@ test('dimension shortcuts select the parameter or configured macro variable', ()
   s.configuration.parameters[0].form_tip_macro = '_MMU_CUT_TIP'
   s.configuration.macros['macro:_MMU_CUT_TIP:blade_pos'] = 52
   assert.equal(dimensionParameter(s, 'blade'), 'macro:_MMU_CUT_TIP:blade_pos')
+  s.configuration.macros['macro:_MMU_CUT_TIP:retract_length'] = 30
+  s.configuration.macros['macro:_MMU_CUT_TIP:pushback_length'] = 15
+  assert.equal(dimensionParameter(s, 'cut-fragment'), 'macro:_MMU_CUT_TIP:retract_length')
+  assert.equal(dimensionParameter(s, 'pushback'), 'macro:_MMU_CUT_TIP:pushback_length')
   assert.equal(dimensionParameter(s, 'blade-position'), null)
   s.configuration.macros['macro:_MMU_SERVO_CUTTER_VARS:blade_pos'] = 35
   assert.equal(dimensionParameter(s, 'blade-position'), 'macro:_MMU_SERVO_CUTTER_VARS:blade_pos')

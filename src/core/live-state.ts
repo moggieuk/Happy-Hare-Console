@@ -22,6 +22,7 @@ import { duration, playbackFrame } from './playback-timing.ts'
 import { purgeColor, purgeOutletColor } from './purge.ts'
 import { bufferDevice, gateTransition, gateTransitionMs, gateTransitionFrame, withGate } from './filament-motion.ts'
 import { resolveTip } from './live-tip.ts'
+import { cutPushback } from './parking.ts'
 import type {
   BufferDevice,
   EncoderDevice,
@@ -366,9 +367,10 @@ export class LiveState {
       // filament pushes it up to the melt
       const left = !kept && model.fragments[s.filament.extruder]
       if (left && finite(blade) && finite(cutVars.pushback_length) && finite(cutVars.retract_length)) {
-        const pushback = Math.max(
-          0,
-          Math.min(cutVars.pushback_length, cutVars.retract_length - s.filament.residual_mm - retracted),
+        const pushback = cutPushback(
+          cutVars.pushback_length,
+          cutVars.retract_length,
+          s.filament.residual_mm + retracted,
         )
         const pushed = this.cutLeft === null ? blade + pushback : s.layout.nozzle - this.cutLeft
         const start = Math.min(left.start, Math.max(pushed, resolved.tip)),

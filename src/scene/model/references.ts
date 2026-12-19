@@ -25,6 +25,7 @@ import {
   parkingSpanEnd,
   toolheadReferences,
   coolingTubeMeasurements,
+  cutMeasurements,
 } from '../../core/parking.ts'
 import { parkedAt, preloadPark } from '../../core/scene-state.ts'
 import { finite, short as sensorName, round1, dimensionArrow, spanArrow } from '../../core/util.ts'
@@ -123,7 +124,28 @@ export function references(c: Context) {
       },
     }
   }
-  return { referenceDrawing: { lines, cooling } }
+  // What a cut is expected to leave, where it is pushed to: beside the toolhead, clear of the blade and its name
+  const left = cutMeasurements(s)
+  let cut = null
+  if (left) {
+    const startY = tube.getPointAtLength(progress(left.start) * length).y
+    const endY = tube.getPointAtLength(progress(left.end) * length).y
+    cut = {
+      startY,
+      endY,
+      arrow: spanArrow(E + 56, startY, endY),
+      pushback: {
+        link: dimensionLink('pushback', t('Scene.Dimensions.Pushback')),
+        text: t('Scene.Measured', { name: t('Scene.Dimensions.Pushback'), mm: round1(left.pushback) }),
+      },
+      fragment: {
+        link: dimensionLink('cut-fragment', t('Scene.Dimensions.CutFragment')),
+        y: Math.max((startY + endY) / 2, startY + 12),
+        text: t('Scene.Measured', { name: t('Scene.Dimensions.CutFragment'), mm: round1(left.fragment) }),
+      },
+    }
+  }
+  return { referenceDrawing: { lines, cooling, cut } }
 }
 
 // From the center of a merged selector's right-most tube to a parking dimension beside it

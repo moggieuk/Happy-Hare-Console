@@ -258,6 +258,8 @@
       "ExtruderToEntry": "Extruder to entry",
       "CoolingTube": "Cooling tube",
       "CoolingTubeLength": "Cooling tube length",
+      "CutFragment": "Fragment",
+      "Pushback": "Pushback",
       "Residual": "Residual",
       "EncoderOffset": "Encoder offset",
       "GateParking": "Gate parking",

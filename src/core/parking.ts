@@ -27,6 +27,7 @@ interface Configured {
   unit?: string
   configuration?: { parameters?: Record<number, Parameters>; macros?: Record<string, unknown> }
   layout?: Partial<PathLayout>
+  filament?: { retracted_length?: number }
 }
 interface References {
   encoder_reference?: GateReference | null
@@ -54,6 +55,8 @@ export type Dimension =
   | 'blade-position'
   | 'cooling-tube'
   | 'cooling-tube-length'
+  | 'cut-fragment'
+  | 'pushback'
 interface Reference {
   kind: Dimension
   label: string
@@ -106,17 +109,54 @@ export function toolheadReferences(state: {
   return refs.filter((r) => Number.isFinite(r.position)).map((r) => ({ ...r, distance: nozzle - r.position }))
 }
 
-export function coolingTubeMeasurements(state: Configured) {
-  const params = state.configuration?.parameters?.[unitIndex(state)]
-  const macro = params?.form_tip_macro?.trim().split(/\s+/)[0]
+// The tip macro's name and a reader of its variables, where it is the one named: what is measured from a macro's
+// variables follows how Happy Hare's own macro moves the filament
+function tipMacro(state: Configured, named: string) {
+  const macro = state.configuration?.parameters?.[unitIndex(state)]?.form_tip_macro?.trim().split(/\s+/)[0]
+  if (macro?.toUpperCase() !== named) return null
   const vars = state.configuration?.macros || {}
+  return (name: string) => vars[`macro:${macro}_VARS:${name}`] ?? vars[`macro:${macro}:${name}`]
+}
+
+export function coolingTubeMeasurements(state: Configured) {
   const nozzle = state.layout?.nozzle
-  if (!macro || !finite(nozzle)) return null
-  const get = (name: string) => vars[`macro:${macro}_VARS:${name}`] ?? vars[`macro:${macro}:${name}`]
+  const get = tipMacro(state, '_MMU_FORM_TIP')
+  if (!get || !finite(nozzle)) return null
   const position = get('cooling_tube_position'),
     length = get('cooling_tube_length')
   if (!finite(position) || !finite(length) || position < 0 || length <= 0) return null
   return { position, length, start: nozzle - position, end: nozzle - position - length }
+}
+
+// How far the cut macro pushes the fragment on: no further than the filament was drawn back for the cut
+export const cutPushback = (pushback: number, retract: number, drawnBack: number) =>
+  Math.max(0, Math.min(pushback, retract - drawnBack))
+
+// What a cut by the toolhead's blade is expected to leave: the fragment's length, how far it is pushed on from the
+// blade, and where it then lies. As Happy Hare works it out, from the cut macro's variables
+export function cutMeasurements(state: Configured) {
+  const nozzle = state.layout?.nozzle
+  const get = tipMacro(state, '_MMU_CUT_TIP')
+  if (!get || !finite(nozzle)) return null
+  const params = state.configuration?.parameters?.[unitIndex(state)] || {}
+  const blade = get('blade_pos'),
+    retract = get('retract_length'),
+    push = get('pushback_length'),
+    rip = get('rip_length'),
+    gears = params.toolhead_extruder_to_nozzle
+  if (!finite(blade) || !finite(retract) || !finite(push)) return null
+  const before = Boolean(get('cutter_before_extruder')),
+    ripped = finite(rip) ? rip : 0,
+    residual = finite(params.toolhead_residual_filament) ? params.toolhead_residual_filament : 0,
+    drawnBack = residual + (state.filament?.retracted_length || 0)
+  // A blade past the gears that is set beyond them cuts nothing Happy Hare counts
+  if (!before && finite(gears) && blade + ripped > gears) return null
+  const fragment = blade - Math.max(retract, drawnBack)
+  if (!(fragment > 0)) return null
+  const pushback = cutPushback(push, retract, drawnBack)
+  // The rip of a blade past the gears draws the filament back first, so that much of the push moves nothing
+  const top = blade - (before ? pushback : Math.max(0, pushback - ripped))
+  return { fragment, pushback, start: nozzle - top, end: nozzle - Math.max(0, top - fragment) }
 }
 
 export function dimensionParameter(state: Configured, dimension: Dimension) {
@@ -141,6 +181,8 @@ export function dimensionParameter(state: Configured, dimension: Dimension) {
     blade: 'blade_pos',
     'cooling-tube': 'cooling_tube_position',
     'cooling-tube-length': 'cooling_tube_length',
+    'cut-fragment': 'retract_length',
+    pushback: 'pushback_length',
   }
   const variable = variables[dimension]
   if (!variable) return null

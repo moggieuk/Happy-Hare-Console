@@ -7,6 +7,7 @@
  "an off-path scanner": "18cfe0dac5853f93",
  "a spool waiting for the next gate": "0608467b915305e0",
  "a cutter at the MMU, pressed": "b133f851d088ba93",
+ "what the toolhead's cut is expected to leave": "461b25dc86c1d2ed",
  "excess filament and progress along the Bowden": "ac3b52067ea3971d",
  "a sensor changing": "8da075f9a80e3634",
  "a buffer sensor changing": "f61788fb331c8fc9",
