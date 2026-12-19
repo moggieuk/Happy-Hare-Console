@@ -412,7 +412,7 @@ test('cooling tube length starts at the configured cooling position', () => {
   assert.equal(coolingTubeMeasurements({}), null)
 })
 
-test("a cut's fragment and where it is pushed to are worked out as Happy Hare's cut macro leaves them", () => {
+test("how far a cut draws the filament back and pushes its fragment on is worked out as Happy Hare's cut macro does", () => {
   const cut = (vars, parameters = {}, retracted = 0) =>
     cutMeasurements({
       unit: 'unit0',
@@ -435,12 +435,39 @@ test("a cut's fragment and where it is pushed to are worked out as Happy Hare's 
     })
   // Before the gears: pushed the whole pushback from the blade
   const before = { blade_pos: 92, retract_length: 50, pushback_length: 25, rip_length: 1, cutter_before_extruder: true }
-  assert.deepEqual(cut(before), { fragment: 42, pushback: 25, start: 713, end: 755 })
+  assert.deepEqual(cut(before), {
+    fragment: 42,
+    pushback: 25,
+    retract: 50,
+    nozzle: 780,
+    blade: 688,
+    drawn: 730,
+    pushed: 713,
+    rest: 755,
+  })
   // Past the gears: the rip is taken from the push
   const past = { blade_pos: 37.5, retract_length: 32.5, pushback_length: 15, rip_length: 1 }
-  assert.deepEqual(cut(past), { fragment: 5, pushback: 15, start: 756.5, end: 761.5 })
+  assert.deepEqual(cut(past), {
+    fragment: 5,
+    pushback: 15,
+    retract: 32.5,
+    nozzle: 780,
+    blade: 742.5,
+    drawn: 747.5,
+    pushed: 756.5,
+    rest: 761.5,
+  })
   // Drawn back further than the retract already: the fragment is what is left above that, and nothing is pushed
-  assert.deepEqual(cut(past, {}, 35), { fragment: 0.5, pushback: 0, start: 742.5, end: 743 })
+  assert.deepEqual(cut(past, {}, 35), {
+    fragment: 0.5,
+    pushback: 0,
+    retract: 32.5,
+    nozzle: 780,
+    blade: 742.5,
+    drawn: 747.5,
+    pushed: 742.5,
+    rest: 743,
+  })
   // A blade set beyond the gears it is said to be past, and another macro with the same variables
   assert.equal(cut({ ...past, blade_pos: 80 }), null)
   assert.equal(cut(past, { form_tip_macro: 'MY_CUT' }), null)

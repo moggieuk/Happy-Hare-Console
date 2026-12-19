@@ -132,8 +132,8 @@ export function coolingTubeMeasurements(state: Configured) {
 export const cutPushback = (pushback: number, retract: number, drawnBack: number) =>
   Math.max(0, Math.min(pushback, retract - drawnBack))
 
-// What a cut by the toolhead's blade is expected to leave: the fragment's length, how far it is pushed on from the
-// blade, and where it then lies. As Happy Hare works it out, from the cut macro's variables
+// How a cut by the toolhead's blade moves the filament: how far it is drawn back from the nozzle, the fragment that
+// leaves, and how far that is pushed on from the blade. As Happy Hare works it out, from the cut macro's variables
 export function cutMeasurements(state: Configured) {
   const nozzle = state.layout?.nozzle
   const get = tipMacro(state, '_MMU_CUT_TIP')
@@ -156,7 +156,18 @@ export function cutMeasurements(state: Configured) {
   const pushback = cutPushback(push, retract, drawnBack)
   // The rip of a blade past the gears draws the filament back first, so that much of the push moves nothing
   const top = blade - (before ? pushback : Math.max(0, pushback - ripped))
-  return { fragment, pushback, start: nozzle - top, end: nozzle - Math.max(0, top - fragment) }
+  return {
+    fragment,
+    pushback,
+    retract,
+    nozzle,
+    blade: nozzle - blade,
+    // Where the retract that sets the fragment's length draws the filament's end back to
+    drawn: nozzle - retract,
+    // Where what is cut off comes to rest: its upper end, pushed on from the blade, and its lower end
+    pushed: nozzle - top,
+    rest: nozzle - top + fragment,
+  }
 }
 
 export function dimensionParameter(state: Configured, dimension: Dimension) {
