@@ -346,7 +346,10 @@ export function parking(c: Context) {
       link: dimensionLink(d.preload ? 'preload-parking' : 'gate-parking', d.label),
       x,
       y,
-      title: t('Scene.Measured', { name: d.preload ? d.label : t('Scene.Dimensions.Parking'), mm }),
+      title: t('Scene.Measured', {
+        name: d.preload ? t('Scene.Dimensions.Preload') : t('Scene.Dimensions.Parking'),
+        mm,
+      }),
     })
   }
   // The cutter at the MMU is measured from the gate homing endstop, the other way from the parks

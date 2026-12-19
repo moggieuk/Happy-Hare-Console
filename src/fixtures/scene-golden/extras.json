@@ -1,7 +1,7 @@
 {
  "links to the editor": "e436e9cfc10c4df1",
  "a scanner in the shared Bowden": "3cca6b360f112b78",
- "a scanner on every gate": "3312893da4e04d1d",
+ "a scanner on every gate": "0e85fd7b4dfd95b8",
  "a tag held by the shared reader": "8b47186b469bc319",
  "an idle shared reader": "593faf078e7e66b0",
  "an off-path scanner": "bdcccf98559bb58d",
@@ -12,6 +12,6 @@
  "a sensor changing": "ac24d0bf91e2e769",
  "a buffer sensor changing": "bf8af4fd6ff5df78",
  "heated gates": "3407af8d274c421f",
- "a live view": "864f83d627ae5099",
+ "a live view": "0152a0e236d5b23c",
  "reduced motion": "141364e38e5037af"
 }
