@@ -375,6 +375,13 @@ export class LiveState {
           length = left.end - left.start
         Object.assign(left, { start, end: start + length })
       }
+      // The next filament pushes it on ahead of its end
+      const ahead = model.fragments[s.filament.extruder]
+      if (ahead && resolved.tip > ahead.start) {
+        const length = ahead.end - ahead.start
+        ahead.start = Math.min(s.layout.nozzle, resolved.tip)
+        ahead.end = Math.min(s.layout.nozzle, resolved.tip + length)
+      }
       warnings = resolved.warnings
       followed = Boolean(resolved.memory.frame)
       const hotend = model.hotends[s.filament.extruder]
@@ -716,7 +723,8 @@ export function liveProgress(elapsed: number, total: number, settled: boolean) {
 }
 
 // Cosmetic smoothing only: the target always comes from subscribed state.
-export function liveFrame(from: Last, to: LiveScene, fraction: number): LiveScene {
+// `cut` is whether the blade has come down, for a step that ends with the filament cut
+export function liveFrame(from: Last, to: LiveScene, fraction: number, cut = true): LiveScene {
   if (!from || fraction >= 1) return to
   const transition = liveTransition(from, to)
   if (gateChanged(from, to))
@@ -746,10 +754,19 @@ export function liveFrame(from: Last, to: LiveScene, fraction: number): LiveScen
     )
     const was = from.retained_segment,
       now = to.retained_segment
-    // A cut takes its piece off at once: the end is at the blade from then, and moves only from there
+    // A cut takes its piece off at once: the end is square and at the blade from then, and moves only from there.
+    // Until the blade is down the filament is as it was
     const stop = start + travel
-    if (!was && now && start > now.start + 1e-6 && stop <= now.start + 1e-6)
-      s.tips[to.gate] = now.start + (stop - now.start) * f
+    if (!was && now && start > now.start + 1e-6 && stop <= now.start + 1e-6) {
+      if (cut) {
+        s.tips[to.gate] = now.start + (stop - now.start) * f
+        s.tip_shapes = to.tip_shapes
+      } else {
+        s.tips[to.gate] = start
+        s.retained_segment = null
+        s.tip_shapes = from.tip_shapes ?? to.tip_shapes
+      }
+    }
     // What was cut off gets to where the end pushed it as the end does
     if (was && now && !emitted(from, to)) {
       // An end that finishes at or behind where the fragment was pushed to went that far, and back: it began to

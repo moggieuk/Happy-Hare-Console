@@ -212,6 +212,33 @@ test('a cut takes its piece off at once, and the end moves on only from the blad
   const half = liveFrame(at(30, null), at(8, { start: 10, end: 30 }), 0.5)
   assert.equal(half.tips[base.gate], 9)
 })
+test('a filament about to be cut is whole and its end as it was until the blade is down, then square at the blade', () => {
+  const r = new LiveState(),
+    base = r.accept(status(), 1)
+  const at = (tip, retained_segment, shape) => ({
+    ...base,
+    tips: base.tips.map((t, g) => (g === base.gate ? tip : t)),
+    tip_shapes: base.tips.map(() => shape),
+    retained_segment,
+  })
+  const [before, after] = [at(30, null, 'cone'), at(8, { start: 10, end: 30 }, 'square')]
+  const whole = liveFrame(before, after, 0, false)
+  assert.deepEqual([whole.tips[base.gate], whole.retained_segment, whole.tip_shapes[base.gate]], [30, null, 'cone'])
+  const cut = liveFrame(before, after, 0)
+  assert.deepEqual([cut.tips[base.gate], cut.tip_shapes[base.gate]], [10, 'square'])
+})
+test('the filament that follows a cut fragment pushes it on ahead of its end', () => {
+  const r = new LiveState(),
+    before = r.accept(status(), 1),
+    nozzle = before.layout.nozzle
+  const sensors = { mmu_entry: true, encoder: true, extruder: true, toolhead: false }
+  r.accept({ mmu: { filament_pos: 3, filament_direction: 1, filament_cut_fragment: 65, filament_position_live: 0 } }, 2)
+  const gears = r.accept({ mmu: { filament_pos: 6, sensors, filament_position_live: 100 } }, 3)
+  const on = r.accept({ mmu: { filament_position_live: 120 } }, 4)
+  const tip = on.tips[on.gate]
+  assert.ok(tip > gears.retained_segment.start)
+  assert.deepEqual([on.retained_segment.start, on.retained_segment.end], [tip, nozzle])
+})
 test('a fragment is not moved until the end that pushes it has reached it', () => {
   const r = new LiveState(),
     base = r.accept(status(), 1)

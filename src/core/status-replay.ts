@@ -17,7 +17,7 @@
 
 // Nothing is recorded by the printer; this is only what this page has seen.
 import { liveDuration, liveFrame, gateChanged, liveTransition, purgeDuration, homedSensor } from './live-state.ts'
-import { cuts } from './live-action.ts'
+import { cuts, PRESSED_MS } from './live-action.ts'
 import { clamp } from './util.ts'
 import { t } from './i18n.ts'
 import type { LiveScene } from './types.ts'
@@ -245,7 +245,12 @@ export class StatusReplay {
       // Nothing was reported through a gap, so nothing moves in it: the movement is the end of the step
       const at = (step.to < step.from ? 1 - fraction : fraction) * step.duration,
         hold = step.hold || 0
-      const frame = liveFrame(before, after, clamp((at - hold) / (step.duration - hold), 0, 1))
+      const frame = liveFrame(
+        before,
+        after,
+        clamp((at - hold) / (step.duration - hold), 0, 1),
+        step.rested || at >= Math.min(hold, PRESSED_MS),
+      )
       // The update that ends a homing move is the filament reaching the sensor: it is homing until then
       return before.homing && !after.homing ? { ...frame, homing: before.homing } : frame
     }
