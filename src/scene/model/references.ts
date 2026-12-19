@@ -28,6 +28,7 @@ import {
   cutMeasurements,
 } from '../../core/parking.ts'
 import { parkedAt, preloadPark } from '../../core/scene-state.ts'
+import { offcutSpan } from '../../core/filament-motion.ts'
 import { finite, short as sensorName, round1, dimensionArrow, spanArrow } from '../../core/util.ts'
 import { t } from '../../core/i18n.ts'
 import type { Frame, Link } from './context.ts'
@@ -371,6 +372,25 @@ export function parking(c: Context) {
       title: t('Scene.Dimensions.BladePosition'),
       value: t('Scene.Length', { mm: `${cutter.blade_pos > 0 ? '+' : ''}${round1(cutter.blade_pos)}` }),
     })
+    // What is fed past the blade to be cut off carries on from it, as long as the offcut is drawn
+    if (finite(cutter.cut_length) && cutter.cut_length > 0) {
+      const drawn = pastHome(cutter.position),
+        length = offcutSpan(cutter.cut_length, pastHome(cutter.position + cutter.cut_length) - drawn)
+      const endY = virtual ? bladeY - length : tube.getPointAtLength(drawn + length).y
+      const way = Math.sign(endY - bladeY) || -1
+      dimensions.push({
+        part: 'cut-length-dimension',
+        endstop: null,
+        open: false,
+        d: `M${at - 6} ${endY} H${at + 6} ${Math.abs(endY - bladeY) >= 14 ? spanArrow(at, bladeY, endY) : dimensionArrow(at, Math.min(bladeY, endY), Math.max(bladeY, endY), -4)}`,
+        link: dimensionLink('cut-length', t('Scene.Dimensions.CutLength')),
+        x: at + 10,
+        // Its two lines stay clear of the blade position's
+        y: (from.y + bladeY) / 2 + way * Math.max(Math.abs(endY - from.y) / 2, 28),
+        title: t('Scene.Dimensions.CutLength'),
+        value: t('Scene.Length', { mm: round1(cutter.cut_length) }),
+      })
+    }
   }
   return { parkingDrawing: dimensions }
 }

@@ -158,6 +158,7 @@ export function createSession(store: Store, { rpc, stream, now, page }: Parts) {
           n.startsWith('gcode_macro ')
             ? [
                 'blade_pos',
+                'cut_length',
                 'cutter_before_extruder',
                 'cooling_tube_position',
                 'cooling_tube_length',

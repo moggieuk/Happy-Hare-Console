@@ -53,6 +53,7 @@ export type Dimension =
   | 'residual'
   | 'blade'
   | 'blade-position'
+  | 'cut-length'
   | 'cooling-tube'
   | 'cooling-tube-length'
   | 'cut-fragment'
@@ -183,11 +184,10 @@ export function dimensionParameter(state: Configured, dimension: Dimension) {
     residual: 'toolhead_residual_filament',
   }
   if (parameters[dimension]) return parameters[dimension]
-  if (dimension === 'blade-position')
-    return (
-      ['macro:_MMU_SERVO_CUTTER_VARS:blade_pos'].find((key) => Object.hasOwn(state.configuration?.macros || {}, key)) ||
-      null
-    )
+  if (dimension === 'blade-position' || dimension === 'cut-length') {
+    const key = `macro:_MMU_SERVO_CUTTER_VARS:${dimension === 'cut-length' ? 'cut_length' : 'blade_pos'}`
+    return Object.hasOwn(state.configuration?.macros || {}, key) ? key : null
+  }
   const variables: Partial<Record<Dimension, string>> = {
     blade: 'blade_pos',
     'cooling-tube': 'cooling_tube_position',

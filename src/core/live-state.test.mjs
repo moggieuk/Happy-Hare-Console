@@ -743,8 +743,9 @@ test('the blade position of a cutter at the MMU is the macro variable as it is n
   }
   o.configfile.settings['gcode_macro _mmu_servo_cutter_vars'] = { variable_blade_pos: '35' }
   assert.equal(liveMachine(o).mmu_cutter.blade_pos, 35)
-  o['gcode_macro _MMU_SERVO_CUTTER_VARS'] = { blade_pos: 42 }
+  o['gcode_macro _MMU_SERVO_CUTTER_VARS'] = { blade_pos: 42, cut_length: 10 }
   assert.equal(liveMachine(o).mmu_cutter.blade_pos, 42)
+  assert.equal(liveMachine(o).mmu_cutter.cut_length, 10)
 })
 test('a purge that begins as the tip arrives comes out only once the tip has reached what the nozzle holds', () => {
   const at = (tip, extruded_mm) => ({

@@ -130,7 +130,7 @@ export interface Machine {
   form_tip_macro: string
   purge_macro?: string
   park_macro?: string
-  mmu_cutter?: { blade_pos?: number | null } | null
+  mmu_cutter?: { blade_pos?: number | null; cut_length?: number | null } | null
   parameters?: Parameters
 }
 // What a scene state is made from: the two printer objects and the macros' variables
@@ -197,6 +197,7 @@ export interface Cutter {
   before_extruder?: unknown
   blade?: number
   blade_pos?: number | null
+  cut_length?: number | null
 }
 export interface UnitLayout {
   name: string

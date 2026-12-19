@@ -500,6 +500,9 @@ test('dimension shortcuts select the parameter or configured macro variable', ()
   assert.equal(dimensionParameter(s, 'blade-position'), null)
   s.configuration.macros['macro:_MMU_SERVO_CUTTER_VARS:blade_pos'] = 35
   assert.equal(dimensionParameter(s, 'blade-position'), 'macro:_MMU_SERVO_CUTTER_VARS:blade_pos')
+  assert.equal(dimensionParameter(s, 'cut-length'), null)
+  s.configuration.macros['macro:_MMU_SERVO_CUTTER_VARS:cut_length'] = 10
+  assert.equal(dimensionParameter(s, 'cut-length'), 'macro:_MMU_SERVO_CUTTER_VARS:cut_length')
   assert.equal(dimensionParameter(s, 'cooling-tube-length'), null)
 })
 
