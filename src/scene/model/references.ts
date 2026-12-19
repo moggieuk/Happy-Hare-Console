@@ -362,11 +362,14 @@ export function parking(c: Context) {
       ? from.y - (pastHome(cutter.position) - pastHome(home))
       : tube.getPointAtLength(pastHome(cutter.position)).y
     const at = virtual ? besideTubes(Math.max(from.y, bladeY)) : descentX(360 + hardwareOffset) + 30
+    // Each in a column of its own, stepping in from the parks' towards the tube where there is room beside it
+    const bladeX = at - (virtual ? 0 : 8),
+      cutX = bladeX - 8
     dimensions.push({
       part: 'blade-dimension',
       endstop: null,
       open: false,
-      d: `M${at - 6} ${from.y} H${at + 6} M${at - 6} ${bladeY} H${at + 6} ${fromHome(at, from.y, bladeY)}`,
+      d: `M${bladeX - 4} ${from.y} H${at + 6} M${bladeX - 4} ${bladeY} H${bladeX + 4} ${fromHome(bladeX, from.y, bladeY)}`,
       link: dimensionLink('blade-position', t('Scene.Dimensions.BladePosition')),
       x: at + 10,
       y: (from.y + bladeY) / 2,
@@ -381,15 +384,13 @@ export function parking(c: Context) {
         length = offcutSpan(cutter.cut_length, pastHome(cutter.position + cutter.cut_length) - drawn)
       const endY = virtual ? bladeY - length : tube.getPointAtLength(drawn + length).y
       const way = Math.sign(endY - bladeY) || -1
-      // In a column of its own, nearer the tube than the blade position's
-      const x = at - 14,
-        top = Math.min(bladeY, endY),
+      const top = Math.min(bladeY, endY),
         bottom = Math.max(bladeY, endY)
       dimensions.push({
         part: 'cut-length-dimension',
         endstop: null,
         open: false,
-        d: `M${x - 5} ${bladeY} H${x + 5} M${x - 5} ${endY} H${x + 5} ${bottom - top >= 14 ? spanArrow(x, bladeY, endY) : dimensionArrow(x, top, bottom, -4)}`,
+        d: `M${cutX - 4} ${bladeY} H${bladeX - 4} M${cutX - 4} ${endY} H${cutX + 4} ${bottom - top >= 14 ? spanArrow(cutX, bladeY, endY) : dimensionArrow(cutX, top, bottom, -4)}`,
         link: dimensionLink('cut-length', t('Scene.Dimensions.CutLength')),
         x: at + 10,
         // Clear of the blade position's name
