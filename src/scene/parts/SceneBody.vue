@@ -33,11 +33,13 @@ import type { Drawing } from '../model/scene.ts'
 
 defineProps<{ drawing: Drawing }>()
 const bowdenCenter = ref<number | null>(null)
+// The parking dimensions' names end a little past the buffer's center
+const PARKING_NAMES = 10
 </script>
 
 <template>
   <!-- Away from the exit, everything attached to the MMU side fades: Bowden, branches, gears, sensors, tips. The mask
-       covers only the scene above the unit enclosures and left of the buffer's center, so the rack, the toolhead and
+       covers only the scene above the unit enclosures and left of just past the buffer's center, so the rack, the toolhead and
        the top of the Bowden stay put -->
   <defs>
     <linearGradient
@@ -56,7 +58,7 @@ const bowdenCenter = ref<number | null>(null)
       <rect
         x="-1000"
         y="0"
-        :width="1000 + BUFFER_CENTER_X"
+        :width="1000 + BUFFER_CENTER_X + PARKING_NAMES"
         :height="474 + drawing.reach.mmuOffset"
         fill="url(#bowden-reach-gradient)"
       />
