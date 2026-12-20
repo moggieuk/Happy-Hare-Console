@@ -289,10 +289,13 @@ export class LiveState {
     if (gate >= 0) {
       // A loaded filament parked with a retraction has left its melt in the nozzle, as a replayed retract shows it
       const parked = retracted > 0 ? s.layout.nozzle - s.filament.residual_mm - retracted : null
-      if (parked !== null && m.filament_pos === 10) model.shapes[gate] = 'cone'
       // A cut leaves the filament's end at the blade
       const toolheadCutter = s.cutters.find((cutter) => cutter.kind === 'toolhead'),
         blade = toolheadCutter?.before_extruder ? undefined : toolheadCutter?.position
+      // Happy Hare has a bypass filament in the extruder as soon as its unload begins, where a gate's is still
+      // loaded until it is cut: the cut is followed as a loaded filament's is
+      const cut = m.gate === BYPASS && !!toolheadCutter && m.filament_pos === 9 && status.action === 'Cutting Tip'
+      if (parked !== null && (m.filament_pos === 10 || cut)) model.shapes[gate] = 'cone'
       const cutVars = macros[machine.form_tip_macro + '_VARS'] || macros[machine.form_tip_macro] || {}
       // The toolhead presses the cutter at the place the macro names
       const head = this.objects.toolhead?.position,
@@ -356,8 +359,12 @@ export class LiveState {
               }
             : undefined,
       }
+      // A cut in the toolhead is followed as a gate's is, from loaded until the filament has left the extruder
+      const unloading = status.filament_direction === -1 && m.filament_pos >= 7
+      const cutting = m.gate === BYPASS && Boolean(frame.cut) && (m.filament_pos === 10 || unloading)
+      if (cutting) frame.calibrated = true
       const bypassed =
-        m.gate === BYPASS
+        m.gate === BYPASS && !cutting
           ? bypassTip(this.tip, status, s, place, Array.isArray(head) && finite(head[3]) ? head[3] : undefined)
           : null
       turned = bypassed?.via
@@ -368,7 +375,14 @@ export class LiveState {
           : s
       const resolved: ReturnType<typeof resolveTip> =
         bypassed ??
-        resolveTip(this.tip, status, sensing, place, s.layout.extruder_gears - (calibrated ? bowden : 700), frame)
+        resolveTip(
+          this.tip,
+          cut ? { ...status, filament_pos: 10 } : status,
+          sensing,
+          place,
+          s.layout.extruder_gears - (calibrated ? bowden : 700),
+          frame,
+        )
       this.tip = resolved.memory
       if (resolved.trimmed || resolved.memory.severed) {
         this.formed.delete(gate)
