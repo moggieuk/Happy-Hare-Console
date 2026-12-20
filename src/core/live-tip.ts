@@ -425,12 +425,8 @@ export function resolveTip(
       sensed[sensor] = d.state
       places.push({ name: sensor, at: preloadEndstop(s as Parameters<typeof preloadEndstop>[0], sensor, d.position) })
     }
-  const resting =
-    (!status.action || status.action === 'Idle') &&
-    !homing &&
-    pos === 0 &&
-    known?.pos === 0 &&
-    known.contents === contents
+  const idle = (!status.action || status.action === 'Idle') && !homing
+  const resting = idle && pos === 0 && known?.pos === 0 && known.contents === contents
   const step = resting && finite(commanded) && finite(known.commanded) ? commanded - known.commanded : 0
   const byHand = resting && (Boolean(known.byHand) || step !== 0)
   if (byHand) {
@@ -519,7 +515,8 @@ export function resolveTip(
     filamentPosition,
     tip,
     ...frameMemory,
-    ...(pos === 0 && finite(commanded) ? { commanded, contents, sensed } : {}),
+    // What Happy Hare commands while it is at work, such as the position it re-sets as a gate is selected, is no hand move
+    ...(idle && pos === 0 && finite(commanded) ? { commanded, contents, sensed } : {}),
     ...(byHand ? { byHand: true } : {}),
   }
   return { tip, warnings, ...(followed?.trimmed ? { trimmed: true } : {}), memory: remembered }

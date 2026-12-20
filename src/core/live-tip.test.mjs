@@ -640,6 +640,13 @@ test("a bypass of its own leaves the unit's filaments parked where they were", (
   assert.equal(b.gate, b.bypass_gate)
   assert.deepEqual(b.tips.slice(0, b.bypass_gate), a.tips.slice(0, a.bypass_gate))
 })
+test('the position Happy Hare re-sets as a gate is selected is not a parked filament moved by hand', () => {
+  const [selecting, selected] = run([
+    { filament_pos: 0, action: 'Selecting', filament_position: -85.1 },
+    { filament_pos: 0, action: 'Idle', filament_position: 0 },
+  ])
+  assert.deepEqual([selecting.tip, selected.tip, selected.memory.byHand], [-10, -10, undefined])
+})
 test('the sensors reported while a gate is being selected do not place its filament', () => {
   const r = new LiveState()
   r.accept(status(), 1)
