@@ -584,6 +584,8 @@ export interface LiveScene extends SceneFrame {
   next_tool?: number
   filament_position_live?: number
   tip_resolved?: boolean
+  // Where the tip turned around since the last update
+  tip_via?: number
   tip_followed?: boolean
   // How far the gear has turned without moving the filament end
   gear_taken_mm?: number

@@ -587,6 +587,51 @@ test('a disagreement is shown once it has lasted, at once when idle, and forgott
   assert.deepEqual(lastingWarnings(seen, ['b'], 1500, true), ['b'])
   assert.deepEqual(lastingWarnings(seen, ['a'], 1600, false), [])
 })
+test('a bypass stroke that turns between two updates is drawn out to where the extruder was sent, and back', () => {
+  let memory = null
+  const steps = [
+    [{ filament_pos: 10, filament_position_live: 50, filament_direction: 1 }, -40],
+    [{ filament_pos: 9, filament_position_live: -10, filament_direction: -1 }, -50],
+    [{ filament_pos: 9, filament_position_live: -6, filament_direction: -1 }, -45],
+  ].map(([step, extruded]) => {
+    const r = bypassTip(memory, { ...step, filament_position: step.filament_position_live }, scene(), at, extruded)
+    memory = r.memory
+    return [r.tip, r.via]
+  })
+  assert.deepEqual(steps, [
+    [750, undefined],
+    [740, undefined],
+    [744, 740],
+  ])
+  const from = {
+    unit: 'u',
+    gate: 1,
+    bypass_gate: 1,
+    tips: [0, 744],
+    layout: { extruder_gears: 700 },
+    motors: {},
+    devices: {},
+  }
+  const to = { ...from, tips: [0, 742], tip_via: 735 }
+  assert.deepEqual(
+    [0.25, 0.5, 0.75, 1].map((f) => liveFrame(from, to, f).tips[1]),
+    [740, 736, 738, 742],
+  )
+})
+test('a bypass filament offered up to the gears is there at once, for the scene to draw coming from its spool', () => {
+  const from = {
+    unit: 'u',
+    gate: 1,
+    bypass_gate: 1,
+    tips: [0, -20],
+    layout: { extruder_gears: 700 },
+    motors: {},
+    devices: {},
+  }
+  const to = { ...from, tips: [0, 704] }
+  assert.equal(liveFrame(from, to, 0).tips[1], 700)
+  assert.equal(liveDuration(from, to, 250), 300)
+})
 test("a bypass of its own leaves the unit's filaments parked where they were", () => {
   const r = new LiveState()
   r.accept(status(), 0)
