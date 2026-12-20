@@ -323,9 +323,9 @@ export function bypassTip(
     const moved = restarted ? p : p - last
     const inside = known.tip >= gears
     const from = Math.max(known.tip, gears)
-    // Unloaded, it is out of the extruder unless a load is carrying it in
-    if (pos !== 0) tip = from + moved
-    else if (known.pos === 0 && (inside || (moved > 0 && direction === 1))) tip = from + moved
+    // Out of the extruder, a load carries it in from the gears, where the live position counts from zero
+    if (!inside && direction === 1 && p > 0 && p !== last) tip = gears + p
+    else if (pos !== 0 || (known.pos === 0 && inside)) tip = from + moved
     if (tip >= gears || pos !== 0) tip = clamp(tip, gears, at(10))
     // The live position restarts from zero where the extruder was at rest
     if (restarted) counted = finite(known.extruded) ? -known.extruded : undefined

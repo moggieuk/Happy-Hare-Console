@@ -50,7 +50,7 @@ const run = (steps, s = scene()) => {
 test('the bypass is carried from the gears by the live position, which restarts where a load or an unload begins', () => {
   let memory = null
   const tips = [
-    { filament_pos: 0, filament_position_live: -50, filament_direction: -1 },
+    { filament_pos: 0, filament_position_live: -50, filament_direction: 1 },
     { filament_pos: 0, filament_position_live: 5, filament_direction: 1 },
     { filament_pos: 0, filament_position_live: 30, filament_direction: 1 },
     { filament_pos: 10, filament_position_live: 50, filament_direction: 1 },
