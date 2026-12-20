@@ -28,8 +28,10 @@ import {
   cutMeasurements,
 } from '../../core/parking.ts'
 import { parkedAt, preloadPark } from '../../core/scene-state.ts'
-import { finite, short as sensorName, round1, dimensionArrow, spanArrow } from '../../core/util.ts'
+import { offcutSpan } from '../../core/filament-motion.ts'
+import { finite, short as sensorName, round1, dimensionArrow, spanArrow, SPAN_HEADS_INSIDE } from '../../core/util.ts'
 import { t } from '../../core/i18n.ts'
+import { BYPASS_UNIT } from '../../core/bypass.ts'
 import type { Frame, Link } from './context.ts'
 import type { pathLayout } from './path.ts'
 import type { pathSensors } from './sensors.ts'
@@ -66,6 +68,14 @@ interface Reference {
 const arrowTo = (x: number, from: number, to: number) => {
   const back = Math.sign(from - to) * 4
   return `M${x} ${from} V${to} M${x - 3} ${to + back} L${x} ${to} L${x + 3} ${to + back}`
+}
+// A distance from the homing point: one head, at its far end, outside only where the span is shorter than the head
+const fromHome = (x: number, home: number, to: number) => {
+  const way = Math.sign(to - home) || 1,
+    span = Math.abs(to - home)
+  return span >= 5
+    ? arrowTo(x, home, to - (span >= 14 ? way * 2 : 0))
+    : `M${x} ${home} V${to} M${x - 3} ${to + way * 4} L${x} ${to} L${x + 3} ${to + way * 4}`
 }
 // Where the spans left of the toolhead stand: the references' own, and one nearer the filament
 const SPAN_X = E - 55,
@@ -184,8 +194,7 @@ export function references(c: Context) {
       names.push(y)
       lines.push({ ...pushbackName, d: `M${SPAN_X} ${bladeY} L${E - 70} ${y}`, x: E - 76, y })
     }
-    // Too short a span for arrowheads inside it has them outside, pointing in
-    const inside = restY - pushedY >= 14
+    const inside = restY - pushedY >= SPAN_HEADS_INSIDE
     const fragmentName = named(x, pushedY, restY)
     // The retract is named at its middle, or below the fragment's arrow where that reaches lower, clear of the names
     const lowest = nozzleY - 12
@@ -193,9 +202,7 @@ export function references(c: Context) {
     while (hintY < lowest && !clear(hintY)) hintY++
     lines.push({
       ...fragmentName,
-      derived:
-        `M${stopX} ${pushedY} H${stopEnd} M${stopX} ${restY} H${stopEnd} ` +
-        (inside ? spanArrow(x, pushedY, restY) : dimensionArrow(x, pushedY, restY, -4)),
+      derived: `M${stopX} ${pushedY} H${stopEnd} M${stopX} ${restY} H${stopEnd} ` + spanArrow(x, pushedY, restY),
       link: dimensionLink('cut-fragment', t('Scene.Dimensions.CutFragment')),
       text: t('Scene.Measured', { name: t('Scene.Dimensions.CutFragment'), mm: round1(cut.fragment) }),
       titled: false,
@@ -238,7 +245,7 @@ export function references(c: Context) {
 
 // From the center of a merged selector's right-most tube to a parking dimension beside it
 const PARK_DIMENSION_GAP = 22
-// A dimension: its line, and its label with the value under it, centered once the label has been measured
+// A dimension: its line, and its name with the value on one line
 interface Dimension {
   part: string
   endstop: string | null
@@ -248,7 +255,6 @@ interface Dimension {
   x: number
   y: number
   title: string
-  value: string
 }
 
 export function parking(c: Context) {
@@ -256,7 +262,8 @@ export function parking(c: Context) {
   const { tube, dimensionLink, virtual, encoderPark, descentX, hardwareOffset, pastHome, selectedTip } = c
   const { constrained, directFeed } = c
   const dimensions: Dimension[] = []
-  if (!(s.gate >= 0) || !gateScale) return { parkingDrawing: dimensions }
+  // A bypass of its own passes no gate: nothing parks on it
+  if (!(s.gate >= 0) || !gateScale || s.rack_unit === BYPASS_UNIT) return { parkingDrawing: dimensions }
   const merged = virtual as NonNullable<typeof virtual>
   const home = (homeEndstop === 'encoder' ? s.layout.mmu_encoder : homeSensor?.[1].position) as number
   let previousLabelY = -Infinity,
@@ -278,7 +285,7 @@ export function parking(c: Context) {
           )
     if (d.endstop !== 'encoder' && !sensor) continue
     const from = sensor ? sensorPoint(...sensor) : encoderPoint()
-    const value = t('Scene.Length', { mm: `${d.distance > 0 ? '+' : ''}${round1(d.distance)}` })
+    const mm = `${d.distance > 0 ? '+' : ''}${round1(d.distance)}`
     const open = d.endstop === 'extruder'
     let shape, x, y
     if (open && directFeed) {
@@ -321,19 +328,22 @@ export function parking(c: Context) {
       // the slanted Bowden. The names of the sensors and the encoder are on the other side
       const first = virtual ? besideTubes(Math.max(from.y, parkY)) : descentX(360 + hardwareOffset) + 30,
         at = first + (d.endstop === previousEndstop ? 12 : 0)
-      const labelX = first + 10 + (parks.filter((other) => other.endstop === d.endstop).length > 1 ? 12 : 0)
+      const shared = parks.filter((other) => other.endstop === d.endstop).length > 1,
+        labelX = first + 10 + (shared ? 12 : 0)
+      // Two from one endstop are each named at their own end, and share what they are moved apart by
+      const wanted = shared ? parkY : (from.y + parkY) / 2
+      let labelY = clearLabelY(wanted, previousLabelY)
+      const before = dimensions[dimensions.length - 1]
+      if (d.endstop === previousEndstop && before && labelY !== wanted) {
+        const half = (labelY - wanted) / 2
+        labelY -= half
+        before.y -= half
+      }
       previousEndstop = d.endstop
-      const labelY = clearLabelY((from.y + parkY) / 2, previousLabelY)
       previousLabelY = labelY
-      // Too short a span for arrowheads inside it has them outside, pointing in
-      const span = Math.abs(parkY - from.y),
-        top = Math.min(from.y, parkY),
-        bottom = Math.max(from.y, parkY)
       shape =
         `M${at - 6} ${from.y} H${at + 6}` +
-        (span < 1
-          ? ''
-          : ` M${at - 6} ${parkY} H${at + 6} ${span >= 14 ? spanArrow(at, from.y, parkY) : dimensionArrow(at, top, bottom, -4)}`)
+        (Math.abs(parkY - from.y) < 1 ? '' : ` M${at - 6} ${parkY} H${at + 6} ${fromHome(at, from.y, parkY)}`)
       x = labelX
       y = labelY
     }
@@ -345,8 +355,10 @@ export function parking(c: Context) {
       link: dimensionLink(d.preload ? 'preload-parking' : 'gate-parking', d.label),
       x,
       y,
-      title: d.label,
-      value,
+      title: t('Scene.Measured', {
+        name: d.preload ? t('Scene.Dimensions.Preload') : t('Scene.Dimensions.Parking'),
+        mm,
+      }),
     })
   }
   // The cutter at the MMU is measured from the gate homing endstop, the other way from the parks
@@ -357,20 +369,41 @@ export function parking(c: Context) {
       ? from.y - (pastHome(cutter.position) - pastHome(home))
       : tube.getPointAtLength(pastHome(cutter.position)).y
     const at = virtual ? besideTubes(Math.max(from.y, bladeY)) : descentX(360 + hardwareOffset) + 30
-    const span = Math.abs(bladeY - from.y),
-      top = Math.min(from.y, bladeY),
-      bottom = Math.max(from.y, bladeY)
+    // Each in a column of its own, stepping in from the parks' towards the tube where there is room beside it
+    const bladeX = at - (virtual ? 0 : 8),
+      cutX = bladeX - 8
     dimensions.push({
       part: 'blade-dimension',
       endstop: null,
       open: false,
-      d: `M${at - 6} ${from.y} H${at + 6} M${at - 6} ${bladeY} H${at + 6} ${span >= 14 ? spanArrow(at, from.y, bladeY) : dimensionArrow(at, top, bottom, -4)}`,
+      d: `M${bladeX - 4} ${from.y} H${at + 6} M${bladeX - 4} ${bladeY} H${bladeX + 4} ${fromHome(bladeX, from.y, bladeY)}`,
       link: dimensionLink('blade-position', t('Scene.Dimensions.BladePosition')),
-      x: at + 10,
+      // Beside its own line, unless a park's line runs the same way from the endstop
+      x: virtual || parks.some((park) => park.distance > 0) ? at + 10 : bladeX + 8,
       y: (from.y + bladeY) / 2,
-      title: t('Scene.Dimensions.BladePosition'),
-      value: t('Scene.Length', { mm: `${cutter.blade_pos > 0 ? '+' : ''}${round1(cutter.blade_pos)}` }),
+      title: t('Scene.Measured', {
+        name: t('Scene.Dimensions.BladePos'),
+        mm: `${cutter.blade_pos > 0 ? '+' : ''}${round1(cutter.blade_pos)}`,
+      }),
     })
+    // What is fed past the blade to be cut off carries on from it, as long as the offcut is drawn
+    if (finite(cutter.cut_length) && cutter.cut_length > 0) {
+      const drawn = pastHome(cutter.position),
+        length = offcutSpan(cutter.cut_length, pastHome(cutter.position + cutter.cut_length) - drawn)
+      const endY = virtual ? bladeY - length : tube.getPointAtLength(drawn + length).y
+      const way = Math.sign(endY - bladeY) || -1
+      dimensions.push({
+        part: 'cut-length-dimension',
+        endstop: null,
+        open: false,
+        d: `M${cutX - 4} ${bladeY} H${bladeX - 4} M${cutX - 4} ${endY} H${cutX + 4} ${spanArrow(cutX, bladeY, endY)}`,
+        link: dimensionLink('cut-length', t('Scene.Dimensions.CutLength')),
+        x: cutX + 8,
+        // Clear of the blade's line
+        y: bladeY + way * Math.max(Math.abs(endY - bladeY) / 2, 8),
+        title: t('Scene.Measured', { name: t('Scene.Dimensions.CutLength'), mm: round1(cutter.cut_length) }),
+      })
+    }
   }
   return { parkingDrawing: dimensions }
 }

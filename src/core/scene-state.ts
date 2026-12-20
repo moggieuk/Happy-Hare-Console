@@ -485,6 +485,7 @@ export class SceneModel implements GateMemory {
         position: gateHome + MMU_BLADE,
         blade: gateHome + number(machine.mmu_cutter.blade_pos, MMU_BLADE),
         blade_pos: finite(machine.mmu_cutter.blade_pos) ? machine.mmu_cutter.blade_pos : null,
+        cut_length: finite(machine.mmu_cutter.cut_length) ? machine.mmu_cutter.cut_length : null,
       })
     const state: SceneState = {
       unit: m.unit,
@@ -619,6 +620,7 @@ export class SceneModel implements GateMemory {
         active_sensors: state.active_sensors?.filter(toolhead),
         unit_sensors: state.unit_sensors?.filter(toolhead),
         devices: {},
+        cutters: state.cutters?.filter((cutter) => cutter.kind !== 'mmu'),
         mmu_gripped: false,
         synced: false,
       }

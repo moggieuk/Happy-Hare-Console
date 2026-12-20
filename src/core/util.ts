@@ -86,8 +86,15 @@ export const dimensionArrow = (x: number, y1: number, y2: number, wing = 4) => {
     direction = Math.sign(y2 - y1) || 1
   return `M${x} ${y1} V${y2} ${head(y1, direction * wing)} ${head(y2, -direction * wing)}`
 }
-// The same between two reference lines given in either order: it stops just short of each, pointing at it
-export const spanArrow = (x: number, a: number, b: number) => dimensionArrow(x, Math.min(a, b) + 2, Math.max(a, b) - 2)
+// The same between two reference lines given in either order: it stops just short of each, pointing at it. A shorter
+// span has its heads at the lines, and one too short to hold them has them outside, pointing in
+export const SPAN_HEADS_INSIDE = 10
+export const spanArrow = (x: number, a: number, b: number) => {
+  const top = Math.min(a, b),
+    bottom = Math.max(a, b)
+  if (bottom - top >= 14) return dimensionArrow(x, top + 2, bottom - 2)
+  return dimensionArrow(x, top, bottom, bottom - top >= SPAN_HEADS_INSIDE ? 4 : -4)
+}
 
 // The Spool spacing setting runs 10 to 60; the scene lays spools out 45 to 75 pixels apart
 export function spoolSpacingPixels(setting: number) {

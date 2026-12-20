@@ -264,8 +264,12 @@
       "Residual": "Residual",
       "EncoderOffset": "Encoder offset",
       "GateParking": "Gate parking",
+      "Parking": "Parking",
       "PreloadParking": "Preload parking",
-      "BladePosition": "Blade position"
+      "Preload": "Preload",
+      "BladePosition": "Blade position",
+      "BladePos": "Blade pos",
+      "CutLength": "Cut length"
     },
     "EncoderOffsetValue": "encoder · {mm}mm",
     "Encoder": "Encoder",

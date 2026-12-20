@@ -500,6 +500,9 @@ test('dimension shortcuts select the parameter or configured macro variable', ()
   assert.equal(dimensionParameter(s, 'blade-position'), null)
   s.configuration.macros['macro:_MMU_SERVO_CUTTER_VARS:blade_pos'] = 35
   assert.equal(dimensionParameter(s, 'blade-position'), 'macro:_MMU_SERVO_CUTTER_VARS:blade_pos')
+  assert.equal(dimensionParameter(s, 'cut-length'), null)
+  s.configuration.macros['macro:_MMU_SERVO_CUTTER_VARS:cut_length'] = 10
+  assert.equal(dimensionParameter(s, 'cut-length'), 'macro:_MMU_SERVO_CUTTER_VARS:cut_length')
   assert.equal(dimensionParameter(s, 'cooling-tube-length'), null)
 })
 
@@ -2277,9 +2280,9 @@ test('the selected gate keeps a dim cone tip in its branch while its bright one 
 })
 
 test('a parking label too near the one before it moves clear on the side its own dimension is on', () => {
-  assert.equal(clearLabelY(446, 466), 438) // a preload parked above the gate park's span
-  assert.equal(clearLabelY(480, 466), 494)
-  assert.equal(clearLabelY(520, 466), 520)
+  assert.equal(clearLabelY(460, 466), 453) // a preload parked above the gate park's span
+  assert.equal(clearLabelY(470, 466), 479)
+  assert.equal(clearLabelY(480, 466), 480)
   assert.equal(clearLabelY(446, -Infinity), 446)
 })
 

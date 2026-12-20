@@ -31,6 +31,9 @@ test('an arrow between two lines points up at the upper one and down at the lowe
   const expected = 'M10 102 V198 M7 106 L10 102 L13 106 M7 194 L10 198 L13 194'
   assert.equal(spanArrow(10, 100, 200), expected)
   assert.equal(spanArrow(10, 200, 100), expected)
+  // Shorter, the heads are at the lines; too short to hold them, outside pointing in
+  assert.equal(spanArrow(10, 100, 110), 'M10 100 V110 M7 104 L10 100 L13 104 M7 106 L10 110 L13 106')
+  assert.equal(spanArrow(10, 100, 106), 'M10 100 V106 M7 96 L10 100 L13 96 M7 110 L10 106 L13 110')
 })
 
 test('the spool spacing setting of 10 to 60 scales to 45 to 75 pixels', async () => {

@@ -53,6 +53,7 @@ export type Dimension =
   | 'residual'
   | 'blade'
   | 'blade-position'
+  | 'cut-length'
   | 'cooling-tube'
   | 'cooling-tube-length'
   | 'cut-fragment'
@@ -183,11 +184,10 @@ export function dimensionParameter(state: Configured, dimension: Dimension) {
     residual: 'toolhead_residual_filament',
   }
   if (parameters[dimension]) return parameters[dimension]
-  if (dimension === 'blade-position')
-    return (
-      ['macro:_MMU_SERVO_CUTTER_VARS:blade_pos'].find((key) => Object.hasOwn(state.configuration?.macros || {}, key)) ||
-      null
-    )
+  if (dimension === 'blade-position' || dimension === 'cut-length') {
+    const key = `macro:_MMU_SERVO_CUTTER_VARS:${dimension === 'cut-length' ? 'cut_length' : 'blade_pos'}`
+    return Object.hasOwn(state.configuration?.macros || {}, key) ? key : null
+  }
   const variables: Partial<Record<Dimension, string>> = {
     blade: 'blade_pos',
     'cooling-tube': 'cooling_tube_position',
@@ -352,9 +352,9 @@ export const sceneLinksActive = ({
 // distance is drawn if sensor readings hold it somewhere else
 export const parkedSpan = (position: number, tip: number, scaled: number, drawn: number | null | undefined) =>
   finite(drawn) && Math.abs(tip - position) < 1e-6 ? drawn : scaled
-// Where a dimension's two-line label goes when its own place is too near the label before it: clear of that one, on
+// Where a dimension's label goes when its own place is too near the label before it: clear of that one, on
 // the side its dimension is on
-export const clearLabelY = (labelY: number, previous: number, room = 26, step = 28) =>
+export const clearLabelY = (labelY: number, previous: number, room = 12, step = 13) =>
   Math.abs(labelY - previous) < room ? previous + (labelY < previous ? -step : step) : labelY
 // Whether a dimension ends at the gate's tip: the filament is parked at that dimension's place. An empty gate has no
 // filament, and its tip is drawn withdrawn to the spool, as is any gate's while the rack slides to it
