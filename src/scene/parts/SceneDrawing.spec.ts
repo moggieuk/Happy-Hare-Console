@@ -351,6 +351,23 @@ test("the extruder sensor's name moves out of the way of a toolhead blade beside
   expect(await anchor(s.sensors[sensor].position + 40)).toBe('start')
 })
 
+test("the encoder's offset from a gate's exit sensor is drawn left of the sensor's name", async () => {
+  const store = await recordedStore('boxturtle-eject')
+  const view = show(store, 0, false)
+  const s = view.state as unknown as { encoder_reference: Loose; devices: Loose }
+  Object.assign(s.encoder_reference, { endstop: 'mmu_exit', offset: 14 })
+  s.devices['unit0:encoder'] = s.devices['unit2:encoder']
+  const drawer = scene(() => {})
+  // Wide enough apart that the first gate's sensors are where the dimension would otherwise be
+  await drawer.draw(view, { ...SETTINGS, spoolSpacing: 54 })
+  const name = [...drawer.page.querySelectorAll('[data-sensor*="mmu_exit_"] text')].find((text) => text.textContent)!
+  const arrow = drawer.page.querySelector('#encoder-offset path')!.getAttribute('d')!
+  const reach = Math.max(...[...arrow.matchAll(/[MHL](-?[\d.]+)/g)].map((match) => Number(match[1])))
+  expect(name.getAttribute('text-anchor')).toBe('end')
+  expect(reach).toBeLessThan(Number(name.getAttribute('x')) - name.textContent!.length * 4)
+  drawer.remove()
+})
+
 test('the nozzle keeps what it held as the incoming end closes the last hundredth of a millimeter on it', async () => {
   const store = await recordedStore('ercf-vvd')
   const loaded = store.events.findIndex((event) => event.state.filament_pos === 10)

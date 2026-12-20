@@ -81,6 +81,7 @@ export function createSceneModel(hooks: Hooks) {
     const shaped = extend(racked, tips(racked))
     const c = extend(shaped, syncIndicators(shaped))
     const { s: state, gate, mmuOffset } = c
+    const sensors = sensorMarkers(m, c).sensorDrawing
     return {
       viewBox: m.viewBox,
       rackFade: c.rackFade,
@@ -96,9 +97,9 @@ export function createSceneModel(hooks: Hooks) {
       rack: c.rackDrawing,
       sync: c.syncDrawing,
       references: references(c).referenceDrawing,
-      sensors: sensorMarkers(m, c).sensorDrawing,
+      sensors,
       gears: gears(m, c).gearDrawing,
-      devices: devices(m, c).deviceDrawing,
+      devices: devices(m, c, sensors).deviceDrawing,
       parking: parking(c).parkingDrawing,
       nozzle: nozzle(c).nozzleDrawing,
       purge: purge(c).purgeDrawing,
