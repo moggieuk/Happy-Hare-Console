@@ -297,6 +297,30 @@ function positionedTip(
   }
 }
 
+// The bypass's end from status alone. Happy Hare reports no state between unloaded and loaded for it, so past the
+// gears, as far as it is fed by hand, it is carried by what the live position moves by. That position restarts
+// from zero where a load or an unload begins
+export function bypassTip(memory: TipMemory | null | undefined, status: Status, s: Scene, at: Place) {
+  const pos = status.filament_pos,
+    direction = status.filament_direction === -1 ? -1 : 1
+  const p = finite(status.filament_position_live) ? status.filament_position_live : status.filament_position
+  const known = memory && memory.unit === s.unit && memory.gate === s.gate ? memory : null
+  const last = known?.filamentPosition,
+    gears = at(6)
+  let tip = at(pos)
+  if (pos !== 10 && known && finite(p) && finite(last)) {
+    const restarted = (known.direction ?? direction) !== direction || (p - last) * direction < -RESET_MM
+    const moved = restarted ? p : p - last
+    const inside = known.tip >= gears
+    // Unloaded, it is out of the extruder unless a load is carrying it in
+    if (pos !== 0) tip = Math.max(known.tip, gears) + moved
+    else if (known.pos === 0 && (inside || (moved > 0 && direction === 1))) tip = Math.max(known.tip, gears) + moved
+    if (tip >= gears || pos !== 0) tip = clamp(tip, gears, at(10))
+  }
+  const remembered: TipMemory = { unit: s.unit, gate: s.gate, pos, filamentPosition: p, tip, direction }
+  return { tip, warnings: [] as string[], memory: remembered }
+}
+
 // The selected gate's tip from status alone. filament_position is the commanded position: it steps to a move's
 // target and restarts from a different zero on unload, so it only moves the tip within a state.
 // filament_position_live, where Happy Hare reports it, is where the stepper has got to: it is used in its place,
