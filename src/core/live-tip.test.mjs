@@ -587,6 +587,14 @@ test('a disagreement is shown once it has lasted, at once when idle, and forgott
   assert.deepEqual(lastingWarnings(seen, ['b'], 1500, true), ['b'])
   assert.deepEqual(lastingWarnings(seen, ['a'], 1600, false), [])
 })
+test("a bypass of its own leaves the unit's filaments parked where they were", () => {
+  const r = new LiveState()
+  r.accept(status(), 0)
+  const a = r.accept({ mmu: { filament_pos: 0 } }, 1)
+  const b = r.accept({ mmu: { gate: -2, sensors: {} } }, 2)
+  assert.equal(b.gate, b.bypass_gate)
+  assert.deepEqual(b.tips.slice(0, b.bypass_gate), a.tips.slice(0, a.bypass_gate))
+})
 test('the live snapshot carries the resolved tip, its warnings and steps of filament_position', () => {
   const r = new LiveState()
   r.accept(status(), 1)

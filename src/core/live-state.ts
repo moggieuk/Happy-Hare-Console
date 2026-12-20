@@ -74,6 +74,7 @@ export interface LiveMemory {
   purge: PurgeMemory
   cutLeft?: number
   buffered?: { gate: number; at: number }
+  parks?: { unit: string; tips: number[] }
 }
 type Last = LiveScene | null | undefined
 const clone = <T>(value: T): T => structuredClone(value)
@@ -120,6 +121,8 @@ export class LiveState {
   encoderPos: unknown
   // Where the selected gate's buffer was last put
   buffered: { gate: number; at: number } | null = null
+  // Where the unit's filaments were parked when one of its gates was last selected
+  parks: { unit: string; tips: number[] } | null = null
   accept(delta: PrinterObjects, eventtime = 0) {
     if (eventtime < this.eventtime) return null
     this.eventtime = eventtime
@@ -138,6 +141,7 @@ export class LiveState {
       purge: { ...this.purge },
       ...(this.cutLeft === null ? {} : { cutLeft: this.cutLeft }),
       ...(this.buffered ? { buffered: { ...this.buffered } } : {}),
+      ...(this.parks ? { parks: this.parks } : {}),
     }
   }
   restore(memory: Partial<LiveMemory> | null | undefined) {
@@ -149,6 +153,7 @@ export class LiveState {
     this.purge = { ...newPurge(), ...memory?.purge }
     this.cutLeft = memory?.cutLeft ?? null
     this.buffered = memory?.buffered ?? null
+    this.parks = memory?.parks ?? null
   }
   // A parked filament moved by hand stays where it was left while another gate is selected, for as long as its
   // gate holds what it did
@@ -271,6 +276,11 @@ export class LiveState {
     model.hairLengths = model.tips.map(() => 15)
     let s: LiveScene = model.snapshot()
     for (const g of s.unit_gates) model.tips[g] = model.logicalTip({ ...s, gate: g }, 0, true)
+    // Happy Hare reports only the toolhead's sensors with a bypass of its own selected: the unit's filaments stay
+    // parked where its sensors last placed them
+    if (m.gate !== BYPASS) this.parks = { unit: unitName, tips: selected.gates.map((g) => model.tips[g] ?? -20) }
+    else if (this.parks?.unit === unitName && !s.unit_gates.includes(selected.gates[0]))
+      selected.gates.forEach((g, i) => (model.tips[g] = this.parks?.tips[i] ?? model.tips[g]))
     let warnings: string[] = [],
       followed = false
     // The bypass is the slot after the last gate
