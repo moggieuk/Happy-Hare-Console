@@ -84,7 +84,8 @@ export function spoolPercentage(initial: unknown, remaining: unknown) {
 
 const endstopName = (name: string | undefined) => short(name || '').replace(/_\d+$/, '')
 // UNLOADED is two places: where an unload parks the filament, and where a preload left one that was never loaded.
-// Happy Hare marks a gate 'buffered' (2) once it has been unloaded from the toolhead; 'available' (1) is a preload.
+// Happy Hare marks a gate 'buffered' (2) once it has been unloaded from the toolhead; 'available' (1) is a preload,
+// and filament at a gate it has as 'unknown' (-1) has not been unloaded either.
 // Notes a gate's filament position changing. One that comes back unloaded from beyond the gate was unloaded there;
 // one a preload homed at the gate and parked was not. A position carried onto another gate when the selection
 // changes is not that gate's. `memory` holds two sets of gates: `unloaded` and `past`, those whose filament has
@@ -97,10 +98,11 @@ export function noteFilamentPos(memory: GateMemory, gate: number, before: number
 }
 export function parkedAt(s: Parking, gate: number) {
   const a = s.encoder_reference,
-    b = s.preload_reference
+    b = s.preload_reference,
+    status = s.gate_status?.[gate]
   // Happy Hare marks the gate buffered only after it reports the filament unloaded, so an unload seen here counts first
   return b &&
-    s.gate_status?.[gate] === 1 &&
+    (status === 1 || status === -1) &&
     !s.unloaded_gates?.includes(gate) &&
     (endstopName(b.endstop) !== endstopName(a.endstop) || b.parking !== a.parking)
     ? 'preload'
