@@ -383,7 +383,7 @@ export const drawnStart = (
 
 // An empty gate has no filament to show: what was drawn there withdraws into the spool, and returns the same way.
 // `previous` is the last result (null at first); the result's `tip` is the one to draw.
-// `placed` is a filament put there by hand, which is there at once.
+// A filament fed by hand takes `duration` the same way, there and back.
 interface Withdrawn {
   gate: number
   tween: Tween | null
@@ -399,12 +399,12 @@ export function withdrawTip(
     spool,
     now,
     animate = true,
-    placed = false,
-  }: { gate: number; tip: number; empty: boolean; spool: number; now: number; animate?: boolean; placed?: boolean },
+    duration = 450,
+  }: { gate: number; tip: number; empty: boolean; spool: number; now: number; animate?: boolean; duration?: number },
 ): Withdrawn {
   const last: Pick<Withdrawn, 'tween' | 'shown'> =
     previous?.gate === gate ? previous : { tween: null, shown: empty ? spool : tip }
-  const tween = tweenTo(animate && !(placed && !empty) ? last.tween : null, empty ? 1 : 0, now, 450)
+  const tween = tweenTo(animate ? last.tween : null, empty ? 1 : 0, now, duration)
   const shown = !empty && tween.value === 0 ? tip : last.shown
   const from = empty ? shown : tip
   return { gate, tween, shown, tip: from + (Math.min(from, spool) - from) * tween.value }

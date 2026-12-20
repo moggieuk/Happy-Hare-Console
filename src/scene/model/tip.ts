@@ -42,13 +42,16 @@ type Context = Frame &
   ReturnType<typeof pathSensors> &
   ReturnType<typeof gateScales>
 
-function withdrawnTip(m: Memory, gate: number, tip: number, empty: boolean, spool: number, placed: boolean) {
+// The bypass is fed by hand the length of its tube, and taken out again: quick, but seen
+const BYPASS_FEED_MS = 700
+
+function withdrawnTip(m: Memory, gate: number, tip: number, empty: boolean, spool: number, duration: number) {
   m.withdrawal = withdrawTip(m.withdrawal, {
     gate,
     tip,
     empty,
     spool,
-    placed,
+    duration,
     now: m.hooks.now(),
     animate: !m.settings.reducedMotion,
   })
@@ -250,7 +253,7 @@ export function selectedTip(m: Memory, c: Context) {
         )
   const emptyGate = s.gate >= 0 && s.gate_status?.[gate] === 0 && s.filament_pos === 0
   if (emptyGate) constrained.warnings = []
-  const selectedTip = withdrawnTip(m, gate, retractedTip, emptyGate, spoolTip, isBypass(s, gate))
+  const selectedTip = withdrawnTip(m, gate, retractedTip, emptyGate, spoolTip, isBypass(s, gate) ? BYPASS_FEED_MS : 450)
   tip = tipAtPathDistance(selectedTip)
   const ejectFade = ejecting ? 1 - ejecting.fade : 1 // The filament goes with its spool
   const shapedTipOpacity =
@@ -277,6 +280,8 @@ export function selectedTip(m: Memory, c: Context) {
     focus,
     fullTipOpacity,
     slidingRack,
+    // The bypass's filament is seen leaving, though its slot is empty at once
+    withdrawing: isBypass(s, gate) && Boolean(m.withdrawal?.tween && !m.withdrawal.tween.done),
     selectedTip,
     shapedTipOpacity,
   }

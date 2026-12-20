@@ -90,7 +90,7 @@ export function createSceneModel(hooks: Hooks) {
       filament: {
         dash: c.filamentDash,
         opacity: c.fullTipOpacity * (state.gate_eject?.gate === gate ? 1 - state.gate_eject.fade : 1),
-        hidden: c.slidingRack || spoolFill(state, gate) === 0,
+        hidden: c.slidingRack || (spoolFill(state, gate) === 0 && !c.withdrawing),
       },
       branches: c.branches,
       rack: c.rackDrawing,
