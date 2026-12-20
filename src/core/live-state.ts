@@ -361,8 +361,14 @@ export class LiveState {
           ? bypassTip(this.tip, status, s, place, Array.isArray(head) && finite(head[3]) ? head[3] : undefined)
           : null
       turned = bypassed?.via
+      // The sensors reported while a gate is being selected are still the last one's: they say nothing of this one
+      const sensing =
+        status.action === 'Selecting'
+          ? { ...s, sensors: Object.fromEntries(Object.entries(s.sensors).map(([n, d]) => [n, { ...d, state: null }])) }
+          : s
       const resolved: ReturnType<typeof resolveTip> =
-        bypassed ?? resolveTip(this.tip, status, s, place, s.layout.extruder_gears - (calibrated ? bowden : 700), frame)
+        bypassed ??
+        resolveTip(this.tip, status, sensing, place, s.layout.extruder_gears - (calibrated ? bowden : 700), frame)
       this.tip = resolved.memory
       if (resolved.trimmed || resolved.memory.severed) {
         this.formed.delete(gate)

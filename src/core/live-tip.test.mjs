@@ -640,6 +640,14 @@ test("a bypass of its own leaves the unit's filaments parked where they were", (
   assert.equal(b.gate, b.bypass_gate)
   assert.deepEqual(b.tips.slice(0, b.bypass_gate), a.tips.slice(0, a.bypass_gate))
 })
+test('the sensors reported while a gate is being selected do not place its filament', () => {
+  const r = new LiveState()
+  r.accept(status(), 1)
+  const stale = { mmu_entry: true, encoder: false, extruder: true, toolhead: false }
+  const a = r.accept({ mmu: { gate: 1, filament_pos: 0, action: 'Selecting', sensors: stale } }, 2)
+  assert.deepEqual(a.live_warnings, [])
+  assert.ok(a.tips[a.gate] < a.layout.mmu_encoder)
+})
 test('the live snapshot carries the resolved tip, its warnings and steps of filament_position', () => {
   const r = new LiveState()
   r.accept(status(), 1)
