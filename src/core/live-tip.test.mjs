@@ -17,7 +17,7 @@
 import { motorsFrom } from './session.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { resolveTip, tipRange, lastingWarnings } from './live-tip.ts'
+import { bypassTip, resolveTip, tipRange, lastingWarnings } from './live-tip.ts'
 import { LiveState, liveDuration, liveSteady, liveFrame } from './live-state.ts'
 import { bowdenLengthLabel, bowdenProgressLabel } from './trace-text.ts'
 import { liveObjects as status } from './live-fixture.mjs'
@@ -46,6 +46,25 @@ const run = (steps, s = scene()) => {
     return r
   })
 }
+
+test('the bypass is carried from the gears by the live position, which restarts where a load or an unload begins', () => {
+  let memory = null
+  const tips = [
+    { filament_pos: 0, filament_position_live: -50, filament_direction: -1 },
+    { filament_pos: 0, filament_position_live: 5, filament_direction: 1 },
+    { filament_pos: 0, filament_position_live: 30, filament_direction: 1 },
+    { filament_pos: 10, filament_position_live: 50, filament_direction: 1 },
+    { filament_pos: 9, filament_position_live: -15, filament_direction: -1 },
+    { filament_pos: 9, filament_position_live: -10, filament_direction: -1 },
+    { filament_pos: 9, filament_position_live: -60, filament_direction: -1 },
+    { filament_pos: 0, filament_position_live: -50, filament_direction: -1 },
+  ].map((step) => {
+    const r = bypassTip(memory, step, scene(), at)
+    memory = r.memory
+    return r.tip
+  })
+  assert.deepEqual(tips, [-10, 705, 730, 750, 735, 740, 700, -10])
+})
 
 test('each state has a reference place, and a state with a span keeps a tip already inside it', () => {
   assert.deepEqual(
@@ -567,6 +586,14 @@ test('a disagreement is shown once it has lasted, at once when idle, and forgott
   assert.deepEqual(lastingWarnings(seen, ['a', 'b'], 1000, false), ['a'])
   assert.deepEqual(lastingWarnings(seen, ['b'], 1500, true), ['b'])
   assert.deepEqual(lastingWarnings(seen, ['a'], 1600, false), [])
+})
+test("a bypass of its own leaves the unit's filaments parked where they were", () => {
+  const r = new LiveState()
+  r.accept(status(), 0)
+  const a = r.accept({ mmu: { filament_pos: 0 } }, 1)
+  const b = r.accept({ mmu: { gate: -2, sensors: {} } }, 2)
+  assert.equal(b.gate, b.bypass_gate)
+  assert.deepEqual(b.tips.slice(0, b.bypass_gate), a.tips.slice(0, a.bypass_gate))
 })
 test('the live snapshot carries the resolved tip, its warnings and steps of filament_position', () => {
   const r = new LiveState()

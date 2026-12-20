@@ -21,7 +21,7 @@ import { short as sensorName, DEFAULT_COLOR, clamp, finite } from './util.ts'
 import { duration, playbackFrame } from './playback-timing.ts'
 import { purgeColor, purgeOutletColor } from './purge.ts'
 import { bufferDevice, gateTransition, gateTransitionMs, gateTransitionFrame, withGate } from './filament-motion.ts'
-import { resolveTip } from './live-tip.ts'
+import { bypassTip, resolveTip } from './live-tip.ts'
 import { cutPushback } from './parking.ts'
 import type {
   BufferDevice,
@@ -74,6 +74,7 @@ export interface LiveMemory {
   purge: PurgeMemory
   cutLeft?: number
   buffered?: { gate: number; at: number }
+  parks?: { unit: string; tips: number[] }
 }
 type Last = LiveScene | null | undefined
 const clone = <T>(value: T): T => structuredClone(value)
@@ -120,6 +121,8 @@ export class LiveState {
   encoderPos: unknown
   // Where the selected gate's buffer was last put
   buffered: { gate: number; at: number } | null = null
+  // Where the unit's filaments were parked when one of its gates was last selected
+  parks: { unit: string; tips: number[] } | null = null
   accept(delta: PrinterObjects, eventtime = 0) {
     if (eventtime < this.eventtime) return null
     this.eventtime = eventtime
@@ -138,6 +141,7 @@ export class LiveState {
       purge: { ...this.purge },
       ...(this.cutLeft === null ? {} : { cutLeft: this.cutLeft }),
       ...(this.buffered ? { buffered: { ...this.buffered } } : {}),
+      ...(this.parks ? { parks: this.parks } : {}),
     }
   }
   restore(memory: Partial<LiveMemory> | null | undefined) {
@@ -149,6 +153,7 @@ export class LiveState {
     this.purge = { ...newPurge(), ...memory?.purge }
     this.cutLeft = memory?.cutLeft ?? null
     this.buffered = memory?.buffered ?? null
+    this.parks = memory?.parks ?? null
   }
   // A parked filament moved by hand stays where it was left while another gate is selected, for as long as its
   // gate holds what it did
@@ -271,12 +276,19 @@ export class LiveState {
     model.hairLengths = model.tips.map(() => 15)
     let s: LiveScene = model.snapshot()
     for (const g of s.unit_gates) model.tips[g] = model.logicalTip({ ...s, gate: g }, 0, true)
+    // Happy Hare reports only the toolhead's sensors with a bypass of its own selected: the unit's filaments stay
+    // parked where its sensors last placed them
+    if (m.gate !== BYPASS) this.parks = { unit: unitName, tips: selected.gates.map((g) => model.tips[g] ?? -20) }
+    else if (this.parks?.unit === unitName && !s.unit_gates.includes(selected.gates[0]))
+      selected.gates.forEach((g, i) => (model.tips[g] = this.parks?.tips[i] ?? model.tips[g]))
     let warnings: string[] = [],
       followed = false
-    if (m.gate >= 0) {
+    // The bypass is the slot after the last gate
+    const gate = m.gate === BYPASS ? machine.num_gates : m.gate
+    if (gate >= 0) {
       // A loaded filament parked with a retraction has left its melt in the nozzle, as a replayed retract shows it
       const parked = retracted > 0 ? s.layout.nozzle - s.filament.residual_mm - retracted : null
-      if (parked !== null && m.filament_pos === 10) model.shapes[m.gate] = 'cone'
+      if (parked !== null && m.filament_pos === 10) model.shapes[gate] = 'cone'
       // A cut leaves the filament's end at the blade
       const toolheadCutter = s.cutters.find((cutter) => cutter.kind === 'toolhead'),
         blade = toolheadCutter?.before_extruder ? undefined : toolheadCutter?.position
@@ -308,7 +320,7 @@ export class LiveState {
         if (fragment.start >= fragment.end) delete model.fragments[s.filament.extruder]
       }
       // An uncalibrated Bowden is drawn at a nominal length, which the position cannot be placed along
-      const bowden = selected.bowden_lengths[m.gate],
+      const bowden = selected.bowden_lengths[gate],
         calibrated = bowden > 0
       // With no bowden move the park is a known distance back from the extruder sensor, which places it as well
       const directFeed = Boolean(s.no_bowden_move)
@@ -319,44 +331,42 @@ export class LiveState {
       // What a sync-feedback buffer holds beyond its tension end
       const sprung = selected.buffer
       const bufferSlack = sprung ? ((bufferReading(sprung, m.sensors) + 1) * reach(sprung)) / 2 : 0
-      const resolved = resolveTip(
-        this.tip,
-        status,
-        s,
-        (pos) =>
-          pos === 10
-            ? (parked ?? s.layout.nozzle - melt)
-            : pos === 9 && finite(blade)
-              ? blade
-              : model.logicalTip(s, pos, true),
-        s.layout.extruder_gears - (calibrated ? bowden : 700),
-        {
-          calibrated: calibrated || directFeed,
-          directFeed,
-          bufferSlack,
-          encoder: turning ? s.layout.mmu_encoder : undefined,
-          nozzle: s.layout.nozzle,
-          mmuBlade: s.cutters.find((cutter) => cutter.kind === 'mmu')?.blade,
-          cut:
-            toolheadCutter && finite(toolheadCutter.position)
-              ? {
-                  blade: toolheadCutter.position,
-                  before: Boolean(toolheadCutter.before_extruder),
-                  extruded: Array.isArray(head) && finite(head[3]) ? head[3] : undefined,
-                  pressed,
-                  retract: finite(cutVars.retract_length) ? cutVars.retract_length : undefined,
-                }
-              : undefined,
-        },
-      )
+      const place = (pos: number) =>
+        pos === 10
+          ? (parked ?? s.layout.nozzle - melt)
+          : pos === 9 && finite(blade)
+            ? blade
+            : model.logicalTip(s, pos, true)
+      const frame = {
+        calibrated: calibrated || directFeed,
+        directFeed,
+        bufferSlack,
+        encoder: turning ? s.layout.mmu_encoder : undefined,
+        nozzle: s.layout.nozzle,
+        mmuBlade: s.cutters.find((cutter) => cutter.kind === 'mmu')?.blade,
+        cut:
+          toolheadCutter && finite(toolheadCutter.position)
+            ? {
+                blade: toolheadCutter.position,
+                before: Boolean(toolheadCutter.before_extruder),
+                extruded: Array.isArray(head) && finite(head[3]) ? head[3] : undefined,
+                pressed,
+                retract: finite(cutVars.retract_length) ? cutVars.retract_length : undefined,
+              }
+            : undefined,
+      }
+      const resolved: ReturnType<typeof resolveTip> =
+        m.gate === BYPASS
+          ? bypassTip(this.tip, status, s, place)
+          : resolveTip(this.tip, status, s, place, s.layout.extruder_gears - (calibrated ? bowden : 700), frame)
       this.tip = resolved.memory
       if (resolved.trimmed || resolved.memory.severed) {
-        this.formed.delete(m.gate)
-        model.shapes[m.gate] = 'square'
+        this.formed.delete(gate)
+        model.shapes[gate] = 'square'
       }
-      model.tips[m.gate] = resolved.tip
+      model.tips[gate] = resolved.tip
       // As the toolhead cuts: the tension the gear holds, and what was cut off until Happy Hare reports it
-      if (resolved.memory.tension) model.excess[m.gate] = -resolved.memory.tension
+      if (resolved.memory.tension) model.excess[gate] = -resolved.memory.tension
       const cutOff = resolved.memory.fragment
       if (cutOff && !model.fragments[s.filament.extruder])
         model.fragments[s.filament.extruder] = { ...cutOff, tip_shape: 'cone', color: s.filament.retained_color }
@@ -426,14 +436,7 @@ export class LiveState {
           })
         else if (this.purge.leftFor === incoming && this.purge.left) hotend.outlet = this.purge.left
       }
-    } else {
-      this.tip = null
-      // No position is followed for the bypass: its filament is placed by the state Happy Hare reports
-      if (m.gate === BYPASS) {
-        const slot = machine.num_gates
-        model.tips[slot] = model.logicalTip({ ...s, gate: slot, bypass_gate: slot }, m.filament_pos, true)
-      }
-    }
+    } else this.tip = null
     // Buffer position is reported state, never a result of integrating motor travel. A switch says only that the
     // buffer is at or past it: one sprung to an end stays there while its switch is set, and goes back there when
     // the extruder lets go of the filament

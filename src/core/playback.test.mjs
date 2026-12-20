@@ -2243,10 +2243,14 @@ test('the bypass slot is named in its tooltip and on the Bowden, and is never a 
   assert.deepEqual(gateTransition({ ...s, gate_status: [0, 1, 0] }, loaded), { gate: 0, kind: 'preloaded' })
 })
 
-test('a filament placed by hand is there at once, where one fed from the spool rises from it', () => {
+test('a filament fed by hand rises from the spool in its own time', () => {
   const gone = withdrawTip(null, { gate: 2, tip: 300, empty: true, spool: 10, now: 0 })
   assert.equal(withdrawTip(gone, { gate: 2, tip: 300, empty: false, spool: 10, now: 100 }).tip < 300, true)
-  assert.equal(withdrawTip(gone, { gate: 2, tip: 300, empty: false, spool: 10, now: 100, placed: true }).tip, 300)
+  const fed = (previous, now) =>
+    withdrawTip(previous, { gate: 2, tip: 300, empty: false, spool: 10, now, duration: 700 })
+  const started = fed(gone, 0)
+  assert.equal(fed(started, 500).tip < 300, true)
+  assert.equal(fed(started, 700).tip, 300)
 })
 
 test('the header names a G0 or G1 by what it moved, and any other step by its label', () => {
