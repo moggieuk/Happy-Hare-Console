@@ -75,6 +75,7 @@ export interface LiveMemory {
   cutLeft?: number
   buffered?: { gate: number; at: number }
   parks?: { unit: string; tips: number[] }
+  leftBypass?: boolean
 }
 type Last = LiveScene | null | undefined
 const clone = <T>(value: T): T => structuredClone(value)
@@ -123,6 +124,8 @@ export class LiveState {
   buffered: { gate: number; at: number } | null = null
   // Where the unit's filaments were parked when one of its gates was last selected
   parks: { unit: string; tips: number[] } | null = null
+  // That a gate is being selected after the bypass
+  leftBypass = false
   accept(delta: PrinterObjects, eventtime = 0) {
     if (eventtime < this.eventtime) return null
     this.eventtime = eventtime
@@ -142,6 +145,7 @@ export class LiveState {
       ...(this.cutLeft === null ? {} : { cutLeft: this.cutLeft }),
       ...(this.buffered ? { buffered: { ...this.buffered } } : {}),
       ...(this.parks ? { parks: this.parks } : {}),
+      ...(this.leftBypass ? { leftBypass: true } : {}),
     }
   }
   restore(memory: Partial<LiveMemory> | null | undefined) {
@@ -154,6 +158,7 @@ export class LiveState {
     this.cutLeft = memory?.cutLeft ?? null
     this.buffered = memory?.buffered ?? null
     this.parks = memory?.parks ?? null
+    this.leftBypass = memory?.leftBypass ?? false
   }
   // A parked filament moved by hand stays where it was left while another gate is selected, for as long as its
   // gate holds what it did
@@ -187,6 +192,15 @@ export class LiveState {
       machine.units[unitName].buffer?.name,
       machine.units[unitName].toolhead.name,
     )
+    // The bypass's filament is out before another gate is selected. Happy Hare reports the toolhead's sensors as
+    // they were until the selection is done: they are shown clear meanwhile
+    this.leftBypass =
+      status.action === 'Selecting' &&
+      status.gate !== BYPASS &&
+      (this.leftBypass || this.tip?.gate === machine.num_gates)
+    if (this.leftBypass)
+      for (const [name, sensor] of Object.entries(sensors))
+        if (['extruder', 'toolhead'].includes(sensorName(name)) && sensor.triggered) sensor.triggered = false
     machine.units[unitName].sensors = Object.keys(sensors)
     const selected = machine.units[unitName]
     const m = {
@@ -706,7 +720,17 @@ const gateChange = (before: LiveScene, state: LiveScene): ReplayEvent => ({
 })
 const gateChangeMs = (from: LiveScene, to: LiveScene) =>
   duration(gateChange(from, to)) + (leftParked(from, to) ? PARK_MS : 0)
-function gateChangeFrame(from: LiveScene, to: LiveScene, fraction: number): LiveScene {
+function gateChangeFrame(left: LiveScene, to: LiveScene, fraction: number): LiveScene {
+  // The bypass's filament is out before another gate is selected: its sensors are clear before the rack moves
+  const from =
+    left.gate === left.bypass_gate
+      ? {
+          ...left,
+          sensors: Object.fromEntries(
+            Object.entries(left.sensors).map(([name, d]) => [name, d.state ? { ...d, state: false } : d]),
+          ),
+        }
+      : left
   const parked = leftParked(from, to),
     event = gateChange(parked || from, to),
     ms = duration(event)

@@ -898,6 +898,18 @@ test('a bypass filament cut in the toolhead leaves its fragment at the blade, an
   assert.deepEqual(step(-29.5, [0.5, 250, 10, -29.5]), [38.5, [37.5, 30.5]])
   assert.deepEqual(step(-14.5, [49, 250, 10, -14.5]), [23.5, [23.5, 16.5]])
 })
+test('leaving the bypass, the toolhead sensors are clear before the next gate is selected', () => {
+  const r = new LiveState()
+  r.accept(status(), 1)
+  const bypass = r.accept({ mmu: { gate: -2, sensors: { extruder: true, toolhead: false } } }, 2)
+  const selecting = r.accept({ mmu: { gate: 1, action: 'Selecting' } }, 3)
+  const extruder = (s) => Object.entries(s.sensors).find(([name]) => name.endsWith(':extruder'))[1].state
+  assert.deepEqual(
+    [extruder(bypass), extruder(liveFrame(bypass, selecting, 0)), extruder(selecting)],
+    [true, false, false],
+  )
+  assert.equal(extruder(r.accept({ mmu: { action: 'Idle' } }, 4)), true) // As reported once the selection is done
+})
 test("the reported position reaches an update's value as its frame does", () => {
   const at = (tip, filament_position_live) => ({
     unit: 'u',
