@@ -24,6 +24,7 @@ import type { Frame, Memory } from './context.ts'
 import { homingRing, sensorPulseRing } from './rings.ts'
 import type { pathLayout } from './path.ts'
 import type { pathSensors, Sensor } from './sensors.ts'
+import type { sensorMarkers } from './markers.ts'
 import type { rack } from './rack.ts'
 
 type Context = Frame & ReturnType<typeof pathLayout> & ReturnType<typeof pathSensors> & ReturnType<typeof rack>
@@ -31,7 +32,10 @@ type Context = Frame & ReturnType<typeof pathLayout> & ReturnType<typeof pathSen
 const sensorFill = (state: boolean | null | undefined) =>
   state === true ? '#399b64' : state === false ? '#fff' : '#9ba5ae'
 
-export function devices(m: Memory, c: Context) {
+// A sensor's name is not measured here: this is the room one of its characters takes
+const NAME_CHARACTER = 5.2
+
+export function devices(m: Memory, c: Context, named: ReturnType<typeof sensorMarkers>['sensorDrawing']) {
   const { viewMode, live, playing, played, events, sensorPulse, e, s, dimensionLink, unitSensors } = c
   const { encoderAnchor, sensorPoint, isBufferSensor, encoderPoint, encoderPoints, selectionLit } = c
   const scanners = c.scanners.map(({ branch, ...place }) => ({
@@ -56,11 +60,21 @@ export function devices(m: Memory, c: Context) {
         const top = Math.min(pt.y, anchor.y),
           bottom = Math.max(pt.y, anchor.y)
         const unitIndex = s.units?.indexOf(s.unit) ?? 0
+        // Left of the names of the sensors on the gate endstop's row
+        const names = [
+          ...named.markers.flatMap((marker) =>
+            marker.label?.anchor === 'end' ? [{ y: marker.y, x: marker.label.x, text: marker.label.text }] : [],
+          ),
+          ...named.unreported.flatMap((marker) =>
+            marker.label ? [{ y: marker.y, x: marker.x - 29, text: marker.label }] : [],
+          ),
+        ].filter((name) => Math.abs(name.y - anchor.y) < 8)
+        const x = Math.min(left - 100, ...names.map((name) => name.x - name.text.length * NAME_CHARACTER - 10))
         if (Object.hasOwn(s.configuration?.parameters?.[unitIndex] || {}, 'gate_endstop_to_encoder'))
           offset = {
-            d: `M${left - 106} ${anchor.y} H${left - 94} M${left - 106} ${pt.y} H${left - 94} ${dimensionArrow(left - 100, top + 2, bottom - 2)}`,
+            d: `M${x - 6} ${anchor.y} H${x + 6} M${x - 6} ${pt.y} H${x + 6} ${dimensionArrow(x, top + 2, bottom - 2)}`,
             link: dimensionLink('encoder-offset', t('Scene.Dimensions.EncoderOffset')),
-            x: left - 108,
+            x: x - 8,
             y: (top + bottom) / 2 - 6.5,
             value: t('Scene.EncoderOffsetValue', {
               mm: `${encoderAnchor.offset > 0 ? '+' : ''}${round1(encoderAnchor.offset)}`,

@@ -867,6 +867,49 @@ test('a gate on another unit is shown on that unit before Happy Hare reports the
   const moved = live.accept({ mmu: { gate: other.gates[0] } }, 2)
   assert.equal(moved.unit, other.name)
 })
+test('a bypass filament cut in the toolhead leaves its fragment at the blade, and pushes it on', async () => {
+  const { liveObjects } = await import('./live-fixture.mjs')
+  const objects = liveObjects('ercf-vvd')
+  objects.configfile.settings.mmu_parameters = { form_tip_macro: '_MMU_CUT_TIP' }
+  objects['gcode_macro _MMU_CUT_TIP_VARS'] = {
+    blade_pos: 37.5,
+    retract_length: 32.5,
+    pushback_length: 15,
+    rip_length: 1,
+    pin_loc_compressed_xy: [0.5, 250],
+  }
+  const live = new LiveState()
+  live.accept(objects, 1)
+  live.accept({ mmu: { gate: -2, sensors: {} } }, 2)
+  const step = (position, head, extra = {}) => {
+    const s = live.accept(
+      {
+        mmu: { filament_position: position, filament_position_live: position, ...extra },
+        toolhead: { position: head },
+      },
+      live.eventtime + 1,
+    )
+    const from = (at) => s.layout.nozzle - at
+    return [from(s.tips[s.gate]), s.retained_segment && [from(s.retained_segment.start), from(s.retained_segment.end)]]
+  }
+  step(83.1, [175, 175, 10, 0], { filament_pos: 10, filament_direction: 1 })
+  const cutting = { filament_pos: 9, action: 'Cutting Tip', filament_direction: -1 }
+  assert.deepEqual(step(-28.5, [175, 175, 10, -28.5], cutting), [30.5, null])
+  assert.deepEqual(step(-29.5, [0.5, 250, 10, -29.5]), [38.5, [37.5, 30.5]])
+  assert.deepEqual(step(-14.5, [49, 250, 10, -14.5]), [23.5, [23.5, 16.5]])
+})
+test('leaving the bypass, the toolhead sensors are clear before the next gate is selected', () => {
+  const r = new LiveState()
+  r.accept(status(), 1)
+  const bypass = r.accept({ mmu: { gate: -2, sensors: { extruder: true, toolhead: false } } }, 2)
+  const selecting = r.accept({ mmu: { gate: 1, action: 'Selecting' } }, 3)
+  const extruder = (s) => Object.entries(s.sensors).find(([name]) => name.endsWith(':extruder'))[1].state
+  assert.deepEqual(
+    [extruder(bypass), extruder(liveFrame(bypass, selecting, 0)), extruder(selecting)],
+    [true, false, false],
+  )
+  assert.equal(extruder(r.accept({ mmu: { action: 'Idle' } }, 4)), true) // As reported once the selection is done
+})
 test("the reported position reaches an update's value as its frame does", () => {
   const at = (tip, filament_position_live) => ({
     unit: 'u',

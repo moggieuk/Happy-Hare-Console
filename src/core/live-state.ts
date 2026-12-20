@@ -75,6 +75,7 @@ export interface LiveMemory {
   cutLeft?: number
   buffered?: { gate: number; at: number }
   parks?: { unit: string; tips: number[] }
+  leftBypass?: boolean
 }
 type Last = LiveScene | null | undefined
 const clone = <T>(value: T): T => structuredClone(value)
@@ -123,6 +124,8 @@ export class LiveState {
   buffered: { gate: number; at: number } | null = null
   // Where the unit's filaments were parked when one of its gates was last selected
   parks: { unit: string; tips: number[] } | null = null
+  // That a gate is being selected after the bypass
+  leftBypass = false
   accept(delta: PrinterObjects, eventtime = 0) {
     if (eventtime < this.eventtime) return null
     this.eventtime = eventtime
@@ -142,6 +145,7 @@ export class LiveState {
       ...(this.cutLeft === null ? {} : { cutLeft: this.cutLeft }),
       ...(this.buffered ? { buffered: { ...this.buffered } } : {}),
       ...(this.parks ? { parks: this.parks } : {}),
+      ...(this.leftBypass ? { leftBypass: true } : {}),
     }
   }
   restore(memory: Partial<LiveMemory> | null | undefined) {
@@ -154,6 +158,7 @@ export class LiveState {
     this.cutLeft = memory?.cutLeft ?? null
     this.buffered = memory?.buffered ?? null
     this.parks = memory?.parks ?? null
+    this.leftBypass = memory?.leftBypass ?? false
   }
   // A parked filament moved by hand stays where it was left while another gate is selected, for as long as its
   // gate holds what it did
@@ -187,6 +192,15 @@ export class LiveState {
       machine.units[unitName].buffer?.name,
       machine.units[unitName].toolhead.name,
     )
+    // The bypass's filament is out before another gate is selected. Happy Hare reports the toolhead's sensors as
+    // they were until the selection is done: they are shown clear meanwhile
+    this.leftBypass =
+      status.action === 'Selecting' &&
+      status.gate !== BYPASS &&
+      (this.leftBypass || this.tip?.gate === machine.num_gates)
+    if (this.leftBypass)
+      for (const [name, sensor] of Object.entries(sensors))
+        if (['extruder', 'toolhead'].includes(sensorName(name)) && sensor.triggered) sensor.triggered = false
     machine.units[unitName].sensors = Object.keys(sensors)
     const selected = machine.units[unitName]
     const m = {
@@ -282,16 +296,20 @@ export class LiveState {
     else if (this.parks?.unit === unitName && !s.unit_gates.includes(selected.gates[0]))
       selected.gates.forEach((g, i) => (model.tips[g] = this.parks?.tips[i] ?? model.tips[g]))
     let warnings: string[] = [],
-      followed = false
+      followed = false,
+      turned: number | undefined
     // The bypass is the slot after the last gate
     const gate = m.gate === BYPASS ? machine.num_gates : m.gate
     if (gate >= 0) {
       // A loaded filament parked with a retraction has left its melt in the nozzle, as a replayed retract shows it
       const parked = retracted > 0 ? s.layout.nozzle - s.filament.residual_mm - retracted : null
-      if (parked !== null && m.filament_pos === 10) model.shapes[gate] = 'cone'
       // A cut leaves the filament's end at the blade
       const toolheadCutter = s.cutters.find((cutter) => cutter.kind === 'toolhead'),
         blade = toolheadCutter?.before_extruder ? undefined : toolheadCutter?.position
+      // Happy Hare has a bypass filament in the extruder as soon as its unload begins, where a gate's is still
+      // loaded until it is cut: the cut is followed as a loaded filament's is
+      const cut = m.gate === BYPASS && !!toolheadCutter && m.filament_pos === 9 && status.action === 'Cutting Tip'
+      if (parked !== null && (m.filament_pos === 10 || cut)) model.shapes[gate] = 'cone'
       const cutVars = macros[machine.form_tip_macro + '_VARS'] || macros[machine.form_tip_macro] || {}
       // The toolhead presses the cutter at the place the macro names
       const head = this.objects.toolhead?.position,
@@ -355,10 +373,30 @@ export class LiveState {
               }
             : undefined,
       }
+      // A cut in the toolhead is followed as a gate's is, from loaded until the filament has left the extruder
+      const unloading = status.filament_direction === -1 && m.filament_pos >= 7
+      const cutting = m.gate === BYPASS && Boolean(frame.cut) && (m.filament_pos === 10 || unloading)
+      if (cutting) frame.calibrated = true
+      const bypassed =
+        m.gate === BYPASS && !cutting
+          ? bypassTip(this.tip, status, s, place, Array.isArray(head) && finite(head[3]) ? head[3] : undefined)
+          : null
+      turned = bypassed?.via
+      // The sensors reported while a gate is being selected are still the last one's: they say nothing of this one
+      const sensing =
+        status.action === 'Selecting'
+          ? { ...s, sensors: Object.fromEntries(Object.entries(s.sensors).map(([n, d]) => [n, { ...d, state: null }])) }
+          : s
       const resolved: ReturnType<typeof resolveTip> =
-        m.gate === BYPASS
-          ? bypassTip(this.tip, status, s, place)
-          : resolveTip(this.tip, status, s, place, s.layout.extruder_gears - (calibrated ? bowden : 700), frame)
+        bypassed ??
+        resolveTip(
+          this.tip,
+          cut ? { ...status, filament_pos: 10 } : status,
+          sensing,
+          place,
+          s.layout.extruder_gears - (calibrated ? bowden : 700),
+          frame,
+        )
       this.tip = resolved.memory
       if (resolved.trimmed || resolved.memory.severed) {
         this.formed.delete(gate)
@@ -499,6 +537,7 @@ export class LiveState {
     s.filament_position = status.filament_position
     s.filament_position_live = status.filament_position_live
     s.tip_resolved = true
+    if (finite(turned)) s.tip_via = turned
     s.tip_followed = followed
     if (this.tip?.taken) s.gear_taken_mm = this.tip.taken
     s.live_warnings = warnings
@@ -628,6 +667,23 @@ const CONTACT_MM = 2
 const DROP_MS = 650,
   purgeMs = (from: LiveScene, to: LiveScene) => Math.min(4000, emitted(from, to) * 400)
 const sameGate = (from: Last, to: LiveScene) => !!from && from.unit === to.unit && from.gate === to.gate && to.gate >= 0
+// The way the selected tip goes between two updates: out to where it turned, where that is known, and on to its end.
+// A bypass filament offered up to the gears by hand is there at once: the scene draws it coming from its spool
+function tipPath(from: NonNullable<Last>, to: LiveScene) {
+  const gears = to.layout?.extruder_gears ?? NaN,
+    stop = tipOf(to, to.gate)
+  const fed = to.gate === to.bypass_gate && tipOf(from, to.gate) < gears && stop >= gears
+  const start = fed ? gears : tipOf(from, to.gate)
+  const via = finite(to.tip_via) ? to.tip_via : stop
+  const out = Math.abs(via - start),
+    length = out + Math.abs(stop - via) || 0
+  // Where it is a fraction of the way along
+  const at = (f: number) => {
+    const d = f * length
+    return d < out ? start + Math.sign(via - start) * d : via + Math.sign(stop - via) * (d - out)
+  }
+  return { start, stop, length, at }
+}
 // How long a purge takes to come out and its pile to fall
 export const purgeDuration = (from: Last, to: LiveScene) =>
   from && sameGate(from, to) ? purgeMs(from, to) + (dropped(from, to) ? DROP_MS : 0) : 0
@@ -664,7 +720,17 @@ const gateChange = (before: LiveScene, state: LiveScene): ReplayEvent => ({
 })
 const gateChangeMs = (from: LiveScene, to: LiveScene) =>
   duration(gateChange(from, to)) + (leftParked(from, to) ? PARK_MS : 0)
-function gateChangeFrame(from: LiveScene, to: LiveScene, fraction: number): LiveScene {
+function gateChangeFrame(left: LiveScene, to: LiveScene, fraction: number): LiveScene {
+  // The bypass's filament is out before another gate is selected: its sensors are clear before the rack moves
+  const from =
+    left.gate === left.bypass_gate
+      ? {
+          ...left,
+          sensors: Object.fromEntries(
+            Object.entries(left.sensors).map(([name, d]) => [name, d.state ? { ...d, state: false } : d]),
+          ),
+        }
+      : left
   const parked = leftParked(from, to),
     event = gateChange(parked || from, to),
     ms = duration(event)
@@ -707,7 +773,7 @@ export function liveDuration(from: Last, to: LiveScene, interval = 0) {
   if (from && gateChanged(from, to)) return gateChangeMs(from, to) + (transition ? gateTransitionMs(transition) : 0)
   // A filament ejected or preloaded, as the gate map shows it, plays as it does from telemetry
   if (transition) return gateTransitionMs(transition)
-  const distance = from && sameGate(from, to) ? Math.abs(tipOf(to, to.gate) - tipOf(from, to.gate)) || 0 : 0
+  const distance = from && sameGate(from, to) ? tipPath(from, to).length : 0
   // A purge reported only once it is over is drawn coming out, and a pile is given time to fall
   const purge = purgeDuration(from, to)
   return Math.max(clamp(interval * 1.2, 300, 1200), Math.min(1500, distance * 3), purge)
@@ -751,9 +817,10 @@ export function liveFrame(from: Last, to: LiveScene, fraction: number, cut = tru
     // What is still coming out is drawn before the retraction that lets the pile fall
     const out = dropped(from, to) ? purgeMs(from, to) / (purgeMs(from, to) + DROP_MS) : 1,
       fall = out < 1 ? Math.max(0, (f - out) / (1 - out)) : 0
-    const start = tipOf(from, to.gate),
-      travel = tipOf(to, to.gate) - start
-    s.tips[to.gate] = start + travel * (dropped(from, to) ? fall : f)
+    const path = tipPath(from, to),
+      start = path.start,
+      travel = path.stop - start
+    s.tips[to.gate] = path.at(dropped(from, to) ? fall : f)
     s.motors = Object.fromEntries(
       Object.entries(to.motors).map(([n, v]) => [n, (from.motors[n] || 0) + (v - (from.motors[n] || 0)) * f]),
     )

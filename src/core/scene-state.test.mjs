@@ -127,7 +127,7 @@ test("the device readout lists only the selected unit's objects", () => {
     assert.equal(names.filter((n) => n.startsWith('mmu_extruder ')).length, 1, name)
   }
 })
-test('an unloaded gate is at the preload park only when Happy Hare has it as preloaded and the preload differs', async () => {
+test('an unloaded gate is at the preload park unless Happy Hare has it as unloaded or empty, where the preload differs', async () => {
   const { parkedAt, preloadPark, SceneModel } = await import('./scene-state.ts')
   const s = {
     gate: 1,
@@ -141,7 +141,7 @@ test('an unloaded gate is at the preload park only when Happy Hare has it as pre
   }
   assert.deepEqual(
     [0, 1, 2, 3].map((gate) => parkedAt(s, gate)),
-    ['gate', 'preload', 'gate', 'gate'],
+    ['gate', 'preload', 'gate', 'preload'],
   )
   assert.equal(parkedAt({ ...s, preload_reference: { endstop: 'unit0:mmu_shared_exit', parking: -100 } }, 1), 'gate')
   assert.equal(parkedAt({ ...s, preload_reference: undefined }, 1), 'gate')

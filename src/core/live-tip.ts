@@ -300,25 +300,52 @@ function positionedTip(
 // The bypass's end from status alone. Happy Hare reports no state between unloaded and loaded for it, so past the
 // gears, as far as it is fed by hand, it is carried by what the live position moves by. That position restarts
 // from zero where a load or an unload begins
-export function bypassTip(memory: TipMemory | null | undefined, status: Status, s: Scene, at: Place) {
+export function bypassTip(
+  memory: TipMemory | null | undefined,
+  status: Status,
+  s: Scene,
+  at: Place,
+  extruded?: number,
+) {
   const pos = status.filament_pos,
     direction = status.filament_direction === -1 ? -1 : 1
   const p = finite(status.filament_position_live) ? status.filament_position_live : status.filament_position
   const known = memory && memory.unit === s.unit && memory.gate === s.gate ? memory : null
   const last = known?.filamentPosition,
     gears = at(6)
-  let tip = at(pos)
+  // A move Happy Hare makes is commanded to its target, ahead of where the live position has got to
+  const ahead = finite(p) && finite(status.filament_position) ? p - status.filament_position : 0
+  let tip = at(pos),
+    counted = known?.counted,
+    via: number | undefined
   if (pos !== 10 && known && finite(p) && finite(last)) {
     const restarted = (known.direction ?? direction) !== direction || (p - last) * direction < -RESET_MM
     const moved = restarted ? p : p - last
     const inside = known.tip >= gears
-    // Unloaded, it is out of the extruder unless a load is carrying it in
-    if (pos !== 0) tip = Math.max(known.tip, gears) + moved
-    else if (known.pos === 0 && (inside || (moved > 0 && direction === 1))) tip = Math.max(known.tip, gears) + moved
+    const from = Math.max(known.tip, gears)
+    // Out of the extruder, a load carries it in from the gears, where the live position counts from zero
+    if (!inside && direction === 1 && p > 0 && p !== last) tip = gears + p
+    else if (pos !== 0 || (known.pos === 0 && inside)) tip = from + moved
     if (tip >= gears || pos !== 0) tip = clamp(tip, gears, at(10))
+    // The live position restarts from zero where the extruder was at rest
+    if (restarted) counted = finite(known.extruded) ? -known.extruded : undefined
+    // A G-code move of the extruder has its target in the toolhead's position: a new target means the last one was
+    // reached, however little of it the updates saw
+    const own = Math.abs(known.ahead ?? 0) > 0.05 || Math.abs(ahead) > 0.05
+    if (
+      !own &&
+      !restarted &&
+      finite(counted) &&
+      finite(known.extruded) &&
+      finite(extruded) &&
+      extruded !== known.extruded
+    )
+      via = clamp(from + known.extruded + counted - last, gears, at(10))
   }
-  const remembered: TipMemory = { unit: s.unit, gate: s.gate, pos, filamentPosition: p, tip, direction }
-  return { tip, warnings: [] as string[], memory: remembered }
+  const remembered: TipMemory = { unit: s.unit, gate: s.gate, pos, filamentPosition: p, tip, direction, ahead }
+  if (finite(extruded)) remembered.extruded = extruded
+  if (finite(counted)) remembered.counted = counted
+  return { tip, via, warnings: [] as string[], memory: remembered }
 }
 
 // The selected gate's tip from status alone. filament_position is the commanded position: it steps to a move's
@@ -398,12 +425,8 @@ export function resolveTip(
       sensed[sensor] = d.state
       places.push({ name: sensor, at: preloadEndstop(s as Parameters<typeof preloadEndstop>[0], sensor, d.position) })
     }
-  const resting =
-    (!status.action || status.action === 'Idle') &&
-    !homing &&
-    pos === 0 &&
-    known?.pos === 0 &&
-    known.contents === contents
+  const idle = (!status.action || status.action === 'Idle') && !homing
+  const resting = idle && pos === 0 && known?.pos === 0 && known.contents === contents
   const step = resting && finite(commanded) && finite(known.commanded) ? commanded - known.commanded : 0
   const byHand = resting && (Boolean(known.byHand) || step !== 0)
   if (byHand) {
@@ -492,7 +515,8 @@ export function resolveTip(
     filamentPosition,
     tip,
     ...frameMemory,
-    ...(pos === 0 && finite(commanded) ? { commanded, contents, sensed } : {}),
+    // What Happy Hare commands while it is at work, such as the position it re-sets as a gate is selected, is no hand move
+    ...(idle && pos === 0 && finite(commanded) ? { commanded, contents, sensed } : {}),
     ...(byHand ? { byHand: true } : {}),
   }
   return { tip, warnings, ...(followed?.trimmed ? { trimmed: true } : {}), memory: remembered }

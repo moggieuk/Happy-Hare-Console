@@ -50,7 +50,7 @@ const run = (steps, s = scene()) => {
 test('the bypass is carried from the gears by the live position, which restarts where a load or an unload begins', () => {
   let memory = null
   const tips = [
-    { filament_pos: 0, filament_position_live: -50, filament_direction: -1 },
+    { filament_pos: 0, filament_position_live: -50, filament_direction: 1 },
     { filament_pos: 0, filament_position_live: 5, filament_direction: 1 },
     { filament_pos: 0, filament_position_live: 30, filament_direction: 1 },
     { filament_pos: 10, filament_position_live: 50, filament_direction: 1 },
@@ -587,6 +587,51 @@ test('a disagreement is shown once it has lasted, at once when idle, and forgott
   assert.deepEqual(lastingWarnings(seen, ['b'], 1500, true), ['b'])
   assert.deepEqual(lastingWarnings(seen, ['a'], 1600, false), [])
 })
+test('a bypass stroke that turns between two updates is drawn out to where the extruder was sent, and back', () => {
+  let memory = null
+  const steps = [
+    [{ filament_pos: 10, filament_position_live: 50, filament_direction: 1 }, -40],
+    [{ filament_pos: 9, filament_position_live: -10, filament_direction: -1 }, -50],
+    [{ filament_pos: 9, filament_position_live: -6, filament_direction: -1 }, -45],
+  ].map(([step, extruded]) => {
+    const r = bypassTip(memory, { ...step, filament_position: step.filament_position_live }, scene(), at, extruded)
+    memory = r.memory
+    return [r.tip, r.via]
+  })
+  assert.deepEqual(steps, [
+    [750, undefined],
+    [740, undefined],
+    [744, 740],
+  ])
+  const from = {
+    unit: 'u',
+    gate: 1,
+    bypass_gate: 1,
+    tips: [0, 744],
+    layout: { extruder_gears: 700 },
+    motors: {},
+    devices: {},
+  }
+  const to = { ...from, tips: [0, 742], tip_via: 735 }
+  assert.deepEqual(
+    [0.25, 0.5, 0.75, 1].map((f) => liveFrame(from, to, f).tips[1]),
+    [740, 736, 738, 742],
+  )
+})
+test('a bypass filament offered up to the gears is there at once, for the scene to draw coming from its spool', () => {
+  const from = {
+    unit: 'u',
+    gate: 1,
+    bypass_gate: 1,
+    tips: [0, -20],
+    layout: { extruder_gears: 700 },
+    motors: {},
+    devices: {},
+  }
+  const to = { ...from, tips: [0, 704] }
+  assert.equal(liveFrame(from, to, 0).tips[1], 700)
+  assert.equal(liveDuration(from, to, 250), 300)
+})
 test("a bypass of its own leaves the unit's filaments parked where they were", () => {
   const r = new LiveState()
   r.accept(status(), 0)
@@ -594,6 +639,21 @@ test("a bypass of its own leaves the unit's filaments parked where they were", (
   const b = r.accept({ mmu: { gate: -2, sensors: {} } }, 2)
   assert.equal(b.gate, b.bypass_gate)
   assert.deepEqual(b.tips.slice(0, b.bypass_gate), a.tips.slice(0, a.bypass_gate))
+})
+test('the position Happy Hare re-sets as a gate is selected is not a parked filament moved by hand', () => {
+  const [selecting, selected] = run([
+    { filament_pos: 0, action: 'Selecting', filament_position: -85.1 },
+    { filament_pos: 0, action: 'Idle', filament_position: 0 },
+  ])
+  assert.deepEqual([selecting.tip, selected.tip, selected.memory.byHand], [-10, -10, undefined])
+})
+test('the sensors reported while a gate is being selected do not place its filament', () => {
+  const r = new LiveState()
+  r.accept(status(), 1)
+  const stale = { mmu_entry: true, encoder: false, extruder: true, toolhead: false }
+  const a = r.accept({ mmu: { gate: 1, filament_pos: 0, action: 'Selecting', sensors: stale } }, 2)
+  assert.deepEqual(a.live_warnings, [])
+  assert.ok(a.tips[a.gate] < a.layout.mmu_encoder)
 })
 test('the live snapshot carries the resolved tip, its warnings and steps of filament_position', () => {
   const r = new LiveState()
