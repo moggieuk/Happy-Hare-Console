@@ -62,8 +62,10 @@ const bowden2 = speed('bowdenSpeed', 2),
   purge8 = speed('purgeSpeed', 8)
 const playback = computed(() => page.viewMode !== 'live')
 const simulated = computed(() => page.simulator && page.connected && !page.offline)
-const realtime = computed(() =>
-  page.pace <= 0 ? t('Settings.Simulator.Instant') : t('Settings.Simulator.Rate', { value: Math.min(page.pace, 1) }),
+const realtimeText = computed(() =>
+  page.realtime <= 0
+    ? t('Settings.Simulator.Instant')
+    : t('Settings.Simulator.Rate', { value: Math.min(page.realtime, 1) }),
 )
 
 function pressedElsewhere(event: Event) {
@@ -206,18 +208,21 @@ onBeforeUnmount(() => {
       <div class="settings-divider" role="separator" :aria-label="t('Settings.Simulator.Title')">
         {{ t('Settings.Simulator.Title') }}
       </div>
-      <label class="console-setting-slider" for="pace-factor" :data-tooltip="t('Settings.Simulator.RealtimeTooltip')"
-        >{{ t('Settings.Simulator.Realtime') }} <output id="pace-value">{{ realtime }}</output><span
+      <label
+        class="console-setting-slider"
+        for="realtime-factor"
+        :data-tooltip="t('Settings.Simulator.RealtimeTooltip')"
+        >{{ t('Settings.Simulator.Realtime') }} <output id="realtime-value">{{ realtimeText }}</output><span
           class="slider-track"
           ><input
-            id="pace-factor"
+            id="realtime-factor"
             type="range"
             min="0"
             max="1"
             step="0.05"
-            :value="page.pace"
+            :value="page.realtime"
             :disabled="page.busy"
-            @change="engine().setPace(Number(($event.target as HTMLInputElement).value))" /></span
+            @change="engine().setRealtime(Number(($event.target as HTMLInputElement).value))" /></span
       ></label>
     </template>
     <div v-if="ui.debugShown" id="debug-settings">

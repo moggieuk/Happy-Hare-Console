@@ -503,11 +503,11 @@ export function startEngine(shell: Shell) {
           await sim.sensor(name, change)
           message(change.triggered ? t('Status.SensorTriggered', { name }) : t('Status.SensorReleased', { name }))
         })
-  const setPace = (factor: number) =>
+  const setRealtime = (factor: number) =>
     simulatorAction(async () => {
-      const { pace } = await sim.pace(factor)
-      if (store.setup) store.setup.pace = pace
-      page.pace = pace
+      const { realtime } = await sim.realtime(factor)
+      if (store.setup) store.setup.realtime = realtime
+      page.realtime = realtime
     })
   const arrowSteps = (key: string) =>
     arrowKeySteps(store.viewMode === 'live' ? store.replay.following : !store.paused && store.live, key)
@@ -696,7 +696,7 @@ export function startEngine(shell: Shell) {
     history: commandHistory,
     toggleSensor,
     setSensor,
-    setPace,
+    setRealtime,
     selectUnit,
     chooseUnit: editor.chooseUnit,
     refreshEditor: () => refresh(),

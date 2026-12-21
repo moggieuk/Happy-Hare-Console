@@ -52,7 +52,7 @@ export const usePage = defineStore('page', {
     profiles: [] as Profile[],
     profile: '',
     running: '',
-    pace: 1,
+    realtime: 1,
     simulatorMessage: { text: '', error: false } as Told,
     message: { text: '', error: false } as Told,
     pauseLocked: false,
@@ -87,7 +87,7 @@ export const usePage = defineStore('page', {
         String(setup.profile || '')
           .split('/')
           .at(-1) ?? ''
-      this.pace = typeof setup.pace === 'number' ? setup.pace : 1
+      this.realtime = typeof setup.realtime === 'number' ? setup.realtime : 1
     },
   },
 })
