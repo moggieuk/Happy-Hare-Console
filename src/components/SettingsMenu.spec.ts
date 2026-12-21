@@ -42,6 +42,10 @@ test('the menu opens from its button, and one speed of a pair is chosen at a tim
   expect((wrapper.get('#compress-bowden').element as HTMLInputElement).checked).toBe(false)
   await wrapper.get('#compress-bowden-2').setValue(false)
   expect(settings.values.bowdenSpeed).toBe(1)
+  expect(wrapper.get('#playback-speed-value').text()).toBe('') // Real time is named at the slider's end
+  await wrapper.get('#playback-speed').setValue(4)
+  expect(settings.values.playbackSpeed).toBe(4)
+  expect(wrapper.get('#playback-speed-value').text()).toBe('x4')
   document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
   await wrapper.vm.$nextTick()
   expect(wrapper.get('#console-settings').isVisible()).toBe(false)

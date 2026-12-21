@@ -36,7 +36,7 @@ import { settings } from './core/settings-store.ts'
 import { createStore } from './core/store.ts'
 import { t } from './core/i18n.ts'
 import { viewModel } from './core/view-model.ts'
-import { createClock, createFrameLoop } from './core/frame.ts'
+import { animationRate, createClock, createFrameLoop } from './core/frame.ts'
 import { createTransport, printerUrl } from './core/transport.ts'
 import { createStatusView } from './core/status-view.ts'
 import { createEditor } from './core/editor-control.ts'
@@ -513,8 +513,14 @@ export function startEngine(shell: Shell) {
     arrowKeySteps(store.viewMode === 'live' ? store.replay.following : !store.paused && store.live, key)
   shell.settings.on('bowdenSpeed', () => traceView.render())
   watch(
-    () => shell.ui.debug.slowAnimation,
-    (slow) => clock.setRate(slow ? 0.1 : 1),
+    () =>
+      animationRate({
+        playback: page.viewMode !== 'live',
+        speed: shell.settings.values.playbackSpeed,
+        slow: shell.ui.debug.slowAnimation,
+      }),
+    (rate) => clock.setRate(rate),
+    { immediate: true },
   )
   function download(text: string, name: string) {
     const url = URL.createObjectURL(new Blob([text], { type: 'application/x-ndjson' }))

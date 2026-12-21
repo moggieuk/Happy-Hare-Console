@@ -16,6 +16,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useSettings, type Settings } from '../stores/settings'
+import { PLAYBACK_SPEEDS } from '../core/settings.ts'
 import { usePage } from '../stores/page'
 import { useLibrary } from '../stores/library'
 import { useUi } from '../stores/ui'
@@ -61,6 +62,7 @@ const bowden2 = speed('bowdenSpeed', 2),
   bowden4 = speed('bowdenSpeed', 4),
   purge4 = speed('purgeSpeed', 4),
   purge8 = speed('purgeSpeed', 8)
+const playbackSpeed = setting('playbackSpeed')
 const playback = computed(() => page.viewMode !== 'live')
 const simulated = computed(() => page.simulator && page.connected && !page.offline)
 // The stop the slider is being dragged over is named as it goes, until the simulator has answered
@@ -197,6 +199,26 @@ onBeforeUnmount(() => {
       >
         {{ t('Settings.Playback.Title') }}
       </div>
+      <label class="console-setting-slider" for="playback-speed" :data-tooltip="t('Settings.Playback.SpeedTooltip')"
+        ><span class="slider-track"
+          ><input
+            id="playback-speed"
+            v-model.number="playbackSpeed"
+            type="range"
+            min="1"
+            :max="PLAYBACK_SPEEDS"
+            step="1"
+            :aria-label="t('Settings.Playback.Speed')" /></span
+        ><span class="slider-ends"
+          ><span>{{ t('Settings.Playback.Realtime') }}</span
+          ><output id="playback-speed-value">{{
+            playbackSpeed > 1 && playbackSpeed < PLAYBACK_SPEEDS
+              ? t('Settings.Playback.Rate', { value: playbackSpeed })
+              : ''
+          }}</output
+          ><span>{{ t('Settings.Playback.Rate', { value: PLAYBACK_SPEEDS }) }}</span></span
+        ></label
+      >
       <div class="playback-speeds">
         <label class="playback-option"
           ><input id="compress-bowden-2" v-model="bowden2" type="checkbox" />{{ t('Settings.Playback.Bowden2') }}</label

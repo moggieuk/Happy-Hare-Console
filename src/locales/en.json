@@ -186,6 +186,10 @@
     "PanelLayout": "Panel layout",
     "Playback": {
       "Title": "Telemetry playback",
+      "Speed": "Playback speed",
+      "Realtime": "Realtime",
+      "Rate": "x{value}",
+      "SpeedTooltip": "How many times faster than recorded the playback runs",
       "Bowden2": "x2 Bowden speed",
       "Bowden4": "x4 Bowden speed",
       "Purge4": "x4 purge speed",

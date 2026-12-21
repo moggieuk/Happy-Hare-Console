@@ -49,6 +49,11 @@ interface Parts {
   schedule(frame: () => void): void
 }
 
+// How fast the animation's time runs. Only a recording is played faster: live status is timed by its arrivals.
+// Slow motion overrides both
+export const animationRate = ({ playback, speed, slow }: { playback: boolean; speed: number; slow: boolean }) =>
+  slow ? 0.1 : playback ? speed : 1
+
 // The animation's own time, which can be slowed without touching telemetry or simulator timing
 export function createClock() {
   let rate = 1,
