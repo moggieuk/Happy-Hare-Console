@@ -200,11 +200,13 @@ function configChosen() {
         @change="configChosen"
       />
       <template v-if="simulated">
-        <div class="settings-divider" role="separator" :aria-label="t('Panels.Connection.SpeedTitle')">
-          {{ t('Panels.Connection.SpeedTitle') }}
-        </div>
-        <label class="console-setting-slider" for="realtime-factor" :data-tooltip="t('Panels.Connection.SpeedTooltip')"
-          ><span class="slider-track"
+        <label
+          id="simulator-speed"
+          class="console-setting-slider prefixed"
+          for="realtime-factor"
+          :data-tooltip="t('Panels.Connection.SpeedTooltip')"
+          >{{ t('Panels.Connection.Speed')
+          }}<span class="slider-track"
             ><input
               id="realtime-factor"
               type="range"

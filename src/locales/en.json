@@ -37,6 +37,7 @@
       "Simulator": "Simulator",
       "SimulatorRunning": "Simulator: Running {profile}",
       "SpeedTitle": "Simulator speed",
+      "Speed": "Speed",
       "SpeedRealtime": "Realtime",
       "SpeedInstant": "Instant",
       "SpeedRate": "x{value}",

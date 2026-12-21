@@ -1604,6 +1604,16 @@ select option:disabled,
 .console-setting-slider .slider-ends > :last-child {
   text-align: right;
 }
+/* Named before the slider, on its line, with the ends under the slider alone */
+.console-setting-slider.prefixed {
+  grid-template-columns: auto 1fr;
+  column-gap: 10px;
+  align-items: center;
+}
+.console-setting-slider.prefixed .slider-track,
+.console-setting-slider.prefixed .slider-ends {
+  grid-column: 2;
+}
 
 .gate-preview-control {
   display: flex;
