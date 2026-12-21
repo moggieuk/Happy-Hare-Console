@@ -362,6 +362,7 @@ export class LiveState {
         encoder: turning ? s.layout.mmu_encoder : undefined,
         nozzle: s.layout.nozzle,
         mmuBlade: s.cutters.find((cutter) => cutter.kind === 'mmu')?.blade,
+        extruded: Array.isArray(head) && finite(head[3]) ? head[3] : undefined,
         cut:
           toolheadCutter && finite(toolheadCutter.position)
             ? {
@@ -398,6 +399,7 @@ export class LiveState {
           frame,
         )
       this.tip = resolved.memory
+      if ('via' in resolved) turned = resolved.via
       if (resolved.trimmed || resolved.memory.severed) {
         this.formed.delete(gate)
         model.shapes[gate] = 'square'

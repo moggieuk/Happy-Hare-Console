@@ -22,6 +22,11 @@ import type { LiveMmu, SceneState, TipMemory } from './types.ts'
 
 // Lowest, highest, reference
 type Range = [number, number, number]
+// The sensors in the toolhead that a load can home to
+interface Homes {
+  toolhead: boolean
+  extruder: boolean
+}
 type Place = (pos: number) => number
 type Status = Pick<
   LiveMmu,
@@ -44,6 +49,8 @@ interface TipFrame {
   nozzle: number
   mmuBlade?: number
   cut?: ToolheadCut
+  // The extruder's commanded position
+  extruded?: number
 }
 // A toolhead cutter: its blade, whether that is before the extruder, whether the toolhead is pressing it, and how
 // far back the cut macro retracts the tip first
@@ -85,8 +92,10 @@ export function tipRange(pos: number, at: Place): Range | null {
 // A state that says the filament has homed to a place still sees it fed on from there before the next state is
 // reported: the place it may reach by then. Only the live position can show that travel.
 const FED_ON: Record<number, number> = { 5: 6, 6: 8, 8: 10 }
-// With no toolhead sensor the filament is never reported homed at one: it is fed on from the gears to the nozzle
-const fedOn = (pos: number, toolheadSensor: boolean) => (pos === 6 && !toolheadSensor ? 10 : FED_ON[pos])
+// With no toolhead sensor the filament is never reported homed at one: it is fed on from the gears to the nozzle.
+// With no extruder sensor either it is never reported homed at all: it is fed on from the end of the Bowden
+const fedOn = (pos: number, homes: Homes) =>
+  !homes.toolhead && (pos === 6 || (pos === 4 && !homes.extruder)) ? 10 : FED_ON[pos]
 
 // With a calibrated Bowden the live position places the tip, so it may also carry a parked or gate-homed filament
 // on, and an unloading one back, before the next state is reported: a loaded filament is drawn back as its tip is
@@ -115,8 +124,9 @@ function positionedTip(
   blade: number | undefined,
   bufferSlack = 0,
   directFeed = false,
-  toolheadSensor = true,
+  homes: Homes = { toolhead: true, extruder: true },
   cut?: ToolheadCut,
+  extruded = cut?.extruded,
 ) {
   const p = status.filament_position_live ?? NaN,
     direction = status.filament_direction === -1 ? -1 : 1
@@ -130,6 +140,7 @@ function positionedTip(
     severed = false,
     fragment: { start: number; end: number } | null = null,
     counted: number | undefined,
+    via: number | undefined,
     taken = memory?.taken ?? 0
   // How far the live position is from the commanded one: a move Happy Hare makes is commanded to its target
   const ahead = finite(status.filament_position) ? p - status.filament_position : 0
@@ -153,12 +164,13 @@ function positionedTip(
     }
     // The live position restarts from zero where the extruder was, and both are at rest when neither has changed:
     // that places the extruder's commanded position in the live one, until a move of Happy Hare's own
-    const e = cut?.extruded
+    const e = extruded
     if (reset) counted = finite(memory.extruded) ? -memory.extruded : undefined
     else if (Math.abs(ahead) > 0.05) counted = undefined
     else counted = finite(e) && e === memory.extruded && p === last ? p - e : memory.counted
-    // Loaded, the position counts from where the tip was parked until Happy Hare re-sets it as the filament leaves
-    if (frame === 'nozzle' && pos === 10)
+    // Loaded, the position counts from where the tip was parked, and goes on doing so until the filament has left
+    // the extruder
+    if (frame === 'nozzle' && pos >= 9)
       offset = reset ? (memory.pos === 10 ? memory.tip - nozzle : 0) : (memory.offset ?? 0)
     // Homing in the extruder on a load re-sets the position to a calibrated one, not to zero: the tip is at the
     // place the new state names, or where it was, and is followed on from there
@@ -181,7 +193,13 @@ function positionedTip(
       taken += kept
     }
     tip = frame === 'nozzle' ? Math.min(ceiling, nozzle + p + offset) : anchor + p
+    // A G-code move of the extruder has its target in the toolhead's position: a new target means the last one was
+    // reached, however little of it the updates saw
+    const stroked = Math.abs(memory.ahead ?? 0) < 0.05 && Math.abs(ahead) < 0.05 && !reset
+    if (stroked && finite(memory.counted) && finite(memory.extruded) && finite(e) && e !== memory.extruded)
+      via = tip - p + memory.extruded + memory.counted
     cutting = !!cut && frame === 'nozzle' && pos === 10 && status.action === 'Cutting Tip' && !reset && finite(last)
+    if (cutting) via = undefined
     if (cut && cutting && finite(last)) {
       tip = memory.tip
       tension = memory.tension ?? 0
@@ -273,10 +291,11 @@ function positionedTip(
         : direction === -1 && back[pos] !== undefined
           ? Math.min(lo, at(back[pos]))
           : lo
-  const onward = FED_FROM[pos] ?? fedOn(pos, toolheadSensor)
+  const onward = FED_FROM[pos] ?? fedOn(pos, homes)
   const high = onward !== undefined && (pos > 1 || loading || atMmu) ? Math.max(hi, at(onward)) : hi
   return {
     tip: clamp(tip, low, high),
+    via: finite(via) ? clamp(via, low, high) : undefined,
     frame,
     ceiling,
     direction: direction as 1 | -1,
@@ -293,7 +312,7 @@ function positionedTip(
     fragment,
     held: cutting && !severed && !!cut?.before,
     counted,
-    extruded: cut?.extruded,
+    extruded,
   }
 }
 
@@ -384,9 +403,10 @@ export function resolveTip(
     return { tip: at(pos), warnings, memory: remembered }
   }
   const [lo, hi, reference] = range
-  const toolheadSensor = Object.keys(s.sensors).some((sensor) => short(sensor) === 'toolhead')
-  const fed = live && fedOn(pos, toolheadSensor) !== undefined,
-    reach = fed ? Math.max(hi, at(fedOn(pos, toolheadSensor))) : hi
+  const fitted = (name: string) => Object.keys(s.sensors).some((sensor) => short(sensor) === name)
+  const homes = { toolhead: fitted('toolhead'), extruder: fitted('extruder') }
+  const fed = live && fedOn(pos, homes) !== undefined,
+    reach = fed ? Math.max(hi, at(fedOn(pos, homes))) : hi
   const followed =
     frame?.calibrated && live
       ? positionedTip(
@@ -399,8 +419,9 @@ export function resolveTip(
           frame.mmuBlade,
           frame.bufferSlack,
           frame.directFeed,
-          toolheadSensor,
+          homes,
           frame.cut,
+          frame.cut?.extruded ?? frame.extruded,
         )
       : null
   let tip: number
@@ -519,7 +540,13 @@ export function resolveTip(
     ...(idle && pos === 0 && finite(commanded) ? { commanded, contents, sensed } : {}),
     ...(byHand ? { byHand: true } : {}),
   }
-  return { tip, warnings, ...(followed?.trimmed ? { trimmed: true } : {}), memory: remembered }
+  return {
+    tip,
+    ...(finite(followed?.via) ? { via: clamp(followed.via, lower > upper ? -Infinity : lower, upper) } : {}),
+    warnings,
+    ...(followed?.trimmed ? { trimmed: true } : {}),
+    memory: remembered,
+  }
 }
 
 // Sensor and state changes arrive in separate updates, so a disagreement counts only once it has lasted

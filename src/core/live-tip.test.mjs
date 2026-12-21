@@ -397,14 +397,58 @@ test('a position that restarts from zero keeps the tip and carries on from it', 
 })
 test('a position Happy Hare re-sets as the filament homes in the extruder places the tip at that sensor, and it is followed on', () => {
   // Homed at the toolhead sensor, the position drops from 753 to 702: the tip is at the sensor, not thrown to the nozzle
-  const tips = follow([
-    [4, 730],
-    [4, 753],
-    [8, 702],
-    [8, 712],
-    [8, 725],
-  ]).map((r) => r.tip)
+  const fitted = (position) => ({ position, state: null, enabled: true, assumed: false })
+  const sensors = { 'u:extruder': fitted(690), 'u:toolhead': fitted(730) }
+  const tips = follow(
+    [
+      [4, 730],
+      [4, 753],
+      [8, 702],
+      [8, 712],
+      [8, 725],
+    ],
+    frame,
+    scene({}, { sensors }),
+  ).map((r) => r.tip)
   assert.deepEqual(tips, [700, 700, 730, 740, 750])
+})
+test('with no sensor in the toolhead to home to, a load is followed from the end of the Bowden to the nozzle', () => {
+  const tips = follow([
+    [2, 0],
+    [2, 690],
+    [4, 705],
+    [4, 730],
+    [10, 750],
+  ]).map((r) => r.tip)
+  assert.deepEqual(tips, [0, 690, 705, 730, 750])
+})
+test('an unload that Happy Hare does not re-set goes on from where the loaded tip was parked', () => {
+  const parked = (pos) => (pos === 10 ? 746 : at(pos))
+  const tips = follow(
+    [
+      [10, 750],
+      [10, -10, -1],
+      [9, -20, -1],
+    ],
+    frame,
+    scene(),
+    parked,
+  ).map((r) => r.tip)
+  assert.deepEqual(tips, [746, 736, 726])
+})
+test('a stroke of the extruder that turns between two updates is drawn out to its target and back', () => {
+  const stroke = (p, extruded) => [10, p, p > 0 ? 1 : -1, { filament_position: p }, { extruded }]
+  const drawn = follow([stroke(750, 0), stroke(0, 0), stroke(-20, -30), stroke(-25, -20), stroke(-22, -20)])
+  assert.deepEqual(
+    drawn.map((r) => [r.tip, r.via]),
+    [
+      [750, undefined],
+      [750, undefined],
+      [730, 750],
+      [725, 720],
+      [728, undefined],
+    ],
+  )
 })
 test('a parked filament fed to the cutter at the MMU and drawn back is followed, though it is still reported unloaded', () => {
   let memory = null,
