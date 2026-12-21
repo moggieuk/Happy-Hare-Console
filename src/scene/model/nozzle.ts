@@ -27,6 +27,9 @@ import type { pathLayout } from './path.ts'
 import type { selectedTip } from './tip.ts'
 import type { tips } from './tips.ts'
 
+// Just above the heater block's top edge
+const LABEL_STOP = 369
+
 type Context = Frame & ReturnType<typeof pathLayout> & ReturnType<typeof selectedTip> & ReturnType<typeof tips>
 
 export function nozzle(c: Context) {
@@ -61,9 +64,10 @@ export function nozzle(c: Context) {
     let label = null
     if (cutLength > 0.01) {
       const centerY = yAt((segment.start + segment.end) / 2)
-      const rows = Array.from({ length: 281 }, (_, i) => 200 + i).filter((y) => Math.abs(y - 452) >= 20)
+      // The length follows the fragment down to the heater block, and from there points at it
       label = {
-        y: rows.reduce((best, y) => (Math.abs(y - centerY) < Math.abs(best - centerY) ? y : best), rows[0] ?? 470),
+        y: Math.max(200, Math.min(LABEL_STOP, centerY)),
+        pointer: centerY > LABEL_STOP ? centerY : null,
         text: t('Scene.CutFragment', { mm: round1(cutLength) }),
       }
     }
