@@ -219,6 +219,7 @@
     "CheckGate": "Check Gate",
     "ScanNfc": "Scan NFC",
     "NfcShared": "NFC · shared reader",
+    "EncoderGate": "Encoder · Gate {gate}",
     "Td1Gate": "TD-1 · Gate {gate}",
     "Td1OffPath": "TD-1 · off-path"
   },
@@ -273,6 +274,7 @@
     },
     "EncoderOffsetValue": "encoder · {mm}mm",
     "Encoder": "Encoder",
+    "EncoderReset": "Reset position",
     "ScaleSide": "Scale {side}: 1mm = {scale}",
     "ScaleVaries": "varies",
     "CutFragment": "Cut fragment · {mm}mm",
