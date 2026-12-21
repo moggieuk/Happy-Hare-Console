@@ -2087,3 +2087,18 @@ test('a filament a sensor already has is moved on by hand from where it is, in a
   event(r, 'movement_outcome', { move_id: 1, actual_mm: 30 })
   assert.equal(r.tips[0], parked + 30)
 })
+test('a homing move that never triggers its sensor leaves the filament short of it, with nothing compressed', () => {
+  const name = 'default:extruder',
+    outcome = { homed: false, status: 'not_homed', sensors: { [name]: false } }
+  const fields = { motor_mode: 'gear', motors: [], homing: true, trigger_state: true, endstop: name, outcome }
+  const r = stream(0),
+    parked = r.snapshot().tips[0]
+  move(r, 1000, fields)
+  assert.ok(r.snapshot().tips[0] < r.snapshot().sensors[name].position)
+  assert.equal(r.snapshot().bowden_unabsorbed_mm, 0)
+  // An empty gate has no filament for the gear to move
+  const empty = stream(0)
+  empty.facts.printer.mmu.gate_status = [0]
+  move(empty, 1000, fields)
+  assert.equal(empty.snapshot().tips[0], parked)
+})
