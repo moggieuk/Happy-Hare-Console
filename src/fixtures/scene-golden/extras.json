@@ -1,7 +1,7 @@
 {
  "links to the editor": "7803ce26f39c7da0",
  "a scanner in the shared Bowden": "a08a2cd6b2f3b4d3",
- "a scanner on every gate": "77be2a09c2d8f183",
+ "a scanner on every gate": "3c3389dbe1f7b3ef",
  "a tag held by the shared reader": "764a31c52aeb965a",
  "an idle shared reader": "6a775adde0f86466",
  "an off-path scanner": "d00cb3933eb9e5a9",
@@ -10,8 +10,8 @@
  "what the toolhead's cut is expected to leave": "bc4ae4649ecf7353",
  "excess filament and progress along the Bowden": "cdc9fe4d49180e8b",
  "a sensor changing": "a288e8fffe65fe6d",
- "a buffer sensor changing": "bb0c24e6e74b3f7b",
+ "a buffer sensor changing": "ff8517d4d169cf25",
  "heated gates": "997ecedf914fadaf",
- "a live view": "8b44bd4461fa660b",
+ "a live view": "2ecec4b9ce037377",
  "reduced motion": "351a44f16967adaa"
 }

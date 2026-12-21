@@ -44,8 +44,9 @@ export function bufferDrawing<Ring>(
   const pistonRight = edge + 80
   const span = (from: number, to: number, y: number, label: string) => ({
     d: `M${from} ${y - 3} V${y + 3} M${to} ${y - 3} V${y + 3} M${from} ${y} H${to} M${from + 3} ${y - 2} L${from} ${y} L${from + 3} ${y + 2} M${to - 3} ${y - 2} L${to} ${y} L${to - 3} ${y + 2}`,
-    x: (from + to) / 2,
-    y: y - 5,
+    // Named to the left of both arrows, against one edge
+    x: tick(0) - 6,
+    y,
     label,
   })
   const geometry = Object.values(s.buffers || {}).find((buffer) => buffer.gates.includes(s.gate))
@@ -81,15 +82,15 @@ export function bufferDrawing<Ring>(
     width: SCENE_WIDTH,
     edge,
     pistonRight,
-    // With dimensions shown they take the title's place above the housing, and the title moves to its top right
+    // With dimensions shown they take the title's place above the housing, and the title moves to its right
     dimensions:
       piston.maximum > 0
         ? [
-            span(tick(0), tick(piston.maximum), 21, t('Scene.Buffer.MaxRange', { mm: round1(piston.maximum) })),
+            span(tick(0), tick(piston.maximum), 26.5, t('Scene.Buffer.MaxRange', { mm: round1(piston.maximum) })),
             span(
               tick(piston.low),
               tick(piston.high),
-              39,
+              37.5,
               t('Scene.Buffer.Range', { mm: round1(piston.high - piston.low) }),
             ),
           ]
