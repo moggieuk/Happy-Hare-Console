@@ -33,7 +33,7 @@
       "SourceLive": "Live status subscription",
       "SourceTelemetry": "Telemetry stream",
       "TelemetryHint": "Add [mmu_telemetry] to moonraker.conf to enable the telemetry stream.",
-      "TelemetryLog": "Telemetry log: {mode}",
+      "TelemetryLog": "Telemetry logging: {mode}",
       "RecordOff": "off",
       "RecordOn": "on",
       "RecordToolchange": "next toolchange",
