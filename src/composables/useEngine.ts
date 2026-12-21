@@ -29,6 +29,7 @@ export interface Engine {
   now(): number
   toolheadTrail(): { path: Move[] }
   connect(url: string): void
+  forgetUrl(url: string): void
   loadRecording(file: File | null | undefined): Promise<void>
   changeView(mode: string): void
   restartProfile(profile: string): void

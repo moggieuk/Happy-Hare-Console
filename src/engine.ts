@@ -266,6 +266,7 @@ export function startEngine(shell: Shell) {
   }
   // The source shown, and its editor filled, before anything is asked of it
   async function sourceIdentified(probe: Setup) {
+    page.urls = settings.printerUrls
     if (probe.connection_kind === 'live_machine') {
       store.setup = probe
       if (consoleLog.command === 'MMU_LOAD') consoleLog.command = '' // The simulator's default must not be one Enter away on a printer
@@ -687,6 +688,11 @@ export function startEngine(shell: Shell) {
       message(failure(error), true)
     }
   }
+  function forgetUrl(url: string) {
+    settings.forgetUrl(url)
+    page.urls = settings.printerUrls
+  }
+  page.urls = settings.printerUrls
   setEngine({
     store,
     rpc,
@@ -694,6 +700,7 @@ export function startEngine(shell: Shell) {
     now: () => animationNow(),
     toolheadTrail: () => toolheadTrail,
     connect,
+    forgetUrl,
     loadRecording,
     changeView,
     restartProfile,

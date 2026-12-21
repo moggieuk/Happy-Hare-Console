@@ -14,7 +14,7 @@
   This file may be distributed under the terms of the GNU GPLv3 license.
 -->
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import Panel from '../components/Panel.vue'
 import { engine } from '../composables/useEngine'
 import { useRecordingDrop } from '../composables/useRecordingDrop'
@@ -52,9 +52,37 @@ const record = computed(() =>
   }),
 )
 const idle = computed(() =>
-  connectIdle({ offline: page.offline, connected: page.connected, typed: typed.value, url: page.connectionUrl }),
+  connectIdle({
+    offline: page.offline,
+    connected: page.connected,
+    typed: typed.value,
+    url: page.connectionUrl,
+    kept: page.urls,
+  }),
 )
 const held = computed(() => page.offline || page.busy)
+// The addresses connected to before drop down from the address box; choosing one connects to it
+const urlBox = ref<HTMLElement | null>(null),
+  urlsOpen = ref(false)
+function urlPicked(url: string) {
+  urlsOpen.value = false
+  typed.value = url
+  engine().connect(url)
+}
+const pressedElsewhere = (event: Event) => {
+  if (urlsOpen.value && !urlBox.value?.contains(event.target as Node)) urlsOpen.value = false
+}
+const escaped = (event: KeyboardEvent) => {
+  if (event.key === 'Escape') urlsOpen.value = false
+}
+onMounted(() => {
+  document.addEventListener('pointerdown', pressedElsewhere)
+  document.addEventListener('keydown', escaped)
+})
+onBeforeUnmount(() => {
+  document.removeEventListener('pointerdown', pressedElsewhere)
+  document.removeEventListener('keydown', escaped)
+})
 const simulated = computed(() => page.simulator && page.connected && !page.offline)
 // The stop the slider is being dragged over is named as it goes, until the simulator has answered
 const realtimeDragged = ref<number | null>(null)
@@ -124,8 +152,39 @@ function configChosen() {
     >
     <label
       >{{ t('Panels.Connection.Url')
-      }}<input id="printer-url" v-model="typed" type="text" :aria-label="t('Panels.Connection.UrlLabel')"
-    /></label>
+      }}<span ref="urlBox" class="url-choice"
+        ><input
+          id="printer-url"
+          v-model="typed"
+          type="text"
+          :aria-label="t('Panels.Connection.UrlLabel')"
+          @pointerdown="urlsOpen = false"
+          @input="urlsOpen = false"
+        /><button
+          v-if="page.urls.length"
+          id="url-history-toggle"
+          type="button"
+          class="url-toggle"
+          :aria-expanded="urlsOpen"
+          :aria-label="t('Panels.Connection.PastUrls')"
+          :data-tooltip="t('Panels.Connection.PastUrls')"
+          @click.prevent="urlsOpen = !urlsOpen"
+        ></button>
+        <ul v-if="urlsOpen && page.urls.length" id="url-history" class="url-history">
+          <li v-for="url in page.urls" :key="url">
+            <button type="button" class="url-pick" @click.prevent="urlPicked(url)">{{ url }}</button><button
+              type="button"
+              class="url-forget"
+              :aria-label="t('Panels.Connection.ForgetUrl', { url })"
+              :data-tooltip="t('Panels.Connection.Forget')"
+              @click.prevent="engine().forgetUrl(url)"
+            >
+              ×
+            </button>
+          </li>
+        </ul></span
+      ></label
+    >
     <div class="connect-row">
       <button id="connect-printer" type="button" :disabled="idle" @click="engine().connect(typed)">
         {{ page.offline ? t('Panels.Connection.Reconnect') : t('Panels.Connection.Connect') }}</button><span>{{

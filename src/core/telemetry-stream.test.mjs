@@ -205,6 +205,9 @@ test('Connect is idle while connected to the address in the box, until that chan
       ...extra,
     })
   assert.equal(at({}), true)
+  // An address forgotten from those kept can be connected to again
+  assert.equal(at({ kept: ['http://127.0.0.1:7131/'] }), true)
+  assert.equal(at({ kept: [] }), false)
   assert.equal(at({ typed: ' 127.0.0.1:7131 ', url: 'http://127.0.0.1:7131' }), true) // The same address, however it is written
   assert.equal(at({ typed: 'http://127.0.0.1:7125' }), false)
   assert.equal(at({ typed: 'not a url at all ::' }), false)

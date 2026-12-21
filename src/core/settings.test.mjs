@@ -146,6 +146,23 @@ test('the printer address is remembered by the browser alone', async () => {
   assert.equal(JSON.stringify(database.value).includes('printer:7125'), false)
 })
 
+test('addresses connected to are kept latest first, and one can be forgotten', () => {
+  const browser = storage()
+  let settings = createSettings(browser)
+  settings.printerUrl = 'http://printer:7125/'
+  assert.deepEqual(createSettings(browser).printerUrls, ['http://printer:7125/'])
+  settings.printerUrl = 'http://localhost:7125/'
+  settings.printerUrl = 'http://printer:7125/'
+  settings = createSettings(browser)
+  assert.deepEqual(settings.printerUrls, ['http://printer:7125/', 'http://localhost:7125/'])
+  for (let i = 0; i < 10; i++) settings.printerUrl = `http://printer${i}:7125/`
+  assert.equal(settings.printerUrls.length, 8)
+  assert.equal(settings.printerUrls[0], 'http://printer9:7125/')
+  settings.forgetUrl('http://printer9:7125/')
+  assert.equal(createSettings(browser).printerUrls.includes('http://printer9:7125/'), false)
+  assert.equal(settings.printerUrl, 'http://printer9:7125/') // The address in use is not what is forgotten
+})
+
 test('a watcher that has been stopped is not told again', async () => {
   const settings = createSettings(storage(), { delay: 1 })
   let told = 0

@@ -26,7 +26,10 @@ type Report = (message: string) => void
 export type SettingsStore = ReturnType<typeof createSettings>
 
 const KEY = 'hh-console-settings',
-  URL_KEY = 'hh-console-printer-url'
+  URL_KEY = 'hh-console-printer-url',
+  URLS_KEY = 'hh-console-printer-urls'
+// How many addresses connected to are offered again
+const MAX_URLS = 8
 const NAMESPACE = 'happy_hare_console',
   ITEM = 'settings'
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
@@ -60,6 +63,17 @@ export function createSettings(
     settings = normalizeSettings(undefined)
   }
   const watchers: (() => void)[] = []
+  // Before there was a list, only the last address was kept: it starts the list
+  function urls(): string[] {
+    try {
+      const kept: unknown = JSON.parse(read(URLS_KEY) ?? 'null')
+      if (Array.isArray(kept)) return kept.filter((url): url is string => typeof url === 'string').slice(0, MAX_URLS)
+    } catch {
+      /* not a list */
+    }
+    const last = read(URL_KEY)
+    return last ? [last] : []
+  }
 
   function upload() {
     timer = null
@@ -122,8 +136,17 @@ export function createSettings(
     get printerUrl(): string | null {
       return read(URL_KEY)
     },
+    // Set once a connection has been identified, so only addresses that worked are kept
     set printerUrl(url: string) {
       write(URL_KEY, url)
+      write(URLS_KEY, JSON.stringify([url, ...urls().filter((kept) => kept !== url)].slice(0, MAX_URLS)))
+    },
+    // The addresses connected to, latest first
+    get printerUrls(): string[] {
+      return urls()
+    },
+    forgetUrl(url: string) {
+      write(URLS_KEY, JSON.stringify(urls().filter((kept) => kept !== url)))
     },
   }
 }

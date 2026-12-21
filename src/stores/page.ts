@@ -47,6 +47,8 @@ export const usePage = defineStore('page', {
     records: 0,
     recordMode: null as string | null,
     connectionUrl: '',
+    // Addresses connected to before, latest first
+    urls: [] as string[],
     connectionError: '',
     recordingName: '',
     profiles: [] as Profile[],
