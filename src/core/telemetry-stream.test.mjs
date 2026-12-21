@@ -131,7 +131,7 @@ test('history renewal uses current checkpoint without replacing the user history
   assert.deepEqual(requests, [{ history: 'start' }, { history: 'current' }, { history: 'start' }])
 })
 
-test('the record control follows the printer stream and reflects the telemetry_mode status variable', () => {
+test('the telemetry log line follows the printer stream and reflects the telemetry_mode status variable', () => {
   const base = { viewMode: 'playback', offline: false, simulator: false, connected: true, mode: 'on' }
   assert.deepEqual(recordControl(base), { visible: true, value: 'on' })
   assert.equal(recordControl({ ...base, mode: null }).value, 'off')

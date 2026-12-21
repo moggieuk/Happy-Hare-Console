@@ -32,6 +32,7 @@ import {
   realtimeSpeed,
   realtimeStop,
   stopFactor,
+  savedRealtime,
 } from './simulator.ts'
 import { connectionControls } from './telemetry-stream.ts'
 // A source identified and its view started, as the real modules do it. What was asked of it, in order
@@ -366,4 +367,9 @@ test('only the latest simulator setup reply is used', async () => {
     await first
   }
   assert.equal(store.setup.profile, 'new')
+})
+
+test('a simulator connected to is asked for the saved speed only where it runs at another', () => {
+  assert.deepEqual([savedRealtime(0.1, 1), savedRealtime(0, 1), savedRealtime(1, 0.02)], [0.1, 0, 1])
+  assert.deepEqual([savedRealtime(0.1, 0.1), savedRealtime(1, undefined), savedRealtime(-1, 0.5)], [null, null, null])
 })

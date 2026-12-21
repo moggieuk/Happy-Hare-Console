@@ -15,8 +15,9 @@
  */
 
 // Transport only: replay state and rendering belong to the caller.
-// Recording is decided by Klipper (MMU_TELEMETRY) and published as the mmu.telemetry_mode status variable, so the
-// control only shows on a printer's stream and reflects that variable. The simulator and loaded files have none.
+// Recording to the printer's log is decided by Klipper (MMU_TELEMETRY) and published as the mmu.telemetry_mode
+// status variable, so its line only shows on a printer's stream and reflects that variable. The simulator and
+// loaded files have none.
 import { key, t } from './i18n.ts'
 import type { Rpc } from './transport.ts'
 import type { ReplayEvent, TelemetryRecord } from './types.ts'

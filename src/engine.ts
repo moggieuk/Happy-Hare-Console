@@ -21,7 +21,7 @@ import { TelemetryStream, historyPending } from './core/telemetry-stream.ts'
 import { lastingWarnings } from './core/live-tip.ts'
 import { pauseStatus } from './core/pause-status.ts'
 import { createAlerts } from './core/alerts.ts'
-import { simulatorApi, hasMmuConfig } from './core/simulator.ts'
+import { simulatorApi, hasMmuConfig, savedRealtime } from './core/simulator.ts'
 import type { SensorChange } from './core/sensor-menu.ts'
 import { idleOverlay, sensorsSwitched } from './core/overlay.ts'
 import { selectorNotice } from './core/trace-text.ts'
@@ -122,18 +122,9 @@ export function startEngine(shell: Shell) {
       'connected',
     )
   }
-  // The record control, the source row and the like follow the store through the page's copy of it
+  // The telemetry log line, the source row and the like follow the store through the page's copy of it
   function renderRecordControl() {
     page.sync(store)
-  }
-  function setRecordMode(mode: string) {
-    return rpc('printer.gcode.script', { script: `MMU_TELEMETRY MODE=${mode}` }).then(
-      () => true,
-      (error) => {
-        message(failure(error), true)
-        return false
-      },
-    )
   }
   function renderConnectionControls() {
     page.sync(store)
@@ -281,7 +272,10 @@ export function startEngine(shell: Shell) {
       setConnection(t('Status.Connection.Printer'), 'connected')
       sourceMode()
       await editor.refreshLive().catch((error) => message(failure(error), true))
-    } else await refresh(probe)
+    } else {
+      await refresh(probe)
+      await restoreRealtime().catch((error) => simulatorMessage(failure(error), true))
+    }
   }
   function presentLive(next: LiveScene | null | undefined) {
     if (!next) {
@@ -319,7 +313,7 @@ export function startEngine(shell: Shell) {
     if (!statusView.showLatest()) page.modeText = t('Status.LiveWaiting')
   }
   // The near-live stream shows the printer's event stream; sensor readings are overlaid while it is idle, and the
-  // recording mode (a status variable) drives the Record control. Both come from the status subscription.
+  // recording mode (a status variable) drives the telemetry log line. Both come from the status subscription.
   function showStreamStatus() {
     const mmu = store.liveState.objects.mmu
     store.statusSensors = mmu?.sensors || null
@@ -518,7 +512,16 @@ export function startEngine(shell: Shell) {
       const { realtime } = await sim.realtime(factor)
       if (store.setup) store.setup.realtime = realtime
       page.realtime = realtime
+      shell.settings.set('simulatorSpeed', realtime)
     })
+  // A simulator connected to runs at the speed last set here
+  async function restoreRealtime() {
+    const factor = savedRealtime(settings.get('simulatorSpeed'), store.setup?.realtime)
+    if (factor === null) return
+    const { realtime } = await sim.realtime(factor)
+    if (store.setup) store.setup.realtime = realtime
+    page.realtime = realtime
+  }
   const arrowSteps = (key: string) =>
     arrowKeySteps(store.viewMode === 'live' ? store.replay.following : !store.paused && store.live, key)
   shell.settings.on('bowdenSpeed', () => traceView.render())
@@ -693,7 +696,6 @@ export function startEngine(shell: Shell) {
     connect,
     loadRecording,
     changeView,
-    setRecordMode,
     restartProfile,
     loadConfig,
     press: (control) => playback.press(control as Parameters<typeof playback.press>[0]),

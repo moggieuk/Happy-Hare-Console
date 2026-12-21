@@ -183,8 +183,12 @@ onBeforeUnmount(() => {
       {{ playbackTitle }}
     </div>
     <fieldset id="playback-options" :disabled="ui.debug.slowAnimation">
-      <label class="console-setting-slider" for="playback-speed" :data-tooltip="t('Settings.Playback.SpeedTooltip')"
-        ><span class="slider-track"
+      <label
+        class="console-setting-slider prefixed"
+        for="playback-speed"
+        :data-tooltip="t('Settings.Playback.SpeedTooltip')"
+        >{{ t('Settings.Playback.SpeedPrefix')
+        }}<span class="slider-track"
           ><input
             id="playback-speed"
             v-model.number="playbackSpeed"
