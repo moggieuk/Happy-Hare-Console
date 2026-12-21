@@ -320,6 +320,16 @@ input {
   background: #111c26;
   border-color: #526779;
 }
+[data-theme='dark'] .url-history {
+  background: #111c26;
+  border-color: #526779;
+}
+[data-theme='dark'] .url-choice button {
+  background: none;
+}
+[data-theme='dark'] .url-history button:hover {
+  background: rgb(127 127 127 / 25%);
+}
 [data-theme='dark'] button {
   background: #385573;
 }
@@ -1040,6 +1050,67 @@ select option:disabled,
 .profile-choice {
   position: relative;
   display: block;
+}
+.url-choice {
+  position: relative;
+  display: block;
+}
+.url-choice .url-toggle {
+  position: absolute;
+  top: 4px;
+  right: 0;
+  bottom: 0;
+  width: 30px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: none;
+  box-shadow: none;
+}
+.url-choice .url-toggle::after {
+  content: '▾';
+}
+.url-choice:has(.url-toggle) input {
+  padding-right: 30px;
+}
+.url-history {
+  position: absolute;
+  z-index: 20;
+  top: 100%;
+  left: 0;
+  right: 0;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  border: 1px solid #bac9d7;
+  border-radius: 0;
+  background: white;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 25%);
+}
+.url-history li {
+  display: flex;
+}
+.url-history button {
+  margin: 0;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 0;
+  color: inherit;
+  background: none;
+  box-shadow: none;
+  font-weight: normal;
+}
+.url-history .url-pick {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+.url-history button:hover {
+  background: rgb(127 127 127 / 20%);
 }
 #profiles {
   white-space: nowrap;

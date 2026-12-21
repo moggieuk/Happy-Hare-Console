@@ -204,15 +204,22 @@ function printerAddress(text: unknown) {
   }
 }
 // Connect has nothing to do while the connection is open to the address in the box: it waits for the address to
-// change, or for the connection to go
+// change, or for the connection to go. An address forgotten from those kept is connected to again, which keeps it
 export const connectIdle = ({
   offline,
   connected,
   typed,
   url,
+  kept,
 }: {
   offline?: boolean
   connected?: boolean
   typed?: string | null
   url?: string | null
-}) => !offline && Boolean(connected) && printerAddress(typed) !== null && printerAddress(typed) === printerAddress(url)
+  kept?: string[]
+}) =>
+  !offline &&
+  Boolean(connected) &&
+  printerAddress(typed) !== null &&
+  printerAddress(typed) === printerAddress(url) &&
+  (!kept || kept.some((address) => printerAddress(address) === printerAddress(typed)))
