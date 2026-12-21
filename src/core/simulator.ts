@@ -112,3 +112,6 @@ export async function versionProblem(rpc: Rpc) {
   if (!found) return t('Errors.HappyHareMissing', { needed: REQUIRED_VERSION })
   return versionAtLeast(found, REQUIRED_VERSION) ? null : t('Errors.HappyHareOld', { found, needed: REQUIRED_VERSION })
 }
+// The speed to ask of a simulator just connected to: the one saved here, where it runs at another
+export const savedRealtime = (saved: number, running: number | undefined) =>
+  saved >= 0 && saved <= 1 && Math.abs(saved - (running ?? 1)) > 1e-6 ? saved : null

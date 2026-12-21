@@ -21,7 +21,7 @@ import { TelemetryStream, historyPending } from './core/telemetry-stream.ts'
 import { lastingWarnings } from './core/live-tip.ts'
 import { pauseStatus } from './core/pause-status.ts'
 import { createAlerts } from './core/alerts.ts'
-import { simulatorApi, hasMmuConfig } from './core/simulator.ts'
+import { simulatorApi, hasMmuConfig, savedRealtime } from './core/simulator.ts'
 import type { SensorChange } from './core/sensor-menu.ts'
 import { idleOverlay, sensorsSwitched } from './core/overlay.ts'
 import { selectorNotice } from './core/trace-text.ts'
@@ -272,7 +272,10 @@ export function startEngine(shell: Shell) {
       setConnection(t('Status.Connection.Printer'), 'connected')
       sourceMode()
       await editor.refreshLive().catch((error) => message(failure(error), true))
-    } else await refresh(probe)
+    } else {
+      await refresh(probe)
+      await restoreRealtime().catch((error) => simulatorMessage(failure(error), true))
+    }
   }
   function presentLive(next: LiveScene | null | undefined) {
     if (!next) {
@@ -509,7 +512,16 @@ export function startEngine(shell: Shell) {
       const { realtime } = await sim.realtime(factor)
       if (store.setup) store.setup.realtime = realtime
       page.realtime = realtime
+      shell.settings.set('simulatorSpeed', realtime)
     })
+  // A simulator connected to runs at the speed last set here
+  async function restoreRealtime() {
+    const factor = savedRealtime(settings.get('simulatorSpeed'), store.setup?.realtime)
+    if (factor === null) return
+    const { realtime } = await sim.realtime(factor)
+    if (store.setup) store.setup.realtime = realtime
+    page.realtime = realtime
+  }
   const arrowSteps = (key: string) =>
     arrowKeySteps(store.viewMode === 'live' ? store.replay.following : !store.paused && store.live, key)
   shell.settings.on('bowdenSpeed', () => traceView.render())

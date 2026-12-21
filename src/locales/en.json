@@ -194,6 +194,7 @@
       "Title": "Telemetry playback",
       "StatusTitle": "Status playback",
       "Speed": "Playback speed",
+      "SpeedPrefix": "Speed",
       "Realtime": "Realtime",
       "Rate": "x{value}",
       "SpeedTooltip": "How many times faster than recorded the playback runs",
