@@ -90,6 +90,7 @@ export function devices(m: Memory, c: Context, named: ReturnType<typeof sensorMa
       )
       const selected = encoderPoints.find((point) => point === pt)
       encoder = {
+        unit: s.units?.indexOf(s.unit) ?? 0,
         labelX: left - 46,
         y: pt.y,
         reading: finite(reading) ? t('Scene.Length', { mm: reading.toFixed(1) }) : null,

@@ -5,7 +5,7 @@
   Copyright (C) 2022-2026  moggieuk#6538 (discord)
                            moggieuk@hotmail.com
 
-  Goal: The action menu of a gate, a TD-1 scanner or a unit's NFC reader, as a pop-up over the scene
+  Goal: The action menu of a gate, a TD-1 scanner, a unit's NFC reader or an encoder, as a pop-up over the scene
 
   (\_/)
   ( *,*)

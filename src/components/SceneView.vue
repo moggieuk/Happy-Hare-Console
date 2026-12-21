@@ -21,6 +21,7 @@ import { followParameterLink } from '../composables/useParameterLink'
 import { setScene } from '../composables/useScene'
 import { tooltipShown } from '../composables/useTooltip'
 import { BYPASS } from '../core/bypass.ts'
+import { encoderMenu } from '../core/encoder-menu.ts'
 import { gateMenu } from '../core/gate-menu.ts'
 import { nfcMenu } from '../core/nfc-menu.ts'
 import { td1Menu } from '../core/td1-menu.ts'
@@ -77,14 +78,16 @@ watch(
   () => engine().redraw(),
 )
 
-// A gate's spool or number has the gate's menu. A TD-1 scanner and a unit's shared NFC reader have menus of their
-// own: a scanner in the path is known by its gate, the off-path one and the reader, both in a unit's footer, by their unit
+// A gate's spool or number has the gate's menu. A TD-1 scanner, a unit's shared NFC reader and an encoder have menus
+// of their own: a scanner in the path is known by its gate, the off-path one and the reader, both in a unit's footer,
+// by their unit
 const page = usePage()
 // Nothing in a menu can be sent while the page is playing or the printer is in the middle of an action
 function menuItems(subject: MenuSubject) {
   const { unitObjects } = engine().store,
     connected = engine().store.connected && page.commandable
   if (typeof subject !== 'object') return gateMenu(unitObjects, subject, connected)
+  if ('encoder' in subject) return encoderMenu(unitObjects, subject, connected)
   return 'nfc' in subject ? nfcMenu(unitObjects, subject.nfc, connected) : td1Menu(unitObjects, subject, connected)
 }
 const menuTitle = (subject: MenuSubject) =>
@@ -92,11 +95,15 @@ const menuTitle = (subject: MenuSubject) =>
     ? subject === BYPASS
       ? t('Common.Bypass')
       : t('Common.Gate', { gate: subject })
-    : 'nfc' in subject
-      ? t('GateMenu.NfcShared')
-      : 'gate' in subject
-        ? t('GateMenu.Td1Gate', { gate: subject.gate })
-        : t('GateMenu.Td1OffPath')
+    : 'encoder' in subject
+      ? subject.gate === undefined
+        ? t('Scene.Encoder')
+        : t('GateMenu.EncoderGate', { gate: subject.gate })
+      : 'nfc' in subject
+        ? t('GateMenu.NfcShared')
+        : 'gate' in subject
+          ? t('GateMenu.Td1Gate', { gate: subject.gate })
+          : t('GateMenu.Td1OffPath')
 
 // A part that is clicked opens its menu there
 provide(SCENE_MENU, (subject, event) => {
@@ -130,7 +137,11 @@ function render(view: object) {
 // back to the selected gate, as the idle timer would
 function clicked(event: MouseEvent) {
   followParameterLink(event)
-  if (!(event.target as Element).closest('[role="button"],[data-sensor],[data-part="espooler"],[data-tooltip]'))
+  if (
+    !(event.target as Element).closest(
+      '[role="button"],[data-sensor],[data-part="espooler"],[data-part="encoder"],[data-tooltip]',
+    )
+  )
     model.resetRack()
 }
 // Any pointer, key or tooltip use counts as activity: a rack left scrolled by hand is brought back only once idle

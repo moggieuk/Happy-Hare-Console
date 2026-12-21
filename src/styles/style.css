@@ -1702,7 +1702,8 @@ select option:disabled,
     [data-part='td1-reader'],
     [data-part='td1-pending'],
     [data-part='td1-waiting'],
-    [data-part='nfc-reader']
+    [data-part='nfc-reader'],
+    [data-part='encoder']
   ) {
   cursor: context-menu;
 }
