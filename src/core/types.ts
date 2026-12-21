@@ -114,7 +114,7 @@ export interface MachineUnit {
   // By the unit's gates in order, or by gate number
   bowden_lengths: number[] | Record<number, number>
   parameters: Parameters
-  toolhead: { name?: string; parameters: Parameters }
+  toolhead: { name?: string; display_name?: string; parameters: Parameters }
   extruder: MachineExtruder
   encoder?: MachineEncoder | null
   // By name, where the unit has an encoder on each gate; `encoder` is then the selected gate's
@@ -300,6 +300,8 @@ export interface SceneState {
   mmu_cutter_pressed: boolean
   mmu_offcut: Offcut | null
   espoolers: Record<string, unknown>
+  // The toolhead as menuconfig names it, empty when it is not known
+  toolhead_name: string
   extruder_target_temperature: number | null
   nozzle_diameter: number
   no_bowden_move: boolean

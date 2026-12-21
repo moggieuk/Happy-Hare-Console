@@ -368,6 +368,21 @@ test("the encoder's offset from a gate's exit sensor is drawn left of the sensor
   drawer.remove()
 })
 
+test("the toolhead's name is beside the hot end, on two lines when it is long, and absent when there is none", async () => {
+  const store = await recordedStore('ercf-vvd')
+  const view = show(store, 0, false)
+  const drawer = scene(() => {})
+  const lines = async (name: string) => {
+    ;(view.state as unknown as Loose).toolhead_name = name
+    await drawer.draw(view, SETTINGS)
+    return [...drawer.page.querySelectorAll('#toolhead-name tspan')].map((line) => line.textContent)
+  }
+  expect(await lines('')).toEqual([])
+  expect(await lines('Jabberwocky')).toEqual(['Jabberwocky'])
+  expect(await lines('Stealthburner Clockwork2 Revo Voron')).toEqual(['Stealthburner', 'Clockwork2 Revo Voron'])
+  drawer.remove()
+})
+
 test('the nozzle keeps what it held as the incoming end closes the last hundredth of a millimeter on it', async () => {
   const store = await recordedStore('ercf-vvd')
   const loaded = store.events.findIndex((event) => event.state.filament_pos === 10)

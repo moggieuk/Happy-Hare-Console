@@ -127,6 +127,23 @@ const shade = () => props.drawing.branchMask?.shade
     }}</tspan>
   </text>
   <text
+    v-if="drawing.toolheadName.length"
+    id="toolhead-name"
+    text-anchor="start"
+    dominant-baseline="central"
+    font-size="10"
+    fill="var(--scene-muted, #6e8190)"
+    :data-tooltip="t('Scene.ToolheadNameTooltip')"
+  >
+    <tspan
+      v-for="(line, index) in drawing.toolheadName"
+      :key="index"
+      :x="E + 54"
+      :y="404 + (index - (drawing.toolheadName.length - 1) / 2) * 12"
+      >{{ line }}</tspan
+    >
+  </text>
+  <text
     v-if="drawing.extruderTarget !== null"
     id="extruder-temperature"
     :x="E - 42"
