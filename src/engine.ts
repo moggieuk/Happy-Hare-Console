@@ -36,7 +36,7 @@ import { settings } from './core/settings-store.ts'
 import { createStore } from './core/store.ts'
 import { t } from './core/i18n.ts'
 import { viewModel } from './core/view-model.ts'
-import { createClock, createFrameLoop } from './core/frame.ts'
+import { animationRate, createClock, createFrameLoop } from './core/frame.ts'
 import { createTransport, printerUrl } from './core/transport.ts'
 import { createStatusView } from './core/status-view.ts'
 import { createEditor } from './core/editor-control.ts'
@@ -433,8 +433,18 @@ export function startEngine(shell: Shell) {
       simulatorMessage(t('Status.Simulator.Loaded'))
     })
   // Temporary visual-debug clock: telemetry and simulator execution keep their original timing.
-  const clock = createClock(),
-    animationNow = clock.now
+  const clock = createClock()
+  // The rate is set as each frame is timed: the status view plays faster only while it is not following the printer
+  const animationNow = () => {
+    clock.setRate(
+      animationRate({
+        recorded: store.viewMode !== 'live' || !store.replay.following,
+        speed: settings.get('playbackSpeed'),
+        slow: shell.ui.debug.slowAnimation,
+      }),
+    )
+    return clock.now()
+  }
   const trace = shell.trace
   const traceView = {
     render: () => trace.render(store, settings.get('bowdenSpeed') > 1),
@@ -512,10 +522,6 @@ export function startEngine(shell: Shell) {
   const arrowSteps = (key: string) =>
     arrowKeySteps(store.viewMode === 'live' ? store.replay.following : !store.paused && store.live, key)
   shell.settings.on('bowdenSpeed', () => traceView.render())
-  watch(
-    () => shell.ui.debug.slowAnimation,
-    (slow) => clock.setRate(slow ? 0.1 : 1),
-  )
   function download(text: string, name: string) {
     const url = URL.createObjectURL(new Blob([text], { type: 'application/x-ndjson' }))
     const link = document.createElement('a')

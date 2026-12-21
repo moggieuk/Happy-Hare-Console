@@ -49,6 +49,11 @@ interface Parts {
   schedule(frame: () => void): void
 }
 
+// How fast the animation's time runs. Only what was recorded is played faster, telemetry or status: the printer
+// being followed is timed by its status as it arrives. Slow motion overrides both
+export const animationRate = ({ recorded, speed, slow }: { recorded: boolean; speed: number; slow: boolean }) =>
+  slow ? 0.1 : recorded ? speed : 1
+
 // The animation's own time, which can be slowed without touching telemetry or simulator timing
 export function createClock() {
   let rate = 1,

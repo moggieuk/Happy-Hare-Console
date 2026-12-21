@@ -14,17 +14,16 @@
   This file may be distributed under the terms of the GNU GPLv3 license.
 -->
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useSettings, type Settings } from '../stores/settings'
+import { PLAYBACK_SPEEDS } from '../core/settings.ts'
 import { usePage } from '../stores/page'
 import { useLibrary } from '../stores/library'
 import { useUi } from '../stores/ui'
 import LayoutEditor from './LayoutEditor.vue'
 import SpoolStylePicker from './SpoolStylePicker.vue'
 import { t } from '../composables/useI18n'
-import { engine } from '../composables/useEngine'
 import { LOCALES } from '../core/i18n.ts'
-import { REALTIME_STOPS, realtimeSpeed, realtimeStop, stopFactor } from '../core/simulator.ts'
 
 const EVENT_WINDOWS = [500, 1000, 2500, 5000, 10000]
 const version = __CONSOLE_VERSION__
@@ -61,19 +60,11 @@ const bowden2 = speed('bowdenSpeed', 2),
   bowden4 = speed('bowdenSpeed', 4),
   purge4 = speed('purgeSpeed', 4),
   purge8 = speed('purgeSpeed', 8)
+const playbackSpeed = setting('playbackSpeed')
 const playback = computed(() => page.viewMode !== 'live')
-const simulated = computed(() => page.simulator && page.connected && !page.offline)
-// The stop the slider is being dragged over is named as it goes, until the simulator has answered
-const realtimeDragged = ref<number | null>(null)
-const realtimeText = computed(() => {
-  const factor = realtimeDragged.value === null ? page.realtime : stopFactor(realtimeDragged.value)
-  return factor > 0 && factor < 1 ? t('Settings.Simulator.Rate', { value: realtimeSpeed(factor) }) : ''
-})
-watch(
-  () => [page.realtime, page.busy],
-  () => {
-    if (!page.busy) realtimeDragged.value = null
-  },
+// The status view replays what it has kept at the same speed; only telemetry has moves to shorten
+const playbackTitle = computed(() =>
+  playback.value ? t('Settings.Playback.Title') : t('Settings.Playback.StatusTitle'),
 )
 
 function pressedElsewhere(event: Event) {
@@ -188,16 +179,31 @@ onBeforeUnmount(() => {
       {{ t('Settings.PanelLayout') }}
     </div>
     <LayoutEditor />
-    <template v-if="playback">
-      <div
-        id="telemetry-settings-divider"
-        class="settings-divider"
-        role="separator"
-        :aria-label="t('Settings.Playback.Title')"
+    <div id="telemetry-settings-divider" class="settings-divider" role="separator" :aria-label="playbackTitle">
+      {{ playbackTitle }}
+    </div>
+    <fieldset id="playback-options" :disabled="ui.debug.slowAnimation">
+      <label class="console-setting-slider" for="playback-speed" :data-tooltip="t('Settings.Playback.SpeedTooltip')"
+        ><span class="slider-track"
+          ><input
+            id="playback-speed"
+            v-model.number="playbackSpeed"
+            type="range"
+            min="1"
+            :max="PLAYBACK_SPEEDS"
+            step="1"
+            :aria-label="t('Settings.Playback.Speed')" /></span
+        ><span class="slider-ends"
+          ><span>{{ t('Settings.Playback.Realtime') }}</span
+          ><output id="playback-speed-value">{{
+            playbackSpeed > 1 && playbackSpeed < PLAYBACK_SPEEDS
+              ? t('Settings.Playback.Rate', { value: playbackSpeed })
+              : ''
+          }}</output
+          ><span>{{ t('Settings.Playback.Rate', { value: PLAYBACK_SPEEDS }) }}</span></span
+        ></label
       >
-        {{ t('Settings.Playback.Title') }}
-      </div>
-      <div class="playback-speeds">
+      <div v-if="playback" class="playback-speeds">
         <label class="playback-option"
           ><input id="compress-bowden-2" v-model="bowden2" type="checkbox" />{{ t('Settings.Playback.Bowden2') }}</label
         >
@@ -211,34 +217,7 @@ onBeforeUnmount(() => {
           ><input id="compress-purge-8" v-model="purge8" type="checkbox" />{{ t('Settings.Playback.Purge8') }}</label
         >
       </div>
-    </template>
-    <template v-if="simulated">
-      <div class="settings-divider" role="separator" :aria-label="t('Settings.Simulator.Title')">
-        {{ t('Settings.Simulator.Title') }}
-      </div>
-      <label
-        class="console-setting-slider"
-        for="realtime-factor"
-        :data-tooltip="t('Settings.Simulator.RealtimeTooltip')"
-        ><span class="slider-track"
-          ><input
-            id="realtime-factor"
-            type="range"
-            min="0"
-            :max="REALTIME_STOPS"
-            step="1"
-            :aria-label="t('Settings.Simulator.Title')"
-            :value="realtimeDragged ?? realtimeStop(page.realtime)"
-            :disabled="page.busy"
-            @input="realtimeDragged = Number(($event.target as HTMLInputElement).value)"
-            @change="engine().setRealtime(stopFactor(Number(($event.target as HTMLInputElement).value)))" /></span
-        ><span class="slider-ends"
-          ><span>{{ t('Settings.Simulator.Realtime') }}</span
-          ><output id="realtime-value">{{ realtimeText }}</output
-          ><span>{{ t('Settings.Simulator.Instant') }}</span></span
-        ></label
-      >
-    </template>
+    </fieldset>
     <div v-if="ui.debugShown" id="debug-settings">
       <div class="settings-divider" role="separator" :aria-label="t('Settings.Debug.Label')">
         {{ t('Settings.Debug.Title') }}

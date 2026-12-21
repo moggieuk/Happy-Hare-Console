@@ -18,7 +18,7 @@ import test from 'node:test'
 import { createStore } from './store.ts'
 import assert from 'node:assert/strict'
 import { espoolerActive } from '../scene/spool.ts'
-import { createFrameLoop } from './frame.ts'
+import { animationRate, createFrameLoop } from './frame.ts'
 
 // Exercise the actual frame loop without SVG/layout cost or a browser clock.
 function harness() {
@@ -192,4 +192,10 @@ test('a frame that throws is reported once and the loop keeps running', () => {
   }
   assert.equal(c.scheduled, 2) // Both frames still asked for the next one
   assert.deepEqual(c.messages, ['Drawing failed: bad value'])
+})
+
+test('only what was recorded is played faster, and slow motion overrides it', () => {
+  const rate = (recorded, speed, slow = false) => animationRate({ recorded, speed, slow })
+  assert.deepEqual([rate(true, 1), rate(true, 10), rate(false, 10)], [1, 10, 1])
+  assert.deepEqual([rate(true, 10, true), rate(false, 1, true)], [0.1, 0.1])
 })

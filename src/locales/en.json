@@ -36,6 +36,11 @@
       "RecordToolchange": "Next toolchange only",
       "Simulator": "Simulator",
       "SimulatorRunning": "Simulator: Running {profile}",
+      "SpeedTitle": "Simulator speed",
+      "SpeedRealtime": "Realtime",
+      "SpeedInstant": "Instant",
+      "SpeedRate": "x{value}",
+      "SpeedTooltip": "How many times faster than real time the simulator shows its moves",
       "ChooseProfile": "Choose simulator profile",
       "NoProfile": "Choose…",
       "RestartProfile": "Restart profile",
@@ -186,17 +191,15 @@
     "PanelLayout": "Panel layout",
     "Playback": {
       "Title": "Telemetry playback",
+      "StatusTitle": "Status playback",
+      "Speed": "Playback speed",
+      "Realtime": "Realtime",
+      "Rate": "x{value}",
+      "SpeedTooltip": "How many times faster than recorded the playback runs",
       "Bowden2": "x2 Bowden speed",
       "Bowden4": "x4 Bowden speed",
       "Purge4": "x4 purge speed",
       "Purge8": "x8 purge speed"
-    },
-    "Simulator": {
-      "Title": "Simulator speed",
-      "Realtime": "Realtime",
-      "Instant": "Instant",
-      "Rate": "x{value}",
-      "RealtimeTooltip": "How many times faster than real time the simulator shows its moves"
     },
     "Debug": {
       "Title": "Debug",

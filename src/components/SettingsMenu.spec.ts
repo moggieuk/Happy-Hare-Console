@@ -32,7 +32,10 @@ test('the menu opens from its button, and one speed of a pair is chosen at a tim
   expect(wrapper.get('#console-version a').attributes('href')).toBe(
     'https://moggieuk.github.io/Happy-Hare-Doc/Happy-Hare-Console/',
   )
-  expect(wrapper.find('#compress-bowden').exists()).toBe(false) // Live status is always real time
+  // Recorded status is played at the same speed, but has no moves to shorten
+  expect(wrapper.get('#telemetry-settings-divider').text()).toBe('Status playback')
+  expect(wrapper.find('#playback-speed').exists()).toBe(true)
+  expect(wrapper.find('#compress-bowden').exists()).toBe(false)
   usePage(pinia).viewMode = 'playback'
   await wrapper.vm.$nextTick()
   await wrapper.get('#compress-bowden').setValue(true)
@@ -42,6 +45,12 @@ test('the menu opens from its button, and one speed of a pair is chosen at a tim
   expect((wrapper.get('#compress-bowden').element as HTMLInputElement).checked).toBe(false)
   await wrapper.get('#compress-bowden-2').setValue(false)
   expect(settings.values.bowdenSpeed).toBe(1)
+  expect(wrapper.get('#playback-speed-value').text()).toBe('x2')
+  await wrapper.get('#playback-speed').setValue(1)
+  expect(wrapper.get('#playback-speed-value').text()).toBe('') // Real time is named at the slider's end
+  await wrapper.get('#playback-speed').setValue(4)
+  expect(settings.values.playbackSpeed).toBe(4)
+  expect(wrapper.get('#playback-speed-value').text()).toBe('x4')
   document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
   await wrapper.vm.$nextTick()
   expect(wrapper.get('#console-settings').isVisible()).toBe(false)
@@ -62,5 +71,19 @@ test('Ctrl-D brings the debug controls out in the open menu, and puts them away 
   expect(wrapper.find('#debug-settings').exists()).toBe(false)
   await press()
   expect((wrapper.get('#slow-animation').element as HTMLInputElement).checked).toBe(false)
+  wrapper.unmount()
+})
+test('slow motion greys out the telemetry playback options, which it overrides', async () => {
+  const pinia = createPinia()
+  const wrapper = mount(SettingsMenu, { attachTo: document.body, global: { plugins: [pinia] } })
+  usePage(pinia).viewMode = 'playback'
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'd', ctrlKey: true, cancelable: true }))
+  await wrapper.vm.$nextTick()
+  const options = wrapper.get('#playback-options').element as HTMLFieldSetElement
+  expect(options.disabled).toBe(false)
+  await wrapper.get('#slow-animation').setValue(true)
+  expect(options.disabled).toBe(true)
+  expect(options.contains(wrapper.get('#playback-speed').element)).toBe(true)
+  expect(options.contains(wrapper.get('#compress-purge').element)).toBe(true)
   wrapper.unmount()
 })
