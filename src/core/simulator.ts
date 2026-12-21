@@ -28,7 +28,7 @@ export const simulatorApi = (rpc: Rpc) => ({
   restart: (options: object) => rpc('sim.console.restart', options),
   sensor: (name: string, change: { enabled?: boolean; triggered?: boolean }) =>
     rpc<{ enabled?: boolean; triggered?: boolean }>('sim.console.sensor', { name, ...change }),
-  pace: (factor: number) => rpc<{ pace: number }>('sim.console.pace', { factor }),
+  realtime: (factor: number) => rpc<{ realtime: number }>('sim.console.realtime', { factor }),
 })
 
 // An uploaded folder is a configuration only if it holds mmu.cfg, at any depth

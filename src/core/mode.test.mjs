@@ -210,13 +210,13 @@ test('a status capture played to its end goes back to the printer from its last 
   assert.deepEqual(from, [last])
 })
 
-test('the simulator is given the pace that was chosen and a sensor its state', () => {
+test('the simulator is given the realtime factor that was chosen and a sensor its state', () => {
   const calls = []
   const api = simulatorApi((method, params) => calls.push([method, params]))
-  api.pace(0.5)
+  api.realtime(0.5)
   api.sensor('unit0:gate', { triggered: true })
   assert.deepEqual(calls, [
-    ['sim.console.pace', { factor: 0.5 }],
+    ['sim.console.realtime', { factor: 0.5 }],
     ['sim.console.sensor', { name: 'unit0:gate', triggered: true }],
   ])
 })

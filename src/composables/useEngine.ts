@@ -40,7 +40,7 @@ export interface Engine {
   history: { navigate(step: number, typed: string): string }
   toggleSensor(name: string, enable: boolean): void
   setSensor(name: string, change: { triggered?: boolean; enabled?: boolean }): void
-  setPace(factor: number): void
+  setRealtime(factor: number): void
   selectUnit(unit: number): void
   chooseUnit(unit: number): void
   refreshEditor(): Promise<void>
