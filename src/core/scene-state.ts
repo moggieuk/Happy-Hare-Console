@@ -96,6 +96,9 @@ export function noteFilamentPos(memory: GateMemory, gate: number, before: number
   if (after >= BEYOND_GATE && after !== before) memory.past.add(gate)
   if (after === 0 && memory.past.delete(gate)) memory.unloaded.add(gate)
 }
+// The toolhead as menuconfig names it. One that is not in its list has no name worth showing
+export const toolheadName = (name: unknown) =>
+  typeof name === 'string' && name.trim() && name.trim() !== 'Other/Unknown' ? name.trim() : ''
 export function parkedAt(s: Parking, gate: number) {
   const a = s.encoder_reference,
     b = s.preload_reference,
@@ -544,6 +547,7 @@ export class SceneModel implements GateMemory {
       mmu_cutter_pressed: this.mmuCutter,
       mmu_offcut: this.mmuOffcut,
       espoolers: Object.assign({}, ...Object.values(machine.units).map((u) => u.espooler?.operations || {})),
+      toolhead_name: toolheadName(unit.toolhead.display_name),
       extruder_target_temperature: finite(extruder.target_temperature) ? extruder.target_temperature : null,
       nozzle_diameter: nozzleSize(extruder.nozzle_diameter),
       no_bowden_move: unit.require_bowden_move === false,

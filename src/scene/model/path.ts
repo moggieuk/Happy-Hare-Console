@@ -25,6 +25,19 @@ import { incomingShade } from './context.ts'
 import type { Frame, Link, Memory } from './context.ts'
 import type { SpoolOptions } from '../spool.ts'
 
+// A toolhead's name beside the hot end: one too long for the room there is split at the space nearest its middle
+const NAME_LINE = 24
+export function nameLines(name: string | undefined) {
+  if (!name) return []
+  if (name.length <= NAME_LINE) return [name]
+  const spaces = [...name.matchAll(/ /g)].map((space) => space.index)
+  if (!spaces.length) return [name]
+  const split = spaces.reduce((best, at) =>
+    Math.abs(at - name.length / 2) < Math.abs(best - name.length / 2) ? at : best,
+  )
+  return [name.slice(0, split), name.slice(split + 1)]
+}
+
 export function pathLayout(m: Memory, f: Frame) {
   const { offline, s, view } = f
   const spoolRequests = new Map<number, SpoolOptions>()
@@ -81,6 +94,7 @@ export function pathLayout(m: Memory, f: Frame) {
     bowdenLabel: bowdenUnmeasured(s) ? [t('Scene.Dimensions.Bowden'), bowdenLengthValue(s)] : [bowdenLengthLabel(s)],
     bowdenProgress: bowdenProgressLabel(s),
     extruderTarget: finite(extruderTarget) ? extruderTarget : null,
+    toolheadName: nameLines(s.toolhead_name),
   }
   return {
     ...layout,

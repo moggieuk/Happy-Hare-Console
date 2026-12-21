@@ -22,7 +22,7 @@ import type { Machine, MachineBuffer, MachineEncoder, MachineUnit, Parameters, P
 type LiveEncoder = Omit<MachineEncoder, 'distance'> & { distance?: number }
 interface LiveUnit extends Omit<MachineUnit, 'toolhead' | 'encoder' | 'encoders' | 'buffer'> {
   heaters: unknown[]
-  toolhead: { name: string; parameters: Parameters }
+  toolhead: { name: string; display_name?: string; parameters: Parameters }
   encoder: LiveEncoder | null
   encoders?: Record<string, LiveEncoder>
   buffer: MachineBuffer | null
@@ -86,7 +86,11 @@ export function liveMachine(objects: PrinterObjects): LiveMachine | null {
       has_per_gate_heaters: heaters.length > 0,
       heaters: heaters.length ? heaters : [unit.filament_heater || ''],
       parameters: { ...unit, ...effective(objects, `mmu_unit_parameters ${name}`) },
-      toolhead: { name: toolhead, parameters: effective(objects, `mmu_toolhead ${toolhead}`) },
+      toolhead: {
+        name: toolhead,
+        display_name: text(effective(objects, `mmu_toolhead ${toolhead}`).display_name),
+        parameters: effective(objects, `mmu_toolhead ${toolhead}`),
+      },
       extruder: { name: text(unit.extruder_name) || 'extruder' },
       bowden_lengths: Object.fromEntries(gates.map((g, i) => [String(g), (lengths[i] as number | undefined) ?? -1])),
       sensors: [],

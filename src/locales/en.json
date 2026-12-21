@@ -236,6 +236,7 @@
     "ExtruderTargetTooltip": "Extruder target temperature",
     "NozzleSize": "{mm}mm",
     "NozzleSizeTooltip": "Nozzle diameter",
+    "ToolheadNameTooltip": "Toolhead",
     "ExcessFilament": "Excess filament",
     "Residual": "Residual · {mm}mm",
     "ExtrudedFilament": "Extruded filament",

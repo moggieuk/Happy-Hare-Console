@@ -20,6 +20,23 @@ import fs from 'node:fs'
 import { TelemetryReplay } from './telemetry.ts'
 import { statusText } from './util.ts'
 
+test("the scene carries the toolhead's display name from a recording and from the printer's configuration", async () => {
+  const r = new TelemetryReplay()
+  r.accept(JSON.parse(fs.readFileSync(new URL('../fixtures/ercf-vvd.json', import.meta.url))))
+  const toolhead = r.facts.printer.mmu_machine.units[r.facts.printer.mmu.unit].toolhead
+  assert.equal(r.snapshot().toolhead_name, '') // A recording made before it was captured
+  toolhead.display_name = 'Jabberwocky'
+  assert.equal(r.snapshot().toolhead_name, 'Jabberwocky')
+  toolhead.display_name = 'Other/Unknown'
+  assert.equal(r.snapshot().toolhead_name, '')
+  const { LiveState } = await import('./live-state.ts')
+  const { liveObjects } = await import('./live-fixture.mjs')
+  const objects = liveObjects('ercf-vvd')
+  const section = `mmu_toolhead ${objects.configfile.settings['mmu_unit unit0'].toolhead}`
+  objects.configfile.settings[section].display_name = 'Jabberwocky'
+  assert.equal(new LiveState().accept(objects, 1).toolhead_name, 'Jabberwocky')
+})
+
 test('the scene carries the encoder resolution the tip tolerance is based on', () => {
   const r = new TelemetryReplay()
   r.accept(JSON.parse(fs.readFileSync(new URL('../fixtures/ercf-vvd.json', import.meta.url))))
