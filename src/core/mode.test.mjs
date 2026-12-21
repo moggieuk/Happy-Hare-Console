@@ -23,7 +23,16 @@ import { createConnection } from './connection.ts'
 import { createSession } from './session.ts'
 import { createEditor } from './editor-control.ts'
 import { createStatusView } from './status-view.ts'
-import { detectConnection, hasMmuConfig, versionProblem, versionAtLeast, simulatorApi } from './simulator.ts'
+import {
+  detectConnection,
+  hasMmuConfig,
+  versionProblem,
+  versionAtLeast,
+  simulatorApi,
+  realtimeSpeed,
+  realtimeStop,
+  stopFactor,
+} from './simulator.ts'
 import { connectionControls } from './telemetry-stream.ts'
 // A source identified and its view started, as the real modules do it. What was asked of it, in order
 async function connection(kind, chosen = false, mode = 'live', offline = false, components = []) {
@@ -219,6 +228,14 @@ test('the simulator is given the realtime factor that was chosen and a sensor it
     ['sim.console.realtime', { factor: 0.5 }],
     ['sim.console.sensor', { name: 'unit0:gate', triggered: true }],
   ])
+})
+
+test('the speed slider is even steps, from real time through x10 to instant', () => {
+  assert.deepEqual([0, 1, 4, 9, 10].map(stopFactor), [1, 0.5, 0.2, 0.1, 0])
+  assert.deepEqual([1, 0.5, 0.2, 0.1, 0].map(realtimeStop), [0, 1, 4, 9, 10])
+  assert.deepEqual([0.1, 1 / 3, 0.5, 1].map(realtimeSpeed), [10, 3, 2, 1])
+  // A simulator started faster than the slider goes is shown as it is, at the fastest stop
+  assert.deepEqual([realtimeSpeed(0.02), realtimeStop(0.02)], [50, 9])
 })
 
 test('only a source that has no simulator methods is a printer: a simulator that fails the probe is asked again', async () => {

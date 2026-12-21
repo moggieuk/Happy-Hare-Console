@@ -192,11 +192,11 @@
       "Purge8": "x8 purge speed"
     },
     "Simulator": {
-      "Title": "Simulator",
+      "Title": "Simulator speed",
       "Realtime": "Realtime",
-      "Instant": "instant",
-      "Rate": "{value}×",
-      "RealtimeTooltip": "How much of each move's real duration the simulator spends"
+      "Instant": "Instant",
+      "Rate": "x{value}",
+      "RealtimeTooltip": "How many times faster than real time the simulator shows its moves"
     },
     "Debug": {
       "Title": "Debug",
