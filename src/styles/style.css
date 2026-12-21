@@ -1035,6 +1035,19 @@ select option:disabled,
   position: relative;
   display: block;
 }
+#pace {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#pace-factor {
+  flex: 1;
+  min-width: 0;
+}
+#pace-value {
+  min-width: 5.5em;
+  text-align: right;
+}
 #profiles {
   white-space: nowrap;
   overflow: hidden;
@@ -1705,6 +1718,9 @@ select option:disabled,
     [data-part='nfc-reader'],
     [data-part='encoder']
   ) {
+  cursor: context-menu;
+}
+#scene.simulated [data-sensor] {
   cursor: context-menu;
 }
 #gate-menu {

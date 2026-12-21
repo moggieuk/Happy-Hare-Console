@@ -26,7 +26,9 @@ const said = (error: unknown) => (error as { message?: string } | null)?.message
 export const simulatorApi = (rpc: Rpc) => ({
   setup: (unit: number) => rpc<Setup>('sim.console.setup', { unit }),
   restart: (options: object) => rpc('sim.console.restart', options),
-  sensor: (name: string, enabled: boolean) => rpc('sim.console.sensor', { name, enabled }),
+  sensor: (name: string, change: { enabled?: boolean; triggered?: boolean }) =>
+    rpc<{ enabled?: boolean; triggered?: boolean }>('sim.console.sensor', { name, ...change }),
+  pace: (factor: number) => rpc<{ pace: number }>('sim.console.pace', { factor }),
 })
 
 // An uploaded folder is a configuration only if it holds mmu.cfg, at any depth

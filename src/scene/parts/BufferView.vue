@@ -14,11 +14,14 @@
   This file may be distributed under the terms of the GNU GPLv3 license.
 -->
 <script setup lang="ts">
+import { inject } from 'vue'
 import SensorRings from './SensorRings.vue'
+import { SCENE_MENU } from './keys.ts'
 import type { devices } from '../model/devices.ts'
 import { t } from '../../composables/useI18n'
 
 defineProps<{ buffer: NonNullable<ReturnType<typeof devices>['deviceDrawing']['buffer']> }>()
+const menu = inject(SCENE_MENU, () => {})
 const BORDER = 'var(--scene-border, #96abba)',
   TEXT = 'var(--scene-text, #304c65)',
   TUBE = 'var(--scene-tube-border, #b1c4d2)'
@@ -114,7 +117,11 @@ const BORDER = 'var(--scene-border, #96abba)',
     />
     <template v-for="(sensor, index) in buffer.sensors" :key="sensor.end">
       <path v-if="index" :d="`M${buffer.middle} 95.08 V101.08`" :stroke="BORDER" stroke-width="1.5" />
-      <g :class="['sensor-marker', { 'sensor-disabled': sensor.disabled }]" :data-sensor="sensor.name">
+      <g
+        :class="['sensor-marker', { 'sensor-disabled': sensor.disabled }]"
+        :data-sensor="sensor.name"
+        @click="menu({ sensor: sensor.name }, $event)"
+      >
         <circle :cx="sensor.x" cy="97.88" r="5" :fill="sensor.fill" stroke="#698394" />
         <text
           :x="sensor.x"

@@ -22,6 +22,7 @@ import { lastingWarnings } from './core/live-tip.ts'
 import { pauseStatus } from './core/pause-status.ts'
 import { createAlerts } from './core/alerts.ts'
 import { simulatorApi, hasMmuConfig } from './core/simulator.ts'
+import type { SensorChange } from './core/sensor-menu.ts'
 import { idleOverlay, sensorsSwitched } from './core/overlay.ts'
 import { selectorNotice } from './core/trace-text.ts'
 import { arrowKeySteps } from './core/playback-timing.ts'
@@ -489,10 +490,24 @@ export function startEngine(shell: Shell) {
   }
   const toggleSensor = (name: string, enable: boolean) =>
     action(async () => {
-      const { enabled } = (await sim.sensor(name, enable)) as { enabled?: boolean }
+      const { enabled } = await sim.sensor(name, { enabled: enable })
       sensorsSwitched(store).sensors[name] = enabled ?? enable
       draw()
       message(enable ? t('Status.SensorEnabled', { name }) : t('Status.SensorDisabled', { name }))
+    })
+  // The simulator's sensor is put in a state: the status it then reports is what shows it
+  const setSensor = (name: string, change: SensorChange) =>
+    'enabled' in change
+      ? toggleSensor(name, Boolean(change.enabled))
+      : action(async () => {
+          await sim.sensor(name, change)
+          message(change.triggered ? t('Status.SensorTriggered', { name }) : t('Status.SensorReleased', { name }))
+        })
+  const setPace = (factor: number) =>
+    simulatorAction(async () => {
+      const { pace } = await sim.pace(factor)
+      if (store.setup) store.setup.pace = pace
+      page.pace = pace
     })
   const arrowSteps = (key: string) =>
     arrowKeySteps(store.viewMode === 'live' ? store.replay.following : !store.paused && store.live, key)
@@ -680,6 +695,8 @@ export function startEngine(shell: Shell) {
     send: sendScript,
     history: commandHistory,
     toggleSensor,
+    setSensor,
+    setPace,
     selectUnit,
     chooseUnit: editor.chooseUnit,
     refreshEditor: () => refresh(),

@@ -88,7 +88,11 @@ export function spoolTooltip(
     )
   const tools = (map.ttg_map || []).flatMap((gate, tool) => (gate === index ? [`T${tool}`] : []))
   if (tools.length) lines.push(t('Spool.Tool', { tools: tools.join(', ') }))
-  add('Spool.EndlessSpoolGroup', at('endless_spool_groups'))
+  // A group of one has no other spool to go on to
+  const group = at('endless_spool_groups')
+  if (gateValue(group) && (map.endless_spool_groups || []).filter((other) => other === group).length < 2)
+    lines.push(t('Spool.EndlessSpoolAlone'))
+  else add('Spool.EndlessSpoolGroup', group)
   return lines.join('\n')
 }
 

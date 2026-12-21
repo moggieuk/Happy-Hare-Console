@@ -39,7 +39,12 @@
       "ChooseProfile": "Choose simulator profile",
       "NoProfile": "Choose…",
       "RestartProfile": "Restart profile",
-      "LoadConfig": "Load config"
+      "LoadConfig": "Load config",
+      "Pace": "Realtime",
+      "PaceInstant": "instant",
+      "PaceRealTime": "1×",
+      "PaceValue": "{value}×",
+      "PaceTooltip": "How much of each move's real duration the simulator spends"
     },
     "Playback": {
       "Title": "Telemetry playback",
@@ -275,6 +280,12 @@
     },
     "EncoderOffsetValue": "encoder · {mm}mm",
     "Encoder": "Encoder",
+    "SensorMenu": {
+      "Trigger": "Trigger",
+      "Release": "Release",
+      "Disable": "Disable",
+      "Enable": "Enable"
+    },
     "EncoderReset": "Reset position",
     "ScaleSide": "Scale {side}: 1mm = {scale}",
     "ScaleVaries": "varies",
@@ -427,7 +438,8 @@
     "Weight": "Weight: {remaining} of {initial} g ({percent}%)",
     "WeightUnavailable": "Weight: unavailable",
     "Tool": "Tool: {tools}",
-    "EndlessSpoolGroup": "Endless spool group: {value}"
+    "EndlessSpoolGroup": "Endless spool group: {value}",
+    "EndlessSpoolAlone": "Endless spool group: n/a"
   },
   "Status": {
     "LiveView": "Live view · {status}",
@@ -464,6 +476,8 @@
     },
     "Recording": "Loaded: {name}",
     "Checkpoint": "Loaded checkpoint: earlier motion and inferred geometry are unavailable.",
+    "SensorTriggered": "Sensor {name} triggered.",
+    "SensorReleased": "Sensor {name} released.",
     "SensorEnabled": "Sensor {name} enabled.",
     "SensorDisabled": "Sensor {name} disabled.",
     "Simulator": {

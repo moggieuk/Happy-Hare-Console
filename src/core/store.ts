@@ -42,6 +42,8 @@ export interface Setup {
   // The simulator's profiles, and the one it is running
   profiles?: { name: string; description: string }[]
   profile?: string
+  // How much of each move's real duration the simulator spends: 0 is instant, 1 real time
+  pace?: number
   [field: string]: unknown
 }
 // The step of a recording being played

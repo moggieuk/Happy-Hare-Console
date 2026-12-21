@@ -24,6 +24,9 @@ import { BYPASS } from '../core/bypass.ts'
 import { encoderMenu } from '../core/encoder-menu.ts'
 import { gateMenu } from '../core/gate-menu.ts'
 import { nfcMenu } from '../core/nfc-menu.ts'
+import { sensorMenu } from '../core/sensor-menu.ts'
+import type { SensorChange } from '../core/sensor-menu.ts'
+import { short } from '../core/util.ts'
 import { td1Menu } from '../core/td1-menu.ts'
 import { unitInfo } from '../core/unit-info.ts'
 import { spoolSpacingPixels } from '../core/util.ts'
@@ -88,6 +91,10 @@ function menuItems(subject: MenuSubject) {
     connected = engine().store.connected && page.commandable
   if (typeof subject !== 'object') return gateMenu(unitObjects, subject, connected)
   if ('encoder' in subject) return encoderMenu(unitObjects, subject, connected)
+  if ('sensor' in subject) {
+    const shown = drawing.value?.unitSensors.find(([name]) => name === subject.sensor)?.[1]
+    return sensorMenu(shown, simulated())
+  }
   return 'nfc' in subject ? nfcMenu(unitObjects, subject.nfc, connected) : td1Menu(unitObjects, subject, connected)
 }
 const menuTitle = (subject: MenuSubject) =>
@@ -95,20 +102,30 @@ const menuTitle = (subject: MenuSubject) =>
     ? subject === BYPASS
       ? t('Common.Bypass')
       : t('Common.Gate', { gate: subject })
-    : 'encoder' in subject
-      ? subject.gate === undefined
-        ? t('Scene.Encoder')
-        : t('GateMenu.EncoderGate', { gate: subject.gate })
-      : 'nfc' in subject
-        ? t('GateMenu.NfcShared')
-        : 'gate' in subject
-          ? t('GateMenu.Td1Gate', { gate: subject.gate })
-          : t('GateMenu.Td1OffPath')
+    : 'sensor' in subject
+      ? short(subject.sensor)
+      : 'encoder' in subject
+        ? subject.gate === undefined
+          ? t('Scene.Encoder')
+          : t('GateMenu.EncoderGate', { gate: subject.gate })
+        : 'nfc' in subject
+          ? t('GateMenu.NfcShared')
+          : 'gate' in subject
+            ? t('GateMenu.Td1Gate', { gate: subject.gate })
+            : t('GateMenu.Td1OffPath')
 
+// Only a connected simulator's sensors can be put in a state
+const simulated = () => page.simulator && page.connected && !page.offline
+// A sensor's item changes the simulator; every other item is a command
+function run(command: string, item: { sensor?: SensorChange }, subject: unknown) {
+  if (item.sensor) engine().setSensor((subject as { sensor: string }).sensor, item.sensor)
+  else engine().send(command)
+}
 // A part that is clicked opens its menu there
 provide(SCENE_MENU, (subject, event) => {
   const { store } = engine()
   if (store.offline) return
+  if (typeof subject === 'object' && 'sensor' in subject && !simulated()) return
   if (typeof subject === 'object' && 'offpath' in subject) {
     // A reading waiting shows on the selected unit, which need not be the scanner's
     const shown = subject.offpath
@@ -171,7 +188,7 @@ onBeforeUnmount(() => {
   <svg
     id="scene"
     ref="svg"
-    :class="{ 'hide-dimensions': !settings.values.showDimensions, offline: page.offline }"
+    :class="{ 'hide-dimensions': !settings.values.showDimensions, offline: page.offline, simulated: simulated() }"
     :viewBox="drawing?.viewBox ?? '0 0 850 710'"
     role="img"
     :aria-label="t('Scene.Label')"
@@ -180,5 +197,5 @@ onBeforeUnmount(() => {
   >
     <SceneDrawing v-if="drawing" :drawing="drawing" :renderers="model.spoolRenderers" @scroll="model.scrollRack" />
   </svg>
-  <GateMenu ref="menu" :items="menuItems" :title="menuTitle" @run="engine().send($event)" />
+  <GateMenu ref="menu" :items="menuItems" :title="menuTitle" @run="run" />
 </template>
