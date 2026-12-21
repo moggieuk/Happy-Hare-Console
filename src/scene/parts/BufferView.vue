@@ -52,9 +52,9 @@ const BORDER = 'var(--scene-border, #96abba)',
     <g v-if="buffer.dimensions" class="buffer-dimensions" font-size="9" fill="var(--scene-muted, #6e8190)">
       <template v-for="span in buffer.dimensions" :key="span.label">
         <path :d="span.d" fill="none" :stroke="BORDER" />
-        <text :x="span.x" :y="span.y" text-anchor="middle">{{ span.label }}</text>
+        <text :x="span.x" :y="span.y" text-anchor="end" dominant-baseline="central">{{ span.label }}</text>
       </template>
-      <text :x="buffer.center + 48" y="46" text-anchor="start" font-size="10" :fill="TEXT">{{
+      <text :x="buffer.center + 48" y="38" text-anchor="start" font-size="10" :fill="TEXT">{{
         t('Scene.BufferTitle')
       }}</text>
     </g>
