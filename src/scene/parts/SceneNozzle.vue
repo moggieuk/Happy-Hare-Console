@@ -78,6 +78,13 @@ const MUTED = 'var(--scene-muted, #6e8190)'
       stroke-width="7"
     />
     <g v-if="drawing.retained.label" id="cut-fragment-label">
+      <path
+        v-if="drawing.retained.label.pointer !== null"
+        id="cut-fragment-pointer"
+        :d="`M${E + 73} ${drawing.retained.label.y} H${E + 65} L${E + 6} ${drawing.retained.label.pointer}`"
+        fill="none"
+        stroke="var(--scene-border, #96abba)"
+      />
       <text
         id="cut-fragment-length"
         :x="E + 76"

@@ -368,6 +368,28 @@ test("the encoder's offset from a gate's exit sensor is drawn left of the sensor
   drawer.remove()
 })
 
+test("a cut fragment's length stops above the heater block and points at the fragment from there", async () => {
+  const store = await recordedStore('ercf-vvd')
+  const view = show(store, 0, false)
+  const drawer = scene(() => {})
+  const state = view.state as unknown as Loose & { layout: { nozzle: number } }
+  const label = async (start: number) => {
+    state.retained_segment = { start, end: start + 10, color: 'ff0000' }
+    await drawer.draw(view, SETTINGS)
+    return {
+      y: Number(drawer.page.querySelector('#cut-fragment-length')!.getAttribute('y')),
+      pointer: drawer.page.querySelector('#cut-fragment-pointer')?.getAttribute('d'),
+    }
+  }
+  const above = await label(state.layout.nozzle - 90),
+    below = await label(state.layout.nozzle - 20)
+  expect(above.pointer).toBeUndefined()
+  expect(above.y).toBeLessThan(369)
+  expect(below.y).toBe(369)
+  expect(Number(below.pointer!.split(' ').at(-1))).toBeGreaterThan(375)
+  drawer.remove()
+})
+
 test("the toolhead's name is beside the hot end, on two lines when it is long, and absent when there is none", async () => {
   const store = await recordedStore('ercf-vvd')
   const view = show(store, 0, false)
