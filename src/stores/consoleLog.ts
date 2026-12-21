@@ -35,17 +35,22 @@ export const useConsoleLog = defineStore('consoleLog', () => {
   const toEnd = ref(0)
   let next = 0
   function line(text: unknown, kind = 'response') {
-    const time = new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) + ' '
+    const time = new Date().toLocaleTimeString('en-GB', { hour12: false }) + ' '
     const added = String(text)
       .split('\n')
       .map((entry): ConsoleLine => {
-        // Klipper marks an error with '!!': the row's color says so here
+        // Klipper marks an error with '!!' and other output with '//': the row's color says so here
         // and a host action, such as a macro's prompt, is a row the panel draws only when asked
         const marked = entry.startsWith('!!') || entry.startsWith('Unknown command:') ? 'error' : kind
         const shown = kind !== 'command' && entry.startsWith('// action:') ? 'action' : marked
         return kind === 'command'
           ? { id: next++, kind: shown, time, command: entry, tail: entry }
-          : { id: next++, kind: shown, time, ...consoleMarkup(entry.replace(/^!!\s*/, '')) }
+          : {
+              id: next++,
+              kind: shown,
+              time,
+              ...consoleMarkup(shown === 'action' ? entry : entry.replace(/^!!\s*|^\/\/( |$)/, '')),
+            }
       })
     lines.value = [...lines.value, ...added].slice(-LIMIT)
   }
