@@ -230,12 +230,12 @@ test('the simulator is given the realtime factor that was chosen and a sensor it
   ])
 })
 
-test('the realtime slider is even steps of speed, from instant and x10 to real time', () => {
-  assert.deepEqual([0, 1, 6, 9, 10].map(stopFactor), [0, 0.1, 0.2, 0.5, 1])
-  assert.deepEqual([0, 0.1, 0.2, 0.5, 1].map(realtimeStop), [0, 1, 6, 9, 10])
+test('the speed slider is even steps, from real time through x10 to instant', () => {
+  assert.deepEqual([0, 1, 4, 9, 10].map(stopFactor), [1, 0.5, 0.2, 0.1, 0])
+  assert.deepEqual([1, 0.5, 0.2, 0.1, 0].map(realtimeStop), [0, 1, 4, 9, 10])
   assert.deepEqual([0.1, 1 / 3, 0.5, 1].map(realtimeSpeed), [10, 3, 2, 1])
   // A simulator started faster than the slider goes is shown as it is, at the fastest stop
-  assert.deepEqual([realtimeSpeed(0.02), realtimeStop(0.02)], [50, 1])
+  assert.deepEqual([realtimeSpeed(0.02), realtimeStop(0.02)], [50, 9])
 })
 
 test('only a source that has no simulator methods is a printer: a simulator that fails the probe is asked again', async () => {

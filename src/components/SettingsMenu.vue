@@ -67,7 +67,7 @@ const simulated = computed(() => page.simulator && page.connected && !page.offli
 const realtimeDragged = ref<number | null>(null)
 const realtimeText = computed(() => {
   const factor = realtimeDragged.value === null ? page.realtime : stopFactor(realtimeDragged.value)
-  return factor <= 0 ? t('Settings.Simulator.Instant') : t('Settings.Simulator.Rate', { value: realtimeSpeed(factor) })
+  return factor > 0 && factor < 1 ? t('Settings.Simulator.Rate', { value: realtimeSpeed(factor) }) : ''
 })
 watch(
   () => [page.realtime, page.busy],
@@ -220,19 +220,24 @@ onBeforeUnmount(() => {
         class="console-setting-slider"
         for="realtime-factor"
         :data-tooltip="t('Settings.Simulator.RealtimeTooltip')"
-        >{{ t('Settings.Simulator.Realtime') }} <output id="realtime-value">{{ realtimeText }}</output><span
-          class="slider-track"
+        ><span class="slider-track"
           ><input
             id="realtime-factor"
             type="range"
             min="0"
             :max="REALTIME_STOPS"
             step="1"
+            :aria-label="t('Settings.Simulator.Title')"
             :value="realtimeDragged ?? realtimeStop(page.realtime)"
             :disabled="page.busy"
             @input="realtimeDragged = Number(($event.target as HTMLInputElement).value)"
             @change="engine().setRealtime(stopFactor(Number(($event.target as HTMLInputElement).value)))" /></span
-      ></label>
+        ><span class="slider-ends"
+          ><span>{{ t('Settings.Simulator.Realtime') }}</span
+          ><output id="realtime-value">{{ realtimeText }}</output
+          ><span>{{ t('Settings.Simulator.Instant') }}</span></span
+        ></label
+      >
     </template>
     <div v-if="ui.debugShown" id="debug-settings">
       <div class="settings-divider" role="separator" :aria-label="t('Settings.Debug.Label')">

@@ -31,13 +31,13 @@ export const simulatorApi = (rpc: Rpc) => ({
   realtime: (factor: number) => rpc<{ realtime: number }>('sim.console.realtime', { factor }),
 })
 
-// The Realtime slider is even steps of speed: instant at 0, then x10 down to x1 (real time) at its far end
+// The speed slider is even steps: real time (x1) at 0, up to x10, then instant at its far end
 export const REALTIME_STOPS = 10
-// How many times real time a factor (the share of each move's real duration that is spent) runs at
+
 export const realtimeSpeed = (factor: number) => (factor > 0 ? Math.round(10 / Math.min(factor, 1)) / 10 : Infinity)
 export const realtimeStop = (factor: number) =>
-  factor > 0 ? REALTIME_STOPS + 1 - Math.round(Math.min(realtimeSpeed(factor), REALTIME_STOPS)) : 0
-export const stopFactor = (stop: number) => (stop > 0 ? 1 / (REALTIME_STOPS + 1 - stop) : 0)
+  factor > 0 ? Math.round(Math.min(realtimeSpeed(factor), REALTIME_STOPS)) - 1 : REALTIME_STOPS
+export const stopFactor = (stop: number) => (stop < REALTIME_STOPS ? 1 / (stop + 1) : 0)
 
 // An uploaded folder is a configuration only if it holds mmu.cfg, at any depth
 export const hasMmuConfig = (names: string[]) => names.some((name) => /(^|\/)mmu\.cfg$/.test(name))
