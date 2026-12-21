@@ -22,6 +22,7 @@ import { useUi } from '../stores/ui'
 import LayoutEditor from './LayoutEditor.vue'
 import SpoolStylePicker from './SpoolStylePicker.vue'
 import { t } from '../composables/useI18n'
+import { engine } from '../composables/useEngine'
 import { LOCALES } from '../core/i18n.ts'
 
 const EVENT_WINDOWS = [500, 1000, 2500, 5000, 10000]
@@ -60,6 +61,10 @@ const bowden2 = speed('bowdenSpeed', 2),
   purge4 = speed('purgeSpeed', 4),
   purge8 = speed('purgeSpeed', 8)
 const playback = computed(() => page.viewMode !== 'live')
+const simulated = computed(() => page.simulator && page.connected && !page.offline)
+const realtime = computed(() =>
+  page.pace <= 0 ? t('Settings.Simulator.Instant') : t('Settings.Simulator.Rate', { value: Math.min(page.pace, 1) }),
+)
 
 function pressedElsewhere(event: Event) {
   const target = event.target as Node
@@ -196,6 +201,24 @@ onBeforeUnmount(() => {
           ><input id="compress-purge-8" v-model="purge8" type="checkbox" />{{ t('Settings.Playback.Purge8') }}</label
         >
       </div>
+    </template>
+    <template v-if="simulated">
+      <div class="settings-divider" role="separator" :aria-label="t('Settings.Simulator.Title')">
+        {{ t('Settings.Simulator.Title') }}
+      </div>
+      <label class="console-setting-slider" for="pace-factor" :data-tooltip="t('Settings.Simulator.RealtimeTooltip')"
+        >{{ t('Settings.Simulator.Realtime') }} <output id="pace-value">{{ realtime }}</output><span
+          class="slider-track"
+          ><input
+            id="pace-factor"
+            type="range"
+            min="0"
+            max="1"
+            step="0.05"
+            :value="page.pace"
+            :disabled="page.busy"
+            @change="engine().setPace(Number(($event.target as HTMLInputElement).value))" /></span
+      ></label>
     </template>
     <div v-if="ui.debugShown" id="debug-settings">
       <div class="settings-divider" role="separator" :aria-label="t('Settings.Debug.Label')">

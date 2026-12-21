@@ -22,12 +22,14 @@ interface MenuItem {
   icon: string
   command: string
   disabled: boolean
+  // What a simulator's sensor is asked to do, in place of a command
+  sensor?: { triggered?: boolean; enabled?: boolean }
 }
 const CLOSE_AFTER_MS = 8000
 // `items(subject)` is the menu for what it is opened for, which `title(subject)` names
 // Whatever the menu is opened for is its owner's to say
 const props = defineProps<{ items(subject: unknown): MenuItem[]; title(subject: unknown): string }>()
-const emit = defineEmits<{ run: [command: string] }>()
+const emit = defineEmits<{ run: [command: string, item: MenuItem, subject: unknown] }>()
 
 const menu = ref<HTMLElement | null>(null)
 const subject = shallowRef<unknown>(null),
@@ -59,8 +61,9 @@ function refresh() {
   if (subject.value !== null) shown.value = props.items(subject.value)
 }
 function choose(item: MenuItem) {
+  const chosenFor = subject.value
   close()
-  emit('run', item.command)
+  emit('run', item.command, item, chosenFor)
 }
 
 const pressed = (event: Event) => {

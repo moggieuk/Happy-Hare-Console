@@ -1495,7 +1495,7 @@ test('a spool tooltip lists its gate map entry and leaves out unset values', () 
       td: [null, null],
       rfid: ['', ''],
       ttg_map: [1, 0],
-      endless_spool_groups: [0, 1],
+      endless_spool_groups: [0, 1, 0],
       initial_weight: [1000, -1],
       remaining_weight: [750, -1],
     },
@@ -1520,8 +1520,8 @@ test('a spool tooltip lists its gate map entry and leaves out unset values', () 
     'Speed override: 85%',
     'Weight: unavailable',
     'Tool: T0',
-    'Endless spool group: 1',
-  ]) // Only a changed speed is listed
+    'Endless spool group: n/a',
+  ]) // Only a changed speed is listed, and a group of one spool is no group
   assert.equal(spoolTooltip({ gate_status: [] }, 0).split('\n')[0], 'Gate 0 · Unknown') // Old recordings carry no gate map
 })
 test('the gear spacing eases between grip states over half a second instead of snapping', () => {

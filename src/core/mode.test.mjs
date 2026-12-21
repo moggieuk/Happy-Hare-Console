@@ -210,11 +210,15 @@ test('a status capture played to its end goes back to the printer from its last 
   assert.deepEqual(from, [last])
 })
 
-test('the simulator keeps the pace it was given, whichever view is shown', () => {
+test('the simulator is given the pace that was chosen and a sensor its state', () => {
   const calls = []
-  const api = simulatorApi((method) => calls.push(method))
-  for (const request of Object.values(api)) request()
-  assert.ok(!calls.includes('sim.console.pace'))
+  const api = simulatorApi((method, params) => calls.push([method, params]))
+  api.pace(0.5)
+  api.sensor('unit0:gate', { triggered: true })
+  assert.deepEqual(calls, [
+    ['sim.console.pace', { factor: 0.5 }],
+    ['sim.console.sensor', { name: 'unit0:gate', triggered: true }],
+  ])
 })
 
 test('only a source that has no simulator methods is a printer: a simulator that fails the probe is asked again', async () => {

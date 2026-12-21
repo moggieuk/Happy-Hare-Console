@@ -191,6 +191,13 @@
       "Purge4": "x4 purge speed",
       "Purge8": "x8 purge speed"
     },
+    "Simulator": {
+      "Title": "Simulator",
+      "Realtime": "Realtime",
+      "Instant": "instant",
+      "Rate": "{value}×",
+      "RealtimeTooltip": "How much of each move's real duration the simulator spends"
+    },
     "Debug": {
       "Title": "Debug",
       "Label": "Debug controls",
@@ -275,6 +282,12 @@
     },
     "EncoderOffsetValue": "encoder · {mm}mm",
     "Encoder": "Encoder",
+    "SensorMenu": {
+      "Trigger": "Trigger",
+      "Release": "Release",
+      "Disable": "Disable",
+      "Enable": "Enable"
+    },
     "EncoderReset": "Reset position",
     "ScaleSide": "Scale {side}: 1mm = {scale}",
     "ScaleVaries": "varies",
@@ -427,7 +440,8 @@
     "Weight": "Weight: {remaining} of {initial} g ({percent}%)",
     "WeightUnavailable": "Weight: unavailable",
     "Tool": "Tool: {tools}",
-    "EndlessSpoolGroup": "Endless spool group: {value}"
+    "EndlessSpoolGroup": "Endless spool group: {value}",
+    "EndlessSpoolAlone": "Endless spool group: n/a"
   },
   "Status": {
     "LiveView": "Live view · {status}",
@@ -464,6 +478,8 @@
     },
     "Recording": "Loaded: {name}",
     "Checkpoint": "Loaded checkpoint: earlier motion and inferred geometry are unavailable.",
+    "SensorTriggered": "Sensor {name} triggered.",
+    "SensorReleased": "Sensor {name} released.",
     "SensorEnabled": "Sensor {name} enabled.",
     "SensorDisabled": "Sensor {name} disabled.",
     "Simulator": {

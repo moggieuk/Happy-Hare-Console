@@ -54,7 +54,6 @@ const idle = computed(() =>
   connectIdle({ offline: page.offline, connected: page.connected, typed: typed.value, url: page.connectionUrl }),
 )
 const held = computed(() => page.offline || page.busy)
-
 const recording = ref<HTMLInputElement | null>(null),
   folder = ref<HTMLInputElement | null>(null)
 async function chosen() {

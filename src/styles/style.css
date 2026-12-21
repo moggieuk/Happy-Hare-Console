@@ -1707,6 +1707,9 @@ select option:disabled,
   ) {
   cursor: context-menu;
 }
+#scene.simulated [data-sensor] {
+  cursor: context-menu;
+}
 #gate-menu {
   position: absolute;
   z-index: 5;

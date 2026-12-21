@@ -15,11 +15,14 @@
   This file may be distributed under the terms of the GNU GPLv3 license.
 -->
 <script setup lang="ts">
+import { inject } from 'vue'
 import SensorRings from './SensorRings.vue'
+import { SCENE_MENU } from './keys.ts'
 import type { sensorMarkers } from '../model/markers.ts'
 import { t } from '../../composables/useI18n'
 
 defineProps<{ drawing: ReturnType<typeof sensorMarkers>['sensorDrawing'] }>()
+const menu = inject(SCENE_MENU, () => {})
 </script>
 
 <template>
@@ -28,6 +31,7 @@ defineProps<{ drawing: ReturnType<typeof sensorMarkers>['sensorDrawing'] }>()
       :class="['sensor-marker', { 'virtual-gate-sensor': marker.lit !== null, 'sensor-disabled': marker.disabled }]"
       :data-sensor="marker.name"
       :style="marker.lit !== null ? `--sensor-lit:${marker.lit}` : undefined"
+      @click="menu({ sensor: marker.name }, $event)"
     >
       <text
         v-if="marker.label"
