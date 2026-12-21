@@ -35,7 +35,7 @@ export const useConsoleLog = defineStore('consoleLog', () => {
   const toEnd = ref(0)
   let next = 0
   function line(text: unknown, kind = 'response') {
-    const time = new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) + ' '
+    const time = new Date().toLocaleTimeString('en-GB', { hour12: false }) + ' '
     const added = String(text)
       .split('\n')
       .map((entry): ConsoleLine => {
