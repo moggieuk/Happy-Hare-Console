@@ -713,7 +713,7 @@ h2[data-tooltip] {
 }
 #console-tooltip {
   position: fixed;
-  z-index: 20;
+  z-index: 70;
   top: calc(100% + 6px);
   left: 0;
   width: max-content;
