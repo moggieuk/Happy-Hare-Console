@@ -54,14 +54,6 @@ const idle = computed(() =>
   connectIdle({ offline: page.offline, connected: page.connected, typed: typed.value, url: page.connectionUrl }),
 )
 const held = computed(() => page.offline || page.busy)
-const paceText = computed(() =>
-  page.pace <= 0
-    ? t('Panels.Connection.PaceInstant')
-    : page.pace >= 1
-      ? t('Panels.Connection.PaceRealTime')
-      : t('Panels.Connection.PaceValue', { value: page.pace }),
-)
-
 const recording = ref<HTMLInputElement | null>(null),
   folder = ref<HTMLInputElement | null>(null)
 async function chosen() {
@@ -174,19 +166,6 @@ function configChosen() {
           {{ t('Panels.Connection.LoadConfig') }}
         </button>
       </div>
-      <label id="pace" :data-tooltip="t('Panels.Connection.PaceTooltip')"
-        >{{ t('Panels.Connection.Pace') }}
-        <input
-          id="pace-factor"
-          type="range"
-          min="0"
-          max="1"
-          step="0.05"
-          :value="page.pace"
-          :disabled="held"
-          @change="engine().setPace(Number(($event.target as HTMLInputElement).value))"
-        /><span id="pace-value">{{ paceText }}</span></label
-      >
       <p
         id="simulator-message"
         class="note"
