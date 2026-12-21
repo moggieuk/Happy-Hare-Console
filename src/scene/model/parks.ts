@@ -20,7 +20,7 @@ import type { MeasuredPath } from '../../core/path-measure.ts'
 import { parkedAt } from '../../core/scene-state.ts'
 import type { GateReference } from '../../core/types.ts'
 import { spoolWindingRadius } from '../spool.ts'
-import { SPOOL_TIP, spoolFill } from './context.ts'
+import { SPOOL_TIP, spoolFill, spoolGone } from './context.ts'
 import type { Frame, Memory } from './context.ts'
 import type { pathLayout } from './path.ts'
 
@@ -140,7 +140,7 @@ export function branchParks(m: Memory, c: Context) {
   // Where each gate's parked filament ends in its branch, for the gates that have one
   const branchFronts = new Map(
     (virtual?.branches || [])
-      .filter((branch) => s.gate_status?.[branch.gate] !== 0 && spoolFill(s, branch.gate) > 0)
+      .filter((branch) => s.gate_status?.[branch.gate] !== 0 && !spoolGone(s, branch.gate))
       .map((branch) => [branch.gate, feedFront(branch.gate)]),
   )
   return {

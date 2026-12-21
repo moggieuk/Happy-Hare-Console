@@ -116,6 +116,10 @@ export const MASK_HEIGHT = 700
 export function spoolFill(state: Pick<State, 'spool_percentages' | 'gate_status'>, gate: number) {
   return state.spool_percentages?.[gate] ?? (state.gate_status?.[gate] === 0 ? 0 : 100)
 }
+// A gate that still reports filament has it to draw, though the weight says its spool is used up
+export function spoolGone(state: Pick<State, 'spool_percentages' | 'gate_status'>, gate: number) {
+  return spoolFill(state, gate) === 0 && (state.gate_status?.[gate] ?? 0) === 0
+}
 
 // A filament's color as drawn, with its alpha where it is translucent, as its spool is wound
 export const gateShade = (s: Pick<State, 'gate_colors' | 'gate_color_alpha'>, gate: number) =>

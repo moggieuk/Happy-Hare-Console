@@ -26,7 +26,7 @@ import type { LibraryEntry } from '../../core/spool-library.ts'
 import { spoolWindingRadius, espoolerActive, translucent } from '../spool.ts'
 import { readerStatus, pendingSpool, readerWidth, READER_PULSE_MS } from '../nfc-reader.ts'
 import type { Nfc } from '../nfc-reader.ts'
-import { gateShade, spoolFill } from './context.ts'
+import { gateShade, spoolFill, spoolGone } from './context.ts'
 import type { Frame, Memory, View } from './context.ts'
 import { spoolMotion } from './spools.ts'
 import type { Espooler } from './spools.ts'
@@ -254,7 +254,7 @@ export function rack(m: Memory, c: Context) {
     const branch = virtual?.branches.find((branch) => branch.gate === index)
     // The filament from the spool up to where it parks in its branch
     let feed = null
-    if (branch && percent > 0 && s.gate_status?.[index] !== 0) {
+    if (branch && s.gate_status?.[index] !== 0 && !spoolGone(s, index)) {
       const top = 470 + mmuOffset,
         bottom = y - spoolWindingRadius(percent) * spoolScale,
         feedTop = Math.min(bottom, Math.max(top, feedFront(index)))
@@ -269,6 +269,8 @@ export function rack(m: Memory, c: Context) {
       color: translucent(color, s.gate_color_alpha?.[index]),
       fillPercent: percent,
       showFillPercent: finite(s.spool_percentages?.[index]),
+      // Filament at the gate of a spool whose weight says it is used up
+      usedUp: percent === 0 && !spoolGone(s, index),
       windingOpacity: s.gate_eject?.gate === index ? 1 - s.gate_eject.fade : 1,
       shadowStyle: settings.spoolRealism ? 'blur' : 'crisp',
       windingLines: settings.spoolRealism,

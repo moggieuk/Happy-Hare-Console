@@ -318,6 +318,15 @@ const EXTRAS: [fixture: string, name: string, change: (parts: Parts) => void, sh
     ['homing-sensor-ring'],
   ],
   ['ercf-vvd', 'reduced motion', () => {}, ['espooler'], { reducedMotion: true }],
+  [
+    'emu',
+    'filament at the gate of a used up spool',
+    ({ s }) => {
+      ;(s.spool_percentages as number[])[1] = 0
+      ;(s.gate_status as number[])[1] = 1
+    },
+    ['spool-low-warning'],
+  ],
 ]
 
 test('what the recordings do not hold is drawn as it was', { timeout: 600_000 }, async () => {

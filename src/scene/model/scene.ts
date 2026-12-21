@@ -16,7 +16,7 @@
 
 // It reads nothing from the page and changes nothing in it; the caller passes what to draw (view) and how (settings).
 import { rackIdleReturn, rackReturnsFor } from '../../core/scene-geometry.ts'
-import { spoolFill } from './context.ts'
+import { spoolGone } from './context.ts'
 import type { Frame, Hooks, Memory, Settings, View } from './context.ts'
 import { pathLayout } from './path.ts'
 import { branchParks } from './parks.ts'
@@ -91,7 +91,7 @@ export function createSceneModel(hooks: Hooks) {
       filament: {
         dash: c.filamentDash,
         opacity: c.fullTipOpacity * (state.gate_eject?.gate === gate ? 1 - state.gate_eject.fade : 1),
-        hidden: c.slidingRack || (spoolFill(state, gate) === 0 && !c.withdrawing),
+        hidden: c.slidingRack || (spoolGone(state, gate) && !c.withdrawing),
       },
       branches: c.branches,
       rack: c.rackDrawing,
