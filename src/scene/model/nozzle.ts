@@ -21,7 +21,7 @@ import { fragmentTipShape } from '../../core/filament-motion.ts'
 import { purgeOutletColor, purgeCoils, purgeStrandLength, meltColor } from '../../core/purge.ts'
 import { finite, round1 } from '../../core/util.ts'
 import { t } from '../../core/i18n.ts'
-import { incomingShade, meltShade, spoolFill } from './context.ts'
+import { incomingShade, meltShade, spoolGone } from './context.ts'
 import type { Frame } from './context.ts'
 import type { pathLayout } from './path.ts'
 import type { selectedTip } from './tip.ts'
@@ -112,7 +112,7 @@ export function nozzle(c: Context) {
   const meltingTip = tip >= end - 0.001 && plan && s.extruded_mm < plan.start_mm + plan.retained_mm - 1e-6
   const fillHeight = (nozzleExit - nozzleZero) * (s.nozzle_fill_fraction ?? 1)
   const attached =
-    spoolFill(s, gate) > 0 && (s.tip_shapes?.[gate] === 'cone' || meltingTip || (s.cone_edge_opacity as number) > 0)
+    !spoolGone(s, gate) && (s.tip_shapes?.[gate] === 'cone' || meltingTip || (s.cone_edge_opacity as number) > 0)
       ? shapedTip(tip, incomingShade(s), 'attached-tip')
       : null
   // Where the incoming filament's body has got to in the melt, and a square-ended fragment in it: the melt is drawn

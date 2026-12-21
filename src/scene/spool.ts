@@ -84,6 +84,7 @@ export interface SpoolOptions extends SpoolMotion {
   fillPercent: number
   viewAngle: number
   showFillPercent?: boolean
+  usedUp?: boolean
   shadowStyle?: string
   windingLines?: boolean
   windingOpacity?: number
@@ -109,6 +110,7 @@ function spoolMarkup({
   glow = 0,
   pulse = null,
   showFillPercent = false,
+  usedUp = false,
   shadowStyle = 'blur',
   windingLines = true,
   tag = true,
@@ -207,7 +209,7 @@ function spoolMarkup({
   if (glow > 0) {
     svg += `<ellipse data-part="selected-spool-backlight" cx="${(spoolDepth * Math.sin(spoolViewAngle)) / 2 + 4 / spoolScale}" cy="10.5" rx="3" ry=".9" opacity="${glow}" fill="url(#spool-led-${idPrefix})" pointer-events="none"/>`
   }
-  if (showFillPercent && Number.isFinite(fillPercent) && fillPercent > 0) {
+  if (usedUp || (showFillPercent && Number.isFinite(fillPercent) && fillPercent > 0)) {
     const label = Math.round(Math.min(100, fillPercent))
     const nearlyEmpty = label === 0
     const bright = brightness(color) > BRIGHT_FILAMENT // The label sits on the winding, so it must contrast with the filament
@@ -260,6 +262,7 @@ export class SpoolRenderer {
       fillPercent,
       viewAngle,
       showFillPercent,
+      usedUp,
       shadowStyle,
       windingLines,
       windingOpacity = 1,
@@ -272,6 +275,7 @@ export class SpoolRenderer {
       fillPercent,
       viewAngle,
       showFillPercent,
+      usedUp,
       shadowStyle,
       windingLines,
       windingOpacity,
