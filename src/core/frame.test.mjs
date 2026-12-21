@@ -194,8 +194,8 @@ test('a frame that throws is reported once and the loop keeps running', () => {
   assert.deepEqual(c.messages, ['Drawing failed: bad value'])
 })
 
-test('only a recording is played faster, and slow motion overrides it', () => {
-  const rate = (playback, speed, slow = false) => animationRate({ playback, speed, slow })
+test('only what was recorded is played faster, and slow motion overrides it', () => {
+  const rate = (recorded, speed, slow = false) => animationRate({ recorded, speed, slow })
   assert.deepEqual([rate(true, 1), rate(true, 10), rate(false, 10)], [1, 10, 1])
   assert.deepEqual([rate(true, 10, true), rate(false, 1, true)], [0.1, 0.1])
 })

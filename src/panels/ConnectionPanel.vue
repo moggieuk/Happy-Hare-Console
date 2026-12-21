@@ -20,6 +20,7 @@ import { engine } from '../composables/useEngine'
 import { useRecordingDrop } from '../composables/useRecordingDrop'
 import { connectionControls, recordControl, connectIdle } from '../core/telemetry-stream.ts'
 import { usePage } from '../stores/page'
+import { REALTIME_STOPS, realtimeSpeed, realtimeStop, stopFactor } from '../core/simulator.ts'
 import { t } from '../composables/useI18n'
 
 const page = usePage()
@@ -54,6 +55,19 @@ const idle = computed(() =>
   connectIdle({ offline: page.offline, connected: page.connected, typed: typed.value, url: page.connectionUrl }),
 )
 const held = computed(() => page.offline || page.busy)
+const simulated = computed(() => page.simulator && page.connected && !page.offline)
+// The stop the slider is being dragged over is named as it goes, until the simulator has answered
+const realtimeDragged = ref<number | null>(null)
+const realtimeText = computed(() => {
+  const factor = realtimeDragged.value === null ? page.realtime : stopFactor(realtimeDragged.value)
+  return factor > 0 && factor < 1 ? t('Panels.Connection.SpeedRate', { value: realtimeSpeed(factor) }) : ''
+})
+watch(
+  () => [page.realtime, page.busy],
+  () => {
+    if (!page.busy) realtimeDragged.value = null
+  },
+)
 const recording = ref<HTMLInputElement | null>(null),
   folder = ref<HTMLInputElement | null>(null)
 async function chosen() {
@@ -185,6 +199,30 @@ function configChosen() {
         :disabled="held"
         @change="configChosen"
       />
+      <template v-if="simulated">
+        <div class="settings-divider" role="separator" :aria-label="t('Panels.Connection.SpeedTitle')">
+          {{ t('Panels.Connection.SpeedTitle') }}
+        </div>
+        <label class="console-setting-slider" for="realtime-factor" :data-tooltip="t('Panels.Connection.SpeedTooltip')"
+          ><span class="slider-track"
+            ><input
+              id="realtime-factor"
+              type="range"
+              min="0"
+              :max="REALTIME_STOPS"
+              step="1"
+              :aria-label="t('Panels.Connection.SpeedTitle')"
+              :value="realtimeDragged ?? realtimeStop(page.realtime)"
+              :disabled="page.busy"
+              @input="realtimeDragged = Number(($event.target as HTMLInputElement).value)"
+              @change="engine().setRealtime(stopFactor(Number(($event.target as HTMLInputElement).value)))" /></span
+          ><span class="slider-ends"
+            ><span>{{ t('Panels.Connection.SpeedRealtime') }}</span
+            ><output id="realtime-value">{{ realtimeText }}</output
+            ><span>{{ t('Panels.Connection.SpeedInstant') }}</span></span
+          ></label
+        >
+      </template>
     </div>
   </Panel>
 </template>
