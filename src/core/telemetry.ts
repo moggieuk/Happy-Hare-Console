@@ -591,6 +591,16 @@ export class TelemetryReplay extends SceneModel {
           travel = Math.min(d - returned, Math.max(0, gears - tip))
         }
       }
+      const target = state.active_sensors.find(
+        (n) =>
+          n === start.endstop || short(n) === short(start.endstop || '') || short(n) === `${start.endstop}_${gate}`,
+      )
+      // A sensor that a homing move never triggered was never reached, and an empty gate has nothing to feed
+      const missed = target && !/filament_(compression|tension)|encoder/.test(target) && state.sensors[target].position
+      if (start.homing && outcome.homed === false && gearing && !extruding && d > 0 && finite(missed)) {
+        const short = preloadEndstop(state, target as string, missed) - 0.001 - tip
+        if (short > 0) travel = state.gate_status?.[gate] === 0 ? 0 : Math.min(travel, short)
+      }
       if (buffered && gearing && !extruding && !gripped) this.taut[gate] = d > 0 ? taut - returned : 0
       this.pulled[gate] = gripped && gearing && !extruding ? Math.max(0, number(this.pulled[gate]) - d) : 0
       // Extruder-only retraction loses traction at the gears; discard further rotation.
@@ -640,10 +650,6 @@ export class TelemetryReplay extends SceneModel {
         } else if (tip >= state.layout.mmu_encoder) next = Math.max(next, state.layout.mmu_encoder)
       }
 
-      const target = state.active_sensors.find(
-        (n) =>
-          n === start.endstop || short(n) === short(start.endstop || '') || short(n) === `${start.endstop}_${gate}`,
-      )
       if (start.homing && outcome.homed && target) {
         const sensor = state.sensors[target]
         const forward = start.trigger_state ?? number(start.requested_mm, d) > 0
