@@ -122,18 +122,9 @@ export function startEngine(shell: Shell) {
       'connected',
     )
   }
-  // The record control, the source row and the like follow the store through the page's copy of it
+  // The telemetry log line, the source row and the like follow the store through the page's copy of it
   function renderRecordControl() {
     page.sync(store)
-  }
-  function setRecordMode(mode: string) {
-    return rpc('printer.gcode.script', { script: `MMU_TELEMETRY MODE=${mode}` }).then(
-      () => true,
-      (error) => {
-        message(failure(error), true)
-        return false
-      },
-    )
   }
   function renderConnectionControls() {
     page.sync(store)
@@ -319,7 +310,7 @@ export function startEngine(shell: Shell) {
     if (!statusView.showLatest()) page.modeText = t('Status.LiveWaiting')
   }
   // The near-live stream shows the printer's event stream; sensor readings are overlaid while it is idle, and the
-  // recording mode (a status variable) drives the Record control. Both come from the status subscription.
+  // recording mode (a status variable) drives the telemetry log line. Both come from the status subscription.
   function showStreamStatus() {
     const mmu = store.liveState.objects.mmu
     store.statusSensors = mmu?.sensors || null
@@ -693,7 +684,6 @@ export function startEngine(shell: Shell) {
     connect,
     loadRecording,
     changeView,
-    setRecordMode,
     restartProfile,
     loadConfig,
     press: (control) => playback.press(control as Parameters<typeof playback.press>[0]),

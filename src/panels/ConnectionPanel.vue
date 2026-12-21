@@ -82,10 +82,17 @@ async function viewChosen(event: Event) {
   await nextTick()
   select.value = page.viewMode
 }
-async function recordChosen(event: Event) {
-  const select = event.target as HTMLSelectElement
-  if (!(await engine().setRecordMode(select.value))) select.value = record.value.value
-}
+// Whether the printer is writing the stream to its log: set there, with MMU_TELEMETRY
+const recordText = computed(() =>
+  t('Panels.Connection.TelemetryLog', {
+    mode:
+      record.value.value === 'on'
+        ? t('Panels.Connection.RecordOn')
+        : record.value.value === 'toolchange'
+          ? t('Panels.Connection.RecordToolchange')
+          : t('Panels.Connection.RecordOff'),
+  }),
+)
 function configChosen() {
   const files = [...(folder.value!.files || [])]
   folder.value!.value = ''
@@ -143,14 +150,7 @@ function configChosen() {
     <p id="telemetry-hint" class="note" :hidden="!controls.hint">
       {{ t('Panels.Connection.TelemetryHint') }}
     </p>
-    <label id="record-row" :hidden="!record.visible"
-      >{{ t('Panels.Connection.RecordToLog')
-      }}<select id="record-mode" :value="record.value" @change="recordChosen">
-        <option value="off">{{ t('Panels.Connection.RecordOff') }}</option>
-        <option value="on">{{ t('Panels.Connection.RecordOn') }}</option>
-        <option value="toolchange">{{ t('Panels.Connection.RecordToolchange') }}</option>
-      </select></label
-    >
+    <p id="record-row" class="note" :hidden="!record.visible">{{ recordText }}</p>
     <input id="telemetry-file" ref="recording" type="file" accept=".jsonl,.ndjson,.json" hidden @change="chosen" />
     <p id="recording-name" class="note" :hidden="!page.offline">{{ page.recordingName }}</p>
     <div id="simulator-controls" :hidden="!controls.simulator">

@@ -31,7 +31,6 @@ export interface Engine {
   connect(url: string): void
   loadRecording(file: File | null | undefined): Promise<void>
   changeView(mode: string): void
-  setRecordMode(mode: string): Promise<boolean>
   restartProfile(profile: string): void
   loadConfig(files: File[]): void
   press(control: string): void
