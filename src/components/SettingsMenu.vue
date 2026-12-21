@@ -14,7 +14,7 @@
   This file may be distributed under the terms of the GNU GPLv3 license.
 -->
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useSettings, type Settings } from '../stores/settings'
 import { usePage } from '../stores/page'
 import { useLibrary } from '../stores/library'
@@ -24,6 +24,7 @@ import SpoolStylePicker from './SpoolStylePicker.vue'
 import { t } from '../composables/useI18n'
 import { engine } from '../composables/useEngine'
 import { LOCALES } from '../core/i18n.ts'
+import { REALTIME_STOPS, realtimeSpeed, realtimeStop, stopFactor } from '../core/simulator.ts'
 
 const EVENT_WINDOWS = [500, 1000, 2500, 5000, 10000]
 const version = __CONSOLE_VERSION__
@@ -62,10 +63,17 @@ const bowden2 = speed('bowdenSpeed', 2),
   purge8 = speed('purgeSpeed', 8)
 const playback = computed(() => page.viewMode !== 'live')
 const simulated = computed(() => page.simulator && page.connected && !page.offline)
-const realtimeText = computed(() =>
-  page.realtime <= 0
-    ? t('Settings.Simulator.Instant')
-    : t('Settings.Simulator.Rate', { value: Math.min(page.realtime, 1) }),
+// The stop the slider is being dragged over is named as it goes, until the simulator has answered
+const realtimeDragged = ref<number | null>(null)
+const realtimeText = computed(() => {
+  const factor = realtimeDragged.value === null ? page.realtime : stopFactor(realtimeDragged.value)
+  return factor <= 0 ? t('Settings.Simulator.Instant') : t('Settings.Simulator.Rate', { value: realtimeSpeed(factor) })
+})
+watch(
+  () => [page.realtime, page.busy],
+  () => {
+    if (!page.busy) realtimeDragged.value = null
+  },
 )
 
 function pressedElsewhere(event: Event) {
@@ -218,11 +226,12 @@ onBeforeUnmount(() => {
             id="realtime-factor"
             type="range"
             min="0"
-            max="1"
-            step="0.05"
-            :value="page.realtime"
+            :max="REALTIME_STOPS"
+            step="1"
+            :value="realtimeDragged ?? realtimeStop(page.realtime)"
             :disabled="page.busy"
-            @change="engine().setRealtime(Number(($event.target as HTMLInputElement).value))" /></span
+            @input="realtimeDragged = Number(($event.target as HTMLInputElement).value)"
+            @change="engine().setRealtime(stopFactor(Number(($event.target as HTMLInputElement).value)))" /></span
       ></label>
     </template>
     <div v-if="ui.debugShown" id="debug-settings">
