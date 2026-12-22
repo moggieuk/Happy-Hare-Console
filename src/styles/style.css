@@ -1670,10 +1670,18 @@ select option:disabled,
 .console-setting-slider .slider-ends {
   grid-column: 1 / -1;
   display: grid;
+  font-size: 11px;
   grid-template-columns: 1fr auto 1fr;
 }
 .console-setting-slider .slider-ends > :last-child {
   text-align: right;
+}
+/* The fixed ends are dim beside the value, and the one the handle is at is lit */
+.console-setting-slider .slider-ends > span {
+  opacity: 0.55;
+}
+.console-setting-slider .slider-ends > span.at {
+  opacity: 1;
 }
 /* Named before the slider, on its line, with the ends under the slider alone */
 .console-setting-slider.prefixed {
@@ -2256,7 +2264,7 @@ button.collapse-toggle,
   transform: rotate(-90deg);
 }
 .collapsed > :not(.heading, .trace-footer, .command-row),
-.collapsed > .heading > :not(h2, .collapse-toggle, .thm-status) {
+.collapsed > .heading > :not(h2, .collapse-toggle, .thm-status, .console-live) {
   display: none !important;
 }
 .collapsed > .heading {
