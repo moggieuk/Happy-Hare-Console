@@ -48,6 +48,10 @@ test('the menu opens from its button, and one speed of a pair is chosen at a tim
   expect(wrapper.get('#playback-speed-value').text()).toBe('x2')
   await wrapper.get('#playback-speed').setValue(1)
   expect(wrapper.get('#playback-speed-value').text()).toBe('') // Real time is named at the slider's end
+  expect(wrapper.findAll('#playback-options .slider-ends > span').map((end) => end.classes('at'))).toEqual([
+    true,
+    false,
+  ])
   await wrapper.get('#playback-speed').setValue(4)
   expect(settings.values.playbackSpeed).toBe(4)
   expect(wrapper.get('#playback-speed-value').text()).toBe('x4')

@@ -198,13 +198,15 @@ onBeforeUnmount(() => {
             step="1"
             :aria-label="t('Settings.Playback.Speed')" /></span
         ><span class="slider-ends"
-          ><span>{{ t('Settings.Playback.Realtime') }}</span
+          ><span :class="{ at: playbackSpeed <= 1 }">{{ t('Settings.Playback.Realtime') }}</span
           ><output id="playback-speed-value">{{
             playbackSpeed > 1 && playbackSpeed < PLAYBACK_SPEEDS
               ? t('Settings.Playback.Rate', { value: playbackSpeed })
               : ''
           }}</output
-          ><span>{{ t('Settings.Playback.Rate', { value: PLAYBACK_SPEEDS }) }}</span></span
+          ><span :class="{ at: playbackSpeed >= PLAYBACK_SPEEDS }">{{
+            t('Settings.Playback.Rate', { value: PLAYBACK_SPEEDS })
+          }}</span></span
         ></label
       >
       <div v-if="playback" class="playback-speeds">

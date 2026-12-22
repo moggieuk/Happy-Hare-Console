@@ -86,8 +86,11 @@ onBeforeUnmount(() => {
 const simulated = computed(() => page.simulator && page.connected && !page.offline)
 // The stop the slider is being dragged over is named as it goes, until the simulator has answered
 const realtimeDragged = ref<number | null>(null)
+const realtimeFactor = computed(() =>
+  realtimeDragged.value === null ? page.realtime : stopFactor(realtimeDragged.value),
+)
 const realtimeText = computed(() => {
-  const factor = realtimeDragged.value === null ? page.realtime : stopFactor(realtimeDragged.value)
+  const factor = realtimeFactor.value
   return factor > 0 && factor < 1 ? t('Panels.Connection.SpeedRate', { value: realtimeSpeed(factor) }) : ''
 })
 watch(
@@ -278,9 +281,9 @@ function configChosen() {
               @input="realtimeDragged = Number(($event.target as HTMLInputElement).value)"
               @change="engine().setRealtime(stopFactor(Number(($event.target as HTMLInputElement).value)))" /></span
           ><span class="slider-ends"
-            ><span>{{ t('Panels.Connection.SpeedRealtime') }}</span
+            ><span :class="{ at: realtimeFactor >= 1 }">{{ t('Panels.Connection.SpeedRealtime') }}</span
             ><output id="realtime-value">{{ realtimeText }}</output
-            ><span>{{ t('Panels.Connection.SpeedInstant') }}</span></span
+            ><span :class="{ at: realtimeFactor <= 0 }">{{ t('Panels.Connection.SpeedInstant') }}</span></span
           ></label
         >
       </template>
