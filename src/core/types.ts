@@ -311,6 +311,8 @@ export interface SceneState {
   motors: Record<string, number>
   encoder_reference: GateReference
   unloaded_gates: number[]
+  // Gates whose filament was fed in as far as the entry sensor and no further
+  fed_in_gates?: number[]
   preload_reference: GateReference
   retained_segment: FilamentSegment | null
   extruded_mm: number

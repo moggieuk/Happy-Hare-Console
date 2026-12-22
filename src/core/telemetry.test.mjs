@@ -410,6 +410,22 @@ test('real cut sequence leaves a separate fragment through pushback and unload',
   assert.ok(unload.state.tips[unload.state.gate] < unload.state.retained_segment.start)
   assert.equal(r.events.at(-1).state.retained_segment, null)
 })
+test('a preload that finds no filament feeds from the entry sensor towards the gate sensor and back', () => {
+  // A simulator's entry sensor held triggered at an empty gate: two homing moves miss, and the gate is left unknown
+  const r = new TelemetryReplay()
+  r.accept(fixture('kms-failed-preload'))
+  const steps = orderedSteps(r.events).filter((e) => e.kind === 'movement')
+  const entry = r.events[0].state.sensors.mmu_entry_1.position,
+    exit = r.events[0].state.sensors.mmu_exit_1.position
+  const tips = steps.map((e) => [e.before.tips[1], e.state.tips[1]].map((tip) => Math.round(tip) + 0))
+  assert.deepEqual(tips, [
+    [entry, exit],
+    [exit, exit],
+    [exit, entry],
+  ])
+  assert.equal(steps[2].label, 'Preload failed: filament left at the entry sensor')
+  assert.ok(!orderedSteps(r.events).some((e) => e.kind === 'gate_emptied'))
+})
 test('G1 purge changes residual from old to new colour without a release event', () => {
   const r = stream()
   move(r, 20, { source: 'mmu_gcode' })

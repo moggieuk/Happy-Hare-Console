@@ -28,6 +28,8 @@ import { finite, number, short, positions } from './util.ts'
 import { BYPASS, gateChange } from './bypass.ts'
 import { t } from './i18n.ts'
 
+// How fast a filament no preload picked up is drawn going back to its entry sensor
+const RETURN_SPEED = 80
 import type { Facts, ReplayEvent, SceneState, StateChange, TelemetryRecord, ToolheadPath } from './types.ts'
 
 const copy = <T>(value: T): T => structuredClone(value)
@@ -150,6 +152,7 @@ export class TelemetryReplay extends SceneModel {
   // With a buffer: how far the gear has pulled a held filament, and the tension a cut left of it
   pulled: Record<number, number> = {}
   taut: Record<number, number> = {}
+  missed: Record<number, number> = {} // When such a gate was then found empty
   // Every toolhead move of the session; a step shows those from pathStart, the command it belongs to
   moves: SessionMove[] = []
   pathStart = 0
@@ -213,7 +216,30 @@ export class TelemetryReplay extends SceneModel {
       const unloaded = this.facts.printer.mmu
       // A gate emptied or filled is no longer where a move by hand left it
       unloaded.gate_status?.forEach((status, gate) => {
-        if ((status === 0) !== (before.gate_status?.[gate] === 0)) this.moved.delete(gate)
+        const was = before.gate_status?.[gate]
+        if ((status === 0) !== (was === 0)) this.moved.delete(gate)
+        if (status === 0) {
+          if (this.inserted.delete(gate)) this.missed[gate] = record.timestamp
+        } else if (was === 0) {
+          // An empty gate that has filament again was fed in as far as its entry sensor
+          const state = this.snapshot(),
+            entry = this.entryReach(state, gate),
+            reached = this.tips[gate] ?? NaN
+          if (entry === null) return
+          this.tips[gate] = entry
+          this.moved.add(gate)
+          this.inserted.add(gate)
+          // A preload that never found the gate's sensor has it empty and at once not: its filament is still at the
+          // entry sensor, and is drawn going back there
+          if (this.missed[gate] === record.timestamp && reached > entry)
+            this.emit(record, 'movement', t('Trace.Steps.PreloadReturned'), {
+              before: state,
+              distance: entry - reached,
+              speed: RETURN_SPEED,
+              telemetry: record,
+            })
+        }
+        if (status !== 0) delete this.missed[gate]
       })
       noteFilamentPos(this, unloaded.gate, before.filament_pos, unloaded.filament_pos)
       // A cut end the blade freed springs clear of a sensor by some of the tension the gear had pulled
@@ -599,7 +625,8 @@ export class TelemetryReplay extends SceneModel {
       const missed = target && !/filament_(compression|tension)|encoder/.test(target) && state.sensors[target].position
       if (start.homing && outcome.homed === false && gearing && !extruding && d > 0 && finite(missed)) {
         const short = preloadEndstop(state, target as string, missed) - 0.001 - tip
-        if (short > 0) travel = state.gate_status?.[gate] === 0 ? 0 : Math.min(travel, short)
+        // One already just short of it stays there
+        if (short > -0.001) travel = state.gate_status?.[gate] === 0 ? 0 : Math.max(0, Math.min(travel, short))
       }
       if (buffered && gearing && !extruding && !gripped) this.taut[gate] = d > 0 ? taut - returned : 0
       this.pulled[gate] = gripped && gearing && !extruding ? Math.max(0, number(this.pulled[gate]) - d) : 0
@@ -651,6 +678,7 @@ export class TelemetryReplay extends SceneModel {
       }
 
       if (start.homing && outcome.homed && target) {
+        this.inserted.delete(gate)
         const sensor = state.sensors[target]
         const forward = start.trigger_state ?? number(start.requested_mm, d) > 0
         if (!/filament_(compression|tension)|encoder/.test(target) && finite(sensor.position)) {
@@ -821,6 +849,14 @@ export class TelemetryReplay extends SceneModel {
       acceleration: path.acceleration_mm_s2,
     })
     return this.moves.length - 1
+  }
+
+  // Where filament fed into a gate by hand reaches: its entry sensor, while that alone detects it
+  entryReach(state: SceneState, gate: number) {
+    const reading = (kind: string) =>
+      Object.entries(state.sensors).find(([name]) => short(name) === `mmu_${kind}_${gate}`)?.[1]
+    const entry = reading('entry')
+    return entry?.state === true && reading('exit')?.state !== true && finite(entry.position) ? entry.position : null
   }
 
   emit(

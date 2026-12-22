@@ -19,15 +19,25 @@ import { gateTransition, withGate } from './filament-motion.ts'
 import { t } from './i18n.ts'
 import type { ReplayEvent, SceneState } from './types.ts'
 
-// An eject may report its gate empty only once its move is over: the update that follows the move at once
+// An eject may report its gate empty only once its move is over: the update that follows the move at once. So may
+// a preload that picked nothing up, whose gate of unknown contents is then found empty
 function ejectedAfter(
   moved: { gate: number; time: number } | null,
   before: SceneState | undefined,
   record: ReplayEvent,
 ) {
+  if (moved === null || record.time - moved.time >= 0.5) return false
   const change = gateTransition(before, record.state)
-  return moved !== null && record.time - moved.time < 0.5 && change?.kind === 'ejected' && change.gate === moved.gate
+  return (
+    (change?.kind === 'ejected' && change.gate === moved.gate) ||
+    (before?.gate_status?.[moved.gate] === -1 && record.state.gate_status?.[moved.gate] === 0)
+  )
 }
+// A gate found empty that the same update has holding filament again was not emptied: a sensor still detects some
+const refilled = (records: ReplayEvent[], emptied: ReplayEvent, gate: number) =>
+  records.some(
+    (later) => later.seq > emptied.seq && later.time === emptied.time && (later.state.gate_status?.[gate] ?? 0) !== 0,
+  )
 const emptiedStep = (
   record: Pick<ReplayEvent, 'seq' | 'time' | 'telemetry'>,
   gate: number,
@@ -215,7 +225,12 @@ export function orderedSteps(records: ReplayEvent[]) {
         state: { ...(held?.state || motion.state), espoolers: record.state.espoolers },
         before: undefined,
       })
-    } else if (moved && record.kind === 'state' && ejectedAfter(moved, steps.at(-1)?.state, record)) {
+    } else if (
+      moved &&
+      record.kind === 'state' &&
+      ejectedAfter(moved, steps.at(-1)?.state, record) &&
+      !refilled(records, record, moved.gate)
+    ) {
       steps.push(emptiedStep(record, moved.gate, steps.at(-1)?.state, record.state))
     } else steps.push(record) // With no move behind it the gate map was edited: it just switches
   }
