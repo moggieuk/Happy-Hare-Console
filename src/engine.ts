@@ -506,7 +506,8 @@ export function startEngine(shell: Shell) {
       ? toggleSensor(name, Boolean(change.enabled))
       : action(async () => {
           await sim.sensor(name, change)
-          message(change.triggered ? t('Status.SensorTriggered', { name }) : t('Status.SensorReleased', { name }))
+          if (change.follow) message(t('Status.SensorFollowing', { name }))
+          else message(change.triggered ? t('Status.SensorTriggered', { name }) : t('Status.SensorReleased', { name }))
         })
   const setRealtime = (factor: number) =>
     simulatorAction(async () => {

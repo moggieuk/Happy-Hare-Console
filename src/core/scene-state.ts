@@ -194,6 +194,7 @@ export class SceneModel implements GateMemory {
   encoderTurns: Record<string, number> | null = null
   moved = new Set<number>() // Gates whose parked filament a move has since taken off its park
   unloaded = new Set<number>() // Gates seen being unloaded: at the unloaded park whatever their status says yet
+  inserted = new Set<number>() // Gates fed in at the entry sensor that no preload has yet homed
   past = new Set<number>()
   pendingTimer: PendingTimer | null = null
   // The model's index for a gate: the bypass has the slot after the last gate
@@ -562,6 +563,7 @@ export class SceneModel implements GateMemory {
         overshoot: this.overshoot[selected] || 0,
       },
       unloaded_gates: [...this.unloaded],
+      fed_in_gates: [...this.inserted],
       preload_reference: {
         endstop: up.gate_preload_endstop || up.gate_homing_endstop,
         parking: number(up.gate_preload_parking_distance, number(up.gate_parking_distance)),

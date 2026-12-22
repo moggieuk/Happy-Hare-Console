@@ -26,7 +26,7 @@ const said = (error: unknown) => (error as { message?: string } | null)?.message
 export const simulatorApi = (rpc: Rpc) => ({
   setup: (unit: number) => rpc<Setup>('sim.console.setup', { unit }),
   restart: (options: object) => rpc('sim.console.restart', options),
-  sensor: (name: string, change: { enabled?: boolean; triggered?: boolean }) =>
+  sensor: (name: string, change: { enabled?: boolean; triggered?: boolean; follow?: true }) =>
     rpc<{ enabled?: boolean; triggered?: boolean }>('sim.console.sensor', { name, ...change }),
   realtime: (factor: number) => rpc<{ realtime: number }>('sim.console.realtime', { factor }),
 })

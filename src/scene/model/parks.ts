@@ -20,14 +20,14 @@ import type { MeasuredPath } from '../../core/path-measure.ts'
 import { parkedAt } from '../../core/scene-state.ts'
 import type { GateReference } from '../../core/types.ts'
 import { spoolWindingRadius } from '../spool.ts'
-import { SPOOL_TIP, spoolFill, spoolGone } from './context.ts'
+import { ENTRY_Y, SPOOL_TIP, spoolFill, spoolGone } from './context.ts'
 import type { Frame, Memory } from './context.ts'
 import type { pathLayout } from './path.ts'
 
 type Context = Frame & ReturnType<typeof pathLayout>
 
 export function branchParks(m: Memory, c: Context) {
-  const { end, entry, mmuOffset, s, toolheadHeight, virtual } = c
+  const { end, entry, hardwareOffset, mmuOffset, s, toolheadHeight, virtual } = c
   // The parts that follow are only reached on a merged selector, where the layout is there
   const merged = virtual as NonNullable<typeof virtual>
   // Where a gate's filament parks along its branch. One measured from the gate's exit sensor is past or before that
@@ -108,8 +108,12 @@ export function branchParks(m: Memory, c: Context) {
         : s.preload_reference.parking < 0
           ? exitPark(gateIndex, -8)
           : null
+  // A filament fed in by hand that no preload picked up is still at its gate's entry sensor
   const parkAt = (gateIndex: number) =>
-    (parkedAt(s, gateIndex) === 'preload' ? preloadBefore(gateIndex) : unloadPark(gateIndex)) ?? merged.parkDistance
+    s.fed_in_gates?.includes(gateIndex)
+      ? heightOn(branchRoute(branchX(gateIndex)), ENTRY_Y + hardwareOffset)
+      : ((parkedAt(s, gateIndex) === 'preload' ? preloadBefore(gateIndex) : unloadPark(gateIndex)) ??
+        merged.parkDistance)
   // Virtual feeds rise from the spool to the parked position; `feed` (cross-unit changes only) is the progress.
   // An emptied gate's filament is taken back in one movement, down its tube and on inside the unit, to where it
   // fades out at the spool's winding. `tip` is how far along the tube it still reaches, `front` the same place in the unit.

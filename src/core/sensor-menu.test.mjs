@@ -21,17 +21,20 @@ import { sensorMenu } from './sensor-menu.ts'
 const shown = (sensor, connected = true) =>
   sensorMenu(sensor, connected).map((item) => [item.label, item.sensor, item.disabled])
 
-test("a simulator's sensor is triggered or released, and disabled or enabled", () => {
+test("a simulator's sensor is triggered or released, set to follow the filament, and disabled or enabled", () => {
   assert.deepEqual(shown({ state: false }), [
     ['Trigger', { triggered: true }, false],
+    ['Follow filament', { follow: true }, false],
     ['Disable', { enabled: false }, false],
   ])
   assert.deepEqual(shown({ state: true }), [
     ['Release', { triggered: false }, false],
+    ['Follow filament', { follow: true }, false],
     ['Disable', { enabled: false }, false],
   ])
   assert.deepEqual(shown({ state: null }), [
     ['Trigger', { triggered: true }, true],
+    ['Follow filament', { follow: true }, true],
     ['Enable', { enabled: true }, false],
   ])
   assert.ok(shown({ state: false }, false).every((item) => item[2]))

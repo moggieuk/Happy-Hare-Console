@@ -293,6 +293,7 @@
     "SensorMenu": {
       "Trigger": "Trigger",
       "Release": "Release",
+      "Follow": "Follow filament",
       "Disable": "Disable",
       "Enable": "Enable"
     },
@@ -488,6 +489,7 @@
     "Checkpoint": "Loaded checkpoint: earlier motion and inferred geometry are unavailable.",
     "SensorTriggered": "Sensor {name} triggered.",
     "SensorReleased": "Sensor {name} released.",
+    "SensorFollowing": "Sensor {name} follows the filament.",
     "SensorEnabled": "Sensor {name} enabled.",
     "SensorDisabled": "Sensor {name} disabled.",
     "Simulator": {
@@ -510,6 +512,7 @@
     "Time": "{seconds}s",
     "Steps": {
       "GateEmptied": "Gate {gate} emptied",
+      "PreloadReturned": "Preload failed: filament left at the entry sensor",
       "SelectorCompleted": "Selector move completed",
       "HomingCompleted": "Homing completed",
       "HomingNotTriggered": "Homing did not trigger",
