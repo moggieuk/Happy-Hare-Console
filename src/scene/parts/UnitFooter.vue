@@ -108,7 +108,6 @@ defineProps<{ strip: Footer }>()
         :transform="strip.fan.icon.transform"
         data-part="unit-fan"
         :data-running="strip.fan.running"
-        :data-tooltip="strip.fan.tooltip || undefined"
         :fill="strip.fan.running ? '#00bcd4' : 'var(--scene-text, #304c65)'"
         :opacity="strip.fan.running ? 1 : 0.4"
       />

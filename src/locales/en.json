@@ -352,6 +352,8 @@
       "DryingQueued": "Drying queued",
       "DryingComplete": "Drying complete",
       "DryingCancelled": "Drying cancelled",
+      "DryingTime": "Drying time: {time}",
+      "TargetHumidity": "Target humidity: {reading}",
       "Fan": "Fan: {mode}, {state}",
       "GateFan": "Gate {gate} fan: {mode}, {state}",
       "FanOff": "Off",

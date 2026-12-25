@@ -16,7 +16,7 @@
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { unitInfo, unitObjectFields, footerFit, footerTooltip } from './unit-info.ts'
+import { unitInfo, unitObjectFields, footerFit, footerTooltip, climateTooltip } from './unit-info.ts'
 import { unitLogo } from './unit-icons.ts'
 
 const machine = (...units) => ({
@@ -197,6 +197,36 @@ test('a unit with a fan for each gate turns its icon while any of them does, and
   const [info] = unitInfo(objects, 0)
   assert.equal(info.fan, 'running')
   assert.equal(info.fanTooltip, 'Gate 0 fan: Off, stopped\nGate 1 fan: Auto, stopped\nGate 3 fan: On, running')
+})
+
+test("the climate row's tooltip gives the readings, the drying cycle asked for, the fan and each gate's own", () => {
+  const objects = {
+    mmu_machine: machine(
+      unit({ filament_heater: 'heater_generic dry', environment_sensor: 'bme280 box', fan: 'fan_generic box' }),
+      unit({ name: 'unit1', first_gate: 4 }),
+    ),
+    mmu: {
+      drying_state: ['active', 'active', 'active', 'active'],
+      drying: [{ temp: 50, time: 90, humidity_target: 25 }, null],
+      fans: [{ unit: 'unit0', first_gate: 0, per_gate: false, enabled: true, modes: [2] }],
+    },
+    'heater_generic dry': { target: 50 },
+    'bme280 box': { temperature: 31, humidity: 40 },
+    'fan_generic box': { speed: 0 },
+  }
+  let [info, bare] = unitInfo(objects, 0)
+  assert.equal(
+    climateTooltip(info),
+    'Temperature: 31°C\nHumidity: 40%\nDrying: 50°C\nDrying time: 1h 30m\nTarget humidity: 25%\nFan: Auto, stopped',
+  )
+  // A unit with nothing to report has no tooltip
+  assert.equal(climateTooltip(bare), null)
+  objects.mmu.drying[0] = { temp: 50, time: 240, humidity_target: null }
+  ;[info] = unitInfo(objects, 0)
+  assert.equal(info.dryingTooltip, 'Drying time: 4h')
+  objects.mmu.drying[0].time = 45
+  ;[info] = unitInfo(objects, 0)
+  assert.equal(info.dryingTooltip, 'Drying time: 45m')
 })
 
 test('a narrow footer gives up its fan before its heater, and then says the fan in its tooltip', () => {

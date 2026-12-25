@@ -16,7 +16,7 @@
 
 import { SCENE_WIDTH, rackGrid, bowdenAttachment, tweenTo } from '../../core/scene-geometry.ts'
 import { spoolTooltip } from '../../core/trace-text.ts'
-import { footerFit, footerTooltip, CLIMATE } from '../../core/unit-info.ts'
+import { climateTooltip, footerFit, footerTooltip, CLIMATE } from '../../core/unit-info.ts'
 import { clamp01, DEFAULT_COLOR, finite } from '../../core/util.ts'
 import { t } from '../../core/i18n.ts'
 import { gateToolLabel } from '../../core/ttg-map.ts'
@@ -109,7 +109,7 @@ function unitFooter(
     title: showName
       ? { x: textLeft, y: nameRow, text: info.display_name, clip: reader ? right - 10 - reader - 8 - left : null }
       : null,
-    tooltip: info.tooltip && !details ? info.tooltip : null,
+    tooltip: details ? null : climateTooltip(info),
     readings,
     heater: fit.heater
       ? {
@@ -121,7 +121,6 @@ function unitFooter(
     fan: fit.fan
       ? {
           running: info.fan === 'running',
-          tooltip: details ? null : info.fanTooltip,
           icon: glyph(ICONS.fan, heaterLeft - CLIMATE.fanIcon + (fit.heater ? 0 : 2), row - 7, 14),
         }
       : null,
