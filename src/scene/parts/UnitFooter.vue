@@ -102,6 +102,16 @@ defineProps<{ strip: Footer }>()
         />
         <text :x="reading.x" :y="strip.row" dominant-baseline="middle">{{ reading.text }}</text>
       </template>
+      <path
+        v-if="strip.fan"
+        :d="strip.fan.icon.path"
+        :transform="strip.fan.icon.transform"
+        data-part="unit-fan"
+        :data-running="strip.fan.running"
+        :data-tooltip="strip.fan.tooltip || undefined"
+        :fill="strip.fan.running ? '#00bcd4' : 'var(--scene-text, #304c65)'"
+        :opacity="strip.fan.running ? 1 : 0.4"
+      />
       <template v-if="strip.heater">
         <text
           v-if="strip.heater.text"
