@@ -16,7 +16,7 @@
 
 import { SCENE_WIDTH, rackGrid, bowdenAttachment, tweenTo } from '../../core/scene-geometry.ts'
 import { spoolTooltip } from '../../core/trace-text.ts'
-import { footerFit, footerTooltip, CLIMATE } from '../../core/unit-info.ts'
+import { climateTooltip, footerFit, footerTooltip, CLIMATE } from '../../core/unit-info.ts'
 import { clamp01, DEFAULT_COLOR, finite } from '../../core/util.ts'
 import { t } from '../../core/i18n.ts'
 import { gateToolLabel } from '../../core/ttg-map.ts'
@@ -51,7 +51,8 @@ const glyph = (path: string, x: number, y: number, size: number) => ({
 const footerNameRow = (info: UnitInfo, fit: Fit) =>
   (fit.text && (info.humidity || info.temperature)) || fit.heater ? 15 : 23
 
-// The strip under a unit's gate pills: logo, display name, then temperature, humidity and the heater or drying state.
+// The strip under a unit's gate pills: logo, display name, then temperature, humidity, the fan and the heater or
+// drying state.
 // `reader` is the room the shared NFC reader takes at the right, centered on the strip's height; `fit` is what a
 // narrow strip keeps (`footerFit`)
 function unitFooter(
@@ -73,7 +74,7 @@ function unitFooter(
     textLeft = logoLeft + (showLogo ? 38 + 10 : 2),
     row = top + (showName || reader ? 33 : 23),
     nameRow = top + footerNameRow(info, fit)
-  const climate = (fit.text && (info.humidity || info.temperature)) || (fit.heater && info.heaterIcon)
+  const climate = (fit.text && (info.humidity || info.temperature)) || fit.fan || (fit.heater && info.heaterIcon)
   let x = textLeft
   const end = right - 10 - (reader ? reader + 8 : 0),
     icons = fit.icons
@@ -92,6 +93,8 @@ function unitFooter(
     x += text.length * CLIMATE.character + CLIMATE.gap
   }
   const heat = info.heater || ''
+  // The heater sits at the right end and the fan to its left
+  const heaterLeft = fit.heater ? end - heat.length * CLIMATE.character - (heat ? CLIMATE.heaterIcon : 16) : end
   return {
     name: info.name,
     left,
@@ -106,18 +109,19 @@ function unitFooter(
     title: showName
       ? { x: textLeft, y: nameRow, text: info.display_name, clip: reader ? right - 10 - reader - 8 - left : null }
       : null,
-    tooltip: info.tooltip && !details ? info.tooltip : null,
+    tooltip: details ? null : climateTooltip(info),
     readings,
     heater: fit.heater
       ? {
           text: heat,
           end,
-          icon: glyph(
-            ICONS[info.heaterIcon as keyof typeof ICONS],
-            end - heat.length * CLIMATE.character - (heat ? CLIMATE.heaterIcon : 16),
-            row - 8,
-            16,
-          ),
+          icon: glyph(ICONS[info.heaterIcon as keyof typeof ICONS], heaterLeft, row - 8, 16),
+        }
+      : null,
+    fan: fit.fan
+      ? {
+          running: info.fan === 'running',
+          icon: glyph(ICONS.fan, heaterLeft - CLIMATE.fanIcon + (fit.heater ? 0 : 2), row - 7, 14),
         }
       : null,
   }

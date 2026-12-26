@@ -16,7 +16,7 @@
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { unitInfo, unitObjectFields, footerFit, footerTooltip } from './unit-info.ts'
+import { unitInfo, unitObjectFields, footerFit, footerTooltip, climateTooltip } from './unit-info.ts'
 import { unitLogo } from './unit-icons.ts'
 
 const machine = (...units) => ({
@@ -170,6 +170,82 @@ test('a footer too narrow for its name gives up what makes room for it, keeping 
   assert.equal(kept({ display_name: 'NightOwl-0' }, 120, { name: false }), 'icons logo text')
 })
 
+test('a unit with a managed fan shows whether it is turning, and says its mode', () => {
+  const objects = {
+    mmu_machine: machine(unit({ fan: 'fan_generic _unit0_fan' }), unit({ name: 'unit1', first_gate: 4 })),
+    mmu: { fans: [{ unit: 'unit0', first_gate: 0, per_gate: false, enabled: true, modes: [2] }] },
+    'fan_generic _unit0_fan': { speed: 0 },
+  }
+  let [info, other] = unitInfo(objects, 0)
+  assert.deepEqual([info.fan, info.fanTooltip], ['stopped', 'Fan: Auto, stopped'])
+  // A unit Happy Hare manages no fan for shows none
+  assert.deepEqual([other.fan, other.fanTooltip], [null, null])
+  objects.mmu.fans[0].modes = [1]
+  objects['fan_generic _unit0_fan'].speed = 0.8
+  ;[info] = unitInfo(objects, 0)
+  assert.deepEqual([info.fan, info.fanTooltip], ['running', 'Fan: On, running'])
+})
+
+test('a unit with a fan for each gate turns its icon while any of them does, and lists the gates that have one', () => {
+  const objects = {
+    mmu_machine: machine(unit({ fans: ['fan_generic f0', 'fan_generic f1', '', 'fan_generic f3'] })),
+    mmu: { fans: [{ unit: 'unit0', first_gate: 0, per_gate: true, enabled: true, modes: [0, 2, null, 1] }] },
+    'fan_generic f0': { speed: 0 },
+    'fan_generic f1': { speed: 0 },
+    'fan_generic f3': { speed: 1 },
+  }
+  const [info] = unitInfo(objects, 0)
+  assert.equal(info.fan, 'running')
+  assert.equal(info.fanTooltip, 'Gate 0 fan: Off, stopped\nGate 1 fan: Auto, stopped\nGate 3 fan: On, running')
+})
+
+test("the climate row's tooltip gives the readings, the drying cycle asked for, the fan and each gate's own", () => {
+  const objects = {
+    mmu_machine: machine(
+      unit({ filament_heater: 'heater_generic dry', environment_sensor: 'bme280 box', fan: 'fan_generic box' }),
+      unit({ name: 'unit1', first_gate: 4 }),
+    ),
+    mmu: {
+      drying_state: ['active', 'active', 'active', 'active'],
+      drying: [{ temp: 50, time: 90, humidity_target: 25 }, null],
+      fans: [{ unit: 'unit0', first_gate: 0, per_gate: false, enabled: true, modes: [2] }],
+    },
+    'heater_generic dry': { target: 50 },
+    'bme280 box': { temperature: 31, humidity: 40 },
+    'fan_generic box': { speed: 0 },
+  }
+  let [info, bare] = unitInfo(objects, 0)
+  assert.equal(
+    climateTooltip(info),
+    'Temperature: 31°C\nHumidity: 40%\nDrying: 50°C\nDrying time: 1h 30m\nTarget humidity: 25%\nFan: Auto, stopped',
+  )
+  // A unit with nothing to report has no tooltip
+  assert.equal(climateTooltip(bare), null)
+  objects.mmu.drying[0] = { temp: 50, time: 240, humidity_target: null }
+  ;[info] = unitInfo(objects, 0)
+  assert.equal(info.dryingTooltip, 'Drying time: 4h')
+  objects.mmu.drying[0].time = 45
+  ;[info] = unitInfo(objects, 0)
+  assert.equal(info.dryingTooltip, 'Drying time: 45m')
+})
+
+test('a narrow footer gives up its fan before its heater, and then says the fan in its tooltip', () => {
+  const info = { humidity: '40%', temperature: '25°C', heaterIcon: 'heater', heater: '60°C', fan: 'stopped' }
+  const kept = (...args) =>
+    Object.entries(footerFit(...args))
+      .filter(([, keep]) => keep)
+      .map(([part]) => part)
+      .join(' ')
+  assert.equal(kept(info, 220), 'icons logo fan heater text')
+  assert.equal(kept(info, 120), 'heater text')
+  const unit = { ...info, display_name: 'Night Owl', vendor: 'Unknown', fanTooltip: 'Fan: Auto, stopped' }
+  assert.equal(footerTooltip(unit, footerFit(unit, 220)), null)
+  assert.equal(
+    footerTooltip(unit, footerFit(unit, 120)),
+    'Night Owl\nTemperature: 25°C\nHumidity: 40%\nHeater: 60°C\nFan: Auto, stopped',
+  )
+})
+
 test("humidity comes from the chip's own object where the sensor is named as a temperature_sensor", () => {
   const objects = {
     mmu_machine: machine(unit({ environment_sensor: 'temperature_sensor env' })),
@@ -179,13 +255,13 @@ test("humidity comes from the chip's own object where the sensor is named as a t
   assert.deepEqual([unitInfo(objects, 0)[0].humidity, unitInfo(objects, 0)[0].temperature], ['40%', '25°C'])
 })
 
-test("the subscription names the machine and each unit's heaters and sensors that the printer has", () => {
+test("the subscription names the machine and each unit's heaters, sensors and fans that the printer has", () => {
   const wanted = unitObjectFields(
     machine(
-      unit({ filament_heater: '"heater_generic dry"', environment_sensor: 'sensor box' }),
+      unit({ filament_heater: '"heater_generic dry"', environment_sensor: 'sensor box', fan: 'fan_generic box' }),
       unit({ filament_heaters: ['heater_generic h0', ''], environment_sensors: ['bme280 s0', 'bme280 gone'] }),
     ),
-    ['heater_generic dry', 'aht2x box', 'heater_generic h0', 'bme280 s0', 'extruder'],
+    ['heater_generic dry', 'aht2x box', 'heater_generic h0', 'bme280 s0', 'fan_generic box', 'extruder'],
   )
   assert.deepEqual(wanted, {
     mmu_machine: null,
@@ -193,6 +269,7 @@ test("the subscription names the machine and each unit's heaters and sensors tha
     'aht2x box': ['temperature', 'humidity'],
     'heater_generic h0': ['target'],
     'bme280 s0': ['temperature', 'humidity'],
+    'fan_generic box': ['speed'],
   })
 })
 

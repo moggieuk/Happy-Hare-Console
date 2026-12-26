@@ -351,7 +351,16 @@
       "DryingActive": "Drying",
       "DryingQueued": "Drying queued",
       "DryingComplete": "Drying complete",
-      "DryingCancelled": "Drying cancelled"
+      "DryingCancelled": "Drying cancelled",
+      "DryingTime": "Drying time: {time}",
+      "TargetHumidity": "Target humidity: {reading}",
+      "Fan": "Fan: {mode}, {state}",
+      "GateFan": "Gate {gate} fan: {mode}, {state}",
+      "FanOff": "Off",
+      "FanOn": "On",
+      "FanAuto": "Auto",
+      "FanRunning": "running",
+      "FanStopped": "stopped"
     },
     "Nfc": {
       "Reader": "Shared NFC reader {name}",

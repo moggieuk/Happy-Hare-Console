@@ -26,6 +26,8 @@ const DRYING_TEXT: Record<string, MessageKey> = {
   complete: key('Scene.Footer.DryingComplete'),
   cancelled: key('Scene.Footer.DryingCancelled'),
 }
+// Happy Hare's fan modes, by number
+const FAN_MODES: MessageKey[] = [key('Scene.Footer.FanOff'), key('Scene.Footer.FanOn'), key('Scene.Footer.FanAuto')]
 
 // One unit of `printer.mmu_machine`, as the footers read it
 interface UnitObject {
@@ -38,22 +40,49 @@ interface UnitObject {
   filament_heaters?: string[]
   environment_sensor?: string
   environment_sensors?: string[]
+  fan?: string
+  fans?: string[]
   nfc_reader?: string
   nfc_readers?: (string | null | undefined)[]
   td1_device?: string
   require_bowden_move?: boolean
 }
 type UnitMachine = { num_units?: number } & { [unit: `unit_${number}`]: UnitObject | undefined }
-type Objects = Record<string, unknown> & { mmu_machine?: UnitMachine; mmu?: { drying_state?: string[] } }
-// A heater or a sensor's own object
+// The fans Happy Hare manages for one unit: a mode for the unit's fan, or for each gate's from `first_gate` on
+interface FanStatus {
+  unit: string
+  first_gate: number
+  per_gate: boolean
+  modes: (number | null)[]
+}
+type Objects = Record<string, unknown> & {
+  mmu_machine?: UnitMachine
+  mmu?: { drying_state?: string[]; drying?: (DryingCycle | null)[]; fans?: FanStatus[] }
+}
+// A unit's drying cycle, as asked for: `time` is in minutes
+interface DryingCycle {
+  temp?: number | null
+  time?: number | null
+  humidity_target?: number | null
+}
+// A heater, a sensor or a fan's own object
 interface Climate {
   target?: number
   temperature?: number
   humidity?: number
+  speed?: number
 }
 
 const stripQuotes = (name: string | null | undefined) => name?.replace(/^"(.*)"$/, '$1')
 const reading = (value: unknown, suffix: string) => (finite(value) ? `${value.toFixed(0)}${suffix}` : undefined)
+// Minutes as hours and minutes: "4h", "1h 30m", "45m"
+function durationText(minutes: number | null | undefined) {
+  if (!finite(minutes) || minutes <= 0) return undefined
+  const whole = Math.round(minutes),
+    hours = Math.floor(whole / 60),
+    rest = whole % 60
+  return [hours ? `${hours}h` : '', rest || !hours ? `${rest}m` : ''].filter(Boolean).join(' ')
+}
 const objectOf = (objects: Objects, name: string | undefined) =>
   name === undefined ? undefined : (objects[name] as Climate | undefined)
 
@@ -66,19 +95,46 @@ function sensorObject(objects: Objects, name: string | undefined) {
   return typed.find((sensor) => finite(sensor.humidity)) ?? objectOf(objects, name) ?? typed[0]
 }
 
+// The fans Happy Hare manages on a unit, each with whether it is turning and its line of the tooltip; none where
+// the unit has no managed fan
+function unitFans(objects: Objects, unit: UnitObject) {
+  const status = objects.mmu?.fans?.find((entry) => entry.unit === unit.name)
+  if (!status) return []
+  const names = unit.fans ?? [unit.fan]
+  return status.modes.flatMap((number, i) => {
+    const mode = number === null ? undefined : FAN_MODES[number]
+    if (!mode) return []
+    const running = (objectOf(objects, stripQuotes(names[i]))?.speed ?? 0) > 0
+    const said = { mode: t(mode), state: running ? t('Scene.Footer.FanRunning') : t('Scene.Footer.FanStopped') }
+    return {
+      running,
+      text: status.per_gate
+        ? t('Scene.Footer.GateFan', { gate: status.first_gate + i, ...said })
+        : t('Scene.Footer.Fan', said),
+    }
+  })
+}
+
 // The footer's climate row: how wide a character of a reading is drawn, the gap after a reading, and the room an
-// icon beside a reading and the heater's icon take; `name` is a character of the unit's name
-export const CLIMATE = { character: 5.7, gap: 6, icon: 11, heaterIcon: 18, name: 6.2 }
+// icon beside a reading, the heater's icon and the fan's take; `name` is a character of the unit's name
+export const CLIMATE = { character: 5.7, gap: 6, icon: 11, heaterIcon: 18, fanIcon: 16, name: 6.2 }
 // What a footer `width` wide keeps beside its name (`name`, where shown) and readings. Until both fit it gives up,
 // in order, whichever of these makes room: the readings' icons, an idle NFC reader (`reader` is the room it takes;
-// an `active` one stays), the logo, the heater, and last, for an active reader only, the readings and the name (`text`)
+// an `active` one stays), the logo, the fan, the heater, and last, for an active reader only, the readings and the name (`text`)
 type UnitInfo = NonNullable<ReturnType<typeof unitInfo>>[number]
 export function footerFit(
-  info: Partial<Pick<UnitInfo, 'temperature' | 'humidity' | 'heater' | 'heaterIcon' | 'display_name'>>,
+  info: Partial<Pick<UnitInfo, 'temperature' | 'humidity' | 'heater' | 'heaterIcon' | 'fan' | 'display_name'>>,
   width: number,
   { logo = true, reader = 0, active = false, name = true } = {},
 ) {
-  const keep = { icons: true, reader: reader > 0, logo, heater: Boolean(info.heaterIcon), text: true }
+  const keep = {
+    icons: true,
+    reader: reader > 0,
+    logo,
+    fan: Boolean(info.fan),
+    heater: Boolean(info.heaterIcon),
+    text: true,
+  }
   const readings = [info.temperature, info.humidity].flatMap((text) => text || [])
   // How far the wider of the two rows overruns; a row with nothing in it has nothing to make room for
   const over = () => {
@@ -87,13 +143,15 @@ export function footerFit(
       (keep.text ? readings : []).reduce(
         (sum, text) => sum + text.length * CLIMATE.character + CLIMATE.gap + (keep.icons ? CLIMATE.icon : 0),
         0,
-      ) + (keep.heater ? (info.heater || '').length * CLIMATE.character + CLIMATE.heaterIcon : 0)
+      ) +
+      (keep.fan ? CLIMATE.fanIcon : 0) +
+      (keep.heater ? (info.heater || '').length * CLIMATE.character + CLIMATE.heaterIcon : 0)
     const title = name && keep.text ? (info.display_name || '').length * CLIMATE.name : 0
     return Math.max(0, ...[climate, title].filter(Boolean).map((need) => need - room))
   }
   const parts: (keyof typeof keep)[] = active
-    ? ['icons', 'logo', 'heater', 'text']
-    : ['icons', 'reader', 'logo', 'heater']
+    ? ['icons', 'logo', 'fan', 'heater', 'text']
+    : ['icons', 'reader', 'logo', 'fan', 'heater']
   for (const part of parts) {
     const before = over()
     if (!before) break
@@ -106,9 +164,30 @@ export function footerFit(
 // Everything a footer would show, for one that has given something up (`fit`, of what was `asked` of footerFit); null
 // for one showing it all
 export function footerTooltip(info: UnitInfo, fit: ReturnType<typeof footerFit>, { logo = true, reader = 0 } = {}) {
-  if (fit.text && fit.heater === Boolean(info.heaterIcon) && fit.logo === logo && fit.reader === reader > 0) return null
+  if (
+    fit.text &&
+    fit.fan === Boolean(info.fan) &&
+    fit.heater === Boolean(info.heaterIcon) &&
+    fit.logo === logo &&
+    fit.reader === reader > 0
+  )
+    return null
   const lines = [info.display_name]
   if (info.vendor && info.vendor !== 'Unknown') lines.push(t('Scene.Footer.Vendor', { vendor: info.vendor }))
+  const climate = climateTooltip(info)
+  if (climate) lines.push(climate)
+  if (info.nfcReader) lines.push(t('Scene.Footer.NfcReader', { name: info.nfcReader }))
+  if (info.td1Device) lines.push(t('Scene.Footer.Td1Scanner', { name: info.td1Device }))
+  return lines.join('\n')
+}
+// What hovering a footer's climate row says: the unit's readings, its heater or drying cycle, its fans, then each
+// gate's own; null for a unit with none of them
+export function climateTooltip(
+  info: Partial<
+    Pick<UnitInfo, 'temperature' | 'humidity' | 'heater' | 'heaterIcon' | 'dryingTooltip' | 'fanTooltip' | 'tooltip'>
+  >,
+) {
+  const lines = []
   if (info.temperature) lines.push(t('Scene.Footer.Temperature', { reading: info.temperature }))
   if (info.humidity) lines.push(t('Scene.Footer.Humidity', { reading: info.humidity }))
   if (info.heaterIcon)
@@ -117,10 +196,8 @@ export function footerTooltip(info: UnitInfo, fit: ReturnType<typeof footerFit>,
         ? t('Scene.Footer.Drying', { target: info.heater || t('Scene.Footer.On') })
         : t('Scene.Footer.Heater', { target: info.heater || t('Scene.Footer.On') }),
     )
-  if (info.nfcReader) lines.push(t('Scene.Footer.NfcReader', { name: info.nfcReader }))
-  if (info.td1Device) lines.push(t('Scene.Footer.Td1Scanner', { name: info.td1Device }))
-  if (info.tooltip) lines.push(info.tooltip)
-  return lines.join('\n')
+  for (const more of [info.dryingTooltip, info.fanTooltip, info.tooltip]) if (more) lines.push(more)
+  return lines.join('\n') || null
 }
 
 // The printer objects the footers read, as a subscription: {object name: fields}
@@ -132,6 +209,7 @@ export function unitObjectFields(machine: UnitMachine | null | undefined, availa
     if (!unit) continue
     for (const name of [...names(unit.filament_heater), ...names(unit.filament_heaters)])
       if (available.includes(name)) wanted[name] = ['target']
+    for (const name of [...names(unit.fan), ...names(unit.fans)]) if (available.includes(name)) wanted[name] = ['speed']
     for (const name of [...names(unit.environment_sensor), ...names(unit.environment_sensors)]) {
       const bare = name.split(' ').pop()
       for (const candidate of [name, ...SENSOR_TYPES.map((type) => `${type} ${bare}`)])
@@ -175,6 +253,15 @@ export function unitInfo(objects: Objects | null | undefined, selectedGate: numb
       ? gates.filter((_, i) => (objectOf(objects, stripQuotes(unit.filament_heaters?.[i]))?.target ?? 0) > 0)
       : null
     const heating = heatingGates ? heatingGates.length > 0 : Boolean(heaterTarget)
+    const fans = unitFans(objects, unit)
+    // How long and how dry the cycle was asked to be
+    const cycle = objects.mmu?.drying?.[index]
+    const dryingTime = durationText(cycle?.time),
+      dryingHumidity = reading(cycle?.humidity_target, '%')
+    const dryingLines = [
+      dryingTime ? t('Scene.Footer.DryingTime', { time: dryingTime }) : null,
+      dryingHumidity ? t('Scene.Footer.TargetHumidity', { reading: dryingHumidity }) : null,
+    ].filter(Boolean)
     let tooltip = null
     if (perGateHeaters || perGateSensors) {
       tooltip =
@@ -221,6 +308,10 @@ export function unitInfo(objects: Objects | null | undefined, selectedGate: numb
       heating,
       heatingGates,
       heaterIcon: drying ? 'drying' : heating ? 'heater' : null,
+      // A unit with several fans shows one turning while any of them is
+      fan: fans.length ? (fans.some((fan) => fan.running) ? 'running' : 'stopped') : null,
+      dryingTooltip: dryingLines.join('\n') || null,
+      fanTooltip: fans.map((fan) => fan.text).join('\n') || null,
       tooltip,
       index,
       nfcReader: stripQuotes(unit.nfc_reader) || null,
