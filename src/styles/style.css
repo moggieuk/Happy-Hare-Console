@@ -691,6 +691,8 @@ body.dragging-layout .layout-tile {
   --dial: #2c8fb0;
   --dial-warning: #d8364b;
   --dial-track: #dae2e9;
+  --dial-shade: #f1f4f7;
+  --dial-frame: #dae2e9;
   display: flex;
   justify-content: space-evenly;
   gap: 8px;
@@ -699,6 +701,8 @@ body.dragging-layout .layout-tile {
   --dial: #2ca9bc;
   --dial-warning: #ff5468;
   --dial-track: #344554;
+  --dial-shade: #223140;
+  --dial-frame: #344554;
 }
 /* A unit with neither an encoder nor a sync-feedback buffer */
 .flow-none {
@@ -711,12 +715,15 @@ body.dragging-layout .layout-tile {
   flex: 0 1 136px;
   min-width: 0;
 }
-/* What each dial reads, above it */
+/* What each dial reads, in a faint frame as wide as the dial and clear of its labels */
 .flow-caption {
-  margin-bottom: 2px;
+  margin-top: 10px;
+  padding: 2px 8px;
+  border: 1px solid var(--dial-frame);
+  border-radius: 6px;
+  background: var(--dial-shade);
   font-size: 11px;
   text-align: center;
-  opacity: 0.75;
 }
 .flow-meter.dimmed {
   opacity: 0.5;
