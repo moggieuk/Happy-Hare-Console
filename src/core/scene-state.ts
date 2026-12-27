@@ -541,6 +541,20 @@ export class SceneModel implements GateMemory {
       devices,
       buffers,
       object_status,
+      ...(m.sync_feedback_state !== undefined || m.flowguard !== undefined
+        ? {
+            flow: {
+              print_state: m.print_state,
+              sync_mode: m.sync_mode,
+              sync_feedback_state: m.sync_feedback_state,
+              sync_feedback_flow_rate: m.sync_feedback_flow_rate,
+              sync_feedback_flow_rate_calibrated: m.sync_feedback_flow_rate_calibrated,
+              sync_feedback_rd_correction: m.sync_feedback_rd_correction,
+              flowguard: m.flowguard,
+              tangle_prevention: m.tangle_prevention,
+            },
+          }
+        : {}),
       configuration,
       filament,
       cutters,

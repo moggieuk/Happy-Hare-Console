@@ -15,7 +15,7 @@ on the simulator.
 | `src/stores/` | Pinia stores, what the panels are drawn from: `settings`, `connection`, `ui` (layout, shut panels), `page` (source, messages, alert boxes, the mode line), `consoleLog`, `prompt`, `trace`, `capture`, `editor`, `library` |
 | `src/composables/` | What components share: the published frame (`useFrame`), the engine and the scene as panels reach them (`useEngine`, `useScene`), the tooltip, the confirm dialog, pressed buttons, parameter links, and the pointer handling of a spool drag and of the tool map's edits |
 | `src/components/` | `Panel` (placed by the layout, opened and shut), `SceneView` (the scene's `<svg>` and the menus of what is clicked in it), `GateMenu`, `SettingsMenu`, `LayoutEditor`, `SpoolStylePicker`, `ConfirmDialog`, `ActionPrompt` and the trace's rows |
-| `src/panels/` | One component a panel: Connection, Playback, Tool mapping, Sensors, Runtime parameters, the playback window, Toolhead movement, Spoolman library, Movement trace, Status capture and Console |
+| `src/panels/` | One component a panel: Connection, Playback, Tool mapping, Clog/Tangle Detection, Sensors, Runtime parameters, the playback window, Toolhead movement, Spoolman library, Movement trace, Status capture and Console |
 | `src/styles/style.css` | The one stylesheet |
 
 The engine's store is plain and is written many times a frame. Each drawn frame is worked out from it
@@ -30,6 +30,7 @@ The logic modules, in `src/core/` unless a folder is given:
 | `status-view.ts` | Status capture: each update kept as a replay step, and the way back to the printer from one |
 | `editor-control.ts` | Runtime parameters: parameters and macro variables read and applied, and the unit they are for |
 | `playback-control.ts`, `commands.ts`, `source.ts`, `recording.ts` | Seeking and playing steps and following the stream; G-code sent and its failures; the telemetry source's records; a loaded recording or status capture read and shown |
+| `flow-meters.ts` | The clog and tangle meters: the encoder's dial and FlowGuard's, worked out from a scene state |
 | `trace-rows.ts` | The rows of the Movement trace and Status capture panels and their timeline marks |
 | `types.ts` | The shapes the modules pass between them: what Happy Hare reports, and the scene state made from it |
 | `i18n.ts` | Text looked up by key in the active locale (`src/locales/`) |
@@ -432,6 +433,27 @@ during an MMU command, and beside it a strip showing the height along that path.
   until it is restored: what it parked for (toolchange, load, unload, runout, pause, cancel or complete) and how
   far the filament is retracted, as in `Parked for pause · retracted 2 mm`. The saved position is named with the
   height the toolhead returns to. A recording does not hold what the park was for, so it reads `Parked`.
+
+## Clog/Tangle Detection
+
+The side column's **Clog/Tangle Detection** panel holds the two meters of the Happy Hare edition of Mainsail, drawn
+from the same status. It shows whichever the selected unit has, and is not on the page for a unit with neither.
+
+- **The encoder's meter**, for a unit with an encoder (`mmu_encoder`): the arc is how much of the clog detection
+  length has gone without the encoder turning, the thick mark is the least headroom there has been, red when that is
+  under the desired headroom (the red band at the dial's end), and the center reads the flow rate while detection is
+  watching. Under it is how the detection length is set, **Auto** or **Static**, and the length itself. Hover for an
+  analog encoder's reading.
+- **FlowGuard's meter**, for a unit with a sync-feedback buffer: the arc runs from the top toward **TANGLE** on the
+  left or **CLOG** on the right as `mmu.flowguard.level` goes from -1 to 1, the two thin marks are the furthest it
+  has been each way (`max_tangle`, `max_clog`), red in the last fifth. The center reads ACTIVE or OFF, the flow rate
+  where the buffer has a proportional sensor, or in red what tripped it. While tangle prevention is acting it says so
+  beneath, and **BOOST** when boosted. Hover for the drive in force and, with a proportional sensor, the rotation
+  distance correction and calibrated flow rate.
+
+A meter is dimmed while its detection is off, or is not watching and the print is not paused. Telemetry records carry
+the encoder's status but nothing of FlowGuard, so a recording played offline has the encoder's meter only; in the
+Telemetry view of a connected printer both meters are the printer's own status while the view is caught up with it.
 
 ## Panel layout
 

@@ -18,3 +18,5 @@ buyhp
 moggieuk
 setaf
 Txterm
+flowguard
+flowrate
