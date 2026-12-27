@@ -451,7 +451,7 @@ from the same status. It shows whichever the selected unit has, and reads **n/a*
   beneath, and **BOOST** when boosted. Hover for the drive in force and, with a proportional sensor, the rotation
   distance correction and calibrated flow rate.
 
-Each dial is named beneath it, **Encoder** or **Sync feedback buffer**. A meter is dimmed while its detection is off, or is not watching and the print is not paused. Telemetry records carry
+Each dial is named above it, **Encoder** or **Sync feedback buffer**. A meter is dimmed while its detection is off, or is not watching and the print is not paused. Telemetry records carry
 the encoder's status but nothing of FlowGuard, so a recording played offline has the encoder's meter only. In the
 Telemetry view of a connected printer both meters are the printer's own status while the view follows the stream.
 A step stepped back to, or played from a recording, has the meters of where it ends: a gate change is drawn from the

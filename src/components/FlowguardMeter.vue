@@ -38,6 +38,7 @@ const label = computed(() =>
 
 <template>
   <div class="flow-meter" :class="{ dimmed: meter.dimmed }" :data-tooltip="meter.tooltip || undefined">
+    <div class="flow-caption">{{ t('Panels.FlowGuard.BufferCaption') }}</div>
     <svg :viewBox="`0 0 ${METER_SIZE} ${METER_SIZE}`" role="img" :aria-label="label" data-meter="flowguard">
       <g :transform="`rotate(120 ${C} ${C})`">
         <circle
@@ -108,6 +109,5 @@ const label = computed(() =>
       <text class="dial-heading" x="58" y="139" text-anchor="end">{{ upper(t('Panels.FlowGuard.Tangle')) }}</text>
       <text class="dial-heading" x="86" y="139">{{ upper(t('Panels.FlowGuard.Clog')) }}</text>
     </svg>
-    <div class="flow-caption">{{ t('Panels.FlowGuard.BufferCaption') }}</div>
   </div>
 </template>
