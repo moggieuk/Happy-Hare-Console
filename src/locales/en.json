@@ -240,7 +240,7 @@
   },
   "Scene": {
     "Label": "Filament path from MMU through Bowden to extruder",
-    "BypassPill": "bypass",
+    "BypassPill": "BYPASS",
     "Unreported": "Not reported for a gate that is not selected",
     "BufferTitle": "Sync-feedback buffer",
     "TravelLimit": "Physical travel limit · {mm}mm",

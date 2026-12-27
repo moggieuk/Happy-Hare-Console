@@ -108,6 +108,10 @@ export function startEngine(shell: Shell) {
     },
   })
   const { seek, followLive } = playback
+  // A hidden tab draws no frames, so the steps of a stream pile up unplayed: on return they are skipped
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') playback.catchUp()
+  })
   const setConnection = (...told: Parameters<Shell['connection']['setStatus']>) => shell.connection.setStatus(...told)
   function showConnection() {
     const kind = store.setup?.connection_kind

@@ -427,6 +427,38 @@ test('the nozzle keeps what it held as the incoming end closes the last hundredt
   expect(funnel(0.005)).toBe(funnel(0))
 })
 
+test("the mark on the encoder's wheel is larger and green while the encoder's sensor is triggered", async () => {
+  const store = await recordedStore('ercf-vvd')
+  const view = show(store, 0, false)
+  const sensor = (view.state as unknown as { sensors: Record<string, { state: boolean | null }> }).sensors[
+    'unit0:encoder'
+  ]
+  const mark = async (state: boolean) => {
+    sensor.state = state
+    const drawer = scene(() => {})
+    await drawer.draw(view, SETTINGS)
+    const dot = drawer.page.querySelector('[data-part="encoder-mark"]')!
+    drawer.remove()
+    return [dot.getAttribute('r'), dot.getAttribute('fill')]
+  }
+  expect(await mark(true)).toEqual(['3', '#399b64'])
+  expect(await mark(false)).toEqual(['2', '#9d8e52'])
+})
+
+test('the bypass badge reads in capitals and has no border, though it keeps the size a border gives', async () => {
+  const store = await recordedStore('ercf-vvd')
+  const drawer = scene(() => {})
+  await drawer.draw(show(store, 0, false), SETTINGS)
+  const bypass = drawer.page.querySelector('[data-part="gate-status-pill"][data-bypass]')!
+  const gate = drawer.page.querySelector('[data-part="gate-status-pill"]:not([data-bypass])')!
+  expect(bypass.querySelector('text')!.textContent).toBe('BYPASS')
+  expect(bypass.querySelector('rect')!.getAttribute('stroke')).toBe('transparent')
+  expect(bypass.querySelector('rect')!.getAttribute('stroke-width')).toBe(
+    gate.querySelector('rect')!.getAttribute('stroke-width'),
+  )
+  drawer.remove()
+})
+
 test('a unit with an encoder on each gate has a wheel on every branch, below the shared exit', async () => {
   const store = await recordedStore('qidi-plus4-per-gate')
   const drawer = scene(() => {})

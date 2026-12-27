@@ -32,6 +32,10 @@ type Context = Frame & ReturnType<typeof pathLayout> & ReturnType<typeof pathSen
 const sensorFill = (state: boolean | null | undefined) =>
   state === true ? '#399b64' : state === false ? '#fff' : '#9ba5ae'
 
+// The mark on an encoder's wheel: larger and green while its virtual sensor says the filament is moving it
+const wheelMark = (sensor: { state: boolean | null; enabled?: boolean } | undefined) =>
+  sensor?.state === true && sensor.enabled !== false ? { r: 3, fill: '#399b64' } : { r: 2, fill: '#9d8e52' }
+
 // A sensor's name is not measured here: this is the room one of its characters takes
 const NAME_CHARACTER = 5.2
 
@@ -89,27 +93,37 @@ export function devices(m: Memory, c: Context, named: ReturnType<typeof sensorMa
         viewMode === 'live' ? s : null,
       )
       const selected = encoderPoints.find((point) => point === pt)
+      // Each wheel on the gates' branches is a device of its own, under its encoder's name
+      const gateWheel = (gate: number) =>
+        Object.entries(s.devices).find(
+          ([wheel, at]) => wheel.startsWith(`${s.unit}:gate_encoder:`) && (at as EncoderDevice).gates?.includes(gate),
+        )
       encoder = {
         unit: s.units?.indexOf(s.unit) ?? 0,
         labelX: left - 46,
         y: pt.y,
         reading: finite(reading) ? t('Scene.Length', { mm: reading.toFixed(1) }) : null,
         wheels: encoderPoints.length
-          ? encoderPoints.map((point) => ({
-              ...point,
-              angle: angle(
-                point === selected && point.gate === s.gate
-                  ? device
-                  : (Object.entries(s.devices).find(
-                      ([wheel, at]) =>
-                        wheel.startsWith(`${s.unit}:gate_encoder:`) &&
-                        (at as EncoderDevice).gates?.includes(point.gate),
-                    )?.[1] as EncoderDevice),
-              ),
-              // Dimmed like the other gates' sensors
-              lit: 0.55 + 0.45 * selectionLit(point.gate),
-            }))
-          : [{ gate: null, x: pt.x, y: pt.y, angle: angle(device), lit: 1 }],
+          ? encoderPoints.map((point) => {
+              const [wheel, at] = gateWheel(point.gate) ?? []
+              return {
+                ...point,
+                angle: angle(point === selected && point.gate === s.gate ? device : (at as EncoderDevice)),
+                mark: wheelMark(s.sensors[`${wheel?.split(':').at(-1)}:encoder`]),
+                // Dimmed like the other gates' sensors
+                lit: 0.55 + 0.45 * selectionLit(point.gate),
+              }
+            })
+          : [
+              {
+                gate: null,
+                x: pt.x,
+                y: pt.y,
+                angle: angle(device),
+                mark: wheelMark(s.sensors[`${s.unit}:encoder`]),
+                lit: 1,
+              },
+            ],
       }
     }
     if (name.endsWith(':buffer')) {
