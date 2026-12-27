@@ -5,7 +5,8 @@
   Copyright (C) 2022-2026  moggieuk#6538 (discord)
                            moggieuk@hotmail.com
 
-  Goal: The encoder's wheel, turned by what it has measured, and its last reading; a click opens its menu
+  Goal: The encoder's wheel, turned by what it has measured and marked green while its sensor is triggered, and its
+        last reading; a click opens its menu
 
   (\_/)
   ( *,*)
@@ -39,7 +40,7 @@ const menu = inject(SCENE_MENU, () => {})
         :d="`M${wheel.x - 7} ${wheel.y} H${wheel.x + 7} M${wheel.x} ${wheel.y - 7} V${wheel.y + 7}`"
         stroke="#9d8e52"
       />
-      <circle :cx="wheel.x - 7" :cy="wheel.y" r="2" fill="#9d8e52" />
+      <circle data-part="encoder-mark" :cx="wheel.x - 7" :cy="wheel.y" :r="wheel.mark.r" :fill="wheel.mark.fill" />
     </g>
     <text
       id="encoder-label"

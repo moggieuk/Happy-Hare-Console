@@ -142,6 +142,13 @@ export function createPlayback(store: Store, { now, page }: Parts) {
     store.displayed = settled(event)
     shown()
   }
+  // The page is seen again after being hidden: steps that arrived unseen are not played out, the stream is shown as
+  // it is now. Only while following it: a step chosen, a pause and a loaded recording stay where they were left
+  function catchUp() {
+    if (store.viewMode !== 'playback' || store.offline || !store.live || store.paused) return
+    if (store.replayingHistory || store.pauseAfterStep) return
+    if (store.playing || (store.events.at(-1)?.seq ?? 0) > store.played) followLive()
+  }
   // In the Live view the same controls work on the recorded status updates. Each is safe at either end of them
   const STATUS: Record<Control, (replay: StatusReplay) => void> = {
     beginning: (replay) => replay.seek(0),
@@ -179,5 +186,5 @@ export function createPlayback(store: Store, { now, page }: Parts) {
     live: followLive,
   }
   const press = (control: Control) => (store.viewMode === 'live' ? status(control) : TELEMETRY[control]())
-  return { seek, followLive, start, skipHistory, press, controls: Object.keys(TELEMETRY) as Control[] }
+  return { seek, followLive, start, skipHistory, catchUp, press, controls: Object.keys(TELEMETRY) as Control[] }
 }

@@ -53,6 +53,23 @@ test('playing one step starts from the step shown and stops after it', () => {
   playback.press('play-step')
   assert.deepEqual([store.live, store.paused, store.pauseAfterStep, store.played], [true, false, true, 1])
 })
+test('a page seen again shows the stream as it is now, without playing what arrived while it was hidden', () => {
+  const { store, playback } = playing({ live: true, paused: false, played: 1, playing: { event: step(2), start: 0 } })
+  playback.catchUp()
+  assert.deepEqual([store.played, store.playing, store.displayed], [3, null, { tip: 3 }])
+})
+test('a page seen again stays on a step chosen, a pause and a loaded recording', () => {
+  for (const fields of [
+    { live: false, paused: true, cursor: 0 },
+    { live: true, paused: true, played: 1 },
+    { live: true, paused: false, played: 1, replayingHistory: true },
+    { live: true, paused: false, played: 1, offline: true },
+  ]) {
+    const { store, playback, calls } = playing(fields)
+    playback.catchUp()
+    assert.deepEqual([store.played, calls], [fields.played ?? store.played, []])
+  }
+})
 test('in the Live view the same controls work on the recorded status updates', () => {
   const sought = []
   const { playback, calls } = playing({

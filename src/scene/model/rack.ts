@@ -353,7 +353,8 @@ export function rack(m: Memory, c: Context) {
       x,
       y: 587 + row * rowSpacing + mmuOffset,
       half: bypass ? 22 : 16,
-      border: status === 0 ? '#858b91' : (status as number) > 0 ? '#399b64' : '#d58a30',
+      // The bypass is no gate with a state to show: its border is there, for the badge to be the size of the others
+      border: bypass ? 'transparent' : status === 0 ? '#858b91' : (status as number) > 0 ? '#399b64' : '#d58a30',
       // A pill is selected only while its spool is fully raised.
       selected: index === s.gate && focus === index,
       tooltip: bypass
