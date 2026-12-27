@@ -686,6 +686,92 @@ body.dragging-layout .layout-tile {
 #sensor-readout #devices {
   font-size: 12px;
 }
+/* The clog and tangle meters, side by side */
+.flow-meters {
+  --dial: #2c8fb0;
+  --dial-warning: #d8364b;
+  --dial-track: #dae2e9;
+  display: flex;
+  justify-content: space-evenly;
+  gap: 8px;
+}
+[data-theme='dark'] .flow-meters {
+  --dial: #2ca9bc;
+  --dial-warning: #ff5468;
+  --dial-track: #344554;
+}
+/* A unit with neither an encoder nor a sync-feedback buffer */
+.flow-none {
+  margin: 0;
+  padding: 18px 0;
+  font-size: 13px;
+  opacity: 0.6;
+}
+.flow-meter {
+  flex: 0 1 136px;
+  min-width: 0;
+}
+/* What each dial reads, beneath it */
+.flow-caption {
+  margin-top: 4px;
+  font-size: 11px;
+  text-align: center;
+  opacity: 0.75;
+}
+.flow-meter.dimmed {
+  opacity: 0.5;
+}
+.flow-meter svg {
+  display: block;
+  width: 100%;
+}
+.flow-meter circle {
+  fill: none;
+  stroke-width: 18;
+}
+.dial-track {
+  stroke: var(--dial-track);
+}
+.dial-level {
+  stroke: var(--dial);
+}
+.dial-band {
+  stroke: var(--dial-warning);
+  opacity: 0.3;
+}
+.dial-mark {
+  stroke: var(--dial);
+  stroke-width: 2;
+}
+.dial-mark.least {
+  stroke-width: 4;
+}
+.dial-mark.furthest {
+  opacity: 0.6;
+}
+.dial-mark.zero {
+  stroke: currentColor;
+}
+.dial-mark.warning {
+  stroke: var(--dial-warning);
+}
+.flow-meter text {
+  fill: var(--dial);
+  font-size: 12px;
+}
+.flow-meter .dial-value {
+  font-size: 14px;
+  font-weight: 700;
+}
+.flow-meter .dial-value.warning {
+  fill: var(--dial-warning);
+}
+.flow-meter .dial-note {
+  font-size: 8px;
+}
+.flow-meter .dial-note.boosted {
+  font-weight: 700;
+}
 #sensor-readout #sensors:first-of-type {
   margin-top: 0;
 }

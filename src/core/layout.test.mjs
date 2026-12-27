@@ -25,7 +25,7 @@ test('a saved layout keeps its order and halves, losing panels not known and gai
     side: ['tool-mapping', 'gone', 'connection'],
     main: [{ id: 'console', half: true }, { id: 'scene', half: true }, { id: 'gone' }],
   })
-  assert.deepEqual(saved.side, ['tool-mapping', 'connection', 'playback', 'sensors', 'parameters'])
+  assert.deepEqual(saved.side, ['tool-mapping', 'connection', 'playback', 'flowguard', 'sensors', 'parameters'])
   assert.deepEqual(saved.main, [
     { id: 'console', half: true },
     { id: 'scene' },

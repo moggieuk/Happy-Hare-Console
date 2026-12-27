@@ -73,6 +73,35 @@ export interface MmuStatus {
   pending_spool_id_timeout?: number
   pending_td1?: unknown
   nfc?: unknown
+  print_state?: string
+  sync_feedback_state?: string | null
+  sync_feedback_flow_rate?: number | null
+  sync_feedback_flow_rate_calibrated?: number | null
+  sync_feedback_rd_correction?: number | null
+  flowguard?: FlowStatus['flowguard']
+  tangle_prevention?: FlowStatus['tangle_prevention']
+}
+// What `printer.mmu` says of clog and tangle detection, and of the print it watches
+export interface FlowStatus {
+  print_state?: string
+  sync_mode?: number
+  sync_feedback_state?: string | null
+  sync_feedback_flow_rate?: number | null
+  sync_feedback_flow_rate_calibrated?: number | null
+  sync_feedback_rd_correction?: number | null
+  flowguard?: {
+    active?: boolean
+    enabled?: boolean | number
+    // The encoder's detection: 0 off, 1 a fixed length, 2 a length that adapts
+    encoder_mode?: number
+    trigger?: string
+    reason?: string
+    // From -1, a tangle, to 1, a clog, and the furthest it has been each way
+    level?: number
+    max_clog?: number
+    max_tangle?: number
+  } | null
+  tangle_prevention?: { enabled?: boolean; active?: boolean; boosted?: boolean } | null
 }
 
 export interface MachineExtruder {
@@ -280,6 +309,8 @@ export interface SceneState {
   devices: Record<string, BufferDevice | EncoderDevice>
   buffers: Record<string, BufferSummary>
   object_status: Record<string, Record<string, unknown> | null>
+  // Clog and tangle detection, where status reports it
+  flow?: FlowStatus
   configuration: {
     parameters: Record<number, Parameters>
     calibration: Record<string, { bowden_lengths: number[] | Record<number, number> }>

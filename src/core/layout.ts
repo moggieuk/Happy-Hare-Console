@@ -41,6 +41,7 @@ export const PANELS: Record<Column, PanelName[]> = {
     ['connection', key('Panels.Connection.Title')],
     ['playback', key('Panels.Playback.Short')],
     ['tool-mapping', key('Panels.ToolMapping.Title')],
+    ['flowguard', key('Panels.FlowGuard.Short')],
     ['sensors', key('Panels.Sensors.Short')],
     ['parameters', key('Panels.Parameters.Short')],
   ],

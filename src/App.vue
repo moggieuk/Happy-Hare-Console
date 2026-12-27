@@ -20,6 +20,7 @@ import ActionPrompt from './components/ActionPrompt.vue'
 import SettingsMenu from './components/SettingsMenu.vue'
 import ConnectionPanel from './panels/ConnectionPanel.vue'
 import ConsolePanel from './panels/ConsolePanel.vue'
+import FlowGuardPanel from './panels/FlowGuardPanel.vue'
 import LibraryPanel from './panels/LibraryPanel.vue'
 import ParametersPanel from './panels/ParametersPanel.vue'
 import PlaybackPanel from './panels/PlaybackPanel.vue'
@@ -101,6 +102,7 @@ onBeforeUnmount(() => stops.forEach((stop) => stop()))
       <ConnectionPanel />
       <PlaybackPanel />
       <ToolMappingPanel />
+      <FlowGuardPanel />
       <SensorsPanel />
       <ParametersPanel />
     </div>
