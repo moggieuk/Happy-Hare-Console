@@ -6,7 +6,7 @@
                            moggieuk@hotmail.com
 
   Goal: The encoder's clog meter and the sync-feedback FlowGuard meter, each where the selected unit has what it
-        reads
+        reads, and "n/a" where it has neither
 
   (\_/)
   ( *,*)
@@ -33,7 +33,6 @@ const meters = computed(() => frame.value?.meters)
     class="card"
     panel="flowguard"
     :name="t('Panels.FlowGuard.Title')"
-    :hidden="!meters?.encoder && !meters?.flowguard"
     :aria-label="t('Panels.FlowGuard.Label')"
   >
     <template #heading
@@ -42,6 +41,7 @@ const meters = computed(() => frame.value?.meters)
     <div class="flow-meters">
       <EncoderMeter v-if="meters?.encoder" :meter="meters.encoder" />
       <FlowguardMeter v-if="meters?.flowguard" :meter="meters.flowguard" />
+      <p v-if="!meters?.encoder && !meters?.flowguard" class="flow-none">{{ t('Panels.FlowGuard.None') }}</p>
     </div>
   </Panel>
 </template>

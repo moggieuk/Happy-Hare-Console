@@ -17,7 +17,8 @@
 // The same two dials as the Happy Hare edition of Mainsail draws, from the same status. Nothing here touches the page.
 import { finite, number } from './util.ts'
 import { key, t } from './i18n.ts'
-import type { BufferDevice, FlowStatus, SceneState } from './types.ts'
+import type { Store } from './store.ts'
+import type { BufferDevice, FlowStatus, ReplayEvent, SceneState } from './types.ts'
 
 // Both dials are drawn in a box this wide and high, around a ring of this radius
 export const METER_SIZE = 140
@@ -187,4 +188,16 @@ function flowguardMeter(s: State): FlowguardMeter | null {
 export function flowMeters(state: State | null | undefined): FlowMeters {
   if (!state) return { encoder: null, flowguard: null }
   return { encoder: encoderMeter(state), flowguard: flowguardMeter(state) }
+}
+
+// The state the meters are read from. A step's frames on the way to its end are not it: a gate change in another unit
+// is drawn from the gate it left, which would take that unit's meter away and bring it back. Following a printer, the
+// meters are its own latest status, which a recording of telemetry has only the encoder's part of
+export function meteredState(
+  store: Pick<Store, 'viewMode' | 'offline' | 'live' | 'paused' | 'liveLatest'>,
+  view: { state: State; event: Partial<Pick<ReplayEvent, 'state' | 'settled_state'>> },
+): State {
+  if (store.viewMode !== 'playback') return view.state
+  const following = !store.offline && store.live && !store.paused
+  return (following && store.liveLatest) || view.event.settled_state || view.event.state || view.state
 }

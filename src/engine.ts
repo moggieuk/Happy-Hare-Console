@@ -36,7 +36,7 @@ import { settings } from './core/settings-store.ts'
 import { createStore } from './core/store.ts'
 import { t } from './core/i18n.ts'
 import { viewModel } from './core/view-model.ts'
-import { flowMeters } from './core/flow-meters.ts'
+import { flowMeters, meteredState } from './core/flow-meters.ts'
 import { animationRate, createClock, createFrameLoop } from './core/frame.ts'
 import { createTransport, printerUrl } from './core/transport.ts'
 import { createStatusView } from './core/status-view.ts'
@@ -302,7 +302,7 @@ export function startEngine(shell: Shell) {
   // A status update as the page shows it: drawn in the Live view, and listed in the capture in either
   function statusArrived(delta: PrinterObjects, time: number, state: LiveScene | undefined, initial: boolean) {
     if (store.viewMode === 'live') presentLive(state)
-    // The Telemetry view's clog and tangle meters are the printer's own status while it is caught up
+    // The Telemetry view's clog and tangle meters are the printer's own status while it follows the stream
     else if (state) draw()
     statusView.record(delta, time, state ?? null, initial)
   }
@@ -478,10 +478,7 @@ export function startEngine(shell: Shell) {
     shell.publish({
       ...view,
       unitSensors,
-      // A recording of telemetry has only the encoder: caught up with the printer, its status says the rest
-      meters: flowMeters(
-        store.viewMode === 'playback' && !store.offline && view.atLatest ? store.liveLatest || view.state : view.state,
-      ),
+      meters: flowMeters(meteredState(store, view)),
       spoolmanSupport: store.unitObjects.mmu?.spoolman_support,
       status: store.viewMode === 'live' ? { count: store.replay.count, following: store.replay.following } : null,
     })

@@ -98,6 +98,7 @@
       "Title": "Clog/Tangle Detection",
       "Short": "FlowGuard",
       "Label": "Clog and tangle detection meters",
+      "None": "n/a",
       "EncoderLabel": "Encoder clog detection: {heading} {value}",
       "FlowguardLabel": "Sync-feedback FlowGuard: {heading} {value}",
       "Name": "FlowGuard",

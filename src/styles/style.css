@@ -700,6 +700,13 @@ body.dragging-layout .layout-tile {
   --dial-warning: #ff5468;
   --dial-track: #344554;
 }
+/* A unit with neither an encoder nor a sync-feedback buffer */
+.flow-none {
+  margin: 0;
+  padding: 18px 0;
+  font-size: 13px;
+  opacity: 0.6;
+}
 .flow-meter {
   flex: 0 1 136px;
   min-width: 0;

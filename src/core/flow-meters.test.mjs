@@ -16,7 +16,7 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { CIRCUMFERENCE, flowMeters } from './flow-meters.ts'
+import { CIRCUMFERENCE, flowMeters, meteredState } from './flow-meters.ts'
 import { LiveState } from './live-state.ts'
 import { liveObjects } from './live-fixture.mjs'
 
@@ -131,4 +131,30 @@ test('a live status carries what FlowGuard reports into the scene state', () => 
   const scene = live.accept(objects, 1)
   assert.equal(scene.flow.flowguard.level, 0.4)
   assert.equal(scene.flow.sync_feedback_state, 'neutral')
+})
+
+test('a gate change in another unit does not take the meter away on its way there', () => {
+  const ercf = state({ encoderStatus: encoder(), buffer: null }),
+    boxturtle = state()
+  // The step is drawn from the gate it left, in a unit with no encoder
+  const view = { state: boxturtle, event: { state: ercf } }
+  const recording = { viewMode: 'playback', offline: true, live: false, paused: false, liveLatest: null }
+  assert.ok(flowMeters(meteredState(recording, view)).encoder)
+  assert.ok(
+    flowMeters(meteredState(recording, { state: boxturtle, event: { state: boxturtle, settled_state: ercf } })).encoder,
+  )
+  // Following a printer, the meters are its own status, whatever step is being played
+  const printer = state({
+    encoderStatus: encoder(),
+    buffer: null,
+    flow: flow({ encoder_mode: 1 }, { sync_feedback_state: null }),
+  })
+  const following = { ...recording, offline: false, live: true, liveLatest: printer }
+  assert.equal(
+    flowMeters(meteredState(following, { state: boxturtle, event: { state: boxturtle } })).encoder.mode,
+    'Static',
+  )
+  assert.equal(meteredState({ ...following, paused: true }, view), ercf)
+  // The Live view's state is the status it shows
+  assert.equal(meteredState({ ...following, viewMode: 'live' }, view), boxturtle)
 })

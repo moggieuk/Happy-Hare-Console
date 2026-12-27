@@ -437,7 +437,7 @@ during an MMU command, and beside it a strip showing the height along that path.
 ## Clog/Tangle Detection
 
 The side column's **Clog/Tangle Detection** panel holds the two meters of the Happy Hare edition of Mainsail, drawn
-from the same status. It shows whichever the selected unit has, and is not on the page for a unit with neither.
+from the same status. It shows whichever the selected unit has, and reads **n/a** for a unit with neither.
 
 - **The encoder's meter**, for a unit with an encoder (`mmu_encoder`): the arc is how much of the clog detection
   length has gone without the encoder turning, the thick mark is the least headroom there has been, red when that is
@@ -452,8 +452,10 @@ from the same status. It shows whichever the selected unit has, and is not on th
   distance correction and calibrated flow rate.
 
 A meter is dimmed while its detection is off, or is not watching and the print is not paused. Telemetry records carry
-the encoder's status but nothing of FlowGuard, so a recording played offline has the encoder's meter only; in the
-Telemetry view of a connected printer both meters are the printer's own status while the view is caught up with it.
+the encoder's status but nothing of FlowGuard, so a recording played offline has the encoder's meter only. In the
+Telemetry view of a connected printer both meters are the printer's own status while the view follows the stream.
+A step stepped back to, or played from a recording, has the meters of where it ends: a gate change is drawn from the
+gate it left, and the meters do not go back there with it.
 
 ## Panel layout
 
