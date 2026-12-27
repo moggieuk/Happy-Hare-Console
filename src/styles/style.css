@@ -711,6 +711,13 @@ body.dragging-layout .layout-tile {
   flex: 0 1 136px;
   min-width: 0;
 }
+/* What each dial reads, beneath it */
+.flow-caption {
+  margin-top: 4px;
+  font-size: 11px;
+  text-align: center;
+  opacity: 0.75;
+}
 .flow-meter.dimmed {
   opacity: 0.5;
 }

@@ -99,6 +99,8 @@
       "Short": "FlowGuard",
       "Label": "Clog and tangle detection meters",
       "None": "n/a",
+      "EncoderCaption": "Encoder",
+      "BufferCaption": "Sync feedback buffer",
       "EncoderLabel": "Encoder clog detection: {heading} {value}",
       "FlowguardLabel": "Sync-feedback FlowGuard: {heading} {value}",
       "Name": "FlowGuard",

@@ -73,5 +73,6 @@ const label = computed(() =>
       <text class="dial-heading" x="32" y="139" text-anchor="end">{{ meter.length }}</text>
       <text class="dial-heading" x="106" y="139">{{ t('Panels.FlowGuard.Millimeters', { value: 0 }) }}</text>
     </svg>
+    <div class="flow-caption">{{ t('Panels.FlowGuard.EncoderCaption') }}</div>
   </div>
 </template>

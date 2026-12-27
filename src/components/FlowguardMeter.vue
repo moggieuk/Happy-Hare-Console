@@ -108,5 +108,6 @@ const label = computed(() =>
       <text class="dial-heading" x="58" y="139" text-anchor="end">{{ upper(t('Panels.FlowGuard.Tangle')) }}</text>
       <text class="dial-heading" x="86" y="139">{{ upper(t('Panels.FlowGuard.Clog')) }}</text>
     </svg>
+    <div class="flow-caption">{{ t('Panels.FlowGuard.BufferCaption') }}</div>
   </div>
 </template>
