@@ -28,6 +28,9 @@ removes all three.
    the folder written from the home directory (`path: ~/happy-hare-console`) as Mainsail's is, and
    restarts the `moonraker` service, which reads the entry only when it starts. With no
    `moonraker.conf` it prints the section for the user to add.
+8. Adds the Console to Mainsail's navigation: an entry titled "Happy Hare" in
+   `.theme/navi.json`, in the folder that holds `moonraker.conf`, linking to
+   `http://<address>:<port>`. `-a` gives the address; otherwise it is the printer's first IP.
 
 ## Decisions
 
@@ -51,6 +54,17 @@ removes all three.
   release of ours is never deleted.
 - **It is a site of its own.** It shares no file with Mainsail or Fluidd, so removing it cannot
   affect them. Keep it that way.
+- **`navi.json` is shared, and is merged, never written over.** Mainsail reads it as a JSON list
+  (anything else it ignores) that the user and other tools add to. The installer's `navigation`
+  function (inline `python3`, since `sh` cannot edit JSON) touches only the entry with our title: it
+  appends it, or on a rerun updates only its `href`, so a position, icon or target the user edited
+  is kept. Uninstall removes the entry, and the file and `.theme` folder if that leaves them empty. A
+  file that is not a list is left alone and the entry is printed. The link is a full URL because the
+  Console is on another port, so it holds whatever address the installer was given. Its `target` is
+  `embed`, which Mainsail 2.20.0 and later shows in an iframe inside its own page; that works only
+  while the nginx site sends no `X-Frame-Options` or frame-blocking `Content-Security-Policy`
+  header, so do not add one. Fluidd has no
+  such list (two pull requests for one were open in December 2026, one reading this same file).
 - **Only the commands that need root use `sudo`.** Editing `moonraker.conf` does not.
 - **Realistic failures only.** The script handles nginx missing, a rejected configuration, a taken
   port and an unreadable home directory (it prints the `chmod o+x ~` hint). Do not add guards for

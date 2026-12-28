@@ -20,3 +20,7 @@ setaf
 Txterm
 flowguard
 flowrate
+navi
+voron
+isinstance
+makedirs
