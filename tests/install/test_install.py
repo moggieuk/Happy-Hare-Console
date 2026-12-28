@@ -166,7 +166,7 @@ class TestInstall(unittest.TestCase):
         result = self.run_script("-a", "voron")
         entries = json.loads(self.navi().read_text())
         self.assertEqual([(e["title"], e["href"], e["target"]) for e in entries],
-                         [("Happy Hare Console", "http://voron:8090", "_self")])
+                         [("Happy Hare Console", "http://voron:8090", "embed")])
         self.assertIn("http://voron:8090/", result.stdout)
         self.run_script("-u")
         self.assertFalse(self.navi().parent.exists())

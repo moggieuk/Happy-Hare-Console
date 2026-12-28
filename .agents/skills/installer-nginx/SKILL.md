@@ -60,7 +60,10 @@ removes all three.
   appends it, or on a rerun updates only its `href`, so a position, icon or target the user edited
   is kept. Uninstall removes the entry, and the file and `.theme` folder if that leaves them empty. A
   file that is not a list is left alone and the entry is printed. The link is a full URL because the
-  Console is on another port, so it holds whatever address the installer was given. Fluidd has no
+  Console is on another port, so it holds whatever address the installer was given. Its `target` is
+  `embed`, which Mainsail 2.20.0 and later shows in an iframe inside its own page; that works only
+  while the nginx site sends no `X-Frame-Options` or frame-blocking `Content-Security-Policy`
+  header, so do not add one. Fluidd has no
   such list (two pull requests for one were open in December 2026, one reading this same file).
 - **Only the commands that need root use `sudo`.** Editing `moonraker.conf` does not.
 - **Realistic failures only.** The script handles nginx missing, a rejected configuration, a taken

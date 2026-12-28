@@ -248,8 +248,9 @@ def ours(entry):
 
 entry = None
 if action == 'add':
-    # Between Mainsail's Webcam (20) and Console (30)
-    entry = {'title': title, 'href': sys.argv[4], 'target': '_self', 'position': 26, 'icon': ICON}
+    # Between Mainsail's Webcam (20) and Console (30). Mainsail 2.20.0 and later shows an 'embed' entry in a
+    # frame inside its own page
+    entry = {'title': title, 'href': sys.argv[4], 'target': 'embed', 'position': 26, 'icon': ICON}
 try:
     with open(path) as file:
         entries = json.load(file)
