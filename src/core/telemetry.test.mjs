@@ -452,6 +452,43 @@ test('free gear motion cannot create excess bowden compression', () => {
   move(r, 5, { motor_mode: 'gear', motors: ['gear'] })
   assert.equal(r.events.at(-1).state.bowden_unabsorbed_mm, 0)
 })
+test('a homing move that runs out over an uncalibrated Bowden is not compression: the end of the Bowden is not known', () => {
+  const homed = (length) => {
+    const h = header()
+    h.state.printer.mmu.filament_pos = 2
+    h.state.printer.mmu.filament_grip_state = 1
+    h.state.printer.mmu_machine.units[h.state.printer.mmu.unit].bowden_lengths['0'] = length
+    const r = new TelemetryReplay()
+    r.feed(h)
+    const fields = { motor_mode: 'gear', motors: ['gear'], homing: true, endstop: 'collision', trigger_state: true }
+    move(r, 2000, { ...fields, outcome: { homed: false } })
+    return r.snapshot()
+  }
+  const uncalibrated = homed(-1)
+  assert.equal(uncalibrated.bowden_unabsorbed_mm, 0)
+  assert.equal(uncalibrated.tips[0], uncalibrated.layout.extruder_gears)
+  // Where the length is known, what was fed past the gears has nowhere else to be
+  assert.ok(homed(700).bowden_unabsorbed_mm > 1000)
+})
+test('a Bowden calibrated by its first load takes the loaded filament with it: the end stays at the residual', () => {
+  const r = stream()
+  const unit = r.facts.printer.mmu.unit
+  const reach = (state) => state.layout.nozzle - state.tips[0]
+  const loaded = reach(r.snapshot())
+  event(r, 'state_delta', {
+    changes: [{ path: ['printer', 'mmu_machine', 'units', unit, 'bowden_lengths', '0'], value: 706 }],
+  })
+  const calibrated = r.snapshot()
+  assert.equal(calibrated.layout.extruder_gears - r.events[0].state.layout.extruder_gears, 6)
+  assert.equal(reach(calibrated), loaded)
+  // A filament still in the Bowden is where it was: only the far end of the tube has moved
+  const parked = stream(0),
+    at = parked.tips[0]
+  event(parked, 'state_delta', {
+    changes: [{ path: ['printer', 'mmu_machine', 'units', unit, 'bowden_lengths', '0'], value: 706 }],
+  })
+  assert.equal(parked.tips[0], at)
+})
 test('gripped filament remains at the extruder during gear-only oscillation', () => {
   const r = stream()
   const initial = r.tips[0]
@@ -801,6 +838,56 @@ test('compression homing reaches the gears before expanding the buffer', () => {
   assert.equal(e.state.sensors[target].state, true)
 })
 
+test('an extruder that homes off the compression switch takes its travel from the buffer: the switch lets go inside its threshold', () => {
+  const h = structuredClone(fixture('emu')[0])
+  h.state.printer.mmu.filament_grip_state = 1
+  const unit = h.state.printer.mmu_machine.units[h.state.printer.mmu.unit]
+  Object.assign(unit.buffer, {
+    buffer_maxrange: 12,
+    buffer_range: 8,
+    buffer_spring_state: 'tension',
+    proportional: false,
+    value: null,
+  })
+  const r = new TelemetryReplay()
+  r.feed(h)
+  r.tips[0] = r.snapshot().layout.extruder_gears - 18
+  matchPresence(r)
+  const sensors = r.facts.printer.mmu.sensors
+  const target = r.facts.printer.mmu.active_sensors.find((n) => n.endsWith(':filament_compression'))
+  const tension = Object.keys(sensors).find((n) => n.endsWith('filament_tension'))
+  sensors[target].triggered = false
+  sensors[tension].triggered = true
+  const homing = { homing: true, endstop: target }
+  sensors[target].triggered = true
+  sensors[tension].triggered = false
+  const onto = move(r, 30, { ...homing, motor_mode: 'gear', trigger_state: true, outcome: { homed: true } })
+  const key = `${onto.state.unit}:buffer`
+  assert.equal(onto.state.devices[key].travel, 10)
+  sensors[target].triggered = false
+  const off = move(r, 2, { ...homing, motor_mode: 'extruder', trigger_state: false, outcome: { homed: true } })
+  assert.equal(off.state.devices[key].travel, 8)
+  // Fed back by the gear, the switch closes where it did before: at the end of the buffer's range
+  sensors[target].triggered = true
+  const fed = move(r, 2, { motor_mode: 'gear', motors: ['gear'] })
+  assert.equal(fed.state.devices[key].travel, 10)
+  // Drawn back with the switch still closed, the piston follows the gear and is not held at the threshold
+  const back = move(r, -0.5, { motor_mode: 'gear', motors: ['gear'] })
+  assert.equal(back.state.sensors[target].state, true)
+  assert.equal(back.state.devices[key].travel, 9.5)
+  assert.equal(interpolate(back, 0.5).devices[key].travel, 9.75)
+  move(r, -0.5, { motor_mode: 'gear', motors: ['gear'] })
+  assert.equal(r.snapshot().devices[key].travel, 9)
+  // What it was drawn back is fed in again before it passes the threshold
+  const again = move(r, 1.5, { motor_mode: 'gear', motors: ['gear'] })
+  assert.equal(again.state.devices[key].travel, 10.5)
+  // A switch that closes afresh has the piston at its threshold whatever was counted before
+  event(r, 'state_delta', { changes: [{ path: ['printer', 'mmu', 'sensors', target, 'triggered'], value: false }] })
+  r.bufferPositions[0] = 6
+  event(r, 'state_delta', { changes: [{ path: ['printer', 'mmu', 'sensors', target, 'triggered'], value: true }] })
+  assert.equal(r.snapshot().devices[key].travel, 10)
+})
+
 for (const spring of ['tension', 'none'])
   test(`free buffer relaxes at filament speed toward ${spring} rest`, () => {
     const h = structuredClone(fixture('emu')[0])
@@ -1144,7 +1231,8 @@ test('contact is not grip, and a delayed tension update cannot erase buffer trav
     key = `${pushed.state.unit}:buffer`
   assert.equal(pushed.state.tips[0], gears)
   assert.equal(pushed.state.devices[key].modeled_displacement, 10)
-  assert.equal(pushed.state.devices[key].travel, 2.5)
+  // The switch still reads closed: the piston is drawn a quarter of the range past its threshold and no further
+  assert.equal(pushed.state.devices[key].travel, 4.5)
   event(r, 'state_delta', { changes: [{ path: ['printer', 'mmu', 'sensors', tension, 'triggered'], value: false }] })
   assert.equal(r.snapshot().devices[key].travel, 10)
   const partial = move(r, -4, { motor_mode: 'gear' })

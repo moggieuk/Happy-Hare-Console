@@ -15,7 +15,6 @@
   This file may be distributed under the terms of the GNU GPLv3 license.
 -->
 <script setup lang="ts">
-import { onMounted, onUpdated, ref } from 'vue'
 import { BUFFER_CENTER_X, EXTRUDER_X as E, SCENE_WIDTH } from '../../core/scene-geometry.ts'
 import { round1 } from '../../core/util.ts'
 import { MASK_HEIGHT } from '../model/context.ts'
@@ -26,15 +25,6 @@ const props = defineProps<{
   drawing: ReturnType<typeof pathLayout>['pathDrawing']
   filament: { dash: string; opacity: number; hidden: boolean }
 }>()
-// Where the middle of the Bowden's length is, for the label centered over it
-const emit = defineEmits<{ measured: [center: number] }>()
-const label = ref<SVGTextElement | null>(null)
-function measure() {
-  const bounds = label.value?.getBBox?.()
-  if (bounds) emit('measured', bounds.x + bounds.width / 2)
-}
-onMounted(measure)
-onUpdated(measure)
 const shade = () => props.drawing.branchMask?.shade
 </script>
 
@@ -110,21 +100,24 @@ const shade = () => props.drawing.branchMask?.shade
   <text
     v-bind="drawing.bowdenLink"
     id="bowden-length"
-    ref="label"
     :x="E + 16"
-    y="60"
     text-anchor="start"
     fill="var(--scene-muted, #6e8190)"
     font-size="13"
   >
-    <template v-if="drawing.bowdenLabel.length > 1">
-      <tspan :x="E + 16" y="44">{{ drawing.bowdenLabel[0] }}</tspan>
-      <tspan :x="E + 16" y="60">{{ drawing.bowdenLabel[1] }}</tspan>
-    </template>
-    <template v-else>{{ drawing.bowdenLabel[0] }}</template>
-    <tspan v-if="drawing.bowdenProgress" id="bowden-progress" :x="E + 16" y="73" font-size="10">{{
-      drawing.bowdenProgress
-    }}</tspan>
+    <tspan v-for="line in drawing.bowdenLabel" :key="line.y" :x="E + 16" :y="line.y">{{ line.text }}</tspan>
+  </text>
+  <text
+    v-for="note in drawing.bowdenNotes"
+    v-bind="note.link"
+    :id="note.id"
+    :key="note.id"
+    :x="E + 16"
+    text-anchor="start"
+    :fill="note.strong ? 'var(--scene-text, #304c65)' : 'var(--scene-muted, #6e8190)'"
+    font-size="10"
+  >
+    <tspan v-for="line in note.lines" :key="line.y" :x="E + 16" :y="line.y">{{ line.text }}</tspan>
   </text>
   <text
     v-if="drawing.toolheadName.length"

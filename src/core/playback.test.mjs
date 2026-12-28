@@ -117,7 +117,14 @@ import {
   mergedDevicePositions,
   exitReference,
 } from './parking.ts'
-import { changeRows, stepHeading, excessFilamentLabel, traceText, bowdenLengthLabel } from './trace-text.ts'
+import {
+  changeRows,
+  stepHeading,
+  excessFilamentLabel,
+  traceText,
+  bowdenLengthLabel,
+  bowdenMaxLabel,
+} from './trace-text.ts'
 import {
   virtualSelectorLayout,
   toolheadProgress,
@@ -354,10 +361,10 @@ test('Bowden label follows recorded unit, gate and calibration', () => {
   assert.equal(bowdenLengthLabel(s), 'Bowden · 550mm')
   for (const length of [0, -1, null, undefined]) {
     updated.configuration.calibration.unit0.bowden_lengths['0'] = length
-    assert.equal(bowdenLengthLabel(updated), 'Bowden · Uncalibrated length')
+    assert.equal(bowdenLengthLabel(updated), 'Bowden · Uncalibrated')
   }
-  assert.equal(bowdenLengthLabel({ ...s, gate: -1 }), 'Bowden · Uncalibrated length')
-  assert.equal(bowdenLengthLabel({}), 'Bowden · Uncalibrated length')
+  assert.equal(bowdenLengthLabel({ ...s, gate: -1 }), 'Bowden · Uncalibrated')
+  assert.equal(bowdenLengthLabel({}), 'Bowden · Uncalibrated')
 })
 
 test('toolhead measurements use nozzle zero and recorded geometry', () => {
@@ -2211,8 +2218,24 @@ test('the Bowden heading says when the unit makes no fast bowden move', () => {
   )
   assert.equal(
     bowdenLengthLabel({ gate: 0, unit: 'u', configuration: { calibration: { u: { bowden_lengths: { 0: -1 } } } } }),
-    'Bowden · Uncalibrated length',
+    'Bowden · Uncalibrated',
   )
+})
+
+test('an uncalibrated Bowden says the maximum its unit homes over, and a calibrated one does not', () => {
+  const state = (length, maximum) => ({
+    gate: 0,
+    unit: 'b',
+    units: ['a', 'b'],
+    configuration: {
+      calibration: { b: { bowden_lengths: { 0: length } } },
+      parameters: { 0: { bowden_homing_max: 900 }, 1: { bowden_homing_max: maximum } },
+    },
+  })
+  assert.equal(bowdenMaxLabel(state(-1, 2000)), 'Using max 2000mm')
+  assert.equal(bowdenMaxLabel(state(550, 2000)), '')
+  assert.equal(bowdenMaxLabel(state(-1, undefined)), '')
+  assert.equal(bowdenMaxLabel({ ...state(-1, 2000), no_bowden_move: true }), '')
 })
 
 test('the bypass slot is named in its tooltip and on the Bowden, and is never a preload or an eject', () => {

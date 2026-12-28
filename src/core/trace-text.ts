@@ -269,9 +269,8 @@ function bowdenLength(state: BowdenState): number | 'bypass' | 'no-move' | 'unca
   const length = state.configuration?.calibration?.[state.unit]?.bowden_lengths?.[state.gate]
   return state.gate >= 0 && finite(length) && length > 0 ? length : 'uncalibrated'
 }
-// A Bowden with no length to show: its label says why, in words
-export const bowdenUnmeasured = (state: BowdenState) =>
-  ['no-move', 'uncalibrated'].includes(String(bowdenLength(state)))
+// A Bowden with no fast move: its label says so on a line of its own, being too long for one
+export const bowdenUnmoved = (state: BowdenState) => bowdenLength(state) === 'no-move'
 export function bowdenLengthValue(state: BowdenState) {
   const length = bowdenLength(state)
   if (length === 'bypass') return t('Common.Bypass')
@@ -279,10 +278,17 @@ export function bowdenLengthValue(state: BowdenState) {
   return length === 'uncalibrated' ? t('Scene.Uncalibrated') : t('Scene.Length', { mm: round1(length) })
 }
 export const bowdenLengthLabel = (state: BowdenState) => t('Scene.Bowden', { length: bowdenLengthValue(state) })
+// An uncalibrated Bowden is homed over at most `bowden_homing_max`: the label says so where the unit's is known
+export function bowdenMaxLabel(state: BowdenState & Partial<Pick<SceneState, 'units'>>) {
+  if (bowdenLength(state) !== 'uncalibrated') return ''
+  const unit = Math.max(0, state.units?.indexOf(state.unit) ?? 0)
+  const maximum = state.configuration?.parameters?.[unit]?.bowden_homing_max
+  return finite(maximum) && maximum > 0 ? t('Scene.BowdenMax', { mm: round1(maximum) }) : ''
+}
 // Only a status subscription reports how far a Bowden move has got
 export function bowdenProgressLabel(state: { bowden_progress?: number | null }) {
   const progress = state.bowden_progress
-  return finite(progress) && progress >= 0 ? t('Scene.Travelled', { percent: Math.round(progress) }) : ''
+  return finite(progress) && progress >= 0 ? t('Scene.Traveled', { percent: Math.round(progress) }) : ''
 }
 
 // The park retraction Happy Hare recorded for the extruder, or nothing when there is none

@@ -43,6 +43,7 @@ interface Place {
 export type Dimension =
   | 'nozzle'
   | 'bowden'
+  | 'bowden-max'
   | 'extruder-entry'
   | 'extruder-sensor'
   | 'extruder-to-entry'
@@ -174,6 +175,7 @@ export function cutMeasurements(state: Configured) {
 export function dimensionParameter(state: Configured, dimension: Dimension) {
   const parameters: Partial<Record<Dimension, string>> = {
     bowden: 'calibrated_bowden_length',
+    'bowden-max': 'bowden_homing_max',
     'extruder-entry': 'toolhead_extruder_to_nozzle',
     'extruder-sensor': 'toolhead_entry_to_extruder',
     'extruder-to-entry': 'toolhead_entry_to_extruder',

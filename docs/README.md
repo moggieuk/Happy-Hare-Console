@@ -219,7 +219,10 @@ location. Recorded states are authoritative at movement endpoints; disabled or
 overridden sensors are not inferred from geometry. Buffer travel is inferred from
 motor differences, constrained by its configured spring, travel limits and sensor
 readings. Proportional readings and successful buffer homing establish its position;
-equal synced travel preserves that position. Encoder labels update at move endpoints.
+equal synced travel preserves that position. A switch lets go later than it closes, so one
+homed off leaves the piston where the move drew it, and while one stays closed the piston
+follows what a gear draws back, for up to a quarter of the switches' range. Encoder labels
+update at move endpoints.
 
 **Record to log** (printers only, in Telemetry stream mode) runs `MMU_TELEMETRY MODE=...` and shows the
 `mmu.telemetry_mode` printer variable (off, on or next toolchange only); see the telemetry README. **Save** exports the bounded source recording as JSONL. **Load telemetry**
@@ -514,7 +517,7 @@ playback and use **Load telemetry**:
   Hare re-sets the position as it unloads. `mmu.filament_pos` and the sensors bound
   it. Happy Hare restarts the position from zero without saying so; landing on zero,
   or a step of more than 25mm against the direction of travel, is taken to be that.
-  An uncalibrated gate (labelled "Uncalibrated length" and drawn at a nominal 700mm),
+  An uncalibrated gate (labelled "Uncalibrated" and drawn at a nominal 700mm),
   or a Happy Hare that does not report the live position, follows `mmu.filament_pos`
   and `mmu.bowden_progress` instead, so its tip moves between the places each state
   stands for. Transitions between updates are cosmetic. Heater targets, encoder readings,
@@ -552,7 +555,7 @@ playback and use **Load telemetry**:
   in the nozzle, and the purge pushes the filament through it. The pile falls when the park macro reports its retraction
   (`retracted_length`), or the filament is no longer loaded. Happy Hare reports the
   loaded filament as what remains in the nozzle before it has purged, so the nozzle
-  keeps the colour it had until the purge, or until a print carries on without one.
+  keeps the color it had until the purge, or until a print carries on without one.
   Extrusion while printing is not drawn.
   The heading gives Happy Hare's own `filament_position_live`, where telemetry gives the modelled tip.
   **Save**, beside the slider, exports those updates as JSONL: the MMU's

@@ -15,8 +15,8 @@
  * This file may be distributed under the terms of the GNU GPLv3 license.
  */
 
-import { EXTRUDER_X as E, BOWDEN_EXIT_X as EXIT } from '../../core/scene-geometry.ts'
-import { excessFilamentLabel, bowdenUnmeasured, retractionLabel } from '../../core/trace-text.ts'
+import { EXTRUDER_X as E } from '../../core/scene-geometry.ts'
+import { retractionLabel } from '../../core/trace-text.ts'
 import { fragmentTipShape } from '../../core/filament-motion.ts'
 import { purgeOutletColor, purgeCoils, purgeStrandLength, meltColor } from '../../core/purge.ts'
 import { finite, round1 } from '../../core/util.ts'
@@ -36,16 +36,6 @@ export function nozzle(c: Context) {
   const { s, gate, tip, end, mmuColumn, dimensionLink, nozzleExit, shadowEndX, shadowEndY, nozzleFunnel } = c
   const { tube, length, progress, tipScale, coneOffset, shapedTipOpacity, shapedTip } = c
   const yAt = (position: number) => tube.getPointAtLength(progress(position) * length).y
-  const unabsorbed = s.bowden_unabsorbed_mm || 0
-  const excess =
-    finite(unabsorbed) && unabsorbed !== 0
-      ? {
-          x: E + 16,
-          y: bowdenUnmeasured(s) ? 14 : 30,
-          lineX: EXIT - 20,
-          text: excessFilamentLabel(unabsorbed),
-        }
-      : null
   const residual = s.filament?.residual_mm || 0
   const fragment = s.filament?.fragment_mm || 0
   const retainedColor = meltShade(s, meltColor(s))
@@ -126,7 +116,6 @@ export function nozzle(c: Context) {
   const covered = Math.max(front, retained && !retained.tip ? retained.bottom : residualTop)
   return {
     nozzleDrawing: {
-      excess,
       // The melt goes down first: a cut fragment passing through it keeps its own color
       residual:
         residual > 0

@@ -17,7 +17,14 @@
 import { nozzleSize } from '../../core/purge.ts'
 import { branchFade, gateSelectionLit, sceneLayout } from '../../core/scene-geometry.ts'
 import { dimensionParameter, sceneLinksActive, type Dimension } from '../../core/parking.ts'
-import { bowdenLengthLabel, bowdenLengthValue, bowdenProgressLabel, bowdenUnmeasured } from '../../core/trace-text.ts'
+import {
+  bowdenLengthLabel,
+  bowdenLengthValue,
+  bowdenMaxLabel,
+  bowdenProgressLabel,
+  bowdenUnmoved,
+  excessFilamentLabel,
+} from '../../core/trace-text.ts'
 import { BYPASS_UNIT } from '../../core/bypass.ts'
 import { finite } from '../../core/util.ts'
 import { t } from '../../core/i18n.ts'
@@ -36,6 +43,25 @@ export function nameLines(name: string | undefined) {
     Math.abs(at - name.length / 2) < Math.abs(best - name.length / 2) ? at : best,
   )
   return [name.slice(0, split), name.slice(split + 1)]
+}
+
+// Where the Bowden's heading is written, and how far apart its lines and the smaller ones beneath it are
+const BOWDEN_LABEL_Y = 44
+const BOWDEN_LABEL_LINE = 16
+const BOWDEN_NOTE_LINE = 12
+const BOWDEN_NOTE_GAP = 2
+type BowdenNote = { id: string; lines: string[]; link: Link; strong?: boolean }
+// The notes there are, one under another from beneath the heading's last line
+export function bowdenLabelNotes(headingY: number, notes: (BowdenNote | false | '')[]) {
+  let y = headingY + BOWDEN_NOTE_GAP
+  return notes
+    .filter((note): note is BowdenNote => Boolean(note && note.lines.some(Boolean)))
+    .map((note) => ({
+      id: note.id,
+      link: note.link,
+      strong: Boolean(note.strong),
+      lines: note.lines.map((text) => ({ text, y: (y += BOWDEN_NOTE_LINE) })),
+    }))
 }
 
 export function pathLayout(m: Memory, f: Frame) {
@@ -77,6 +103,25 @@ export function pathLayout(m: Memory, f: Frame) {
   // Only the gate being left and the gate being reached change brightness; gates passed over stay dim.
   const selectionLit = (branchGate: number) => gateSelectionLit(s, branchGate)
   const extruderTarget = s.extruder_target_temperature ?? view.extruderTarget
+  // The Bowden's label: its heading, and beneath it in smaller letters what else there is to say of it
+  const bowdenLabel = bowdenUnmoved(s) ? [t('Scene.Dimensions.Bowden'), bowdenLengthValue(s)] : [bowdenLengthLabel(s)]
+  const unabsorbed = s.bowden_unabsorbed_mm || 0
+  const bowdenMax = bowdenMaxLabel(s)
+  const bowdenNotes = bowdenLabelNotes(BOWDEN_LABEL_Y + (bowdenLabel.length - 1) * BOWDEN_LABEL_LINE, [
+    bowdenMax && {
+      id: 'bowden-max',
+      lines: [bowdenMax],
+      link: dimensionLink('bowden-max', t('Scene.Dimensions.BowdenMax')),
+    },
+    { id: 'bowden-progress', lines: [bowdenProgressLabel(s)], link: {} },
+    finite(unabsorbed) &&
+      unabsorbed !== 0 && {
+        id: 'bowden-excess',
+        lines: [t('Scene.ExcessFilament'), excessFilamentLabel(unabsorbed)],
+        link: {},
+        strong: true,
+      },
+  ])
   const pathDrawing = {
     // The other gates' branches dim below where they join: null on a selector with one lane
     branchMask: virtual ? { joined: virtual.joined, shade: Math.round(branchOpacity * 255) } : null,
@@ -90,9 +135,8 @@ export function pathLayout(m: Memory, f: Frame) {
     buffered: Boolean(s.devices[`${s.unit}:buffer`]),
     filamentColor: incomingShade(s),
     bowdenLink: dimensionLink('bowden', t('Scene.Dimensions.Bowden')),
-    // An uncalibrated Bowden's label takes two lines
-    bowdenLabel: bowdenUnmeasured(s) ? [t('Scene.Dimensions.Bowden'), bowdenLengthValue(s)] : [bowdenLengthLabel(s)],
-    bowdenProgress: bowdenProgressLabel(s),
+    bowdenLabel: bowdenLabel.map((text, index) => ({ text, y: BOWDEN_LABEL_Y + index * BOWDEN_LABEL_LINE })),
+    bowdenNotes,
     extruderTarget: finite(extruderTarget) ? extruderTarget : null,
     toolheadName: nameLines(s.toolhead_name),
   }

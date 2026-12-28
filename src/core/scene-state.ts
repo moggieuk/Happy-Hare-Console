@@ -185,6 +185,8 @@ export class SceneModel implements GateMemory {
   fragments: Record<string, FilamentSegment> = {}
   hotends: Record<string, Hotend> = {}
   bufferPositions: Record<number, number> = {}
+  // What a gear has drawn back from each gate's buffer since a switch of it closed
+  latched: Record<number, number> = {}
   excess: Record<number, number> = {}
   overshoot: Record<number, number> = {}
   cutter = false
@@ -254,6 +256,7 @@ export class SceneModel implements GateMemory {
     if (!mmuGripped) {
       this.excess[selected] = 0
       delete this.bufferPositions[selected]
+      delete this.latched[selected]
     }
     for (const g of this.unloaded) if (!((m.gate_status?.[g] ?? 0) >= 1)) this.unloaded.delete(g)
     const p = unit.toolhead.parameters,
@@ -431,10 +434,11 @@ export class SceneModel implements GateMemory {
           if (displacement >= low && displacement <= high)
             displacement = maximum / 2 + (clamp(b.value, -1, 1) * range) / 2
         } else {
+          const slack = Math.max(0, this.latched[m.gate] || 0)
           if (u.sensors.some((n) => short(n) === 'filament_tension' && sensors[n]?.state === true))
-            displacement = Math.min(displacement, (maximum - range) / 2)
+            displacement = Math.min(displacement, (maximum - range) / 2 + slack)
           if (u.sensors.some((n) => short(n) === 'filament_compression' && sensors[n]?.state === true))
-            displacement = Math.max(displacement, (maximum + range) / 2)
+            displacement = Math.max(displacement, (maximum + range) / 2 - slack)
         }
         if (occupied && this.bufferPositions[m.gate] == null) this.bufferPositions[m.gate] = displacement
         const modeled = occupied ? this.bufferPositions[m.gate] : rest
@@ -451,6 +455,7 @@ export class SceneModel implements GateMemory {
           displacement,
           modeled_displacement: modeled,
           excess: modeled - clamp(modeled, 0, maximum),
+          latched: occupied ? this.latched[m.gate] || 0 : 0,
         }
         buffers[b.name] = {
           gates: u.gates,

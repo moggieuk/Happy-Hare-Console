@@ -15,7 +15,6 @@
   This file may be distributed under the terms of the GNU GPLv3 license.
 -->
 <script setup lang="ts">
-import { ref } from 'vue'
 import SceneBranches from './SceneBranches.vue'
 import SceneCutters from './SceneCutters.vue'
 import SceneDevices from './SceneDevices.vue'
@@ -32,7 +31,6 @@ import { BUFFER_CENTER_X } from '../../core/scene-geometry.ts'
 import type { Drawing } from '../model/scene.ts'
 
 defineProps<{ drawing: Drawing }>()
-const bowdenCenter = ref<number | null>(null)
 // The parking dimensions' names end a little past the buffer's center
 const PARKING_NAMES = 10
 </script>
@@ -73,7 +71,7 @@ const PARKING_NAMES = 10
       fill="color-mix(in srgb, var(--scene-body, #edf2f6), black 12%)"
     />
     <SceneBranches :branches="drawing.branches" />
-    <ScenePath :drawing="drawing.path" :filament="drawing.filament" @measured="bowdenCenter = $event" />
+    <ScenePath :drawing="drawing.path" :filament="drawing.filament" />
     <SceneRack v-if="drawing.rack" :drawing="drawing.rack" />
     <SceneSync :drawing="drawing.sync" />
     <SceneReferences :drawing="drawing.references" />
@@ -81,7 +79,7 @@ const PARKING_NAMES = 10
     <SceneGears :wheels="drawing.gears" />
     <SceneDevices :drawing="drawing.devices" />
     <SceneParking :dimensions="drawing.parking" />
-    <SceneNozzle :drawing="drawing.nozzle" :center="bowdenCenter" />
+    <SceneNozzle :drawing="drawing.nozzle" />
     <ScenePurge v-if="drawing.purge" :drawing="drawing.purge" />
     <SceneCutters :blades="drawing.cutters" />
   </g>

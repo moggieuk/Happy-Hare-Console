@@ -213,6 +213,18 @@ export class TelemetryReplay extends SceneModel {
       if (changes.some((c) => c.path.join('.') === 'printer.mmu.gate')) this.selectionBefore = before
       applyDelta(this.facts, record.changes)
       validateFacts(this.facts)
+      // A Bowden given another length moves the toolhead along the path: what is in the toolhead goes with it
+      if (changes.some(({ path }) => path.at(-2) === 'bowden_lengths')) {
+        const gears = before.layout.extruder_gears,
+          grown = this.snapshot().layout.extruder_gears - gears,
+          slot = this.slot(before.gate),
+          end = this.tips[slot] ?? NaN
+        if (grown && end >= gears - 0.001) {
+          this.tips[slot] = end + grown
+          const fragment = this.fragments[before.filament.extruder]
+          if (fragment) Object.assign(fragment, { start: fragment.start + grown, end: fragment.end + grown })
+        }
+      }
       const unloaded = this.facts.printer.mmu
       // A gate emptied or filled is no longer where a move by hand left it
       unloaded.gate_status?.forEach((status, gate) => {
@@ -242,6 +254,13 @@ export class TelemetryReplay extends SceneModel {
         if (status !== 0) delete this.missed[gate]
       })
       noteFilamentPos(this, unloaded.gate, before.filament_pos, unloaded.filament_pos)
+      // A buffer switch that closes or lets go starts the count of what is drawn back from it again
+      if (
+        changes.some(
+          ({ path }) => path.at(-1) === 'triggered' && /filament_(compression|tension)$/.test(String(path.at(-2))),
+        )
+      )
+        delete this.latched[this.slot(unloaded.gate)]
       // A cut end the blade freed springs clear of a sensor by some of the tension the gear had pulled
       const slot = this.slot(unloaded.gate)
       for (const { path, value } of changes) {
@@ -608,6 +627,11 @@ export class TelemetryReplay extends SceneModel {
       const buffered = bufferDevice(state, state.unit)
       // A cut made while the gear held the filament taut leaves that tension in the bowden
       const taut = gripped ? 0 : buffered ? number(this.taut[gate]) : Math.max(0, -number(this.excess[gate]))
+      // An uncalibrated Bowden is drawn at a nominal length: what the gear feeds past the end of that has further to
+      // go for all the Console knows, and is not compression
+      const calibrated = state.configuration?.calibration?.[state.unit]?.bowden_lengths?.[state.gate]
+      const unmeasured = !bypass && !state.no_bowden_move && !(finite(calibrated) && calibrated > 0)
+      const overfed = (fed: number) => (unmeasured ? 0 : Math.max(0, fed))
       let returned = 0
       if (gearing && !extruding) {
         if (gripped) travel = 0
@@ -652,12 +676,23 @@ export class TelemetryReplay extends SceneModel {
         // Mid-move sensor updates may already constrain the current snapshot.
         // Apply travel once, from the position captured when the move began.
         const initial = bufferDevice(before, state.unit) || buffered
-        this.bufferPositions[gate] =
-          (initial.modeled_displacement ?? initial.displacement) + (gripped ? differential : Math.max(0, d - travel))
+        const held = initial.modeled_displacement ?? initial.displacement
+        this.bufferPositions[gate] = held + (gripped || engaging ? differential : overfed(d - travel))
+        // A switch still closed lets the piston follow what the gear draws back: it lets go later than it closed
+        const closed = (suffix: string) =>
+          state.active_sensors.some((n) => n.endsWith(suffix) && state.sensors[n]?.state === true)
+        const back = closed('filament_compression')
+          ? held - this.bufferPositions[gate]
+          : closed('filament_tension')
+            ? this.bufferPositions[gate] - held
+            : null
+        // No further than a quarter of the switches' range: past that it is the switch's report that is late
+        if (back === null) delete this.latched[gate]
+        else this.latched[gate] = Math.max(0, Math.min(buffered.range / 4, number(this.latched[gate]) + back))
       } else if (before.mmu_gripped && !buffered) {
         if (taut > returned && (!gearing || d > 0)) this.excess[gate] = returned - taut
         else if (tip + travel < gears) this.excess[gate] = 0
-        else this.excess[gate] = gripped ? number(this.excess[gate]) + differential : Math.max(0, d - returned - travel)
+        else this.excess[gate] = gripped ? number(this.excess[gate]) + differential : overfed(d - returned - travel)
       }
       let next = tip + travel
       // Encoder reverse-homing is a series of ordinary moves; its shortfall
@@ -690,7 +725,13 @@ export class TelemetryReplay extends SceneModel {
         } else if (buffered) {
           const low = (buffered.maximum - buffered.range) / 2,
             high = (buffered.maximum + buffered.range) / 2
-          this.bufferPositions[gate] = target.endsWith('compression') ? high : low
+          // A switch homed onto is at its threshold. One homed off is somewhere inside it: a switch lets go later
+          // than it closes, so what the move itself took from the buffer is kept
+          const held = this.bufferPositions[gate]
+          delete this.latched[gate]
+          this.bufferPositions[gate] = target.endsWith('compression')
+            ? Math.min(high, forward ? high : (held ?? high))
+            : Math.max(low, forward ? low : (held ?? low))
           if (target.endsWith('compression') && forward && gearing && !extruding && d > 0) {
             details.buffer_contact_fraction = Math.min(1, Math.max(0, gears - tip) / d)
             details.filament_travel_mm = d

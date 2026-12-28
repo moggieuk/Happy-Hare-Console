@@ -414,6 +414,53 @@ test("the toolhead's name is beside the hot end, on two lines when it is long, a
   drawer.remove()
 })
 
+test("the Bowden's heading has beneath it the maximum an uncalibrated one is homed over, and the excess filament", async () => {
+  const store = await recordedStore('ercf-vvd')
+  const view = show(store, 0, false)
+  Object.assign(view, { offline: false, connected: true, running: false })
+  const state = view.state as unknown as { unit: string; units: string[]; gate: number } & {
+    bowden_unabsorbed_mm: number
+    configuration: {
+      calibration: Record<string, { bowden_lengths: Record<number, number> }>
+      parameters: Record<number, Loose>
+    }
+  }
+  state.configuration.parameters[state.units.indexOf(state.unit)].bowden_homing_max = 2000
+  const drawer = scene(() => {})
+  const label = async (length: number, excess: number) => {
+    state.configuration.calibration[state.unit].bowden_lengths[state.gate] = length
+    state.bowden_unabsorbed_mm = excess
+    await drawer.draw(view, SETTINGS)
+    const heading = drawer.page.querySelector('#bowden-length')!
+    return {
+      heading: heading.textContent!.trim(),
+      top: Number(heading.querySelector('tspan')!.getAttribute('y')),
+      notes: [...drawer.page.querySelectorAll('#bowden-max tspan, #bowden-excess tspan')].map((line) => ({
+        text: line.textContent,
+        y: Number(line.getAttribute('y')),
+      })),
+    }
+  }
+  const calibrated = await label(550, 0)
+  expect(calibrated.heading).toBe('Bowden · 550mm')
+  expect(calibrated.notes).toEqual([])
+  const uncalibrated = await label(-1, 1384)
+  expect(uncalibrated.heading).toBe('Bowden · Uncalibrated')
+  expect(uncalibrated.top).toBe(calibrated.top)
+  expect(uncalibrated.notes.map((note) => note.text)).toEqual([
+    'Using max 2000mm',
+    'Excess filament',
+    'compression · +1384.0mm',
+  ])
+  // Each line is under the one before it, and all of them under the heading
+  const heights = [uncalibrated.top, ...uncalibrated.notes.map((note) => note.y)]
+  expect(heights).toEqual([...heights].sort((a, b) => a - b))
+  expect(new Set(heights).size).toBe(heights.length)
+  expect(drawer.page.querySelector('#bowden-max')!.getAttribute('data-parameter')).toBe('bowden_homing_max')
+  expect(drawer.page.querySelector('#bowden-length')!.getAttribute('data-parameter')).toBe('calibrated_bowden_length')
+  drawer.remove()
+})
+
 test('the nozzle keeps what it held as the incoming end closes the last hundredth of a millimeter on it', async () => {
   const store = await recordedStore('ercf-vvd')
   const loaded = store.events.findIndex((event) => event.state.filament_pos === 10)

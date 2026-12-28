@@ -24,3 +24,16 @@ navi
 voron
 isinstance
 makedirs
+Deutsch
+eventtime
+HTLF
+OFFPATH
+Pico
+Prusa
+pushback
+QIDI
+RFID
+SPOOLID
+Spoolman
+toolchanges
+vite
