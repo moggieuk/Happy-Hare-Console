@@ -4,7 +4,8 @@
 # Copyright (C) 2022-2026  moggieuk#6538 (discord)
 #                          moggieuk@hotmail.com
 #
-# Goal: Tests for install.sh: the nginx site that serves the Console and its update manager entry
+# Goal: Tests for install.sh: the nginx site that serves the Console, its update manager entry and its
+#       entry in Mainsail's navigation
 #
 # (\_/)
 # ( *,*)
@@ -13,6 +14,7 @@
 # This file may be distributed under the terms of the GNU GPLv3 license.
 #
 
+import json
 import os
 import re
 import shutil
@@ -72,6 +74,9 @@ class TestInstall(unittest.TestCase):
 
     def link(self):
         return self.nginx / "sites-enabled" / "happy-hare-console"
+
+    def navi(self):
+        return self.root / ".theme" / "navi.json"
 
     def add_other_site(self, name, port):
         (self.nginx / "sites-enabled" / name).write_text("server {\n    listen %d;\n}\n" % port)
@@ -156,6 +161,42 @@ class TestInstall(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("[update_manager happy-hare-console]", result.stdout)
         self.assertFalse(self.moonraker.exists())
+
+    def test_mainsail_navigation_gains_the_console(self):
+        result = self.run_script("-a", "voron")
+        entries = json.loads(self.navi().read_text())
+        self.assertEqual([(e["title"], e["href"], e["target"]) for e in entries],
+                         [("Happy Hare Console", "http://voron:8090", "_self")])
+        self.assertIn("http://voron:8090/", result.stdout)
+        self.run_script("-u")
+        self.assertFalse(self.navi().parent.exists())
+
+    def test_other_navigation_entries_are_kept(self):
+        self.navi().parent.mkdir()
+        self.navi().write_text('[{"title": "Other", "href": "/server/info"}]')
+        self.run_script("-a", "voron")
+        self.assertEqual([e["title"] for e in json.loads(self.navi().read_text())], ["Other", "Happy Hare Console"])
+        self.run_script("-u")
+        self.assertEqual(json.loads(self.navi().read_text()), [{"title": "Other", "href": "/server/info"}])
+
+    def test_a_rerun_updates_the_address_and_keeps_the_users_changes(self):
+        self.run_script("-a", "voron")
+        entries = json.loads(self.navi().read_text())
+        entries[0]["position"] = 95
+        self.navi().write_text(json.dumps(entries))
+        self.run_script("-a", "voron", "-p", "9000")
+        entries = json.loads(self.navi().read_text())
+        self.assertEqual((len(entries), entries[0]["href"], entries[0]["position"]), (1, "http://voron:9000", 95))
+
+    def test_navigation_that_is_not_a_list_is_left_alone(self):
+        self.navi().parent.mkdir()
+        self.navi().write_text('{"title": "Other"}')
+        result = self.run_script("-a", "voron")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.navi().read_text(), '{"title": "Other"}')
+        self.assertIn('"href": "http://voron:8090"', result.stdout)
+        self.run_script("-u")
+        self.assertEqual(self.navi().read_text(), '{"title": "Other"}')
 
     def test_moonraker_port_is_configurable(self):
         self.run_script("-m", "7126")

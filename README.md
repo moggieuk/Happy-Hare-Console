@@ -56,7 +56,7 @@ cd Happy-Hare-Console
 ./install.sh
 ```
 
-The installer does three things and prints the Console's address when it finishes:
+The installer does four things and prints the Console's address when it finishes:
 
 1. **Downloads the latest release** into `~/happy-hare-console`, as Mainsail and Fluidd are kept in
    folders of their own.
@@ -66,6 +66,8 @@ The installer does three things and prints the Console's address when it finishe
    an origin and nothing needs adding to `cors_domains`.
 3. **Registers it with Moonraker's update manager** and restarts Moonraker, so the Console appears
    in the update list of Mainsail and Fluidd.
+4. **Adds the Console to Mainsail's navigation**, as an entry in `.theme/navi.json` in the config
+   directory, beside any entries already there. Reload Mainsail to see it. Fluidd has no such list.
 
 It asks before using `sudo`, runs `nginx -t` before reloading, and puts the old configuration back if
 nginx rejects it. Running it again keeps the same port.
@@ -75,6 +77,7 @@ nginx rejects it. Running it again keeps the same port.
 | `-p <port>` | First port to try for the Console (default 8090) |
 | `-m <port>` | Moonraker's port (default 7125) |
 | `-c <dir>` | Klipper config directory holding `moonraker.conf` (default `~/printer_data/config`) |
+| `-a <host>` | Name or address browsers reach the printer by, for the link in Mainsail's navigation (default the printer's first IP address) |
 | `-b` | Install the newest release, pre-releases included, and follow the beta channel |
 | `-y` | Answer yes to the prompt |
 | `-u` | Uninstall |
@@ -99,6 +102,20 @@ path: ~/happy-hare-console
 Every change merged is published as a pre-release first. To follow those, install with `-b`, or set
 `channel: beta` in that entry and restart Moonraker.
 
+### The link in Mainsail
+
+Mainsail's navigation links to the Console by a full address, since the Console is on a port of its
+own. The installer writes the printer's IP address; if that address changes, or you reach the printer by
+a name, run the installer again with the name:
+
+```bash
+./install.sh -a voron.local
+```
+
+Running it again changes only the address of the entry, so a position, icon or target you have edited
+in `.theme/navi.json` is kept. A `navi.json` that is not a list of entries is left alone, and the
+installer prints the entry instead.
+
 ### Moving from an install that served the checkout
 
 Before the Console had releases, the site served the checkout's `console/` folder and the update
@@ -118,7 +135,8 @@ git pull
 ./install.sh -u
 ```
 
-This removes the nginx site, the update manager entry and `~/happy-hare-console`. No other site is
+This removes the nginx site, the update manager entry, the entry in Mainsail's navigation and
+`~/happy-hare-console`. No other site is
 touched. Delete the checkout afterwards if you no longer want it.
 
 ### Troubleshooting
