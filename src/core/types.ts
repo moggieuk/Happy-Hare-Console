@@ -247,6 +247,8 @@ export interface BufferDevice {
   displacement: number
   modeled_displacement: number
   excess: number
+  // How far a gear has drawn the piston back inside a switch that is still closed: a switch lets go later than it closes
+  latched?: number
 }
 export interface EncoderDevice {
   encoder_pos: number

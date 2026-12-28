@@ -36,7 +36,17 @@ const menu = inject(SCENE_MENU, () => {})
     @click="menu({ gate: place.scanner.gate }, $event)"
   >
     <g :transform="place.angle ? `rotate(${place.angle.toFixed(1)} ${place.x} ${place.y})` : undefined">
-      <rect :x="place.x - 14" :y="place.y - 9" width="28" height="18" rx="4" fill="#34424e" stroke="#698394" />
+      <!-- A grey the scene shows through, so the housing sits as well on a light page as on a dark one -->
+      <rect
+        :x="place.x - 14"
+        :y="place.y - 9"
+        width="28"
+        height="18"
+        rx="4"
+        fill="#9e9e9e"
+        fill-opacity="0.4"
+        stroke="#808080"
+      />
       <Td1Lens :x="place.x" :y="place.y" :color="place.scanner.color" />
     </g>
     <Td1Label

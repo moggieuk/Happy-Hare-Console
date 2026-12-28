@@ -737,7 +737,7 @@ test('a purge count that starts again, as after a reconnect, is not played as a 
   assert.equal(liveSteady(state(2, 2), state(0, 0)), true)
 })
 test('the Bowden label reports progress only for a status that carries it', () => {
-  assert.equal(bowdenProgressLabel({ bowden_progress: 42 }), '42% travelled')
+  assert.equal(bowdenProgressLabel({ bowden_progress: 42 }), '42% traveled')
   assert.equal(bowdenProgressLabel({ bowden_progress: -1 }), '')
   assert.equal(bowdenProgressLabel({}), '')
   assert.match(bowdenLengthLabel({ gate: -1 }), /Uncalibrated/)

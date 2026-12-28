@@ -22,24 +22,11 @@ import { EXTRUDER_X as E } from '../../core/scene-geometry.ts'
 import type { nozzle } from '../model/nozzle.ts'
 import { t } from '../../composables/useI18n'
 
-// `center` is the middle of the Bowden's length, once measured: the excess filament is centered over it
-defineProps<{ drawing: ReturnType<typeof nozzle>['nozzleDrawing']; center: number | null }>()
+defineProps<{ drawing: ReturnType<typeof nozzle>['nozzleDrawing'] }>()
 const MUTED = 'var(--scene-muted, #6e8190)'
 </script>
 
 <template>
-  <text
-    v-if="drawing.excess"
-    id="bowden-excess"
-    :x="drawing.excess.x"
-    :y="drawing.excess.y"
-    font-size="10"
-    fill="var(--scene-text, #304c65)"
-    :text-anchor="center !== null ? 'middle' : undefined"
-  >
-    <tspan :x="center ?? drawing.excess.lineX">{{ t('Scene.ExcessFilament') }}</tspan>
-    <tspan :x="center ?? drawing.excess.lineX" dy="14">{{ drawing.excess.text }}</tspan>
-  </text>
   <template v-if="drawing.residual">
     <path
       id="residual-filament"

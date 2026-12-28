@@ -373,6 +373,7 @@ export interface PistonDevice {
   proportional?: boolean
   value?: number | null
   displacement?: number
+  latched?: number
 }
 export function bufferPiston(
   device: PistonDevice,
@@ -392,8 +393,10 @@ export function bufferPiston(
     const displacement = device.displacement
     if (displacement !== undefined && (displacement < low || displacement > high)) position = displacement
   } else {
-    if (tension) position = Math.min(position, low)
-    if (compression) position = Math.max(position, high)
+    // A closed switch has the piston at its threshold or past it, less what a gear has since drawn back
+    const slack = Math.max(0, device.latched || 0)
+    if (tension) position = Math.min(position, low + slack)
+    if (compression) position = Math.max(position, high - slack)
   }
   const bounded = Math.max(0, Math.min(maximum, position))
   const total = device.occupied === false ? bounded : (device.displacement ?? position)
