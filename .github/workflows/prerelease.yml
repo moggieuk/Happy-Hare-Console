@@ -1,8 +1,10 @@
 # Every change to the site merged to main is published as a pre-release, which printers on the update manager's
-# beta channel update to. The Promote workflow makes the newest of them the stable release.
+# beta channel update to. The Promote workflow makes the newest of them the stable release. Run it from the Actions
+# tab to publish main as it stands, where a release is wanted for a change outside the site, such as the installer.
 name: Pre-release
 
 on:
+  workflow_dispatch:
   push:
     branches: [main]
     paths: ['src/**', 'index.html', 'package.json', 'package-lock.json', 'vite.config.ts', 'tsconfig.json']
