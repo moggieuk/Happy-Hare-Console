@@ -28,7 +28,7 @@ removes all three.
    the folder written from the home directory (`path: ~/happy-hare-console`) as Mainsail's is, and
    restarts the `moonraker` service, which reads the entry only when it starts. With no
    `moonraker.conf` it prints the section for the user to add.
-8. Adds the Console to Mainsail's navigation: an entry titled "Happy Hare Console" in
+8. Adds the Console to Mainsail's navigation: an entry titled "Happy Hare" in
    `.theme/navi.json`, in the folder that holds `moonraker.conf`, linking to
    `http://<address>:<port>`. `-a` gives the address; otherwise it is the printer's first IP.
 

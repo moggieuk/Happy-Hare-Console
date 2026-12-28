@@ -43,7 +43,7 @@ NAME=happy-hare-console
 SITE="${NGINX_DIR}/sites-available/${NAME}"
 LINK="${NGINX_DIR}/sites-enabled/${NAME}"
 SECTION="[update_manager ${NAME}]"
-NAVI_TITLE="Happy Hare Console"
+NAVI_TITLE="Happy Hare"
 ADDRESS=
 RELEASE_URL="https://github.com/${REPO}/releases/latest/download/${NAME}.zip"
 if [ -z "${SUDO+x}" ]; then
