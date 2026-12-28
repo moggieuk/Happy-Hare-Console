@@ -43,7 +43,8 @@ removes all three.
   the tag as its version) and refuses a path inside a git repository, which is why the folder is
   outside the checkout. A release with no such asset cannot be installed or updated to.
 - **Releases are made by two workflows, never by hand.** `prerelease.yml` runs on a merge to `main`
-  that changes the site and publishes `v<next patch>-beta.<n>` as a pre-release, keeping the newest
+  that changes the site (or from the Actions tab, for a change outside the site such as the
+  installer, which is not in the zip) and publishes `v<next patch>-beta.<n>` as a pre-release, keeping the newest
   five. `promote.yml`, run from the Actions tab, builds the newest pre-release's commit again as the
   next stable version (the version in `release_info.json` must match the tag, so the zip cannot be
   reused). `.github/scripts/next-version.sh` chooses both versions from the tags, and
