@@ -106,6 +106,8 @@ const TIME_TICKS = 8,
 const INACTIVE_GAP = 6
 // The least room between two marks of the distance scale, in pixels
 const DISTANCE_GAP = 34
+// The least room, in px, a run needs before the next one for its name to be written
+const RUN_LABEL_ROOM = 70
 // The shortest stretch of time the graph zooms in to, in seconds
 export const MIN_SPAN = 2
 
@@ -495,19 +497,22 @@ export function flowGraph(history: FlowHistory, options: GraphOptions): FlowDraw
     resets: history.resets.filter(inView).map((index) => round(x(times[index]))),
     runs:
       (history.runs?.length ?? 0) > 1
-        ? history.runs!.flatMap((run, number) =>
-            inView(run.index)
-              ? [
-                  {
-                    x: round(x(times[run.index])),
-                    label:
-                      run.tool === undefined
-                        ? t('Panels.FlowGraph.Run', { number: number + 1 })
-                        : t('Panels.FlowGraph.RunTool', { number: number + 1, tool: run.tool }),
-                  },
-                ]
-              : [],
-          )
+        ? history
+            .runs!.flatMap((run, number) =>
+              inView(run.index)
+                ? [
+                    {
+                      x: round(x(times[run.index])),
+                      label:
+                        run.tool === undefined
+                          ? t('Panels.FlowGraph.Run', { number: number + 1 })
+                          : t('Panels.FlowGraph.RunTool', { number: number + 1, tool: run.tool }),
+                    },
+                  ]
+                : [],
+            )
+            // A run too short for its name to fit before the next one begins goes unnamed
+            .filter((run, index, all) => index === all.length - 1 || all[index + 1].x - run.x >= RUN_LABEL_ROOM)
         : [],
     cursor: cursorX(history, options.cursor, from, to, x),
     moves: columnsOf(

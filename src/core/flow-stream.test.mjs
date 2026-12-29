@@ -280,6 +280,19 @@ test('a gate used more than once has its runs named on the graph, and a gate use
   assert.equal(drawing.runs[1].x, drawing.resets[0])
 })
 
+test('a run too short for its name to fit before the next run is not named', () => {
+  const flow = new StreamFlow()
+  const records = [reset(1, 100), tick(1, 100.5), reset(1, 101), tick(1, 101.5), tick(1, 300)]
+  for (const record of records) flow.accept(record)
+  const drawing = graphed(flow.history(1))
+  assert.deepEqual(
+    drawing.runs.map((run) => run.label),
+    ['Run 2 · T1'],
+  )
+  // The line where the second run begins is still drawn
+  assert.equal(drawing.resets.length, 1)
+})
+
 test('where a recording is being played is marked at the start of the run its toolchange leads into', () => {
   const flow = new StreamFlow()
   for (const record of [reset(1, 100), tick(1, 100.5), tick(1, 110), reset(1, 300), tick(1, 300.5), tick(1, 310)])
