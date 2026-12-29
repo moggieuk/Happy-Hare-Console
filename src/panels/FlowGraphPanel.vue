@@ -146,7 +146,7 @@ watch(
     <p v-if="!present" class="flow-empty">{{ t('Panels.FlowGraph.Empty') }}</p>
     <template v-else>
       <FlowGraph v-slot="{ left }" @hover="hovered = $event">
-        <div class="flow-readout" aria-live="off" :style="{ paddingLeft: `${left}px` }">
+        <div class="flow-readout" aria-live="off" :style="{ paddingLeft: readout ? undefined : `${left}px` }">
           <template v-if="readout">
             <span>{{ t('Panels.FlowGraph.ReadTime', { seconds: readout.time.toFixed(1) }) }}</span>
             <span>{{
