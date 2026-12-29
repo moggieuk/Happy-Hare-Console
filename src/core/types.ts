@@ -414,6 +414,8 @@ export interface TelemetryRecord {
   checkpoint?: boolean
   // In a session record: what each unit's sync controller did before it (flow-stream.ts)
   sync_feedback_history?: Record<string, unknown>[]
+  // In a recording_end record: why the recording of one toolchange ended (unloaded, print_end or error)
+  reason?: string
   state?: Facts
   console_units?: Record<string, { name?: string; require_bowden_move?: boolean } | undefined>
   changes?: StateChange[]

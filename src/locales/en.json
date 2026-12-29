@@ -647,6 +647,8 @@
       "ToolheadMove": "Toolhead move",
       "ToolchangeEnded": "Toolchange ended",
       "Recording": "Recording {mode}",
+      "RecordingStarted": "Recording of one toolchange started",
+      "RecordingEnded": "Recording of one toolchange ended: {reason}",
       "MmuCut": "MMU filament cut",
       "MmuRelease": "MMU cutter release",
       "ToolheadCut": "Toolhead filament cut",
