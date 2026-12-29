@@ -15,7 +15,7 @@ on the simulator.
 | `src/stores/` | Pinia stores, what the panels are drawn from: `settings`, `connection`, `ui` (layout, shut panels), `page` (source, messages, alert boxes, the mode line), `consoleLog`, `prompt`, `trace`, `capture`, `editor`, `library` |
 | `src/composables/` | What components share: the published frame (`useFrame`), the engine and the scene as panels reach them (`useEngine`, `useScene`), the tooltip, the confirm dialog, pressed buttons, parameter links, and the pointer handling of a spool drag and of the tool map's edits |
 | `src/components/` | `Panel` (placed by the layout, opened and shut), `SceneView` (the scene's `<svg>` and the menus of what is clicked in it), `GateMenu`, `SettingsMenu`, `LayoutEditor`, `SpoolStylePicker`, `ConfirmDialog`, `ActionPrompt` and the trace's rows |
-| `src/panels/` | One component a panel: Connection, Playback, Tool mapping, Clog/Tangle Detection, Sensors, Runtime parameters, the playback window, Toolhead movement, Spoolman library, Movement trace, Status capture and Console |
+| `src/panels/` | One component a panel: Connection, Playback, Tool mapping, Clog/Tangle Detection, FlowGuard graph, Sensors, Runtime parameters, the playback window, Toolhead movement, Spoolman library, Movement trace, Status capture and Console |
 | `src/styles/style.css` | The one stylesheet |
 
 The engine's store is plain and is written many times a frame. Each drawn frame is worked out from it
@@ -31,6 +31,9 @@ The logic modules, in `src/core/` unless a folder is given:
 | `editor-control.ts` | Runtime parameters: parameters and macro variables read and applied, and the unit they are for |
 | `playback-control.ts`, `commands.ts`, `source.ts`, `recording.ts` | Seeking and playing steps and following the stream; G-code sent and its failures; the telemetry source's records; a loaded recording or status capture read and shown |
 | `flow-meters.ts` | The clog and tangle meters: the encoder's dial and FlowGuard's, worked out from a scene state |
+| `flow-history.ts` | What the FlowGuard graph is drawn from: one shape for a sync-feedback log and for the readings of a printer's status, which `LiveFlow` keeps to a limit |
+| `flow-log.ts` | Reads Happy Hare's `sync_<gate>.jsonl` (and its simulator's log) into a FlowGuard history, and writes one back out |
+| `flow-graph.ts` | The FlowGuard graph's model: a history between two times worked out into lines, marks and scales, thinned to the width it is drawn at |
 | `trace-rows.ts` | The rows of the Movement trace and Status capture panels and their timeline marks |
 | `types.ts` | The shapes the modules pass between them: what Happy Hare reports, and the scene state made from it |
 | `i18n.ts` | Text looked up by key in the active locale (`src/locales/`) |
@@ -459,6 +462,44 @@ the encoder's status but nothing of FlowGuard, so a recording played offline has
 Telemetry view of a connected printer both meters are the printer's own status while the view follows the stream.
 A step stepped back to, or played from a recording, has the meters of where it ends: a gate change is drawn from the
 gate it left, and the meters do not go back there with it.
+
+## FlowGuard graph
+
+The **FlowGuard graph** panel, in the main area and shut until it is wanted, is the graph Happy Hare's
+`make plot_sync` draws of a `sync_<gate>.jsonl` (written with `sync_feedback_debug_log: 1`), with the same lines,
+marks and scales. It is drawn from one of two sources:
+
+- **A log**: drop a `sync_<gate>.jsonl` anywhere a recording can be dropped, or choose **Load log**. A log has
+  everything the graph can draw. The simulator's own log (`utils/sync_feedback_sim.py`) is read too, with its
+  `rd_true` and Bowden spring.
+- **Live**: while a printer is followed, what its status says of sync feedback and FlowGuard is kept (the newest
+  20,000 readings, a run of identical ones as its first and last) and drawn as it arrives. Status has the sensor
+  reading and its estimate (`sync_feedback_bias_raw`, `sync_feedback_bias_modelled`), FlowGuard's level, whether
+  it is watching, what tripped it, and the rotation distance's correction in percent. It has no rotation distance
+  in mm, autotune points, controller notes or headroom in mm: those need a log. The readings are lost when the page
+  is reloaded.
+
+What is drawn, against time along the bottom:
+
+| | |
+|---|---|
+| Left scale | `rotation_distance` and `rd_tuned` in mm, at least a quarter either side of where it started. Live, the rotation distance's correction in percent |
+| Right scale | `sensor_reading` and `sensor_ui`, from -1 (tension) to 1 (compression), and **FlowGuard headroom**: the relief headroom as its share of the most there was, from -1, all of it, to 0, none, where the line marked `flowguard_max_relief` is. Live, FlowGuard's level in its place, which trips at -1 and 1 |
+| Top scale | The extruder's distance: round distances, each at the time the extruder reached it, so the scale is not an even one. **Signed distance** reads forward less back. The short marks under it are when the extruder moved |
+| Marks | Green dots where autotune suggested a rotation distance (hover for why), × on the rotation distance where the controller noted an extreme bias, × along the foot where FlowGuard was not watching (a load, an unload, a purge), a dashed line where the controller was reset, and a heavy red line where FlowGuard tripped, with its reason in the corner |
+| **Debug traces** | The controller's workings, where the log has them: `rd_ref`, `rd_ref_smoothed`, `rd_target`, `x_est`, `c_est` |
+| **Updates** | A dot at each update of the rotation distance, once zoomed in far enough for them to be told apart |
+
+A long print is thousands of updates, so the graph zooms along time (never up and down): drag across it to zoom in
+to that stretch, pinch or hold Ctrl and turn the wheel to zoom about the pointer, scroll sideways or use the arrow
+keys to move along, and double-click or **Show all** for the whole of it. The strip beneath shows the whole history
+with the part in view marked, and that mark can be dragged. Where there are more updates than pixels each pixel
+column keeps its lowest and highest value, so a spike one update wide is still drawn. Following a printer, a
+zoomed view that reaches the newest reading keeps up with it.
+
+Hover reads every trace at that time. Each trace in the legend is a button that hides or shows it. **Save** writes
+what is drawn as a `sync_<gate>.jsonl`, which loads back here; a saved live history lacks the rotation distance
+`make plot_sync` needs to draw it.
 
 ## Panel layout
 

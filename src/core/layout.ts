@@ -50,6 +50,7 @@ export const PANELS: Record<Column, PanelName[]> = {
     ['library', key('Panels.Library.Short'), key('Panels.Library.Title')],
     ['toolhead-movement', key('Panels.Toolhead.Short'), key('Panels.Toolhead.Title')],
     ['trace', key('Panels.Trace.Short'), key('Panels.Trace.Title')],
+    ['flow-graph', key('Panels.FlowGraph.Short'), key('Panels.FlowGraph.Title')],
     ['console', key('Panels.Console.Title')],
   ],
 }
@@ -58,7 +59,7 @@ const FULL_ONLY = ['scene']
 export const canHalve = (id: string) => PANELS.main.some(([name]) => name === id) && !FULL_ONLY.includes(id)
 
 // What a panel lists or charts can be given more or less room
-const RESIZABLE = ['toolhead-movement', 'trace', 'console']
+const RESIZABLE = ['toolhead-movement', 'trace', 'flow-graph', 'console']
 export const canResize = (id: string) => RESIZABLE.includes(id)
 export const MIN_HEIGHT = 200,
   MAX_HEIGHT = 1600

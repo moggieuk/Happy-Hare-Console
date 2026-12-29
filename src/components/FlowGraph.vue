@@ -1,0 +1,366 @@
+<!--
+  Happy Hare Console
+  FlowGuard graph
+
+  Copyright (C) 2022-2026  moggieuk#6538 (discord)
+                           moggieuk@hotmail.com
+
+  Goal: Draws a FlowGuard history between two times, with a strip of the whole of it beneath, and turns the
+        pointer into a time to read or a stretch to zoom in to
+
+  (\_/)
+  ( *,*)
+  (")_(") Happy Hare Ready
+
+  This file may be distributed under the terms of the GNU GPLv3 license.
+-->
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { duration, flowGraph, flowOverview } from '../core/flow-graph.ts'
+import { useFlowGraph } from '../stores/flowGraph'
+import { t } from '../composables/useI18n'
+
+const emit = defineEmits<{ hover: [time: number | null] }>()
+const flow = useFlowGraph()
+const frame = ref<HTMLElement | null>(null)
+const size = ref({ width: 600, height: 320 })
+const OVERVIEW_HEIGHT = 34
+// The parameter that sets how much relief FlowGuard allows: Happy Hare's own name for it
+const LIMIT_NAME = 'flowguard_max_relief'
+// How far the pointer is dragged before it is a stretch to zoom in to, and how much one notch of the wheel zooms
+const DRAG_PX = 4,
+  WHEEL_ZOOM = 1.0015
+
+const drawing = computed(() =>
+  flowGraph(flow.history, {
+    ...flow.range,
+    ...size.value,
+    hidden: new Set(flow.hidden),
+    debug: flow.debug,
+    ticks: flow.ticks,
+    signed: flow.signed,
+  }),
+)
+const overview = computed(() => flowOverview(flow.history, size.value.width, OVERVIEW_HEIGHT))
+const viewed = computed(() => {
+  const from = overview.value.x(flow.range.from)
+  return { x: from, width: Math.max(2, overview.value.x(flow.range.to) - from) }
+})
+const plot = computed(() => drawing.value.plot)
+const middle = computed(() => ({
+  x: (plot.value.left + plot.value.right) / 2,
+  y: (plot.value.top + plot.value.bottom) / 2,
+}))
+
+// The time under a place across the plot
+const timeAt = (x: number) => {
+  const { left, right } = plot.value,
+    share = Math.max(0, Math.min(1, (x - left) / (right - left)))
+  return flow.range.from + share * (flow.range.to - flow.range.from)
+}
+const across = (event: MouseEvent, element: Element) => event.clientX - element.getBoundingClientRect().left
+
+const hover = ref<number | null>(null)
+// The stretch being dragged out, as two places across the plot
+const selection = ref<{ from: number; to: number } | null>(null)
+function pressed(event: PointerEvent) {
+  if (event.button !== 0) return
+  const svg = event.currentTarget as SVGSVGElement,
+    x = across(event, svg)
+  if (x < plot.value.left || x > plot.value.right) return
+  svg.setPointerCapture(event.pointerId)
+  selection.value = { from: x, to: x }
+}
+function moved(event: PointerEvent) {
+  const x = across(event, event.currentTarget as Element),
+    { left, right } = plot.value
+  if (selection.value) selection.value.to = Math.max(left, Math.min(right, x))
+  hover.value = x >= left && x <= right ? x : null
+  emit('hover', hover.value === null ? null : timeAt(x))
+}
+function released() {
+  const dragged = selection.value
+  selection.value = null
+  if (!dragged || Math.abs(dragged.to - dragged.from) < DRAG_PX) return
+  flow.setRange({ from: timeAt(Math.min(dragged.from, dragged.to)), to: timeAt(Math.max(dragged.from, dragged.to)) })
+}
+function left() {
+  hover.value = null
+  emit('hover', null)
+}
+// A pinch, or the wheel with Ctrl held, zooms about the pointer. A sideways scroll moves along the history. The
+// wheel alone is left to scroll the page
+function wheel(event: WheelEvent) {
+  const sideways = Math.abs(event.deltaX) > Math.abs(event.deltaY) || event.shiftKey
+  if (event.ctrlKey || event.metaKey) {
+    event.preventDefault()
+    flow.zoomBy(WHEEL_ZOOM ** event.deltaY, timeAt(across(event, event.currentTarget as Element)))
+  } else if (sideways && flow.zoomed) {
+    event.preventDefault()
+    const pixels = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY
+    flow.pan((pixels / (plot.value.right - plot.value.left)) * (flow.range.to - flow.range.from))
+  }
+}
+function key(event: KeyboardEvent) {
+  const span = flow.range.to - flow.range.from
+  if (event.key === 'ArrowLeft') flow.pan(-span / 10)
+  else if (event.key === 'ArrowRight') flow.pan(span / 10)
+  else if (event.key === '+' || event.key === '=') flow.zoomBy(0.5)
+  else if (event.key === '-') flow.zoomBy(2)
+  else if (event.key === 'Escape' || event.key === '0') flow.setRange(null)
+  else return
+  event.preventDefault()
+}
+
+// The strip beneath: the part in view is dragged along it, and a press elsewhere brings the view there
+let grip: number | null = null
+function stripAt(event: PointerEvent) {
+  const strip = event.currentTarget as SVGSVGElement,
+    span = flow.range.to - flow.range.from,
+    time = (across(event, strip) / size.value.width) * duration(flow.history)
+  if (grip === null) grip = time >= flow.range.from && time <= flow.range.to ? time - flow.range.from : span / 2
+  flow.setRange({ from: time - grip, to: time - grip + span })
+}
+function stripPressed(event: PointerEvent) {
+  if (event.button !== 0 || !flow.zoomed) return
+  ;(event.currentTarget as SVGSVGElement).setPointerCapture(event.pointerId)
+  grip = null
+  stripAt(event)
+}
+const stripMoved = (event: PointerEvent) => grip !== null && stripAt(event)
+const stripReleased = () => (grip = null)
+
+let resized: ResizeObserver | null = null
+onMounted(() => {
+  resized = new ResizeObserver(([entry]) => {
+    const { width, height } = entry.contentRect
+    if (width > 0 && height > 0) size.value = { width: Math.round(width), height: Math.round(height) }
+  })
+  resized.observe(frame.value!)
+})
+onBeforeUnmount(() => resized?.disconnect())
+</script>
+
+<template>
+  <div class="flow-graph">
+    <div ref="frame" class="flow-frame">
+      <svg
+        class="flow-plot"
+        role="img"
+        tabindex="0"
+        :aria-label="t('Panels.FlowGraph.GraphLabel')"
+        :width="size.width"
+        :height="size.height"
+        :viewBox="`0 0 ${size.width} ${size.height}`"
+        @pointerdown="pressed"
+        @pointermove="moved"
+        @pointerup="released"
+        @pointercancel="released"
+        @pointerleave="left"
+        @dblclick="flow.setRange(null)"
+        @wheel="wheel"
+        @keydown="key"
+      >
+        <defs>
+          <clipPath id="flow-clip">
+            <rect :x="plot.left" :y="plot.top" :width="plot.right - plot.left" :height="plot.bottom - plot.top" />
+          </clipPath>
+        </defs>
+        <g class="flow-grid">
+          <line
+            v-for="tick in drawing.time"
+            :key="`t${tick.at}`"
+            :x1="tick.at"
+            :x2="tick.at"
+            :y1="plot.top"
+            :y2="plot.bottom"
+          />
+          <line
+            v-for="tick in drawing.sensor"
+            :key="`s${tick.at}`"
+            :x1="plot.left"
+            :x2="plot.right"
+            :y1="tick.at"
+            :y2="tick.at"
+          />
+        </g>
+        <rect
+          class="flow-box"
+          :x="plot.left"
+          :y="plot.top"
+          :width="plot.right - plot.left"
+          :height="plot.bottom - plot.top"
+        />
+        <g clip-path="url(#flow-clip)">
+          <line
+            v-for="at in drawing.limits"
+            :key="`limit${at}`"
+            class="flow-limit"
+            :x1="plot.left"
+            :x2="plot.right"
+            :y1="at"
+            :y2="at"
+          />
+          <line
+            v-for="at in drawing.resets"
+            :key="`reset${at}`"
+            class="flow-reset"
+            :x1="at"
+            :x2="at"
+            :y1="plot.top"
+            :y2="plot.bottom"
+          />
+          <path
+            v-for="line in drawing.lines"
+            :key="line.name"
+            class="flow-line"
+            :data-trace="line.name"
+            :d="line.path"
+          />
+          <circle
+            v-for="(dot, index) in drawing.dots"
+            :key="`dot${index}`"
+            class="flow-dot"
+            :cx="dot.x"
+            :cy="dot.y"
+            r="1.6"
+          />
+          <path
+            v-for="at in drawing.inactive"
+            :key="`off${at}`"
+            class="flow-inactive"
+            :d="`M${at - 2.5} ${drawing.inactiveY - 2.5}l5 5m0 -5l-5 5`"
+          />
+          <path
+            v-for="(note, index) in drawing.notes"
+            :key="`note${index}`"
+            class="flow-note"
+            :data-tooltip="note.note"
+            :d="`M${note.x - 3} ${note.y - 3}l6 6m0 -6l-6 6`"
+          />
+          <line
+            v-for="trip in drawing.trips"
+            :key="`trip${trip.x}`"
+            class="flow-trip"
+            :x1="trip.x"
+            :x2="trip.x"
+            :y1="plot.top"
+            :y2="plot.bottom"
+          />
+          <circle
+            v-for="(point, index) in drawing.autotune"
+            :key="`auto${index}`"
+            class="flow-autotune"
+            :data-tooltip="point.note"
+            :cx="point.x"
+            :cy="point.y"
+            r="3.5"
+          />
+          <!-- When the extruder moved, just under the top edge -->
+          <path class="flow-moves" :d="drawing.moves.map((at) => `M${at} ${plot.top + 1}v5`).join('')" />
+          <rect
+            v-if="selection"
+            class="flow-selection"
+            :x="Math.min(selection.from, selection.to)"
+            :y="plot.top"
+            :width="Math.abs(selection.to - selection.from)"
+            :height="plot.bottom - plot.top"
+          />
+          <line
+            v-else-if="hover !== null"
+            class="flow-cursor"
+            :x1="hover"
+            :x2="hover"
+            :y1="plot.top"
+            :y2="plot.bottom"
+          />
+        </g>
+        <text
+          v-if="drawing.limits.length === 1"
+          class="flow-limit-name"
+          :x="plot.right - 4"
+          :y="drawing.limits[0] - 3"
+          text-anchor="end"
+        >
+          {{ LIMIT_NAME }}
+        </text>
+        <g class="flow-scale">
+          <g v-for="tick in drawing.time" :key="`time${tick.at}`">
+            <line :x1="tick.at" :x2="tick.at" :y1="plot.bottom" :y2="plot.bottom + 4" />
+            <text :x="tick.at" :y="plot.bottom + 14" text-anchor="middle">{{ tick.label }}</text>
+          </g>
+          <g v-for="tick in drawing.distance" :key="`mm${tick.at}`" class="flow-distance">
+            <line :x1="tick.at" :x2="tick.at" :y1="plot.top" :y2="plot.top - 4" />
+            <text :x="tick.at" :y="plot.top - 7" text-anchor="middle">{{ tick.label }}</text>
+          </g>
+          <g v-for="tick in drawing.left" :key="`left${tick.at}`">
+            <line :x1="plot.left" :x2="plot.left - 4" :y1="tick.at" :y2="tick.at" />
+            <text :x="plot.left - 6" :y="tick.at + 3" text-anchor="end">{{ tick.label }}</text>
+          </g>
+          <g v-for="tick in drawing.sensor" :key="`sensor${tick.at}`">
+            <line :x1="plot.right" :x2="plot.right + 4" :y1="tick.at" :y2="tick.at" />
+            <text :x="plot.right + 6" :y="tick.at + 3">{{ tick.label }}</text>
+          </g>
+          <g v-for="tick in drawing.spring" :key="`spring${tick.at}`" class="flow-distance">
+            <line :x1="plot.right + 48" :x2="plot.right + 52" :y1="tick.at" :y2="tick.at" />
+            <text :x="plot.right + 54" :y="tick.at + 3">{{ tick.label }}</text>
+          </g>
+          <line
+            v-if="drawing.spring.length"
+            class="flow-distance"
+            :x1="plot.right + 48"
+            :x2="plot.right + 48"
+            :y1="plot.top"
+            :y2="plot.bottom"
+          />
+        </g>
+        <g class="flow-titles">
+          <text v-if="drawing.distance.length" class="flow-distance" :x="middle.x" :y="9" text-anchor="middle">
+            {{ flow.signed ? t('Panels.FlowGraph.AxisDisplacement') : t('Panels.FlowGraph.AxisDistance') }}
+          </text>
+          <text v-if="drawing.leftKind" :transform="`translate(10 ${middle.y}) rotate(-90)`" text-anchor="middle">
+            {{ drawing.leftKind === 'rd' ? t('Panels.FlowGraph.AxisRd') : t('Panels.FlowGraph.AxisCorrection') }}
+          </text>
+          <text :transform="`translate(${plot.right + 32} ${middle.y}) rotate(90)`" text-anchor="middle">
+            {{ t('Panels.FlowGraph.AxisSensor') }}
+          </text>
+        </g>
+      </svg>
+      <p v-if="drawing.banner" class="flow-banner" role="status">
+        <strong>{{ drawing.banner.kind.toLocaleUpperCase() }}</strong> {{ drawing.banner.reason }}
+      </p>
+    </div>
+    <svg
+      class="flow-strip"
+      :class="{ zoomed: flow.zoomed }"
+      role="img"
+      :aria-label="t('Panels.FlowGraph.OverviewLabel')"
+      :width="size.width"
+      :height="OVERVIEW_HEIGHT"
+      :viewBox="`0 0 ${size.width} ${OVERVIEW_HEIGHT}`"
+      @pointerdown="stripPressed"
+      @pointermove="stripMoved"
+      @pointerup="stripReleased"
+      @pointercancel="stripReleased"
+    >
+      <path v-for="line in overview.lines" :key="line.name" class="flow-line" :data-trace="line.name" :d="line.path" />
+      <line
+        v-for="at in overview.trips"
+        :key="`trip${at}`"
+        class="flow-trip"
+        :x1="at"
+        :x2="at"
+        y1="0"
+        :y2="OVERVIEW_HEIGHT"
+      />
+      <rect
+        v-if="flow.zoomed"
+        class="flow-viewed"
+        :x="viewed.x"
+        y="0.5"
+        :width="viewed.width"
+        :height="OVERVIEW_HEIGHT - 1"
+      />
+    </svg>
+  </div>
+</template>

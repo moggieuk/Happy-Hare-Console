@@ -1,0 +1,211 @@
+/*
+ * Happy Hare Console
+ * FlowGuard history
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: What the FlowGuard graph is drawn from, whichever source it came from: a sync-feedback log Happy Hare
+ *       wrote, or the status of a printer being followed
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
+import { finite } from './util.ts'
+
+// Each line the graph can draw. `headroom` is FlowGuard's relief headroom in mm, which only a log has; `level` is
+// what status has in its place, from -1, a tangle, to 1, a clog; `correction` is the rotation distance's, in percent
+export const TRACES = [
+  'rd',
+  'rd_tuned',
+  'rd_true',
+  'rd_ref',
+  'rd_ref_smoothed',
+  'rd_target',
+  'correction',
+  'sensor',
+  'sensor_ui',
+  'x_est',
+  'c_est',
+  'headroom',
+  'level',
+  'spring',
+] as const
+export type TraceName = (typeof TRACES)[number]
+export type Series = (number | null)[]
+
+// What the sync controller says of itself when it starts, and again each time it is reset
+export interface FlowHeader {
+  rd_start?: number
+  sensor_type?: string
+  twolevel_active?: boolean
+  buffer_range_mm?: number
+  buffer_max_range_mm?: number
+}
+export interface FlowTrip {
+  index: number
+  // Happy Hare's own words for what tripped and why
+  kind: string
+  reason: string
+}
+export interface FlowHistory {
+  header: FlowHeader
+  // Seconds since the first sample
+  t: number[]
+  // How far the extruder has moved by each sample: in all, and forward less back
+  mm: number[]
+  signed: number[]
+  // Whether the extruder moved in the sample
+  moved: boolean[]
+  traces: Partial<Record<TraceName, Series>>
+  // Whether FlowGuard was watching: it is not through a load, an unload or a purge
+  active: (boolean | null)[]
+  autotune: { index: number; rd: number; note: string }[]
+  notes: { index: number; note: string }[]
+  trips: FlowTrip[]
+  // The samples the controller was reset before
+  resets: number[]
+}
+
+export const emptyHistory = (): FlowHistory => ({
+  header: {},
+  t: [],
+  mm: [],
+  signed: [],
+  moved: [],
+  traces: {},
+  active: [],
+  autotune: [],
+  notes: [],
+  trips: [],
+  resets: [],
+})
+
+// The traces a history has anything of
+export const tracesOf = (history: FlowHistory): TraceName[] =>
+  TRACES.filter((name) => history.traces[name]?.some((value) => value !== null))
+
+// One reading of a printer's status
+export interface FlowSample {
+  // Seconds, on any clock that only goes forward
+  time: number
+  gate: number | null
+  sensor: number | null
+  sensor_ui: number | null
+  level: number | null
+  correction: number | null
+  active: boolean | null
+  trigger: string
+  reason: string
+  // The extruder's position, where status has it
+  extruder: number | null
+}
+
+type Kept = FlowSample & { reset: boolean; tripped: boolean }
+const VALUES = ['gate', 'sensor', 'sensor_ui', 'level', 'correction', 'active', 'trigger', 'extruder'] as const
+const same = (a: FlowSample, b: FlowSample) => VALUES.every((name) => a[name] === b[name])
+
+// The readings of a printer being followed, kept to a limit. Status says the same thing many times over, so a run of
+// identical readings is kept as its first and its last
+export class LiveFlow {
+  private samples: Kept[] = []
+  private limit: number
+  // The gate FlowGuard last watched. Watching another is a new run, as it is a new file of Happy Hare's log: the
+  // gates a toolchange passes over on its way are not
+  private watched: number | null = null
+  header: FlowHeader = {}
+  // Counts every change, for whoever draws it to know there is something new
+  version = 0
+
+  constructor(limit = 20000) {
+    this.limit = limit
+  }
+
+  get length() {
+    return this.samples.length
+  }
+
+  clear() {
+    this.samples = []
+    this.watched = null
+    this.version++
+  }
+
+  add(sample: FlowSample): void {
+    const last = this.samples.at(-1),
+      before = this.samples.at(-2),
+      watching = sample.active === true
+    // A clock that has gone back is a printer that has restarted: what it said before is of another run
+    if (last && sample.time < last.time) return (this.clear(), this.add(sample))
+    if (last && before && same(sample, last) && same(last, before) && !last.reset && !last.tripped) {
+      last.time = sample.time
+    } else {
+      this.samples.push({
+        ...sample,
+        reset: this.watched !== null && watching && sample.gate !== this.watched,
+        tripped: Boolean(sample.trigger) && sample.trigger !== (last?.trigger ?? ''),
+      })
+      if (watching) this.watched = sample.gate
+      if (this.samples.length > this.limit) this.samples.splice(0, Math.ceil(this.limit / 4))
+    }
+    this.version++
+  }
+
+  history(): FlowHistory {
+    const history = emptyHistory(),
+      samples = this.samples,
+      start = samples[0]?.time ?? 0
+    history.header = this.header
+    const column = (name: 'sensor' | 'sensor_ui' | 'level' | 'correction') => samples.map((sample) => sample[name])
+    history.traces = {
+      sensor: column('sensor'),
+      sensor_ui: column('sensor_ui'),
+      level: column('level'),
+      correction: column('correction'),
+    }
+    let mm = 0,
+      signed = 0
+    samples.forEach((sample, index) => {
+      const previous = samples[index - 1]?.extruder,
+        moved = finite(sample.extruder) && finite(previous) ? sample.extruder - previous : 0
+      mm += Math.abs(moved)
+      signed += moved
+      history.t.push(sample.time - start)
+      history.mm.push(mm)
+      history.signed.push(signed)
+      history.moved.push(moved !== 0)
+      history.active.push(sample.active)
+      if (sample.reset) history.resets.push(index)
+      if (sample.tripped) history.trips.push({ index, kind: sample.trigger, reason: sample.reason })
+    })
+    return history
+  }
+}
+
+type Objects = Record<string, Record<string, unknown> | undefined>
+const reading = (value: unknown) => (finite(value) ? value : null)
+// What a printer's status says of FlowGuard now. Null for a unit with no sync-feedback buffer, which reports none
+export function flowSample(objects: Objects, time: number): FlowSample | null {
+  const mmu = objects.mmu ?? {},
+    state = mmu.sync_feedback_state
+  if (state === null || state === undefined || state === 'unavailable') return null
+  const flowguard = (mmu.flowguard ?? {}) as Record<string, unknown>
+  // Where the extruder is now, or failing that where its last queued move ends
+  const position = objects.motion_report?.live_position ?? objects.toolhead?.position
+  return {
+    time,
+    gate: reading(mmu.gate),
+    sensor: reading(mmu.sync_feedback_bias_raw),
+    sensor_ui: reading(mmu.sync_feedback_bias_modelled),
+    level: reading(flowguard.level),
+    correction: reading(mmu.sync_feedback_rd_correction),
+    active: typeof flowguard.active === 'boolean' ? flowguard.active : null,
+    trigger: String(flowguard.trigger ?? ''),
+    reason: String(flowguard.reason ?? ''),
+    extruder: Array.isArray(position) ? reading(position[3]) : null,
+  }
+}

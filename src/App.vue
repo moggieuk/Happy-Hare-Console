@@ -21,6 +21,7 @@ import SettingsMenu from './components/SettingsMenu.vue'
 import ConnectionPanel from './panels/ConnectionPanel.vue'
 import ConsolePanel from './panels/ConsolePanel.vue'
 import FlowGuardPanel from './panels/FlowGuardPanel.vue'
+import FlowGraphPanel from './panels/FlowGraphPanel.vue'
 import LibraryPanel from './panels/LibraryPanel.vue'
 import ParametersPanel from './panels/ParametersPanel.vue'
 import PlaybackPanel from './panels/PlaybackPanel.vue'
@@ -44,6 +45,7 @@ import { useEditor } from './stores/editor'
 import { useLibrary } from './stores/library'
 import { usePage } from './stores/page'
 import { useTrace } from './stores/trace'
+import { useFlowGraph } from './stores/flowGraph'
 import { useUi } from './stores/ui'
 import { localeVersion, t } from './composables/useI18n'
 import { FALLBACK, chosenLocale, loadLocale, locale } from './core/i18n.ts'
@@ -70,6 +72,7 @@ onMounted(() => {
     consoleLog: useConsoleLog(),
     prompt: usePrompt(),
     trace: useTrace(),
+    flowGraph: useFlowGraph(),
     capture: useCapture(),
     editor: useEditor(),
     library: useLibrary(),
@@ -111,6 +114,7 @@ onBeforeUnmount(() => stops.forEach((stop) => stop()))
       <ToolheadPanel />
       <LibraryPanel />
       <TracePanel />
+      <FlowGraphPanel />
       <StatusCapturePanel />
       <ConsolePanel />
     </section>
