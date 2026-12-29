@@ -45,9 +45,21 @@ export interface FlowHeader {
   twolevel_active?: boolean
   buffer_range_mm?: number
   buffer_max_range_mm?: number
-  // The gate a log was written for, which its name says
+  // The gate a log was written for, which its name says, or the gate the stream's updates are of
   gate?: number
+  // The unit that holds the gate, and the tool it was last loaded as, where the stream says
+  unit?: string
+  tool?: number
 }
+// A run: a gate synced, printed with and unloaded. A gate used again has another
+export interface FlowRun {
+  // Its first sample
+  index: number
+  tool?: number
+}
+// What the FlowGuard dial shows that the graph has no line for
+export const DIAL_VALUES = ['level', 'max_clog', 'max_tangle', 'flow_rate'] as const
+export type DialValue = (typeof DIAL_VALUES)[number]
 export interface FlowTrip {
   index: number
   // Happy Hare's own words for what tripped and why
@@ -73,6 +85,13 @@ export interface FlowHistory {
   trips: FlowTrip[]
   // The samples the controller was reset before
   resets: number[]
+  // Where the history is of the stream's updates: each sample's own time on the printer's clock, the runs it is
+  // made of, and the dial's values
+  stamps?: number[]
+  runs?: FlowRun[]
+  dial?: Record<DialValue, Series>
+  // What FlowGuard had tripped on at each sample, which it says until it is cleared
+  triggers?: string[]
 }
 
 export const emptyHistory = (): FlowHistory => ({

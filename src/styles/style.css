@@ -2817,6 +2817,27 @@ body.refusing-spool #console-tooltip {
   width: auto;
   margin: 0;
 }
+.flow-run {
+  fill: var(--flow-ink);
+  font-size: 9px;
+  opacity: 0.75;
+}
+.flow-cursor {
+  fill: none;
+  stroke: var(--flow-ink);
+  stroke-width: 1.5;
+  opacity: 0.9;
+}
+.flow-gate {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.flow-gate select {
+  margin: 0;
+  padding: 2px 4px;
+  font-size: 11px;
+}
 .flow-buttons {
   display: inline-flex;
   gap: 4px;

@@ -46,6 +46,7 @@ const drawing = computed(() =>
     debug: ui.debug.flowDebug,
     ticks: flow.ticks,
     signed: flow.signed,
+    cursor: flow.cursor,
   }),
 )
 // What tripped it, with the parameter it names a link to that parameter while there is a printer to ask for it
@@ -232,6 +233,19 @@ onBeforeUnmount(() => resized?.disconnect())
             :y1="plot.top"
             :y2="plot.bottom"
           />
+          <text v-for="run in drawing.runs" :key="`run${run.x}`" class="flow-run" :x="run.x + 4" :y="plot.top + 11">
+            {{ run.label }}
+          </text>
+          <line
+            v-if="drawing.cursor !== null"
+            class="flow-cursor"
+            :x1="drawing.cursor"
+            :x2="drawing.cursor"
+            :y1="plot.top"
+            :y2="plot.bottom"
+          >
+            <title>{{ t('Panels.FlowGraph.CursorTip') }}</title>
+          </line>
           <path
             v-for="line in drawing.lines"
             :key="line.name"

@@ -470,7 +470,7 @@ The **MMU/Extruder synchronization** panel, in the main area and shut until it i
 `make plot_sync` draws of a `sync_<gate>.jsonl` (written with `sync_feedback_debug_log: 1`), with the same lines,
 marks and scales. It is drawn from one of three sources:
 
-- **A log**: drop a `sync_<gate>.jsonl` anywhere a recording can be dropped, or choose **Load log**. A log has
+- **A log**: drop a `sync_<gate>.jsonl` anywhere a recording can be dropped, or choose **Load**. A log has
   everything the graph can draw. The simulator's own log (`utils/sync_feedback_sim.py`) is read too.
 - **The telemetry**: Happy Hare can put each update of the sync controller in the telemetry stream, as records
   that are never steps (`sync_feedback`, one update, its numbers in `v` in the order a reset names;
@@ -479,9 +479,18 @@ marks and scales. It is drawn from one of three sources:
   `sync_feedback_history`. The Console asks
   for them when it subscribes (`sync_feedback: true`), since a page that did not know them would make a step of
   each. They have everything a log has, and are kept a gate at a time: a gate's runs are joined end to end, with
-  the time other gates were printing left out and a reset where two runs meet. The graph draws the gate last heard
-  of, and names it in the panel's heading. They are saved with **Save telemetry** and a recording that has them
-  draws the graph when it is loaded. A stream is started again from a checkpoint after 14,400 of them (two hours
+  the time other gates were printing left out and a reset where two runs meet, named for the run and its tool
+  ("Run 2 · T3") where the gate has more than one. The panel's heading names what is drawn ("Gate 2 · T2 · unit0 ·
+  loaded"), and its **Gate** list chooses: **Follow**, which is the gate that is loaded and so changes with a
+  toolchange, or one gate, which stays. They are saved with **Save telemetry** and a recording that has them draws
+  the graph when it is loaded: Follow is then the gate loaded where the recording is being played, with a line at
+  the start of the run that the toolchange being played leads into, so stepping to the next toolchange moves the
+  line or changes the gate. The Clog/Tangle Detection panel's FlowGuard dial, which a recording has no status for,
+  is drawn of the update the pointer is on in the graph, and otherwise of the last update of the run being played.
+- **One gate's file**: the panel's **Save** writes the gate drawn as `mmu-sync-gate<N>.jsonl`, the records the
+  stream had under a first line that says what it is (`sync_feedback_file`). **Load**, or dropping one on the page,
+  draws it alone: the heading reads "File: …", there is no gate to choose, and the scene and its timeline are left
+  as they were. The **Live** (or **Recording**) button puts it away, as loading a recording does. A stream is started again from a checkpoint after 14,400 of them (two hours
   of printing); Happy Hare then sends what it kept again.
 - **Live**, where the telemetry has none of those (an older Happy Hare, or the status data source): while a
   printer is followed, what its status says of sync feedback and FlowGuard is kept (the newest

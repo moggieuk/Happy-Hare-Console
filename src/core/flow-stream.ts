@@ -16,6 +16,7 @@
  */
 
 import { emptyHistory } from './flow-history.ts'
+import { DIAL_VALUES } from './flow-history.ts'
 import type { FlowHeader, FlowHistory, Series, TraceName } from './flow-history.ts'
 import { finite } from './util.ts'
 
@@ -73,10 +74,9 @@ interface Tick {
   time: number
   v: (number | null)[]
   columns: string[]
-  // The controller was reset before it: a run's first, where the reset was a hard one
-  reset?: 'hard' | 'soft'
-  tool?: number
-  autotune?: { rd: number; note: string }
+  // The reset the controller was given before it, as Happy Hare said it: a run's first, where it was a hard one
+  reset?: Fields
+  autotune?: { rd: number; note: string; save?: boolean }
   note?: string
   trigger?: string
   reason?: string
@@ -87,10 +87,16 @@ interface GateFlow {
   columns: string[]
   ticks: Tick[]
   // A reset that no update has followed yet
-  pending?: { hard: boolean; tool?: number }
+  pending?: Fields
 }
 
 const HEADER = ['rd_start', 'sensor_type', 'twolevel_active', 'buffer_range_mm', 'buffer_max_range_mm'] as const
+// What a reset says that is kept to be written out again
+const RESET = [...HEADER, 'flowguard_max_relief'] as const
+const hard = (reset: Fields | undefined) => Boolean(reset) && reset!.hard !== false
+
+// The first line of a file that holds one gate's updates and nothing else
+export const FLOW_FILE = 'sync_feedback_file'
 
 export class StreamFlow {
   private flows = new Map<number, GateFlow>()
@@ -112,6 +118,29 @@ export class StreamFlow {
     return [...this.flows.keys()].filter((gate) => this.flows.get(gate)!.ticks.length).sort((a, b) => a - b)
   }
 
+  // The gate a time on the printer's clock belongs to: the one whose next update comes first, which is the gate a
+  // toolchange under way is loading, or failing any the one updated last
+  gateFrom(stamp: number): number | null {
+    let next: number | null = null,
+      soonest = Infinity,
+      last: number | null = null,
+      latest = -Infinity
+    for (const [gate, flow] of this.flows) {
+      const ticks = flow.ticks
+      if (!ticks.length) continue
+      let low = 0,
+        high = ticks.length
+      while (low < high) {
+        const middle = (low + high) >> 1
+        if (ticks[middle].time < stamp) low = middle + 1
+        else high = middle
+      }
+      if (low < ticks.length && ticks[low].time < soonest) [next, soonest] = [gate, ticks[low].time]
+      if (ticks.at(-1)!.time > latest) [last, latest] = [gate, ticks.at(-1)!.time]
+    }
+    return next ?? last
+  }
+
   private flow(gate: number): GateFlow {
     let flow = this.flows.get(gate)
     if (!flow) this.flows.set(gate, (flow = { header: { gate }, columns: FLOW_COLUMNS, ticks: [] }))
@@ -127,12 +156,13 @@ export class StreamFlow {
     if (typeof record.unit === 'string') flow.unit = record.unit
     const header: FlowHeader = { gate }
     for (const name of HEADER) if (record[name] != null) Object.assign(header, { [name]: record[name] })
+    if (flow.unit !== undefined) header.unit = flow.unit
+    if (finite(record.tool)) header.tool = record.tool
     flow.header = header
+    const kept: Fields = { hard: record.hard !== false || hard(flow.pending) }
+    for (const name of ['tool', ...RESET]) if (record[name] != null) kept[name] = record[name]
     // A soft reset on top of a hard one that no update has followed is still the start of a run
-    flow.pending = {
-      hard: record.hard !== false || Boolean(flow.pending?.hard),
-      ...(finite(record.tool) ? { tool: record.tool } : {}),
-    }
+    flow.pending = kept
     this.current = gate
   }
 
@@ -140,12 +170,17 @@ export class StreamFlow {
     const flow = this.flow(gate),
       autotune = fields(marks.autotune),
       tick: Tick = { time, v: v.map(numeric), columns: flow.columns }
+    if (typeof marks.unit === 'string' && flow.unit === undefined) flow.header.unit = flow.unit = marks.unit
     if (flow.pending) {
-      tick.reset = flow.pending.hard ? 'hard' : 'soft'
-      if (flow.pending.tool !== undefined) tick.tool = flow.pending.tool
+      tick.reset = flow.pending
       delete flow.pending
     }
-    if (finite(autotune.rd)) tick.autotune = { rd: autotune.rd, note: String(autotune.note ?? '') }
+    if (finite(autotune.rd))
+      tick.autotune = {
+        rd: autotune.rd,
+        note: String(autotune.note ?? ''),
+        ...(typeof autotune.save === 'boolean' ? { save: autotune.save } : {}),
+      }
     if (marks.rd_note != null) tick.note = String(marks.rd_note)
     if (marks.trigger) {
       tick.trigger = String(marks.trigger)
@@ -164,15 +199,13 @@ export class StreamFlow {
       marks = new Map(list(record.marks).map((mark) => [fields(mark).row, fields(mark)]))
     for (const [gate, flow] of this.flows)
       if (flow.unit === record.unit || flow.unit === undefined) this.flows.delete(gate)
+    const said = (reset: Fields) => this.reset({ unit: record.unit, columns: record.columns, ...reset })
     rows.forEach((row, index) => {
-      for (const reset of resets)
-        if (reset.row === index) this.reset({ unit: record.unit, columns: record.columns, ...reset })
+      for (const reset of resets) if (reset.row === index) said(reset)
       const [time, gate, ...v] = row
-      if (finite(time) && finite(gate)) this.tick(gate, time, v, marks.get(index) ?? {})
+      if (finite(time) && finite(gate)) this.tick(gate, time, v, { ...marks.get(index), unit: record.unit })
     })
-    for (const reset of resets)
-      if (finite(reset.row) && reset.row >= rows.length)
-        this.reset({ unit: record.unit, columns: record.columns, ...reset })
+    for (const reset of resets) if (finite(reset.row) && reset.row >= rows.length) said(reset)
   }
 
   accept(record: { event: string }): void {
@@ -194,33 +227,43 @@ export class StreamFlow {
     if (!flow) return history
     history.header = flow.header
     const traces: Record<string, Series> = Object.fromEntries(SOURCES.map(([name]) => [name, []]))
+    const dial = Object.fromEntries(DIAL_VALUES.map((name) => [name, [] as Series])) as NonNullable<FlowHistory['dial']>
+    history.stamps = []
+    history.runs = []
+    history.dial = dial
+    history.triggers = []
     let elapsed = 0,
       mm = 0,
       signed = 0,
       tripped = ''
     flow.ticks.forEach((tick, index) => {
       const before = flow.ticks[index - 1],
+        begins = hard(tick.reset) || index === 0,
         at = (name: string) => tick.v[tick.columns.indexOf(name)] ?? null
-      if (before && tick.reset !== 'hard') elapsed += Math.max(0, tick.time - before.time)
+      if (before && !begins) elapsed += Math.max(0, tick.time - before.time)
       for (const [name, column] of SOURCES) traces[name].push(at(column))
+      for (const name of DIAL_VALUES) dial[name].push(at(name))
       const moved = at('d_mm') ?? 0,
         active = at('active')
       mm += Math.abs(moved)
       signed += moved
       history.t.push(elapsed)
+      history.stamps!.push(tick.time)
       history.mm.push(mm)
       history.signed.push(signed)
       history.moved.push(moved !== 0)
       history.active.push(active === null ? null : active !== 0)
       if (tick.reset && index) history.resets.push(index)
-      if (tick.autotune) history.autotune.push({ index, ...tick.autotune })
+      if (begins) history.runs!.push({ index, ...(finite(tick.reset?.tool) ? { tool: tick.reset.tool } : {}) })
+      if (tick.autotune) history.autotune.push({ index, rd: tick.autotune.rd, note: tick.autotune.note })
       if (tick.note !== undefined) history.notes.push({ index, note: tick.note })
       // A trip is said again by every update until it is cleared: it is marked once
-      if (tick.reset === 'hard') tripped = ''
+      if (begins) tripped = ''
       const trigger = tick.trigger ?? ''
       if (trigger && trigger !== tripped)
         history.trips.push({ index, kind: trigger, reason: tick.reason ?? '', gate: gate! })
       tripped = trigger
+      history.triggers!.push(trigger)
     })
     // The level says less than the headroom it is worked out from, so it is drawn only where that is missing
     if (traces.headroom.some((value) => value !== null)) traces.level = []
@@ -228,4 +271,50 @@ export class StreamFlow {
       if (series.some((value) => value !== null)) history.traces[name as TraceName] = series
     return history
   }
+
+  // One gate's updates as the lines of a file: the records the stream had them in, under a line that says what it is
+  fileText(gate: number | null = this.current): string {
+    const flow = gate === null ? undefined : this.flows.get(gate)
+    if (!flow) return ''
+    const of = { unit: flow.unit, gate }
+    const lines: Fields[] = [{ event: FLOW_FILE, schema: 'happy_hare.motion', version: 1, ...of }]
+    for (const tick of flow.ticks) {
+      if (tick.reset)
+        lines.push({ event: 'sync_feedback_reset', ...of, timestamp: tick.time, columns: tick.columns, ...tick.reset })
+      lines.push({
+        event: 'sync_feedback',
+        ...of,
+        timestamp: tick.time,
+        v: tick.v,
+        ...(tick.autotune ? { autotune: tick.autotune } : {}),
+        ...(tick.note !== undefined ? { rd_note: tick.note } : {}),
+        ...(tick.trigger ? { trigger: tick.trigger, reason: tick.reason } : {}),
+      })
+    }
+    return lines.map((line) => JSON.stringify(line)).join('\n') + '\n'
+  }
+}
+
+// Whether a file's text is one gate's updates, by its first line
+export function isFlowFile(text: string): boolean {
+  const first = text.trimStart().split('\n', 1)[0]
+  try {
+    return fields(JSON.parse(first)).event === FLOW_FILE
+  } catch {
+    return false
+  }
+}
+// Such a file as the updates it holds. A line that is not a record is passed over
+export function parseFlowFile(text: string): StreamFlow {
+  const flow = new StreamFlow()
+  for (const line of text.split('\n')) {
+    if (!line.trim()) continue
+    try {
+      const record = fields(JSON.parse(line))
+      if (typeof record.event === 'string') flow.accept(record as { event: string })
+    } catch {
+      // Not a record
+    }
+  }
+  return flow
 }

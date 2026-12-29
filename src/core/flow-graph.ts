@@ -15,7 +15,7 @@
  * This file may be distributed under the terms of the GNU GPLv3 license.
  */
 
-import { key } from './i18n.ts'
+import { key, t } from './i18n.ts'
 import type { MessageKey } from './i18n.ts'
 import { tracesOf } from './flow-history.ts'
 import type { FlowHistory, FlowTrip, Series, TraceName } from './flow-history.ts'
@@ -122,6 +122,8 @@ export interface GraphOptions extends TimeRange {
   ticks: boolean
   // The extruder's distance forward less back, in place of the distance in all
   signed: boolean
+  // Where a recording is being played, as a time on the printer's clock
+  cursor?: number | null
 }
 interface Point {
   x: number
@@ -145,6 +147,10 @@ export interface FlowDrawing {
   inactiveY: number
   trips: { x: number; kind: string }[]
   resets: number[]
+  // Where each run of a gate used more than once begins, and what it is called
+  runs: { x: number; label: string }[]
+  // Where a recording is being played
+  cursor: number | null
   // When the extruder moved
   moves: number[]
   time: Tick[]
@@ -487,6 +493,23 @@ export function flowGraph(history: FlowHistory, options: GraphOptions): FlowDraw
     inactiveY: round(y.sensor(-1)),
     trips: tripped.map((trip) => ({ x: round(x(times[trip.index])), kind: trip.kind })),
     resets: history.resets.filter(inView).map((index) => round(x(times[index]))),
+    runs:
+      (history.runs?.length ?? 0) > 1
+        ? history.runs!.flatMap((run, number) =>
+            inView(run.index)
+              ? [
+                  {
+                    x: round(x(times[run.index])),
+                    label:
+                      run.tool === undefined
+                        ? t('Panels.FlowGraph.Run', { number: number + 1 })
+                        : t('Panels.FlowGraph.RunTool', { number: number + 1, tool: run.tool }),
+                  },
+                ]
+              : [],
+          )
+        : [],
+    cursor: cursorX(history, options.cursor, from, to, x),
     moves: columnsOf(
       (function* () {
         for (const index of visible()) if (history.moved[index]) yield index
@@ -508,6 +531,26 @@ export function flowGraph(history: FlowHistory, options: GraphOptions): FlowDraw
         : [],
     banner: tripped.at(-1) ?? null,
   }
+}
+
+// The sample a time on the printer's clock falls at: the first at or after it, which for a toolchange being played
+// is the start of the run it leads into. Null where the history does not say when its samples were
+export function cursorIndex(history: FlowHistory, stamp: number | null | undefined): number | null {
+  const stamps = history.stamps
+  if (!stamps?.length || !finite(stamp)) return null
+  return Math.min(stamps.length - 1, lowerBound(stamps, stamp))
+}
+function cursorX(
+  history: FlowHistory,
+  stamp: number | null | undefined,
+  from: number,
+  to: number,
+  x: (time: number) => number,
+): number | null {
+  const index = cursorIndex(history, stamp)
+  if (index === null) return null
+  const time = history.t[index]
+  return time >= from && time <= to ? round(x(time)) : null
 }
 
 export interface FlowReadout {

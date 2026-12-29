@@ -20,9 +20,11 @@ import { computed, ref, shallowRef } from 'vue'
 import { t } from '../core/i18n.ts'
 import { emptyHistory } from '../core/flow-history.ts'
 import type { FlowHistory, TraceName } from '../core/flow-history.ts'
-import { clampRange, duration, zoomRange } from '../core/flow-graph.ts'
+import { clampRange, cursorIndex, duration, flowReadout, zoomRange } from '../core/flow-graph.ts'
 import type { TimeRange } from '../core/flow-graph.ts'
 import { flowLogText, isFlowLog, parseFlowLog } from '../core/flow-log.ts'
+import { isFlowFile, parseFlowFile } from '../core/flow-stream.ts'
+import type { StreamFlow } from '../core/flow-stream.ts'
 
 // The most of a log that is read to tell what it is
 const SNIFF_BYTES = 4096
@@ -31,23 +33,33 @@ const LIVE_INTERVAL = 500
 
 // What the graph of a printer is drawn from: its status, or the sync controller's own updates in its telemetry
 export type FlowSource = 'status' | 'stream'
-// Readings that say when they have changed
+// Readings that say when they have changed. Those of the telemetry are kept a gate at a time
 interface Readings {
   version: number
-  history(): FlowHistory
+  history(gate?: number | null): FlowHistory
+  current?: number | null
+  gates?(): number[]
+  gateFrom?(stamp: number): number | null
+  fileText?(gate?: number | null): string
 }
 
-// Whether a file is a log of Happy Hare's sync controller, by how it starts
-export const isFlowLogFile = async (file: File | undefined) =>
-  Boolean(file) && isFlowLog(await file!.slice(0, SNIFF_BYTES).text())
+// Whether a file is for the graph alone, by how it starts: one gate's updates, or a log of Happy Hare's sync
+// controller
+export const isFlowLogFile = async (file: File | undefined) => {
+  if (!file) return false
+  const start = await file.slice(0, SNIFF_BYTES).text()
+  return isFlowFile(start) || isFlowLog(start)
+}
 
 export const useFlowGraph = defineStore('flowGraph', () => {
-  // The printer's own readings, and a log's once one is loaded
+  // The printer's own readings, or a recording's, and a file's once one is loaded
   const live = shallowRef<FlowHistory>(emptyHistory()),
     log = shallowRef<FlowHistory | null>(null)
+  // The updates a loaded file held, where it is one gate's and not a log
+  let file: StreamFlow | null = null
   const logName = ref('')
-  const showingLog = ref(false)
-  const history = computed(() => (showingLog.value && log.value ? log.value : live.value))
+  const showingLog = computed(() => log.value !== null)
+  const history = computed(() => log.value ?? live.value)
   // The stretch in view: all of it, unless zoomed in
   const zoom = ref<TimeRange | null>(null)
   const range = computed<TimeRange>(() => clampRange(history.value, zoom.value ?? { from: 0, to: Infinity }))
@@ -57,8 +69,19 @@ export const useFlowGraph = defineStore('flowGraph', () => {
   const ticks = ref(false),
     signed = ref(false)
   const error = ref('')
-  // Counts the logs loaded, for the panel to open itself for one
+  // Counts the files loaded, for the panel to open itself for one
   const loaded = ref(0)
+  const source = ref<FlowSource>('status')
+  // The gates the telemetry has updates of, the one chosen to be drawn (none: the one loaded), and the one drawn
+  const gates = shallowRef<number[]>([]),
+    chosen = ref<number | null>(null),
+    loadedGate = ref<number | null>(null)
+  const gate = computed(() =>
+    showingLog.value ? (log.value!.header.gate ?? null) : (chosen.value ?? loadedGate.value),
+  )
+  // Where a recording is being played, on the printer's clock, and the time on the graph that is pointed at
+  const playing = ref<number | null>(null),
+    pointed = ref<number | null>(null)
 
   function setRange(next: TimeRange | null) {
     const whole = !next || next.to - next.from >= duration(history.value) - 1e-6
@@ -70,48 +93,89 @@ export const useFlowGraph = defineStore('flowGraph', () => {
   const pan = (seconds: number) =>
     zoom.value && setRange({ from: range.value.from + seconds, to: range.value.to + seconds })
 
-  async function load(file: File) {
+  // A file of the graph's own: it is looked at alone, and is gone once the graph is of the printer or a recording again
+  async function load(chosenFile: File) {
     try {
-      const parsed = parseFlowLog(await file.text())
-      if (!parsed.t.length) throw Error(t('Panels.FlowGraph.NotALog', { name: file.name }))
-      // Happy Hare names the log for its gate
-      const gate = /sync_(\d+)\.jsonl?$/i.exec(file.name)
-      if (gate) parsed.header.gate = Number(gate[1])
+      const text = await chosenFile.text()
+      let parsed: FlowHistory
+      if (isFlowFile(text)) {
+        file = parseFlowFile(text)
+        parsed = file.history(file.gates()[0] ?? null)
+      } else {
+        file = null
+        parsed = parseFlowLog(text)
+        // Happy Hare names the log for its gate
+        const named = /sync_(\d+)\.jsonl?$/i.exec(chosenFile.name)
+        if (named) parsed.header.gate = Number(named[1])
+      }
+      if (!parsed.t.length) throw Error(t('Panels.FlowGraph.NotALog', { name: chosenFile.name }))
       log.value = parsed
-      logName.value = file.name
-      showingLog.value = true
+      logName.value = chosenFile.name
       zoom.value = null
+      pointed.value = null
       error.value = ''
       loaded.value++
     } catch (failure) {
       error.value = (failure as Error).message
     }
   }
-  function show(which: 'live' | 'log') {
-    showingLog.value = which === 'log' && Boolean(log.value)
+  function closeFile() {
+    if (!log.value) return
+    log.value = null
+    file = null
     zoom.value = null
+    pointed.value = null
     follow.value = true
   }
 
-  const source = ref<FlowSource>('status')
   let told = 0,
     version = -1,
-    followed: Readings | null = null
-  // The engine's readings of the printer, taken up no more often than the graph need be drawn, unless at once
-  function followPrinter(readings: Readings, now: number, from: FlowSource = 'status', atOnce = false) {
-    const same = readings === followed && readings.version === version
-    if (same || (!atOnce && readings === followed && now - told < LIVE_INTERVAL)) return
+    followed: Readings | null = null,
+    drawn: number | null = null
+  // The engine's readings, taken up no more often than the graph need be drawn, unless at once. `stamp` is where a
+  // recording is being played, which says the gate that is loaded there
+  function followPrinter(
+    readings: Readings,
+    now: number,
+    from: FlowSource = 'status',
+    atOnce = false,
+    stamp: number | null = null,
+  ) {
+    // A recording newly loaded takes the place of a file
+    if (atOnce) closeFile()
+    const other = readings !== followed
+    playing.value = stamp
+    const there = stamp !== null ? (readings.gateFrom?.(stamp) ?? null) : (readings.current ?? null),
+      shown = chosen.value ?? there,
+      moved = shown !== drawn
+    if (!other && !moved && readings.version === version) return void (loadedGate.value = there)
+    if (!other && !moved && !atOnce && now - told < LIVE_INTERVAL) return
     told = now
     followed = readings
     version = readings.version
     source.value = from
+    loadedGate.value = there
+    drawn = shown
+    gates.value = readings.gates?.() ?? []
+    // A gate chosen that the readings no longer have is let go
+    if (chosen.value !== null && !gates.value.includes(chosen.value)) chosen.value = null
     const ended = duration(live.value)
-    live.value = readings.history()
-    if (showingLog.value || !zoom.value) return
+    live.value = readings.history(chosen.value ?? there)
+    if (showingLog.value) return
+    if (other || moved) {
+      zoom.value = null
+      pointed.value = null
+    }
+    if (!zoom.value) return
     const span = zoom.value.to - zoom.value.from
     // The same stretch of time, moved along to the newest reading, or left where it was put
     if (follow.value) zoom.value = { from: duration(live.value) - span, to: duration(live.value) }
     else if (duration(live.value) < ended) zoom.value = null
+  }
+  // The gate to draw: one of those the telemetry has, or none for the one that is loaded
+  function choose(next: number | null) {
+    chosen.value = next
+    if (followed) followPrinter(followed, 0, source.value, false, playing.value)
   }
 
   const toggle = (name: TraceName) => {
@@ -119,14 +183,48 @@ export const useFlowGraph = defineStore('flowGraph', () => {
       ? hidden.value.filter((other) => other !== name)
       : [...hidden.value, name]
   }
-  const saved = () => flowLogText(history.value)
+  // One gate's updates are saved as the records they came as. What is drawn of status has only a log's shape
+  const streamed = computed(() => (showingLog.value ? file !== null : source.value === 'stream'))
+  const saved = () =>
+    showingLog.value
+      ? (file?.fileText(gate.value) ?? flowLogText(history.value))
+      : source.value === 'stream'
+        ? (followed?.fileText?.(gate.value) ?? '')
+        : flowLogText(history.value)
+  const savedName = computed(() =>
+    showingLog.value
+      ? logName.value
+      : streamed.value && gate.value !== null
+        ? `mmu-sync-gate${gate.value}.jsonl`
+        : 'happy-hare-flowguard.jsonl',
+  )
+
+  // The sample the dial of a recording shows: the one pointed at, or failing that the last of the run being played
+  const dialIndex = computed(() => {
+    const drawnHistory = history.value
+    if (!drawnHistory.dial) return null
+    if (pointed.value !== null) return flowReadout(drawnHistory, pointed.value, false)?.index ?? null
+    const at = cursorIndex(drawnHistory, playing.value),
+      runs = drawnHistory.runs ?? []
+    if (at === null || showingLog.value) return drawnHistory.t.length - 1
+    const next = runs.find((run) => run.index > at)
+    return (next ? next.index : drawnHistory.t.length) - 1
+  })
 
   return {
     history,
     showingLog,
     logName,
-    hasLog: computed(() => Boolean(log.value)),
     source,
+    streamed,
+    gates,
+    gate,
+    chosen,
+    // Whether the gate drawn is the one that is loaded
+    loaded: computed(() => gate.value !== null && gate.value === loadedGate.value),
+    cursor: computed(() => (showingLog.value || gate.value !== loadedGate.value ? null : playing.value)),
+    pointed,
+    dialIndex,
     range,
     zoomed: computed(() => zoom.value !== null),
     follow,
@@ -134,14 +232,16 @@ export const useFlowGraph = defineStore('flowGraph', () => {
     ticks,
     signed,
     error,
-    loaded,
+    opened: loaded,
     setRange,
     zoomBy,
     pan,
     load,
-    show,
+    closeFile,
+    choose,
     followPrinter,
     toggle,
     saved,
+    savedName,
   }
 })

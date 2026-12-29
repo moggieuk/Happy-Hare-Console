@@ -17,6 +17,7 @@
 // The same two dials as the Happy Hare edition of Mainsail draws, from the same status. Nothing here touches the page.
 import { finite, number } from './util.ts'
 import { key, t } from './i18n.ts'
+import type { FlowHistory } from './flow-history.ts'
 import type { Store } from './store.ts'
 import type { BufferDevice, FlowStatus, ReplayEvent, SceneState } from './types.ts'
 
@@ -181,6 +182,30 @@ function flowguardMeter(s: State): FlowguardMeter | null {
     clog: mark(Math.abs(number(flowguard.max_clog))),
     tangle: mark(-Math.abs(number(flowguard.max_tangle))),
     tooltip: lines.join('\n'),
+  }
+}
+
+// What status would have said of FlowGuard at one sample of the stream's updates, for the dial to be drawn of a
+// recording, which has no status. Null where the history is not of those updates
+export function dialStatus(history: FlowHistory, index: number | null): FlowStatus | null {
+  const dial = history.dial
+  if (!dial || index === null || index < 0 || index >= history.t.length) return null
+  const trigger = history.triggers?.[index] ?? '',
+    trip = trigger ? history.trips.findLast((tripped) => tripped.index <= index) : undefined
+  const value = (name: keyof typeof dial) => dial[name][index] ?? undefined
+  return {
+    sync_feedback_state: 'active',
+    sync_feedback_flow_rate: value('flow_rate'),
+    sync_feedback_rd_correction: history.traces.correction?.[index] ?? undefined,
+    flowguard: {
+      enabled: true,
+      active: history.active[index] === true,
+      trigger,
+      reason: trip?.reason ?? '',
+      level: value('level'),
+      max_clog: value('max_clog'),
+      max_tangle: value('max_tangle'),
+    },
   }
 }
 
