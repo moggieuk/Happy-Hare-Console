@@ -31,7 +31,7 @@ const linkable = computed(() => !page.offline && page.identified)
 </script>
 
 <template>
-  <Panel class="card" panel="scene" :name="t('Panels.Scene.Title')" :collapsible="false" heading-class="">
+  <Panel class="card" panel="scene" :name="t('Panels.Scene.Title')" heading-class="">
     <template #heading>
       <h2 id="mode" tabindex="0" :data-tooltip="t('Panels.Scene.About')" :aria-description="t('Panels.Scene.About')">
         {{ page.modeText }}
