@@ -145,8 +145,8 @@ watch(
     <p v-if="flow.error" class="flow-note-line error" role="alert">{{ flow.error }}</p>
     <p v-if="!present" class="flow-empty">{{ t('Panels.FlowGraph.Empty') }}</p>
     <template v-else>
-      <FlowGraph v-slot="{ left }" @hover="hovered = $event">
-        <div class="flow-readout" aria-live="off" :style="{ paddingLeft: readout ? undefined : `${left}px` }">
+      <FlowGraph v-slot="{ left, width }" @hover="hovered = $event">
+        <div class="flow-readout" aria-live="off" :style="{ marginLeft: `${left}px`, width: `${width}px` }">
           <template v-if="readout">
             <span>{{ t('Panels.FlowGraph.ReadTime', { seconds: readout.time.toFixed(1) }) }}</span>
             <span>{{

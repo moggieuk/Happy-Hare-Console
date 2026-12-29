@@ -396,8 +396,8 @@ onBeforeUnmount(() => resized?.disconnect())
         :height="OVERVIEW_HEIGHT - 1"
       />
     </svg>
-    <!-- What the panel says of the place pointed at, which starts where the plot does -->
-    <slot :left="plot.left" />
+    <!-- What the panel says of the place pointed at, which is under the plot and as wide -->
+    <slot :left="plot.left" :width="stripWidth" />
     <!-- What tripped FlowGuard in the stretch in view: under all of that, above the legend -->
     <p
       v-if="drawing.banner"
