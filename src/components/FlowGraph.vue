@@ -79,7 +79,10 @@ const across = (event: MouseEvent, element: Element) => event.clientX - element.
 const hover = ref<number | null>(null)
 // The stretch being dragged out, as two places across the plot
 const selection = ref<{ from: number; to: number } | null>(null)
+// Whether the graph is being worked with the keyboard, when it is outlined: a click on it is not
+const keyed = ref(false)
 function pressed(event: PointerEvent) {
+  keyed.value = false
   if (event.button !== 0) return
   const svg = event.currentTarget as SVGSVGElement,
     x = across(event, svg)
@@ -163,6 +166,7 @@ onBeforeUnmount(() => resized?.disconnect())
       <svg
         class="flow-plot"
         role="img"
+        :class="{ keyed }"
         tabindex="0"
         :aria-label="t('Panels.FlowGraph.GraphLabel')"
         :width="size.width"
@@ -176,6 +180,8 @@ onBeforeUnmount(() => resized?.disconnect())
         @dblclick="flow.setRange(null)"
         @wheel="wheel"
         @keydown="key"
+        @keyup="keyed = true"
+        @blur="keyed = false"
       >
         <defs>
           <clipPath id="flow-clip">
@@ -385,7 +391,9 @@ onBeforeUnmount(() => resized?.disconnect())
         :height="OVERVIEW_HEIGHT - 1"
       />
     </svg>
-    <!-- What tripped FlowGuard in the stretch in view: under the graph and its overview, above the legend -->
+    <!-- What the panel says of the place pointed at, which starts where the plot does -->
+    <slot :left="plot.left" />
+    <!-- What tripped FlowGuard in the stretch in view: under all of that, above the legend -->
     <p
       v-if="drawing.banner"
       class="flow-banner"

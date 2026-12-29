@@ -145,20 +145,21 @@ watch(
     <p v-if="flow.error" class="flow-note-line error" role="alert">{{ flow.error }}</p>
     <p v-if="!present" class="flow-empty">{{ t('Panels.FlowGraph.Empty') }}</p>
     <template v-else>
-      <FlowGraph @hover="hovered = $event" />
-      <div class="flow-readout" aria-live="off">
-        <template v-if="readout">
-          <span>{{ t('Panels.FlowGraph.ReadTime', { seconds: readout.time.toFixed(1) }) }}</span>
-          <span>{{
-            t('Panels.FlowGraph.ReadDistance', { mm: (flow.signed ? readout.signed : readout.mm).toFixed(1) })
-          }}</span>
-          <span v-for="{ name, value } in readout.values" :key="name" class="flow-value" :data-trace="name"
-            >{{ named(name) }} <b>{{ value.toFixed(places(name)) }}</b></span
-          >
-          <span v-if="readout.active === false">{{ t('Panels.FlowGraph.NotActive') }}</span>
-        </template>
-        <template v-else>{{ t('Panels.FlowGraph.Hint') }}</template>
-      </div>
+      <FlowGraph v-slot="{ left }" @hover="hovered = $event">
+        <div class="flow-readout" aria-live="off" :style="{ paddingLeft: `${left}px` }">
+          <template v-if="readout">
+            <span>{{ t('Panels.FlowGraph.ReadTime', { seconds: readout.time.toFixed(1) }) }}</span>
+            <span>{{
+              t('Panels.FlowGraph.ReadDistance', { mm: (flow.signed ? readout.signed : readout.mm).toFixed(1) })
+            }}</span>
+            <span v-for="{ name, value } in readout.values" :key="name" class="flow-value" :data-trace="name"
+              >{{ named(name) }} <b>{{ value.toFixed(places(name)) }}</b></span
+            >
+            <span v-if="readout.active === false">{{ t('Panels.FlowGraph.NotActive') }}</span>
+          </template>
+          <template v-else>{{ t('Panels.FlowGraph.Hint') }}</template>
+        </div>
+      </FlowGraph>
       <div class="flow-legend">
         <!-- The usual traces, then the marks, then the debug traces where they are asked for -->
         <template v-for="(names, at) in legend" :key="at">

@@ -2866,7 +2866,10 @@ body.refusing-spool #console-tooltip {
   inset: 0;
   cursor: crosshair;
 }
-.flow-plot:focus-visible {
+.flow-plot:focus {
+  outline: none;
+}
+.flow-plot.keyed:focus-visible {
   outline: 2px solid #3b82c4;
   outline-offset: 1px;
 }
@@ -3020,7 +3023,7 @@ body.refusing-spool #console-tooltip {
 }
 /* What tripped FlowGuard, above the graph */
 .flow-banner {
-  margin: 6px 0 2px;
+  margin: 4px 0 2px;
   padding: 5px 8px;
   border: 1px solid var(--flow-faint);
   border-radius: 6px;
@@ -3062,9 +3065,10 @@ body.refusing-spool #console-tooltip {
   display: flex;
   flex-wrap: wrap;
   gap: 2px 12px;
-  min-height: 32px;
-  margin-top: 6px;
-  font-size: 11px;
+  /* Room for the two lines its values take, so that pointing at the graph moves nothing under it */
+  min-height: 28px;
+  margin-top: 4px;
+  font-size: 10px;
   font-variant-numeric: tabular-nums;
   color: var(--flow-faint);
 }
