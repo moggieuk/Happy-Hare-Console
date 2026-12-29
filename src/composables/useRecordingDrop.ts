@@ -16,11 +16,13 @@
 
 import { engine } from './useEngine'
 import { recordingFile } from '../core/util.ts'
+import { isFlowLogFile, useFlowGraph } from '../stores/flowGraph'
 
 const fileDragged = (event: DragEvent) => [...(event.dataTransfer?.types || [])].includes('Files')
 
 // The panel's own listeners: it is outlined while a file is held over it
 export function useRecordingDrop() {
+  const flow = useFlowGraph()
   function dragover(event: DragEvent) {
     if (!fileDragged(event)) return
     event.preventDefault()
@@ -35,7 +37,9 @@ export function useRecordingDrop() {
     if (!fileDragged(event)) return
     event.preventDefault()
     ;(event.currentTarget as HTMLElement).classList.remove('drop-target')
-    engine().loadRecording(recordingFile(event.dataTransfer!.files))
+    const file = recordingFile(event.dataTransfer!.files)
+    // A log of the sync controller is for the FlowGuard graph, wherever it is dropped
+    isFlowLogFile(file).then((log) => (log ? flow.load(file!) : engine().loadRecording(file)))
   }
   return { dragover, dragleave, drop }
 }

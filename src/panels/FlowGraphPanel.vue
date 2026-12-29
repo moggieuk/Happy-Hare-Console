@@ -1,0 +1,192 @@
+<!--
+  Happy Hare Console
+  FlowGuard graph panel
+
+  Copyright (C) 2022-2026  moggieuk#6538 (discord)
+                           moggieuk@hotmail.com
+
+  Goal: The graph of sync feedback and FlowGuard over a print, as Happy Hare's `make plot_sync` draws it: from a
+        `sync_<gate>.jsonl` log dropped on the page, or from the status of the printer being followed
+
+  (\_/)
+  ( *,*)
+  (")_(") Happy Hare Ready
+
+  This file may be distributed under the terms of the GNU GPLv3 license.
+-->
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import Panel from '../components/Panel.vue'
+import FlowGraph from '../components/FlowGraph.vue'
+import { useRecordingDrop } from '../composables/useRecordingDrop'
+import { TRACE_INFO, flowReadout, shownTraces } from '../core/flow-graph.ts'
+import type { TraceName } from '../core/flow-history.ts'
+import { useFlowGraph } from '../stores/flowGraph'
+import { t } from '../composables/useI18n'
+
+const flow = useFlowGraph()
+// What the zoom buttons are marked with
+const SIGNS = { in: '+', out: '−' }
+const recordingDrop = useRecordingDrop()
+const panel = ref<InstanceType<typeof Panel> | null>(null)
+const picker = ref<HTMLInputElement | null>(null)
+
+// A trace by Happy Hare's own name for it, or failing one by ours
+const named = (name: TraceName) => TRACE_INFO[name].text ?? t(TRACE_INFO[name].label!)
+const traces = computed(() => shownTraces(flow.history, flow.debug))
+const present = computed(() => flow.history.t.length > 1)
+const marks = computed(() => ({
+  autotune: flow.history.autotune.length > 0,
+  note: flow.history.notes.length > 0,
+  inactive: flow.history.active.includes(false),
+  reset: flow.history.resets.length > 0,
+  trip: flow.history.trips.length > 0,
+}))
+// What the controller said of its sensor when it started, and whether FlowGuard has tripped
+const summary = computed(() => {
+  const { sensor_type: type, twolevel_active: twolevel } = flow.history.header,
+    trip = flow.history.trips.at(-1)
+  return [
+    flow.showingLog ? flow.logName : t('Panels.FlowGraph.Live'),
+    type && (twolevel ? t('Panels.FlowGraph.SensorTwoLevel', { type }) : t('Panels.FlowGraph.Sensor', { type })),
+    trip && t('Panels.FlowGraph.Tripped', { kind: trip.kind.toLocaleUpperCase() }),
+  ]
+    .filter(Boolean)
+    .join(' · ')
+})
+
+const hovered = ref<number | null>(null)
+const readout = computed(() => (hovered.value === null ? null : flowReadout(flow.history, hovered.value, flow.debug)))
+const places = (name: TraceName) => (TRACE_INFO[name].axis === 'sensor' ? 3 : name === 'correction' ? 1 : 4)
+
+function picked() {
+  const file = picker.value?.files?.[0]
+  if (file) flow.load(file)
+  picker.value!.value = ''
+}
+function save() {
+  const url = URL.createObjectURL(new Blob([flow.saved()], { type: 'application/x-ndjson' }))
+  const link = document.createElement('a')
+  link.href = url
+  link.download = flow.showingLog ? flow.logName : 'happy-hare-flowguard.jsonl'
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+// A log is loaded to be looked at
+watch(
+  () => flow.loaded,
+  () => panel.value?.expand(),
+)
+</script>
+
+<template>
+  <Panel
+    id="flow-graph"
+    ref="panel"
+    class="card"
+    panel="flow-graph"
+    :name="t('Panels.FlowGraph.Title')"
+    start-collapsed
+    heading-class=""
+    @dragover="recordingDrop.dragover"
+    @dragleave="recordingDrop.dragleave"
+    @drop="recordingDrop.drop"
+  >
+    <template #heading>
+      <h2 :data-short="t('Panels.FlowGraph.Short')">{{ t('Panels.FlowGraph.Title') }}</h2>
+      <span class="flow-summary" role="status">{{ summary }}</span>
+    </template>
+    <div class="flow-tools">
+      <div class="flow-buttons">
+        <button
+          type="button"
+          :aria-label="t('Panels.FlowGraph.ZoomInLabel')"
+          :disabled="!present"
+          @click="flow.zoomBy(0.5)"
+        >
+          {{ SIGNS.in }}
+        </button>
+        <button
+          type="button"
+          :aria-label="t('Panels.FlowGraph.ZoomOutLabel')"
+          :disabled="!flow.zoomed"
+          @click="flow.zoomBy(2)"
+        >
+          {{ SIGNS.out }}
+        </button>
+        <button type="button" :disabled="!flow.zoomed" @click="flow.setRange(null)">
+          {{ t('Panels.FlowGraph.ShowAll') }}
+        </button>
+      </div>
+      <label><input v-model="flow.ticks" type="checkbox" />{{ t('Panels.FlowGraph.Ticks') }}</label>
+      <label><input v-model="flow.signed" type="checkbox" />{{ t('Panels.FlowGraph.Signed') }}</label>
+      <label><input v-model="flow.debug" type="checkbox" />{{ t('Panels.FlowGraph.Debug') }}</label>
+      <div class="flow-buttons flow-files">
+        <button v-if="flow.hasLog && flow.showingLog" type="button" @click="flow.show('live')">
+          {{ t('Panels.FlowGraph.Live') }}
+        </button>
+        <button v-else-if="flow.hasLog" type="button" :data-tooltip="flow.logName" @click="flow.show('log')">
+          {{ t('Panels.FlowGraph.ShowLog') }}
+        </button>
+        <button type="button" :data-tooltip="t('Panels.FlowGraph.LoadTip')" @click="picker?.click()">
+          {{ t('Panels.FlowGraph.Load') }}
+        </button>
+        <button type="button" :disabled="!present" @click="save">{{ t('Common.Save') }}</button>
+        <input ref="picker" type="file" accept=".jsonl,.json,.log,.txt" hidden @change="picked" />
+      </div>
+    </div>
+    <p v-if="flow.error" class="flow-note-line error" role="alert">{{ flow.error }}</p>
+    <p v-if="!present" class="flow-empty">{{ t('Panels.FlowGraph.Empty') }}</p>
+    <template v-else>
+      <FlowGraph @hover="hovered = $event" />
+      <div class="flow-readout" aria-live="off">
+        <template v-if="readout">
+          <span>{{ t('Panels.FlowGraph.ReadTime', { seconds: readout.time.toFixed(1) }) }}</span>
+          <span>{{
+            t('Panels.FlowGraph.ReadDistance', { mm: (flow.signed ? readout.signed : readout.mm).toFixed(1) })
+          }}</span>
+          <span v-for="{ name, value } in readout.values" :key="name" class="flow-value" :data-trace="name"
+            >{{ named(name) }} <b>{{ value.toFixed(places(name)) }}</b></span
+          >
+          <span v-if="readout.active === false">{{ t('Panels.FlowGraph.NotActive') }}</span>
+        </template>
+        <template v-else>{{ t('Panels.FlowGraph.Hint') }}</template>
+      </div>
+      <div class="flow-legend">
+        <button
+          v-for="name in traces"
+          :key="name"
+          type="button"
+          class="flow-key"
+          :data-trace="name"
+          :aria-pressed="!flow.hidden.includes(name)"
+          @click="flow.toggle(name)"
+        >
+          <svg viewBox="0 0 22 8" aria-hidden="true"><path class="flow-line" :data-trace="name" d="M1 4H21" /></svg
+          >{{ named(name) }}
+        </button>
+        <span v-if="marks.autotune" class="flow-key"
+          ><svg viewBox="0 0 10 8" aria-hidden="true"><circle class="flow-autotune" cx="5" cy="4" r="3" /></svg
+          >{{ t('Panels.FlowGraph.Autotune') }}</span
+        >
+        <span v-if="marks.note" class="flow-key"
+          ><svg viewBox="0 0 10 8" aria-hidden="true"><path class="flow-note" d="M2 1l6 6m0 -6l-6 6" /></svg
+          >{{ t('Panels.FlowGraph.RdNote') }}</span
+        >
+        <span v-if="marks.inactive" class="flow-key"
+          ><svg viewBox="0 0 10 8" aria-hidden="true"><path class="flow-inactive" d="M2.5 1.5l5 5m0 -5l-5 5" /></svg
+          >{{ t('Panels.FlowGraph.NotActive') }}</span
+        >
+        <span v-if="marks.trip" class="flow-key"
+          ><svg viewBox="0 0 10 8" aria-hidden="true"><path class="flow-trip" d="M5 0V8" /></svg
+          >{{ t('Panels.FlowGraph.Trip') }}</span
+        >
+        <span v-if="marks.reset" class="flow-key"
+          ><svg viewBox="0 0 10 8" aria-hidden="true"><path class="flow-reset" d="M5 0V8" /></svg
+          >{{ t('Panels.FlowGraph.Reset') }}</span
+        >
+      </div>
+      <p v-if="!flow.showingLog" class="flow-note-line">{{ t('Panels.FlowGraph.LiveLimits') }}</p>
+    </template>
+  </Panel>
+</template>

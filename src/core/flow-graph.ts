@@ -1,0 +1,498 @@
+/*
+ * Happy Hare Console
+ * FlowGuard graph
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: Works a FlowGuard history out into a drawing of it between two times: the graph Happy Hare's
+ *       `make plot_sync` draws, with the same lines, marks and scales. Nothing here touches the page
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
+import { key } from './i18n.ts'
+import type { MessageKey } from './i18n.ts'
+import { tracesOf } from './flow-history.ts'
+import type { FlowHistory, FlowTrip, Series, TraceName } from './flow-history.ts'
+import { clamp, finite } from './util.ts'
+
+// The scale a trace is drawn against: the rotation distance's on the left, the sensor's on the right, and beyond
+// that the simulator's spring
+type Axis = 'left' | 'sensor' | 'spring'
+interface TraceInfo {
+  axis: Axis
+  // Happy Hare's own name for it, or the message that names it
+  text?: string
+  label?: MessageKey
+  // One of the controller's workings, shown only when asked for
+  debug?: boolean
+}
+export const TRACE_INFO: Record<TraceName, TraceInfo> = {
+  rd: { axis: 'left', text: 'rotation_distance' },
+  rd_tuned: { axis: 'left', text: 'rd_tuned' },
+  rd_true: { axis: 'left', label: key('Panels.FlowGraph.RdTrue') },
+  rd_ref: { axis: 'left', text: 'rd_ref', debug: true },
+  rd_ref_smoothed: { axis: 'left', text: 'rd_ref_smoothed', debug: true },
+  rd_target: { axis: 'left', text: 'rd_target', debug: true },
+  correction: { axis: 'left', label: key('Panels.FlowGraph.Correction') },
+  sensor: { axis: 'sensor', text: 'sensor_reading' },
+  sensor_ui: { axis: 'sensor', text: 'sensor_ui' },
+  x_est: { axis: 'sensor', text: 'x_est', debug: true },
+  c_est: { axis: 'sensor', text: 'c_est', debug: true },
+  headroom: { axis: 'sensor', label: key('Panels.FlowGraph.Headroom') },
+  level: { axis: 'sensor', label: key('Panels.FlowGraph.Level') },
+  spring: { axis: 'spring', label: key('Panels.FlowGraph.Spring') },
+}
+
+// The sensor's scale, as the plot has it: room above 1 for the legend
+const SENSOR_MIN = -1.1,
+  SENSOR_MAX = 1.3
+// The room about the plot for its scales
+const MARGIN = { left: 50, right: 40, top: 30, bottom: 24, spring: 46 }
+// About how many marks a scale has
+const TIME_TICKS = 8,
+  DISTANCE_TICKS = 10,
+  VALUE_TICKS = 6
+// The shortest stretch of time the graph zooms in to, in seconds
+export const MIN_SPAN = 2
+
+export interface TimeRange {
+  from: number
+  to: number
+}
+export interface GraphOptions extends TimeRange {
+  width: number
+  height: number
+  hidden: ReadonlySet<TraceName>
+  debug: boolean
+  // A dot at each update of the rotation distance
+  ticks: boolean
+  // The extruder's distance forward less back, in place of the distance in all
+  signed: boolean
+}
+interface Point {
+  x: number
+  y: number
+}
+export interface Tick {
+  // Where along its scale, in pixels
+  at: number
+  label: string
+}
+export interface FlowDrawing {
+  width: number
+  height: number
+  plot: { left: number; right: number; top: number; bottom: number }
+  lines: { name: TraceName; path: string }[]
+  dots: Point[]
+  autotune: (Point & { rd: number; note: string })[]
+  notes: (Point & { note: string })[]
+  // Where FlowGuard was not watching, and the height its marks are drawn at
+  inactive: number[]
+  inactiveY: number
+  trips: { x: number; kind: string }[]
+  resets: number[]
+  // When the extruder moved
+  moves: number[]
+  time: Tick[]
+  distance: Tick[]
+  left: Tick[]
+  sensor: Tick[]
+  spring: Tick[]
+  // What the left scale measures: the rotation distance in mm, or its correction in percent
+  leftKind: 'rd' | 'correction' | null
+  // The heights FlowGuard trips at
+  limits: number[]
+  // The trip in view, for its reason to be read
+  banner: FlowTrip | null
+}
+
+// The step between a scale's marks: 1, 2 or 5 times a power of ten
+export function niceStep(size: number): number {
+  if (!(size > 0)) return 1
+  const power = 10 ** Math.floor(Math.log10(size)),
+    part = size / power
+  return (part <= 1 ? 1 : part <= 2 ? 2 : part <= 5 ? 5 : 10) * power
+}
+const decimals = (step: number) => Math.max(0, -Math.floor(Math.log10(step) + 1e-9))
+const CLOCK_STEPS = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 10800, 21600]
+const clockStep = (size: number) =>
+  size < 1 ? niceStep(size) : (CLOCK_STEPS.find((step) => step >= size) ?? niceStep(size / 3600) * 3600)
+function scaleMarks(
+  min: number,
+  max: number,
+  count: number,
+  step = niceStep((max - min) / count),
+): { values: number[]; step: number } {
+  const values: number[] = []
+  for (let value = Math.ceil(min / step - 1e-9) * step; value <= max + step * 1e-9; value += step) values.push(value)
+  return { values, step }
+}
+
+// A time as it is read on the scale: seconds while they are few, then minutes and hours
+function timeLabel(seconds: number, step: number, clock: boolean): string {
+  const places = decimals(step)
+  if (!clock) return seconds.toFixed(places)
+  const whole = Math.floor(seconds + 1e-9),
+    pad = (value: number) => String(value).padStart(2, '0'),
+    hours = Math.floor(whole / 3600),
+    minutes = Math.floor((whole % 3600) / 60),
+    // The seconds keep the part of one that the step has
+    rest = (seconds - whole + (whole % 60)).toFixed(places).padStart(places ? places + 3 : 2, '0')
+  return hours ? `${hours}:${pad(minutes)}:${rest}` : `${minutes}:${rest}`
+}
+
+// The first index whose value is not below the one asked for
+function lowerBound(values: number[], value: number): number {
+  let low = 0,
+    high = values.length
+  while (low < high) {
+    const middle = (low + high) >> 1
+    if (values[middle] < value) low = middle + 1
+    else high = middle
+  }
+  return low
+}
+// A column's value where another column reaches a value, between the samples either side
+function interpolate(from: number[], to: number[], value: number): number {
+  if (!from.length) return 0
+  const index = lowerBound(from, value)
+  if (index <= 0) return to[0]
+  if (index >= from.length) return to[to.length - 1]
+  const span = from[index] - from[index - 1]
+  return span > 0 ? to[index - 1] + ((value - from[index - 1]) / span) * (to[index] - to[index - 1]) : to[index]
+}
+
+export const duration = (history: FlowHistory) => history.t.at(-1) ?? 0
+// A range kept inside the history, and no shorter than the graph zooms to
+export function clampRange(history: FlowHistory, range: TimeRange): TimeRange {
+  const end = Math.max(duration(history), MIN_SPAN),
+    span = clamp(range.to - range.from, Math.min(MIN_SPAN, end), end),
+    from = clamp(range.from, 0, end - span)
+  return { from, to: from + span }
+}
+// A range made `factor` times as long about one of its times, which stays where it is
+export function zoomRange(history: FlowHistory, range: TimeRange, factor: number, about: number): TimeRange {
+  const end = Math.max(duration(history), MIN_SPAN),
+    span = clamp((range.to - range.from) * factor, Math.min(MIN_SPAN, end), end),
+    share = (about - range.from) / (range.to - range.from || 1)
+  return clampRange(history, { from: about - share * span, to: about + (1 - share) * span })
+}
+
+const spread = (series: Series | undefined): [number, number] | null => {
+  let min = Infinity,
+    max = -Infinity
+  for (const value of series ?? [])
+    if (value !== null) {
+      if (value < min) min = value
+      if (value > max) max = value
+    }
+  return min <= max ? [min, max] : null
+}
+
+// The three scales, which are the same however far the graph is zoomed in
+interface Scales {
+  leftKind: FlowDrawing['leftKind']
+  left: [number, number]
+  spring: [number, number] | null
+  // The most headroom there was: the headroom is drawn as its share of that, from -1, all of it, to 0, none
+  headroom: number
+}
+function scales(history: FlowHistory): Scales {
+  const { traces } = history
+  const rd = spread(traces.rd),
+    correction = spread(traces.correction),
+    spring = spread(traces.spring)
+  let left: [number, number] = [0, 1],
+    leftKind: Scales['leftKind'] = null
+  if (rd) {
+    // A quarter either side of where it started, and wider where it went further
+    const start = traces.rd!.find((value) => value !== null) ?? history.header.rd_start ?? rd[0],
+      truth = spread(traces.rd_true) ?? rd
+    left = [Math.min(start * 0.75, rd[0], truth[0]), Math.max(start * 1.25, rd[1], truth[1])]
+    if (left[0] === left[1]) left = [left[0] - 1, left[1] + 1]
+    leftKind = 'rd'
+  } else if (correction) {
+    const reach = Math.max(5, Math.abs(correction[0]), Math.abs(correction[1])) * 1.1
+    left = [-reach, reach]
+    leftKind = 'correction'
+  }
+  const reach = spring && Math.max(Math.max(Math.abs(spring[0]), Math.abs(spring[1])) * 1.1, 0.5)
+  return {
+    leftKind,
+    left,
+    spring: reach ? [-reach, reach] : null,
+    headroom: Math.max(spread(traces.headroom)?.[1] ?? 0, 1e-9),
+  }
+}
+
+// The traces drawn of a history: those it has, less the controller's workings unless they are asked for, and less
+// the rotation distance's correction where the distance itself is there
+export function shownTraces(history: FlowHistory, debug: boolean): TraceName[] {
+  const has = tracesOf(history)
+  return has.filter((name) => (debug || !TRACE_INFO[name].debug) && !(name === 'correction' && has.includes('rd')))
+}
+
+const round = (value: number) => Math.round(value * 10) / 10
+
+// A trace as an SVG path. Where there are more samples than pixels, each pixel column keeps its lowest and its
+// highest, so that a spike one sample wide is still drawn
+function linePath(
+  times: number[],
+  values: Series,
+  first: number,
+  last: number,
+  x: (time: number) => number,
+  y: (value: number) => number,
+  columns: number,
+): string {
+  const parts: string[] = []
+  let pen = false
+  const point = (px: number, py: number) => {
+    parts.push(`${pen ? 'L' : 'M'}${round(px)} ${round(py)}`)
+    pen = true
+  }
+  if (last - first < columns * 2) {
+    for (let index = first; index <= last; index++) {
+      const value = values[index]
+      if (value === null || value === undefined) pen = false
+      else point(x(times[index]), y(value))
+    }
+    return parts.join('')
+  }
+  let column = NaN,
+    low = 0,
+    high = 0,
+    lowFirst = true,
+    open = false
+  const flush = () => {
+    if (!open) return
+    const [a, b] = lowFirst ? [low, high] : [high, low]
+    point(column, a)
+    if (a !== b) point(column, b)
+    open = false
+  }
+  for (let index = first; index <= last; index++) {
+    const value = values[index]
+    if (value === null || value === undefined) {
+      flush()
+      pen = false
+      continue
+    }
+    const px = Math.round(x(times[index])),
+      py = y(value)
+    if (!open || px !== column) {
+      flush()
+      column = px
+      low = high = py
+      lowFirst = true
+      open = true
+    } else if (py < low) {
+      low = py
+      lowFirst = false
+    } else if (py > high) {
+      high = py
+      lowFirst = true
+    }
+  }
+  flush()
+  return parts.join('')
+}
+
+// One place for each pixel column that any of the marks falls in
+function columnsOf(indices: Iterable<number>, times: number[], x: (time: number) => number): number[] {
+  const columns = new Set<number>()
+  for (const index of indices) columns.add(Math.round(x(times[index])))
+  return [...columns]
+}
+
+export function flowGraph(history: FlowHistory, options: GraphOptions): FlowDrawing {
+  const { width, height, from, to } = options,
+    scale = scales(history),
+    times = history.t
+  const plot = {
+    left: MARGIN.left,
+    right: Math.max(MARGIN.left + 10, width - MARGIN.right - (scale.spring ? MARGIN.spring : 0)),
+    top: MARGIN.top,
+    bottom: Math.max(MARGIN.top + 10, height - MARGIN.bottom),
+  }
+  const span = to - from || 1,
+    wide = plot.right - plot.left,
+    tall = plot.bottom - plot.top
+  const x = (time: number) => plot.left + ((time - from) / span) * wide
+  const along = (range: [number, number]) => (value: number) =>
+    plot.bottom - ((clamp(value, range[0], range[1]) - range[0]) / (range[1] - range[0])) * tall
+  const y: Record<Axis, (value: number) => number> = {
+    left: along(scale.left),
+    sensor: along([SENSOR_MIN, SENSOR_MAX]),
+    spring: along(scale.spring ?? [-1, 1]),
+  }
+  // The samples in view, and one either side so that a line runs to the plot's edge
+  const first = Math.max(0, lowerBound(times, from) - 1),
+    last = Math.min(times.length - 1, lowerBound(times, to))
+  const inView = (index: number) => index >= first && index <= last && times[index] >= from && times[index] <= to
+  const visible = function* () {
+    for (let index = first; index <= last; index++) if (inView(index)) yield index
+  }
+
+  const lines = shownTraces(history, options.debug)
+    .filter((name) => !options.hidden.has(name))
+    .map((name) => {
+      const info = TRACE_INFO[name]
+      const value = name === 'headroom' ? (headroom: number) => y.sensor(-headroom / scale.headroom) : y[info.axis]
+      return { name, path: linePath(times, history.traces[name]!, first, last, x, value, wide) }
+    })
+    .filter((line) => line.path)
+
+  const rd = history.traces.rd,
+    rdShown = Boolean(rd) && !options.hidden.has('rd')
+  const onRd = (index: number): Point | null =>
+    rd && finite(rd[index]) ? { x: round(x(times[index])), y: round(y.left(rd[index])) } : null
+  const dots: Point[] = []
+  if (options.ticks && rdShown && last - first < wide)
+    for (const index of visible()) {
+      const dot = onRd(index)
+      if (dot) dots.push(dot)
+    }
+
+  // Read as a clock once the history is long, and then marked at the steps a clock is read in
+  const clock = duration(history) >= 600,
+    time = scaleMarks(from, to, TIME_TICKS, clock ? clockStep((to - from) / TIME_TICKS) : undefined)
+  // The distance scale: round distances, each drawn at the time the extruder reached it, so it is not an even one
+  const distance: Tick[] = []
+  if ((history.mm.at(-1) ?? 0) > 0) {
+    const reached = (at: number) => interpolate(times, history.mm, at),
+      marks = scaleMarks(reached(from), reached(to), DISTANCE_TICKS),
+      places = decimals(marks.step)
+    for (const mm of marks.values) {
+      const at = interpolate(history.mm, times, mm)
+      if (at < from || at > to) continue
+      const label = options.signed ? interpolate(times, history.signed, at) : mm
+      distance.push({ at: round(x(at)), label: label.toFixed(places) })
+    }
+  }
+  const valueTicks = (range: [number, number], axis: Axis, unit = ''): Tick[] => {
+    const marks = scaleMarks(range[0], range[1], VALUE_TICKS)
+    return marks.values.map((value) => ({
+      at: round(y[axis](value)),
+      label: value.toFixed(decimals(marks.step)) + unit,
+    }))
+  }
+  const tripped = history.trips.filter((trip) => inView(trip.index))
+
+  return {
+    width,
+    height,
+    plot,
+    lines,
+    dots,
+    autotune: rdShown
+      ? history.autotune
+          .filter((point) => inView(point.index))
+          .map((point) => ({
+            x: round(x(times[point.index])),
+            y: round(y.left(point.rd)),
+            rd: point.rd,
+            note: point.note,
+          }))
+      : [],
+    notes: rdShown
+      ? history.notes.flatMap((note) => {
+          const at = inView(note.index) ? onRd(note.index) : null
+          return at ? [{ ...at, note: note.note }] : []
+        })
+      : [],
+    inactive: columnsOf(
+      (function* () {
+        for (const index of visible()) if (history.active[index] === false) yield index
+      })(),
+      times,
+      x,
+    ),
+    inactiveY: round(y.sensor(-1)),
+    trips: tripped.map((trip) => ({ x: round(x(times[trip.index])), kind: trip.kind })),
+    resets: history.resets.filter(inView).map((index) => round(x(times[index]))),
+    moves: columnsOf(
+      (function* () {
+        for (const index of visible()) if (history.moved[index]) yield index
+      })(),
+      times,
+      x,
+    ),
+    time: time.values.map((value) => ({ at: round(x(value)), label: timeLabel(value, time.step, clock) })),
+    distance,
+    left: scale.leftKind ? valueTicks(scale.left, 'left', scale.leftKind === 'correction' ? '%' : '') : [],
+    sensor: [-1, -0.5, 0, 0.5, 1].map((value) => ({ at: round(y.sensor(value)), label: String(value) })),
+    spring: scale.spring ? valueTicks(scale.spring, 'spring') : [],
+    leftKind: scale.leftKind,
+    // The headroom is gone at 0. The level trips at either end of its scale
+    limits: history.traces.headroom
+      ? [round(y.sensor(0))]
+      : history.traces.level
+        ? [round(y.sensor(-1)), round(y.sensor(1))]
+        : [],
+    banner: tripped.at(-1) ?? null,
+  }
+}
+
+export interface FlowReadout {
+  index: number
+  time: number
+  mm: number
+  signed: number
+  active: boolean | null
+  values: { name: TraceName; value: number }[]
+}
+// What the history says nearest a time
+export function flowReadout(history: FlowHistory, time: number, debug: boolean): FlowReadout | null {
+  const times = history.t
+  if (!times.length) return null
+  const after = Math.min(times.length - 1, lowerBound(times, time)),
+    before = Math.max(0, after - 1),
+    index = time - times[before] <= times[after] - time ? before : after
+  return {
+    index,
+    time: times[index],
+    mm: history.mm[index],
+    signed: history.signed[index],
+    active: history.active[index],
+    values: shownTraces(history, debug).flatMap((name) => {
+      const value = history.traces[name]![index]
+      return finite(value) ? [{ name, value }] : []
+    }),
+  }
+}
+
+// The whole history in a strip, for the part in view to be marked on: what FlowGuard watches, and the sensor
+export function flowOverview(history: FlowHistory, width: number, height: number) {
+  const times = history.t,
+    end = duration(history) || 1,
+    scale = scales(history)
+  const x = (time: number) => (time / end) * width,
+    y = (value: number) =>
+      height - ((clamp(value, SENSOR_MIN, SENSOR_MAX) - SENSOR_MIN) / (SENSOR_MAX - SENSOR_MIN)) * height
+  const names: TraceName[] = ['sensor', history.traces.headroom ? 'headroom' : 'level']
+  return {
+    x,
+    lines: names
+      .filter((name) => history.traces[name])
+      .map((name) => ({
+        name,
+        path: linePath(
+          times,
+          history.traces[name]!,
+          0,
+          times.length - 1,
+          x,
+          name === 'headroom' ? (value) => y(-value / scale.headroom) : y,
+          width,
+        ),
+      })),
+    trips: history.trips.map((trip) => round(x(times[trip.index]))),
+  }
+}

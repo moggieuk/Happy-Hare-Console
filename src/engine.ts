@@ -37,6 +37,7 @@ import { createStore } from './core/store.ts'
 import { t } from './core/i18n.ts'
 import { viewModel } from './core/view-model.ts'
 import { flowMeters, meteredState } from './core/flow-meters.ts'
+import { LiveFlow, flowSample } from './core/flow-history.ts'
 import { animationRate, createClock, createFrameLoop } from './core/frame.ts'
 import { createTransport, printerUrl } from './core/transport.ts'
 import { createStatusView } from './core/status-view.ts'
@@ -62,6 +63,7 @@ import type { useLibrary } from './stores/library'
 import type { usePage } from './stores/page'
 import type { useSettings } from './stores/settings'
 import type { useTrace } from './stores/trace'
+import type { useFlowGraph } from './stores/flowGraph'
 import type { useUi } from './stores/ui'
 
 // The page's stores, and what each frame is published through
@@ -74,6 +76,7 @@ interface Shell {
   consoleLog: ReturnType<typeof useConsoleLog>
   prompt: ReturnType<typeof usePrompt>
   trace: ReturnType<typeof useTrace>
+  flowGraph: ReturnType<typeof useFlowGraph>
   capture: ReturnType<typeof useCapture>
   editor: ReturnType<typeof useEditor>
   library: ReturnType<typeof useLibrary>
@@ -203,6 +206,13 @@ export function startEngine(shell: Shell) {
     identifyConnection().catch((e) => message(failure(e), true))
     libraryView.probe()
   }
+  // What the printer says of sync feedback and FlowGuard, kept for the graph of it
+  const liveFlow = new LiveFlow()
+  function sampleFlow(time: number) {
+    const sample = flowSample(store.unitObjects, time)
+    if (sample) liveFlow.add(sample)
+    shell.flowGraph.followPrinter(liveFlow, performance.now())
+  }
   function notified(method = '', params: unknown[] = []) {
     if (method === 'notify_mmu_telemetry') {
       telemetryStream.receive(params[0] as Batch)
@@ -212,6 +222,7 @@ export function startEngine(shell: Shell) {
       // Status is captured in either view; only the Live view shows it
       const state = session.advance(delta, time)
       sampleToolhead()
+      sampleFlow(time)
       if (store.viewMode === 'live') presentLive(state)
       if (store.liveSubscribed) statusView.record(delta, time, state ?? null)
       if (store.viewMode !== 'live') {
