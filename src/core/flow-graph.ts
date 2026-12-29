@@ -58,6 +58,10 @@ const MARGIN = { left: 50, right: 40, top: 30, bottom: 24, spring: 46 }
 const TIME_TICKS = 8,
   DISTANCE_TICKS = 10,
   VALUE_TICKS = 6
+// How far apart the marks of a stretch FlowGuard was not watching are, in pixels
+const INACTIVE_GAP = 6
+// The least room between two marks of the distance scale, in pixels
+const DISTANCE_GAP = 34
 // The shortest stretch of time the graph zooms in to, in seconds
 export const MIN_SPAN = 2
 
@@ -372,8 +376,11 @@ export function flowGraph(history: FlowHistory, options: GraphOptions): FlowDraw
     for (const mm of marks.values) {
       const at = interpolate(history.mm, times, mm)
       if (at < from || at > to) continue
-      const label = options.signed ? interpolate(times, history.signed, at) : mm
-      distance.push({ at: round(x(at)), label: label.toFixed(places) })
+      const label = options.signed ? interpolate(times, history.signed, at) : mm,
+        place = round(x(at))
+      // A fast stretch of extruding reaches many round distances in little room: those too near the last are left out
+      if (distance.length && place - distance.at(-1)!.at < DISTANCE_GAP) continue
+      distance.push({ at: place, label: label.toFixed(places) })
     }
   }
   const valueTicks = (range: [number, number], axis: Axis, unit = ''): Tick[] => {
@@ -384,6 +391,17 @@ export function flowGraph(history: FlowHistory, options: GraphOptions): FlowDraw
     }))
   }
   const tripped = history.trips.filter((trip) => inView(trip.index))
+  // Where FlowGuard was not watching: at each such update, and along the way to the next where that is one too, since
+  // status that says nothing new for a while leaves a gap
+  const off = new Set<number>()
+  for (let index = first; index <= last; index++) {
+    if (history.active[index] !== false) continue
+    const start = clamp(x(times[index]), plot.left, plot.right),
+      end = history.active[index + 1] === false ? clamp(x(times[index + 1]), plot.left, plot.right) : start
+    if (inView(index)) off.add(Math.round(start))
+    for (let at = start + INACTIVE_GAP; at < end; at += INACTIVE_GAP) off.add(Math.round(at))
+  }
+  const inactive = [...off]
 
   return {
     width,
@@ -407,13 +425,7 @@ export function flowGraph(history: FlowHistory, options: GraphOptions): FlowDraw
           return at ? [{ ...at, note: note.note }] : []
         })
       : [],
-    inactive: columnsOf(
-      (function* () {
-        for (const index of visible()) if (history.active[index] === false) yield index
-      })(),
-      times,
-      x,
-    ),
+    inactive,
     inactiveY: round(y.sensor(-1)),
     trips: tripped.map((trip) => ({ x: round(x(times[trip.index])), kind: trip.kind })),
     resets: history.resets.filter(inView).map((index) => round(x(times[index]))),

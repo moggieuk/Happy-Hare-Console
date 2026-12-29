@@ -114,6 +114,9 @@ const same = (a: FlowSample, b: FlowSample) => VALUES.every((name) => a[name] ==
 export class LiveFlow {
   private samples: Kept[] = []
   private limit: number
+  // The gate FlowGuard last watched. Watching another is a new run, as it is a new file of Happy Hare's log: the
+  // gates a toolchange passes over on its way are not
+  private watched: number | null = null
   header: FlowHeader = {}
   // Counts every change, for whoever draws it to know there is something new
   version = 0
@@ -128,12 +131,14 @@ export class LiveFlow {
 
   clear() {
     this.samples = []
+    this.watched = null
     this.version++
   }
 
   add(sample: FlowSample): void {
     const last = this.samples.at(-1),
-      before = this.samples.at(-2)
+      before = this.samples.at(-2),
+      watching = sample.active === true
     // A clock that has gone back is a printer that has restarted: what it said before is of another run
     if (last && sample.time < last.time) return (this.clear(), this.add(sample))
     if (last && before && same(sample, last) && same(last, before) && !last.reset && !last.tripped) {
@@ -141,10 +146,10 @@ export class LiveFlow {
     } else {
       this.samples.push({
         ...sample,
-        // A new gate is a new run, as it is a new file of Happy Hare's log
-        reset: Boolean(last) && sample.gate !== last!.gate,
+        reset: this.watched !== null && watching && sample.gate !== this.watched,
         tripped: Boolean(sample.trigger) && sample.trigger !== (last?.trigger ?? ''),
       })
+      if (watching) this.watched = sample.gate
       if (this.samples.length > this.limit) this.samples.splice(0, Math.ceil(this.limit / 4))
     }
     this.version++

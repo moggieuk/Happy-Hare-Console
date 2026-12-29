@@ -211,12 +211,15 @@ test('status that says the same thing again is kept as its first and last readin
 test('a trip and a change of gate are marked as status reports them', () => {
   const live = new LiveFlow()
   live.add(sample(0))
-  live.add(sample(1, { gate: 1 }))
-  live.add(sample(2, { gate: 1, trigger: 'clog', reason: 'Compression stuck', level: 1 }))
-  live.add(sample(3, { gate: 1, trigger: 'clog', reason: 'Compression stuck', level: 1 }))
+  // The gates a toolchange passes over, with FlowGuard not watching, are not a new run
+  live.add(sample(1, { gate: -1, active: false }))
+  live.add(sample(2, { gate: 3, active: false }))
+  live.add(sample(3, { gate: 1 }))
+  live.add(sample(4, { gate: 1, trigger: 'clog', reason: 'Compression stuck', level: 1 }))
+  live.add(sample(5, { gate: 1, trigger: 'clog', reason: 'Compression stuck', level: 1 }))
   const history = live.history()
-  assert.deepEqual(history.resets, [1])
-  assert.deepEqual(history.trips, [{ index: 2, kind: 'clog', reason: 'Compression stuck' }])
+  assert.deepEqual(history.resets, [3])
+  assert.deepEqual(history.trips, [{ index: 4, kind: 'clog', reason: 'Compression stuck' }])
   // The level trips at either end of its scale
   assert.equal(flowGraph(history, options(history)).limits.length, 2)
 })
@@ -253,4 +256,26 @@ test('a reading is taken from the status of a unit with a sync-feedback buffer',
   assert.equal(flowSample({ mmu, toolhead: { position: [0, 0, 0, 7] } }, 0).extruder, 7)
   assert.equal(flowSample({ mmu: { sync_feedback_state: null } }, 0), null)
   assert.equal(flowSample({}, 0), null)
+})
+
+test('distance marks too near each other to be read are left out', () => {
+  // Nothing for 100s, then 500mm in one second
+  const live = new LiveFlow()
+  live.add(sample(0))
+  live.add(sample(100, { level: 0.1 }))
+  for (let step = 1; step <= 10; step++) live.add(sample(100 + step / 10, { extruder: step * 50 }))
+  const history = live.history()
+  const marks = flowGraph(history, options(history)).distance
+  assert.ok(marks.length >= 1 && marks.length < 3)
+})
+
+test('a stretch FlowGuard was not watching is marked all along, not only where status said so', () => {
+  const live = new LiveFlow()
+  live.add(sample(0, { active: false }))
+  live.add(sample(50, { active: false, level: 0.1 }))
+  live.add(sample(100))
+  const history = live.history()
+  const { inactive, plot } = flowGraph(history, options(history))
+  assert.ok(inactive.length > 40)
+  assert.ok(Math.max(...inactive) <= (plot.left + plot.right) / 2)
 })

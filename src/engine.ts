@@ -312,6 +312,7 @@ export function startEngine(shell: Shell) {
   }
   // A status update as the page shows it: drawn in the Live view, and listed in the capture in either
   function statusArrived(delta: PrinterObjects, time: number, state: LiveScene | undefined, initial: boolean) {
+    sampleFlow(time)
     if (store.viewMode === 'live') presentLive(state)
     // The Telemetry view's clog and tangle meters are the printer's own status while it follows the stream
     else if (state) draw()
