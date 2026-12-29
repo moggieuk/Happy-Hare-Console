@@ -131,7 +131,8 @@ export const useFlowGraph = defineStore('flowGraph', () => {
   let told = 0,
     version = -1,
     followed: Readings | null = null,
-    drawn: number | null = null
+    drawn: number | null = null,
+    late: ReturnType<typeof setTimeout> | null = null
   // The engine's readings, taken up no more often than the graph need be drawn, unless at once. `stamp` is where a
   // recording is being played, which says the gate that is loaded there
   function followPrinter(
@@ -149,7 +150,20 @@ export const useFlowGraph = defineStore('flowGraph', () => {
       shown = chosen.value ?? there,
       moved = shown !== drawn
     if (!other && !moved && readings.version === version) return void (loadedGate.value = there)
-    if (!other && !moved && !atOnce && now - told < LIVE_INTERVAL) return
+    if (!other && !moved && !atOnce && now - told < LIVE_INTERVAL) {
+      // What arrives inside the interval is drawn at its end, though nothing more may arrive: a print that has
+      // paused sends no more
+      late ??= setTimeout(
+        () => {
+          late = null
+          followPrinter(readings, told + LIVE_INTERVAL, from, false, playing.value)
+        },
+        LIVE_INTERVAL - (now - told),
+      )
+      return
+    }
+    if (late) clearTimeout(late)
+    late = null
     told = now
     followed = readings
     version = readings.version

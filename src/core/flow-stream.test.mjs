@@ -249,6 +249,23 @@ const graphed = (history, more = {}) =>
     signed: false,
     ...more,
   })
+test('a run with no tool selected is named by its number alone', () => {
+  const flow = new StreamFlow()
+  const records = [
+    reset(1, 100, { tool: -1 }),
+    tick(1, 100.5),
+    tick(1, 110),
+    reset(1, 300, { tool: 5 }),
+    tick(1, 300.5),
+  ]
+  for (const record of [...records, tick(1, 310)]) flow.accept(record)
+  assert.deepEqual(
+    graphed(flow.history(1)).runs.map((run) => run.label),
+    ['Run 1', 'Run 2 · T5'],
+  )
+  flow.accept(reset(1, 400, { tool: -1 }))
+  assert.equal(flow.history(1).header.tool, undefined)
+})
 test('a gate used more than once has its runs named on the graph, and a gate used once has none', () => {
   const flow = new StreamFlow()
   for (const record of [reset(1, 100), tick(1, 100.5), tick(1, 110), reset(2, 200), tick(2, 200.5)]) flow.accept(record)

@@ -157,10 +157,13 @@ export class StreamFlow {
     const header: FlowHeader = { gate }
     for (const name of HEADER) if (record[name] != null) Object.assign(header, { [name]: record[name] })
     if (flow.unit !== undefined) header.unit = flow.unit
-    if (finite(record.tool)) header.tool = record.tool
+    // No tool is selected (-1) when a gate is loaded by hand: the run is then not a tool's
+    const tool = finite(record.tool) && record.tool >= 0 ? record.tool : undefined
+    if (tool !== undefined) header.tool = tool
     flow.header = header
     const kept: Fields = { hard: record.hard !== false || hard(flow.pending) }
-    for (const name of ['tool', ...RESET]) if (record[name] != null) kept[name] = record[name]
+    if (tool !== undefined) kept.tool = tool
+    for (const name of RESET) if (record[name] != null) kept[name] = record[name]
     // A soft reset on top of a hard one that no update has followed is still the start of a run
     flow.pending = kept
     this.current = gate
