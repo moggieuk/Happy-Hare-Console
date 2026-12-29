@@ -32,7 +32,7 @@ const flow = useFlowGraph(),
 const frame = ref<HTMLElement | null>(null)
 const size = ref({ width: 600, height: 320 })
 const OVERVIEW_HEIGHT = 34,
-  // The strip's border, which its place allows for
+  // The strip's border, which its place and its size allow for: drawn inside them, it would shrink the drawing
   STRIP_BORDER = 1
 // How far the pointer is dragged before it is a stretch to zoom in to, and how much one notch of the wheel zooms
 const DRAG_PX = 4,
@@ -360,13 +360,18 @@ onBeforeUnmount(() => resized?.disconnect())
     </div>
     <svg
       class="flow-strip"
+      preserveAspectRatio="none"
       :class="{ zoomed: flow.zoomed }"
       role="img"
       :aria-label="t('Panels.FlowGraph.OverviewLabel')"
       :width="stripWidth"
       :height="OVERVIEW_HEIGHT"
       :viewBox="`0 0 ${stripWidth} ${OVERVIEW_HEIGHT}`"
-      :style="{ marginLeft: `${plot.left - STRIP_BORDER}px`, width: `${stripWidth + 2 * STRIP_BORDER}px` }"
+      :style="{
+        marginLeft: `${plot.left - STRIP_BORDER}px`,
+        width: `${stripWidth + 2 * STRIP_BORDER}px`,
+        height: `${OVERVIEW_HEIGHT + 2 * STRIP_BORDER}px`,
+      }"
       @pointerdown="stripPressed"
       @pointermove="stripMoved"
       @pointerup="stripReleased"
