@@ -163,6 +163,15 @@ test('the sync controller’s records of a recording are never steps, and are co
     replay.feed({ ...record, sequence: ++sequence })
   assert.equal(replay.events.length, steps)
   assert.equal(replay.sequence, sequence)
+  // What was kept before a baseline comes in the session record
+  const later = new TelemetryReplay()
+  later.feed({
+    ...header,
+    sync_feedback_history: [
+      { unit: 'unit0', columns: FLOW_COLUMNS, rows: [[40, 5, ...values({ rd_current: 19 })]], resets: [], marks: [] },
+    ],
+  })
+  assert.deepEqual(later.flow.history(5).traces.rd, [19])
   assert.deepEqual(replay.flow.history(2).traces.rd, [20, 20.1])
   // A long print's updates are more than a recording may hold of other records
   const many = [header, ...Array.from({ length: 25000 }, (_, index) => tick(2, index))]

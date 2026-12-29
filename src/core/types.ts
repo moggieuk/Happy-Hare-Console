@@ -412,6 +412,8 @@ export interface TelemetryRecord {
   version?: number
   session_id?: string
   checkpoint?: boolean
+  // In a session record: what each unit's sync controller did before it (flow-stream.ts)
+  sync_feedback_history?: Record<string, unknown>[]
   state?: Facts
   console_units?: Record<string, { name?: string; require_bowden_move?: boolean } | undefined>
   changes?: StateChange[]

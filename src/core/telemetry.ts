@@ -189,6 +189,9 @@ export class TelemetryReplay extends SceneModel {
       this.session = record.session_id
       this.sequence = record.sequence
       this.checkpoint = Boolean(record.checkpoint)
+      // What the sync controller did before this baseline, a unit at a time
+      for (const kept of record.sync_feedback_history ?? [])
+        this.flow.accept({ ...kept, event: 'sync_feedback_history' })
       this.facts = copy(f)
       // What the printer reports of its units but telemetry does not carry: the Console adds it to the session
       for (const unit of Object.values(record.console_units || {})) {

@@ -17,8 +17,8 @@ is easy to get wrong.
 (`extras/mmu/telemetry/`, documented in its `extras/mmu/telemetry/README.md`). Nothing in this
 repository tests the producer, so:
 
-- The sync controller's records (`sync_feedback`, `sync_feedback_reset`, `sync_feedback_history`,
-  `flowguard`) are the FlowGuard graph's and never steps: `TelemetryReplay.feed` hands them to
+- The sync controller's records (`sync_feedback`, `sync_feedback_reset`, `flowguard`, and the session
+  record's `sync_feedback_history`) are the FlowGuard graph's and never steps: `TelemetryReplay.feed` hands them to
   `StreamFlow` (`src/core/flow-stream.ts`) and returns. They are in the sequence like any record, are
   sent only to a page that subscribes with `sync_feedback: true`, and there are thousands of them in a
   print, so anything that counts records (the event window, a recording's limit) counts them apart.

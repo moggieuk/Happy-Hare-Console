@@ -22,7 +22,8 @@ import { finite } from './util.ts'
 // The records the controller puts in the stream. None of them is a step: they are drawn by the graph alone
 //   sync_feedback          one update of the controller, its numbers in `v` in the order of `columns`
 //   sync_feedback_reset    the controller starting again; `hard` where it is a gate newly synced, which begins a run
-//   sync_feedback_history  the updates Happy Hare kept from before the stream was opened, for one unit
+//   sync_feedback_history  the updates Happy Hare kept of one unit from before a baseline: not a record of the
+//                          stream, but an entry of its session record's `sync_feedback_history`
 //   flowguard              FlowGuard turned on or off between updates
 export const FLOW_EVENTS = ['sync_feedback', 'sync_feedback_reset', 'sync_feedback_history', 'flowguard']
 export const isFlowRecord = (record: { event?: unknown }) => FLOW_EVENTS.includes(String(record?.event))

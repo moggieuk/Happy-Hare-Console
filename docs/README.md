@@ -474,8 +474,9 @@ marks and scales. It is drawn from one of three sources:
   everything the graph can draw. The simulator's own log (`utils/sync_feedback_sim.py`) is read too.
 - **The telemetry**: Happy Hare can put each update of the sync controller in the telemetry stream, as records
   that are never steps (`sync_feedback`, one update, its numbers in `v` in the order a reset names;
-  `sync_feedback_reset`, the controller starting again, `hard` where a gate is newly synced;
-  `sync_feedback_history`, what Happy Hare kept from before the stream was opened; `flowguard`). The Console asks
+  `sync_feedback_reset`, the controller starting again, `hard` where a gate is newly synced; `flowguard`). What
+  Happy Hare kept from before a baseline, half an hour of printing, is in the session record's
+  `sync_feedback_history`. The Console asks
   for them when it subscribes (`sync_feedback: true`), since a page that did not know them would make a step of
   each. They have everything a log has, and are kept a gate at a time: a gate's runs are joined end to end, with
   the time other gates were printing left out and a reset where two runs meet. The graph draws the gate last heard
