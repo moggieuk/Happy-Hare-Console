@@ -2986,6 +2986,13 @@ body.refusing-spool #console-tooltip {
   stroke-dasharray: 8 3 2 3;
   opacity: 0.75;
 }
+.flow-key .flow-trip-dot {
+  fill: var(--flow-trip);
+}
+/* With its samples marked, the line is thin enough for them to be seen on it */
+.flow-line.sampled[data-trace='rd'] {
+  stroke-width: 1;
+}
 .flow-scale .flow-trip-dot {
   fill: var(--flow-trip);
   stroke: var(--flow-fill);

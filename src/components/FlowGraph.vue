@@ -242,6 +242,7 @@ onBeforeUnmount(() => resized?.disconnect())
             v-for="line in drawing.lines"
             :key="line.name"
             class="flow-line"
+            :class="{ sampled: flow.ticks }"
             :data-trace="line.name"
             :d="line.path"
           />

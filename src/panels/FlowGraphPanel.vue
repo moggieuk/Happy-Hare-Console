@@ -182,7 +182,9 @@ watch(
           >{{ t('Panels.FlowGraph.NotActive') }}</span
         >
         <span v-if="marks.trip" class="flow-key" :data-tooltip="t('Panels.FlowGraph.Tips.Trip')"
-          ><svg viewBox="0 0 10 8" aria-hidden="true"><path class="flow-trip" d="M5 0V8" /></svg
+          ><svg viewBox="0 0 10 8" aria-hidden="true">
+            <path class="flow-trip" d="M5 -1V6" />
+            <circle class="flow-trip-dot" cx="5" cy="7" r="2" /></svg
           >{{ t('Panels.FlowGraph.Trip') }}</span
         >
         <span v-if="marks.reset" class="flow-key" :data-tooltip="t('Panels.FlowGraph.Tips.Reset')"

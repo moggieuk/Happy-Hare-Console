@@ -280,8 +280,10 @@ function scales(history: FlowHistory, debug: boolean): Scales {
 // are asked for, and less
 // the rotation distance's correction where the distance itself is there
 export function shownTraces(history: FlowHistory, debug: boolean): TraceName[] {
-  const has = tracesOf(history)
-  return has.filter((name) => (debug || !TRACE_INFO[name].debug) && !(name === 'correction' && has.includes('rd')))
+  const has = tracesOf(history),
+    shown = has.filter((name) => (debug || !TRACE_INFO[name].debug) && !(name === 'correction' && has.includes('rd')))
+  // The usual ones first, as they are without the debug ones, and those after them
+  return [...shown.filter((name) => !TRACE_INFO[name].debug), ...shown.filter((name) => TRACE_INFO[name].debug)]
 }
 
 const round = (value: number) => Math.round(value * 10) / 10
