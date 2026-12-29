@@ -288,6 +288,10 @@ test('what only the simulator knows is drawn, and given its scale, only with the
   assert.deepEqual(shownTraces(history, false), ['rd', 'rd_tuned', 'sensor', 'sensor_ui', 'headroom'])
   assert.deepEqual(clean.spring, [])
   assert.ok(debug.spring.length > 0)
+  // Its scale is marked every 2 mm
+  assert.ok(
+    debug.spring.every((tick) => Number(tick.label) % 2 === 0) && debug.spring.some((tick) => tick.label === '0'),
+  )
   assert.ok(debug.plot.right < clean.plot.right)
   assert.ok(debug.lines.some((drawn) => drawn.name === 'rd_true'))
   // The rotation distance's scale reaches the simulator's true one only while that is drawn

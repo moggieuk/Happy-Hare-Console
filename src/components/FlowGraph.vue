@@ -319,6 +319,15 @@ onBeforeUnmount(() => resized?.disconnect())
             :y1="plot.top"
             :y2="plot.bottom"
           />
+          <!-- A trip is marked on the time scale too, where it is found at a glance -->
+          <circle
+            v-for="trip in drawing.trips"
+            :key="`tripped${trip.x}`"
+            class="flow-trip-dot"
+            :cx="trip.x"
+            :cy="plot.bottom"
+            r="4"
+          />
         </g>
         <g class="flow-titles">
           <text v-if="drawing.distance.length" class="flow-distance" :x="middle.x" :y="9" text-anchor="middle">
@@ -329,6 +338,14 @@ onBeforeUnmount(() => resized?.disconnect())
           </text>
           <text :transform="`translate(${plot.right + 38} ${middle.y}) rotate(-90)`" text-anchor="middle">
             {{ t('Panels.FlowGraph.AxisSensor') }}
+          </text>
+          <text
+            v-if="drawing.spring.length"
+            class="flow-distance"
+            :transform="`translate(${plot.right + 84} ${middle.y}) rotate(-90)`"
+            text-anchor="middle"
+          >
+            {{ t('Panels.FlowGraph.AxisSpring') }}
           </text>
         </g>
       </svg>

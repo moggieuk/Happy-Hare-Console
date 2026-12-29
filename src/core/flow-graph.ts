@@ -53,11 +53,13 @@ export const TRACE_INFO: Record<TraceName, TraceInfo> = {
 const SENSOR_MIN = -1.1,
   SENSOR_MAX = 1.3
 // The room about the plot for its scales
-const MARGIN = { left: 50, right: 40, top: 30, bottom: 24, spring: 46 }
+const MARGIN = { left: 50, right: 40, top: 30, bottom: 24, spring: 56 }
 // About how many marks a scale has
 const TIME_TICKS = 8,
   DISTANCE_TICKS = 10,
-  VALUE_TICKS = 6
+  VALUE_TICKS = 6,
+  SPRING_STEP = 2,
+  SPRING_TICKS = 16
 // How far apart the marks of a stretch FlowGuard was not watching are, in pixels
 const INACTIVE_GAP = 6
 // The least room between two marks of the distance scale, in pixels
@@ -392,6 +394,16 @@ export function flowGraph(history: FlowHistory, options: GraphOptions): FlowDraw
       label: value.toFixed(decimals(marks.step)) + unit,
     }))
   }
+  // The spring's scale is marked every 2 mm, as a buffer's travel is thought of, and more coarsely only where those
+  // would crowd
+  const springTicks = (range: [number, number]): Tick[] => {
+    let step = SPRING_STEP
+    while ((range[1] - range[0]) / step > SPRING_TICKS) step *= 2
+    const ticks: Tick[] = []
+    for (let value = Math.ceil(range[0] / step) * step; value <= range[1]; value += step)
+      ticks.push({ at: round(y.spring(value)), label: String(value) })
+    return ticks
+  }
   const tripped = history.trips.filter((trip) => inView(trip.index))
   // Where FlowGuard was not watching: at each such update, and along the way to the next where that is one too, since
   // status that says nothing new for a while leaves a gap
@@ -442,7 +454,7 @@ export function flowGraph(history: FlowHistory, options: GraphOptions): FlowDraw
     distance,
     left: scale.leftKind ? valueTicks(scale.left, 'left', scale.leftKind === 'correction' ? '%' : '') : [],
     sensor: [-1, -0.5, 0, 0.5, 1].map((value) => ({ at: round(y.sensor(value)), label: String(value) })),
-    spring: scale.spring ? valueTicks(scale.spring, 'spring') : [],
+    spring: scale.spring ? springTicks(scale.spring) : [],
     leftKind: scale.leftKind,
     // The headroom is gone at 0. The level trips at either end of its scale
     limits: history.traces.headroom

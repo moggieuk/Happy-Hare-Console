@@ -2988,6 +2988,11 @@ body.refusing-spool #console-tooltip {
   stroke-dasharray: 8 3 2 3;
   opacity: 0.75;
 }
+.flow-scale .flow-trip-dot {
+  fill: var(--flow-trip);
+  stroke: var(--flow-fill);
+  stroke-width: 1;
+}
 .flow-reset {
   fill: none;
   stroke: var(--flow-ink);
@@ -3010,7 +3015,7 @@ body.refusing-spool #console-tooltip {
 }
 /* What tripped FlowGuard, above the graph */
 .flow-banner {
-  margin: 0 0 6px;
+  margin: 8px 0 6px;
   padding: 5px 8px;
   border: 1px solid var(--flow-faint);
   border-radius: 6px;
