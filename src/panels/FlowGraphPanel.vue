@@ -162,29 +162,30 @@ watch(
           type="button"
           class="flow-key"
           :data-trace="name"
+          :data-tooltip="t(TRACE_INFO[name].tip)"
           :aria-pressed="!flow.hidden.includes(name)"
           @click="flow.toggle(name)"
         >
           <svg viewBox="0 0 22 8" aria-hidden="true"><path class="flow-line" :data-trace="name" d="M1 4H21" /></svg
           >{{ named(name) }}
         </button>
-        <span v-if="marks.autotune" class="flow-key"
+        <span v-if="marks.autotune" class="flow-key" :data-tooltip="t('Panels.FlowGraph.Tips.Autotune')"
           ><svg viewBox="0 0 10 8" aria-hidden="true"><circle class="flow-autotune" cx="5" cy="4" r="3" /></svg
           >{{ t('Panels.FlowGraph.Autotune') }}</span
         >
-        <span v-if="marks.note" class="flow-key"
+        <span v-if="marks.note" class="flow-key" :data-tooltip="t('Panels.FlowGraph.Tips.RdNote')"
           ><svg viewBox="0 0 10 8" aria-hidden="true"><path class="flow-note" d="M2 1l6 6m0 -6l-6 6" /></svg
           >{{ t('Panels.FlowGraph.RdNote') }}</span
         >
-        <span v-if="marks.inactive" class="flow-key"
+        <span v-if="marks.inactive" class="flow-key" :data-tooltip="t('Panels.FlowGraph.Tips.NotActive')"
           ><svg viewBox="0 0 10 8" aria-hidden="true"><path class="flow-inactive" d="M2.5 1.5l5 5m0 -5l-5 5" /></svg
           >{{ t('Panels.FlowGraph.NotActive') }}</span
         >
-        <span v-if="marks.trip" class="flow-key"
+        <span v-if="marks.trip" class="flow-key" :data-tooltip="t('Panels.FlowGraph.Tips.Trip')"
           ><svg viewBox="0 0 10 8" aria-hidden="true"><path class="flow-trip" d="M5 0V8" /></svg
           >{{ t('Panels.FlowGraph.Trip') }}</span
         >
-        <span v-if="marks.reset" class="flow-key"
+        <span v-if="marks.reset" class="flow-key" :data-tooltip="t('Panels.FlowGraph.Tips.Reset')"
           ><svg viewBox="0 0 10 8" aria-hidden="true"><path class="flow-reset" d="M5 0V8" /></svg
           >{{ t('Panels.FlowGraph.Reset') }}</span
         >

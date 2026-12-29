@@ -16,19 +16,20 @@
 -->
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { duration, flowGraph, flowOverview } from '../core/flow-graph.ts'
+import { duration, flowGraph, flowOverview, reasonParts } from '../core/flow-graph.ts'
+import { followParameterLink } from '../composables/useParameterLink'
+import { usePage } from '../stores/page'
 import { useFlowGraph } from '../stores/flowGraph'
 import { useUi } from '../stores/ui'
 import { t } from '../composables/useI18n'
 
 const emit = defineEmits<{ hover: [time: number | null] }>()
 const flow = useFlowGraph(),
-  ui = useUi()
+  ui = useUi(),
+  page = usePage()
 const frame = ref<HTMLElement | null>(null)
 const size = ref({ width: 600, height: 320 })
 const OVERVIEW_HEIGHT = 34
-// The parameter that sets how much relief FlowGuard allows: Happy Hare's own name for it
-const LIMIT_NAME = 'flowguard_max_relief'
 // How far the pointer is dragged before it is a stretch to zoom in to, and how much one notch of the wheel zooms
 const DRAG_PX = 4,
   WHEEL_ZOOM = 1.0015
@@ -43,6 +44,8 @@ const drawing = computed(() =>
     signed: flow.signed,
   }),
 )
+// What tripped it, with the parameter it names a link to that parameter while there is a printer to ask for it
+const reason = computed(() => reasonParts(drawing.value.banner?.reason ?? ''))
 const overview = computed(() => flowOverview(flow.history, size.value.width, OVERVIEW_HEIGHT))
 const viewed = computed(() => {
   const from = overview.value.x(flow.range.from)
@@ -146,8 +149,27 @@ onBeforeUnmount(() => resized?.disconnect())
 <template>
   <div class="flow-graph">
     <!-- What tripped FlowGuard in the stretch in view: above the graph, which it moves down -->
-    <p v-if="drawing.banner" class="flow-banner" role="status">
-      <strong>{{ drawing.banner.kind.toLocaleUpperCase() }}</strong> {{ drawing.banner.reason }}
+    <p
+      v-if="drawing.banner"
+      class="flow-banner"
+      role="status"
+      @click="followParameterLink"
+      @keydown="followParameterLink"
+    >
+      <strong>{{ drawing.banner.kind.toLocaleUpperCase() }}</strong>
+      {{ ' ' }}
+      <template v-for="(part, index) in reason" :key="index">
+        <span
+          v-if="part.parameter && !page.offline"
+          class="flow-parameter"
+          role="button"
+          tabindex="0"
+          :data-parameter="part.parameter"
+          :aria-label="t('Toolhead.Edit', { name: part.parameter })"
+          >{{ part.text }}</span
+        >
+        <template v-else>{{ part.text }}</template>
+      </template>
     </p>
     <div ref="frame" class="flow-frame">
       <svg
@@ -281,15 +303,6 @@ onBeforeUnmount(() => resized?.disconnect())
             :y2="plot.bottom"
           />
         </g>
-        <text
-          v-if="drawing.limits.length === 1"
-          class="flow-limit-name"
-          :x="plot.right - 4"
-          :y="drawing.limits[0] - 3"
-          text-anchor="end"
-        >
-          {{ LIMIT_NAME }}
-        </text>
         <g class="flow-scale">
           <g v-for="tick in drawing.time" :key="`time${tick.at}`">
             <line :x1="tick.at" :x2="tick.at" :y1="plot.bottom" :y2="plot.bottom + 4" />

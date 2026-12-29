@@ -2884,15 +2884,13 @@ body.refusing-spool #console-tooltip {
   stroke-width: 1;
 }
 .flow-scale text,
-.flow-titles text,
-.flow-limit-name {
+.flow-titles text {
   font-size: 10px;
   fill: var(--flow-ink);
   font-variant-numeric: tabular-nums;
 }
 .flow-scale .flow-distance text,
-.flow-titles .flow-distance,
-.flow-limit-name {
+.flow-titles .flow-distance {
   font-size: 9px;
   fill: var(--flow-faint);
 }
@@ -3022,6 +3020,14 @@ body.refusing-spool #console-tooltip {
   background: var(--flow-fill);
   font-size: 11px;
   line-height: 1.35;
+}
+.flow-parameter {
+  cursor: pointer;
+  text-decoration: underline dotted;
+}
+.flow-parameter:hover,
+.flow-parameter:focus-visible {
+  text-decoration: underline;
 }
 .flow-banner strong {
   color: var(--flow-trip);

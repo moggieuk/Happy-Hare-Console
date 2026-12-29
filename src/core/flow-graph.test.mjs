@@ -18,7 +18,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { LiveFlow, flowSample, tracesOf } from './flow-history.ts'
 import { flowLogText, isFlowLog, parseFlowLog } from './flow-log.ts'
-import { clampRange, flowGraph, flowReadout, niceStep, shownTraces, zoomRange } from './flow-graph.ts'
+import { clampRange, flowGraph, flowReadout, niceStep, reasonParts, shownTraces, zoomRange } from './flow-graph.ts'
 
 const header = { rd_start: 20, sensor_type: 'P', twolevel_active: false, buffer_range_mm: 8, buffer_max_range_mm: 12 }
 // One update of the controller, as Happy Hare logs it
@@ -296,4 +296,13 @@ test('what only the simulator knows is drawn, and given its scale, only with the
   assert.ok(debug.lines.some((drawn) => drawn.name === 'rd_true'))
   // The rotation distance's scale reaches the simulator's true one only while that is drawn
   assert.notDeepEqual(clean.left, debug.left)
+})
+
+test('the parameter named in what tripped FlowGuard is set apart, to be a link to it', () => {
+  assert.deepEqual(reasonParts('Tension stuck after 85.00 mm motion (triggering parameter: flowguard_max_relief)'), [
+    { text: 'Tension stuck after 85.00 mm motion (triggering parameter: ' },
+    { text: 'flowguard_max_relief', parameter: 'flowguard_max_relief' },
+    { text: ')' },
+  ])
+  assert.deepEqual(reasonParts('Compression stuck'), [{ text: 'Compression stuck' }])
 })

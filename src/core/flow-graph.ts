@@ -29,24 +29,62 @@ interface TraceInfo {
   // Happy Hare's own name for it, or the message that names it
   text?: string
   label?: MessageKey
+  // What it is, said when it is pointed at in the legend
+  tip: MessageKey
   // One of the controller's workings, or something only Happy Hare's simulator knows: shown only when asked for
   debug?: boolean
 }
 export const TRACE_INFO: Record<TraceName, TraceInfo> = {
-  rd: { axis: 'left', text: 'rotation_distance' },
-  rd_tuned: { axis: 'left', text: 'rd_tuned' },
-  rd_true: { axis: 'left', label: key('Panels.FlowGraph.RdTrue'), debug: true },
-  rd_ref: { axis: 'left', text: 'rd_ref', debug: true },
-  rd_ref_smoothed: { axis: 'left', text: 'rd_ref_smoothed', debug: true },
-  rd_target: { axis: 'left', text: 'rd_target', debug: true },
-  correction: { axis: 'left', label: key('Panels.FlowGraph.Correction') },
-  sensor: { axis: 'sensor', text: 'sensor_reading' },
-  sensor_ui: { axis: 'sensor', text: 'sensor_ui' },
-  x_est: { axis: 'sensor', text: 'x_est', debug: true },
-  c_est: { axis: 'sensor', text: 'c_est', debug: true },
-  headroom: { axis: 'sensor', label: key('Panels.FlowGraph.Headroom') },
-  level: { axis: 'sensor', label: key('Panels.FlowGraph.Level') },
-  spring: { axis: 'spring', label: key('Panels.FlowGraph.Spring'), debug: true },
+  rd: { axis: 'left', label: key('Panels.FlowGraph.TraceRd'), tip: key('Panels.FlowGraph.Tips.Rd') },
+  rd_tuned: { axis: 'left', label: key('Panels.FlowGraph.TraceRdTuned'), tip: key('Panels.FlowGraph.Tips.RdTuned') },
+  rd_true: {
+    axis: 'left',
+    label: key('Panels.FlowGraph.RdTrue'),
+    tip: key('Panels.FlowGraph.Tips.RdTrue'),
+    debug: true,
+  },
+  rd_ref: { axis: 'left', text: 'rd_ref', tip: key('Panels.FlowGraph.Tips.RdRef'), debug: true },
+  rd_ref_smoothed: {
+    axis: 'left',
+    text: 'rd_ref_smoothed',
+    tip: key('Panels.FlowGraph.Tips.RdRefSmoothed'),
+    debug: true,
+  },
+  rd_target: { axis: 'left', text: 'rd_target', tip: key('Panels.FlowGraph.Tips.RdTarget'), debug: true },
+  correction: { axis: 'left', label: key('Panels.FlowGraph.Correction'), tip: key('Panels.FlowGraph.Tips.Correction') },
+  sensor: { axis: 'sensor', label: key('Panels.FlowGraph.TraceSensor'), tip: key('Panels.FlowGraph.Tips.Sensor') },
+  sensor_ui: {
+    axis: 'sensor',
+    label: key('Panels.FlowGraph.TraceSensorUi'),
+    tip: key('Panels.FlowGraph.Tips.SensorUi'),
+  },
+  x_est: { axis: 'sensor', text: 'x_est', tip: key('Panels.FlowGraph.Tips.XEst'), debug: true },
+  c_est: { axis: 'sensor', text: 'c_est', tip: key('Panels.FlowGraph.Tips.CEst'), debug: true },
+  headroom: { axis: 'sensor', label: key('Panels.FlowGraph.Headroom'), tip: key('Panels.FlowGraph.Tips.Headroom') },
+  level: { axis: 'sensor', label: key('Panels.FlowGraph.Level'), tip: key('Panels.FlowGraph.Tips.Level') },
+  spring: {
+    axis: 'spring',
+    label: key('Panels.FlowGraph.Spring'),
+    tip: key('Panels.FlowGraph.Tips.Spring'),
+    debug: true,
+  },
+}
+
+// What tripped FlowGuard, as Happy Hare worded it, with the parameter it names set apart so that it can be a link to
+// that parameter
+export interface ReasonPart {
+  text: string
+  parameter?: string
+}
+export function reasonParts(reason: string): ReasonPart[] {
+  const named = /triggering parameter: (\w+)/.exec(reason)
+  if (!named) return [{ text: reason }]
+  const at = named.index + named[0].length - named[1].length
+  return [
+    { text: reason.slice(0, at) },
+    { text: named[1], parameter: named[1] },
+    { text: reason.slice(at + named[1].length) },
+  ]
 }
 
 // The sensor's scale, as the plot has it: room above 1 for the legend
