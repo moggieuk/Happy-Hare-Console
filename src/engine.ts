@@ -38,6 +38,7 @@ import { t } from './core/i18n.ts'
 import { viewModel } from './core/view-model.ts'
 import { flowMeters, meteredState } from './core/flow-meters.ts'
 import { LiveFlow, flowSample } from './core/flow-history.ts'
+import { FLOW_WINDOW } from './core/flow-stream.ts'
 import { animationRate, createClock, createFrameLoop } from './core/frame.ts'
 import { createTransport, printerUrl } from './core/transport.ts'
 import { createStatusView } from './core/status-view.ts'
@@ -208,10 +209,17 @@ export function startEngine(shell: Shell) {
   }
   // What the printer says of sync feedback and FlowGuard, kept for the graph of it
   const liveFlow = new LiveFlow()
+  // The graph is drawn from the controller's own updates where the telemetry has any: a recording's, or a printer's
+  // stream. Without them it is drawn from what the printer's status says, which is less
+  function showFlow(now = false) {
+    const stream = store.sourceReplay.flow,
+      streamed = store.offline || stream.length > 0
+    shell.flowGraph.followPrinter(streamed ? stream : liveFlow, performance.now(), streamed ? 'stream' : 'status', now)
+  }
   function sampleFlow(time: number) {
     const sample = flowSample(store.unitObjects, time)
     if (sample) liveFlow.add(sample)
-    shell.flowGraph.followPrinter(liveFlow, performance.now())
+    showFlow()
   }
   function notified(method = '', params: unknown[] = []) {
     if (method === 'notify_mmu_telemetry') {
@@ -604,6 +612,7 @@ export function startEngine(shell: Shell) {
       page.recordingName = t('Status.Recording', { name: file.name })
       setConnection(t('Status.Connection.Offline'), 'offline')
       sourceMode()
+      showFlow(true)
       draw()
       traceView.render()
       if (replay.checkpoint) message(t('Status.Checkpoint'))
@@ -627,6 +636,7 @@ export function startEngine(shell: Shell) {
       if (store.offline) return false
       store.historyPending = historyPending(data, store.historyUntil)
       source.update(data.records ?? [])
+      showFlow()
       playback.skipHistory()
       const latest = store.viewMode === 'playback' ? store.rawEvents.at(-1)?.state : null
       const selectedGate = latest ? `${store.session}:${latest.unit}:${latest.gate}` : null
@@ -638,7 +648,10 @@ export function startEngine(shell: Shell) {
           refresh().catch((error) => message(failure(error), true)) // Not awaited: the batch must be acknowledged promptly
         }
       }
-      return store.sourceRecords.length > historyLimit() // Past the window the stream starts again from a checkpoint
+      // Past the window the stream starts again from a checkpoint. The sync controller's updates are not steps, and
+      // have a window of their own
+      const updates = store.sourceReplay.flow.ticks
+      return store.sourceRecords.length - updates > historyLimit() || updates > FLOW_WINDOW
     },
     (error) => {
       setConnection(t('Status.Connection.StreamUnavailable'), 'warning')

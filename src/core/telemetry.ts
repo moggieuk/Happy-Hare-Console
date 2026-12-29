@@ -27,6 +27,7 @@ import { bufferDevice, encoderDevice, sensedTip, shortenedHair } from './filamen
 import { finite, number, short, positions } from './util.ts'
 import { BYPASS, gateChange } from './bypass.ts'
 import { t } from './i18n.ts'
+import { StreamFlow, isFlowRecord } from './flow-stream.ts'
 
 // How fast a filament no preload picked up is drawn going back to its entry sensor
 const RETURN_SPEED = 80
@@ -109,6 +110,8 @@ export function applyDelta(state: object, changes: StateChange[] | undefined) {
 }
 
 // A recording file as its records: one JSON document, or one per line
+// The most of the sync controller's updates a recording may hold: a day and more of printing
+const FLOW_LIMIT = 200000
 export function parseRecords(text: string): TelemetryRecord[] {
   if (text.length > 32 * 1024 * 1024) throw Error(t('Errors.Telemetry.TooLarge'))
   let records: TelemetryRecord[] | null
@@ -127,7 +130,9 @@ export function parseRecords(text: string): TelemetryRecord[] {
         }
       })
   }
-  if (!Array.isArray(records) || !records.length || records.length > 20000)
+  // The sync controller's updates are small and many, and are counted apart from the rest
+  const updates = Array.isArray(records) ? records.filter((r) => r?.event === 'sync_feedback').length : 0
+  if (!Array.isArray(records) || !records.length || records.length - updates > 20000 || updates > FLOW_LIMIT)
     throw Error(t('Errors.Telemetry.NotTelemetry'))
   return records
 }
@@ -158,6 +163,8 @@ export class TelemetryReplay extends SceneModel {
   pathStart = 0
   // The toolchange step of the command in progress
   operation?: ReplayEvent
+  // What the sync controller said of itself, which the FlowGuard graph draws: never a step
+  flow = new StreamFlow()
 
   accept(records: TelemetryRecord[]) {
     for (const record of records) this.feed(record)
@@ -207,6 +214,7 @@ export class TelemetryReplay extends SceneModel {
     if (!this.facts) throw Error(t('Errors.Telemetry.NoSnapshot'))
     if (record.sequence !== this.sequence + 1) throw Error(t('Errors.Telemetry.SequenceGap'))
     this.sequence = record.sequence
+    if (isFlowRecord(record)) return this.flow.accept(record)
     if (record.event === 'state_delta') {
       const before = this.snapshot(),
         changes = record.changes ?? []

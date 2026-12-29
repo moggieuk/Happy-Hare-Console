@@ -130,6 +130,7 @@
       "GraphLabel": "Sync feedback and FlowGuard over time. Drag across it to zoom in, double-click to show it all",
       "OverviewLabel": "The whole history, with the part in view marked",
       "Live": "Live",
+      "Gate": "Gate {gate}",
       "ShowLog": "Log",
       "Load": "Load log",
       "LoadTip": "Load a sync_<gate>.jsonl written with sync_feedback_debug_log, or drop one on the page",

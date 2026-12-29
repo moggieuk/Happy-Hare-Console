@@ -32,6 +32,7 @@ The logic modules, in `src/core/` unless a folder is given:
 | `playback-control.ts`, `commands.ts`, `source.ts`, `recording.ts` | Seeking and playing steps and following the stream; G-code sent and its failures; the telemetry source's records; a loaded recording or status capture read and shown |
 | `flow-meters.ts` | The clog and tangle meters: the encoder's dial and FlowGuard's, worked out from a scene state |
 | `flow-history.ts` | What the FlowGuard graph is drawn from: one shape for a sync-feedback log and for the readings of a printer's status, which `LiveFlow` keeps to a limit |
+| `flow-stream.ts` | Keeps the sync controller's records of the telemetry stream (`sync_feedback` and its kin), a gate at a time, as a FlowGuard history: a gate's runs joined end to end |
 | `flow-log.ts` | Reads Happy Hare's `sync_<gate>.jsonl` (and its simulator's log) into a FlowGuard history, and writes one back out |
 | `flow-graph.ts` | The FlowGuard graph's model: a history between two times worked out into lines, marks and scales, thinned to the width it is drawn at |
 | `trace-rows.ts` | The rows of the Movement trace and Status capture panels and their timeline marks |
@@ -467,11 +468,22 @@ gate it left, and the meters do not go back there with it.
 
 The **MMU/Extruder synchronization** panel, in the main area and shut until it is wanted, is the graph Happy Hare's
 `make plot_sync` draws of a `sync_<gate>.jsonl` (written with `sync_feedback_debug_log: 1`), with the same lines,
-marks and scales. It is drawn from one of two sources:
+marks and scales. It is drawn from one of three sources:
 
 - **A log**: drop a `sync_<gate>.jsonl` anywhere a recording can be dropped, or choose **Load log**. A log has
   everything the graph can draw. The simulator's own log (`utils/sync_feedback_sim.py`) is read too.
-- **Live**: while a printer is followed, what its status says of sync feedback and FlowGuard is kept (the newest
+- **The telemetry**: Happy Hare can put each update of the sync controller in the telemetry stream, as records
+  that are never steps (`sync_feedback`, one update, its numbers in `v` in the order a reset names;
+  `sync_feedback_reset`, the controller starting again, `hard` where a gate is newly synced;
+  `sync_feedback_history`, what Happy Hare kept from before the stream was opened; `flowguard`). The Console asks
+  for them when it subscribes (`sync_feedback: true`), since a page that did not know them would make a step of
+  each. They have everything a log has, and are kept a gate at a time: a gate's runs are joined end to end, with
+  the time other gates were printing left out and a reset where two runs meet. The graph draws the gate last heard
+  of, and names it in the panel's heading. They are saved with **Save telemetry** and a recording that has them
+  draws the graph when it is loaded. A stream is started again from a checkpoint after 14,400 of them (two hours
+  of printing); Happy Hare then sends what it kept again.
+- **Live**, where the telemetry has none of those (an older Happy Hare, or the status data source): while a
+  printer is followed, what its status says of sync feedback and FlowGuard is kept (the newest
   20,000 readings, a run of identical ones as its first and last) and drawn as it arrives. Status has the sensor
   reading and its estimate (`sync_feedback_bias_raw`, `sync_feedback_bias_modelled`), FlowGuard's level, whether
   it is watching, what tripped it, and the rotation distance's correction in percent. It has no rotation distance
