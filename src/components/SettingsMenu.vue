@@ -145,18 +145,20 @@ onBeforeUnmount(() => {
         ></label>
       </div>
     </div>
-    <label class="playback-option"
-      ><input id="unit-logos" v-model="unitLogos" type="checkbox" />{{ t('Settings.UnitLogos') }}</label
-    >
-    <label class="playback-option"
-      ><input id="unit-names" v-model="unitNames" type="checkbox" />{{ t('Settings.UnitNames') }}</label
-    >
-    <label class="playback-option"
-      ><input id="tool-numbers" v-model="toolNumbers" type="checkbox" />{{ t('Settings.ToolNumbers') }}</label
-    >
-    <label class="playback-option"
-      ><input id="show-dimensions" v-model="showDimensions" type="checkbox" />{{ t('Settings.Dimensions') }}</label
-    >
+    <div class="playback-speeds">
+      <label class="playback-option"
+        ><input id="unit-logos" v-model="unitLogos" type="checkbox" />{{ t('Settings.UnitLogos') }}</label
+      >
+      <label class="playback-option"
+        ><input id="unit-names" v-model="unitNames" type="checkbox" />{{ t('Settings.UnitNames') }}</label
+      >
+      <label class="playback-option"
+        ><input id="tool-numbers" v-model="toolNumbers" type="checkbox" />{{ t('Settings.ToolNumbers') }}</label
+      >
+      <label class="playback-option"
+        ><input id="show-dimensions" v-model="showDimensions" type="checkbox" />{{ t('Settings.Dimensions') }}</label
+      >
+    </div>
     <label v-show="library.available" class="playback-option"
       ><input id="library-layout" v-model="drawer" type="checkbox" />{{ t('Settings.LibraryDrawer') }}</label
     >
@@ -248,6 +250,11 @@ onBeforeUnmount(() => {
       <label class="playback-option"
         ><input id="scale-boundaries" v-model="ui.debug.scaleBoundaries" type="checkbox" />{{
           t('Settings.Debug.ScaleBoundaries')
+        }}</label
+      >
+      <label class="playback-option"
+        ><input id="flow-debug" v-model="ui.debug.flowDebug" type="checkbox" />{{
+          t('Settings.Debug.FlowGuard')
         }}</label
       >
     </div>

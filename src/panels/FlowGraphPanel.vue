@@ -22,9 +22,11 @@ import { useRecordingDrop } from '../composables/useRecordingDrop'
 import { TRACE_INFO, flowReadout, shownTraces } from '../core/flow-graph.ts'
 import type { TraceName } from '../core/flow-history.ts'
 import { useFlowGraph } from '../stores/flowGraph'
+import { useUi } from '../stores/ui'
 import { t } from '../composables/useI18n'
 
-const flow = useFlowGraph()
+const flow = useFlowGraph(),
+  ui = useUi()
 // What the zoom buttons are marked with
 const SIGNS = { in: '+', out: '−' }
 const recordingDrop = useRecordingDrop()
@@ -33,7 +35,7 @@ const picker = ref<HTMLInputElement | null>(null)
 
 // A trace by Happy Hare's own name for it, or failing one by ours
 const named = (name: TraceName) => TRACE_INFO[name].text ?? t(TRACE_INFO[name].label!)
-const traces = computed(() => shownTraces(flow.history, flow.debug))
+const traces = computed(() => shownTraces(flow.history, ui.debug.flowDebug))
 const present = computed(() => flow.history.t.length > 1)
 const marks = computed(() => ({
   autotune: flow.history.autotune.length > 0,
@@ -56,7 +58,9 @@ const summary = computed(() => {
 })
 
 const hovered = ref<number | null>(null)
-const readout = computed(() => (hovered.value === null ? null : flowReadout(flow.history, hovered.value, flow.debug)))
+const readout = computed(() =>
+  hovered.value === null ? null : flowReadout(flow.history, hovered.value, ui.debug.flowDebug),
+)
 const places = (name: TraceName) => (TRACE_INFO[name].axis === 'sensor' ? 3 : name === 'correction' ? 1 : 4)
 
 function picked() {
@@ -120,7 +124,6 @@ watch(
       </div>
       <label><input v-model="flow.ticks" type="checkbox" />{{ t('Panels.FlowGraph.Ticks') }}</label>
       <label><input v-model="flow.signed" type="checkbox" />{{ t('Panels.FlowGraph.Signed') }}</label>
-      <label><input v-model="flow.debug" type="checkbox" />{{ t('Panels.FlowGraph.Debug') }}</label>
       <div class="flow-buttons flow-files">
         <button v-if="flow.hasLog && flow.showingLog" type="button" @click="flow.show('live')">
           {{ t('Panels.FlowGraph.Live') }}

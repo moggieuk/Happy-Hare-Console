@@ -29,13 +29,13 @@ interface TraceInfo {
   // Happy Hare's own name for it, or the message that names it
   text?: string
   label?: MessageKey
-  // One of the controller's workings, shown only when asked for
+  // One of the controller's workings, or something only Happy Hare's simulator knows: shown only when asked for
   debug?: boolean
 }
 export const TRACE_INFO: Record<TraceName, TraceInfo> = {
   rd: { axis: 'left', text: 'rotation_distance' },
   rd_tuned: { axis: 'left', text: 'rd_tuned' },
-  rd_true: { axis: 'left', label: key('Panels.FlowGraph.RdTrue') },
+  rd_true: { axis: 'left', label: key('Panels.FlowGraph.RdTrue'), debug: true },
   rd_ref: { axis: 'left', text: 'rd_ref', debug: true },
   rd_ref_smoothed: { axis: 'left', text: 'rd_ref_smoothed', debug: true },
   rd_target: { axis: 'left', text: 'rd_target', debug: true },
@@ -46,7 +46,7 @@ export const TRACE_INFO: Record<TraceName, TraceInfo> = {
   c_est: { axis: 'sensor', text: 'c_est', debug: true },
   headroom: { axis: 'sensor', label: key('Panels.FlowGraph.Headroom') },
   level: { axis: 'sensor', label: key('Panels.FlowGraph.Level') },
-  spring: { axis: 'spring', label: key('Panels.FlowGraph.Spring') },
+  spring: { axis: 'spring', label: key('Panels.FlowGraph.Spring'), debug: true },
 }
 
 // The sensor's scale, as the plot has it: room above 1 for the legend
@@ -207,17 +207,18 @@ interface Scales {
   // The most headroom there was: the headroom is drawn as its share of that, from -1, all of it, to 0, none
   headroom: number
 }
-function scales(history: FlowHistory): Scales {
+function scales(history: FlowHistory, debug: boolean): Scales {
   const { traces } = history
   const rd = spread(traces.rd),
     correction = spread(traces.correction),
-    spring = spread(traces.spring)
+    // The simulator's own traces have a say in the scales only while they are drawn
+    spring = debug ? spread(traces.spring) : null
   let left: [number, number] = [0, 1],
     leftKind: Scales['leftKind'] = null
   if (rd) {
     // A quarter either side of where it started, and wider where it went further
     const start = traces.rd!.find((value) => value !== null) ?? history.header.rd_start ?? rd[0],
-      truth = spread(traces.rd_true) ?? rd
+      truth = (debug ? spread(traces.rd_true) : null) ?? rd
     left = [Math.min(start * 0.75, rd[0], truth[0]), Math.max(start * 1.25, rd[1], truth[1])]
     if (left[0] === left[1]) left = [left[0] - 1, left[1] + 1]
     leftKind = 'rd'
@@ -235,7 +236,8 @@ function scales(history: FlowHistory): Scales {
   }
 }
 
-// The traces drawn of a history: those it has, less the controller's workings unless they are asked for, and less
+// The traces drawn of a history: those it has, less the controller's workings and the simulator's own unless they
+// are asked for, and less
 // the rotation distance's correction where the distance itself is there
 export function shownTraces(history: FlowHistory, debug: boolean): TraceName[] {
   const has = tracesOf(history)
@@ -317,7 +319,7 @@ function columnsOf(indices: Iterable<number>, times: number[], x: (time: number)
 
 export function flowGraph(history: FlowHistory, options: GraphOptions): FlowDrawing {
   const { width, height, from, to } = options,
-    scale = scales(history),
+    scale = scales(history, options.debug),
     times = history.t
   const plot = {
     left: MARGIN.left,
@@ -484,7 +486,7 @@ export function flowReadout(history: FlowHistory, time: number, debug: boolean):
 export function flowOverview(history: FlowHistory, width: number, height: number) {
   const times = history.t,
     end = duration(history) || 1,
-    scale = scales(history)
+    scale = scales(history, false)
   const x = (time: number) => (time / end) * width,
     y = (value: number) =>
       height - ((clamp(value, SENSOR_MIN, SENSOR_MAX) - SENSOR_MIN) / (SENSOR_MAX - SENSOR_MIN)) * height

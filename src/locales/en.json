@@ -125,8 +125,8 @@
       "FlowRateCalibrated": "Calibrated flow rate: {value}"
     },
     "FlowGraph": {
-      "Title": "FlowGuard graph",
-      "Short": "Graph",
+      "Title": "MMU/Extruder synchronization",
+      "Short": "Sync",
       "GraphLabel": "Sync feedback and FlowGuard over time. Drag across it to zoom in, double-click to show it all",
       "OverviewLabel": "The whole history, with the part in view marked",
       "Live": "Live",
@@ -138,7 +138,6 @@
       "ZoomOutLabel": "Zoom out",
       "Ticks": "Updates",
       "Signed": "Signed distance",
-      "Debug": "Debug traces",
       "Sensor": "Type {type}",
       "SensorTwoLevel": "Type {type} (two-level)",
       "Tripped": "Tripped: {kind}",
@@ -282,7 +281,8 @@
       "GateCount": "Gate count (preview)",
       "GateCountNote": "0 = actual count · visual only",
       "SlowAnimation": "Slow animation 10×",
-      "ScaleBoundaries": "Mark bowden scale boundaries"
+      "ScaleBoundaries": "Mark bowden scale boundaries",
+      "FlowGuard": "Show flowguard debug"
     },
     "Version": "Version {version}",
     "DevelopmentBuild": "Development build",

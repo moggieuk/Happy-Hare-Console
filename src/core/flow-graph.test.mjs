@@ -279,3 +279,17 @@ test('a stretch FlowGuard was not watching is marked all along, not only where s
   assert.ok(inactive.length > 40)
   assert.ok(Math.max(...inactive) <= (plot.left + plot.right) / 2)
 })
+
+test('what only the simulator knows is drawn, and given its scale, only with the debug traces', () => {
+  const line = (tick) => update(tick).replace('"input"', `"truth":{"rd_true":30,"spring_mm":${tick - 1}},"input"`)
+  const history = parseFlowLog(log([line(0), line(1), line(2)]))
+  const clean = flowGraph(history, options(history)),
+    debug = flowGraph(history, options(history, { debug: true }))
+  assert.deepEqual(shownTraces(history, false), ['rd', 'rd_tuned', 'sensor', 'sensor_ui', 'headroom'])
+  assert.deepEqual(clean.spring, [])
+  assert.ok(debug.spring.length > 0)
+  assert.ok(debug.plot.right < clean.plot.right)
+  assert.ok(debug.lines.some((drawn) => drawn.name === 'rd_true'))
+  // The rotation distance's scale reaches the simulator's true one only while that is drawn
+  assert.notDeepEqual(clean.left, debug.left)
+})

@@ -18,10 +18,12 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { duration, flowGraph, flowOverview } from '../core/flow-graph.ts'
 import { useFlowGraph } from '../stores/flowGraph'
+import { useUi } from '../stores/ui'
 import { t } from '../composables/useI18n'
 
 const emit = defineEmits<{ hover: [time: number | null] }>()
-const flow = useFlowGraph()
+const flow = useFlowGraph(),
+  ui = useUi()
 const frame = ref<HTMLElement | null>(null)
 const size = ref({ width: 600, height: 320 })
 const OVERVIEW_HEIGHT = 34
@@ -36,7 +38,7 @@ const drawing = computed(() =>
     ...flow.range,
     ...size.value,
     hidden: new Set(flow.hidden),
-    debug: flow.debug,
+    debug: ui.debug.flowDebug,
     ticks: flow.ticks,
     signed: flow.signed,
   }),
@@ -143,6 +145,10 @@ onBeforeUnmount(() => resized?.disconnect())
 
 <template>
   <div class="flow-graph">
+    <!-- What tripped FlowGuard in the stretch in view: above the graph, which it moves down -->
+    <p v-if="drawing.banner" class="flow-banner" role="status">
+      <strong>{{ drawing.banner.kind.toLocaleUpperCase() }}</strong> {{ drawing.banner.reason }}
+    </p>
     <div ref="frame" class="flow-frame">
       <svg
         class="flow-plot"
@@ -321,14 +327,11 @@ onBeforeUnmount(() => resized?.disconnect())
           <text v-if="drawing.leftKind" :transform="`translate(10 ${middle.y}) rotate(-90)`" text-anchor="middle">
             {{ drawing.leftKind === 'rd' ? t('Panels.FlowGraph.AxisRd') : t('Panels.FlowGraph.AxisCorrection') }}
           </text>
-          <text :transform="`translate(${plot.right + 32} ${middle.y}) rotate(90)`" text-anchor="middle">
+          <text :transform="`translate(${plot.right + 38} ${middle.y}) rotate(-90)`" text-anchor="middle">
             {{ t('Panels.FlowGraph.AxisSensor') }}
           </text>
         </g>
       </svg>
-      <p v-if="drawing.banner" class="flow-banner" role="status">
-        <strong>{{ drawing.banner.kind.toLocaleUpperCase() }}</strong> {{ drawing.banner.reason }}
-      </p>
     </div>
     <svg
       class="flow-strip"

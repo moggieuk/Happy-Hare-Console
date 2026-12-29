@@ -3008,20 +3008,15 @@ body.refusing-spool #console-tooltip {
   stroke: #3b82c4;
   stroke-width: 1;
 }
-/* What tripped FlowGuard, in the plot's top left corner */
+/* What tripped FlowGuard, above the graph */
 .flow-banner {
-  position: absolute;
-  top: 36px;
-  left: 58px;
-  max-width: 60%;
-  margin: 0;
+  margin: 0 0 6px;
   padding: 5px 8px;
   border: 1px solid var(--flow-faint);
   border-radius: 6px;
-  background: color-mix(in srgb, var(--flow-fill) 85%, transparent);
+  background: var(--flow-fill);
   font-size: 11px;
   line-height: 1.35;
-  pointer-events: none;
 }
 .flow-banner strong {
   color: var(--flow-trip);

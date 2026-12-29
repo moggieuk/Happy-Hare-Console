@@ -15,7 +15,7 @@ on the simulator.
 | `src/stores/` | Pinia stores, what the panels are drawn from: `settings`, `connection`, `ui` (layout, shut panels), `page` (source, messages, alert boxes, the mode line), `consoleLog`, `prompt`, `trace`, `capture`, `editor`, `library` |
 | `src/composables/` | What components share: the published frame (`useFrame`), the engine and the scene as panels reach them (`useEngine`, `useScene`), the tooltip, the confirm dialog, pressed buttons, parameter links, and the pointer handling of a spool drag and of the tool map's edits |
 | `src/components/` | `Panel` (placed by the layout, opened and shut), `SceneView` (the scene's `<svg>` and the menus of what is clicked in it), `GateMenu`, `SettingsMenu`, `LayoutEditor`, `SpoolStylePicker`, `ConfirmDialog`, `ActionPrompt` and the trace's rows |
-| `src/panels/` | One component a panel: Connection, Playback, Tool mapping, Clog/Tangle Detection, FlowGuard graph, Sensors, Runtime parameters, the playback window, Toolhead movement, Spoolman library, Movement trace, Status capture and Console |
+| `src/panels/` | One component a panel: Connection, Playback, Tool mapping, Clog/Tangle Detection, MMU/Extruder synchronization, Sensors, Runtime parameters, the playback window, Toolhead movement, Spoolman library, Movement trace, Status capture and Console |
 | `src/styles/style.css` | The one stylesheet |
 
 The engine's store is plain and is written many times a frame. Each drawn frame is worked out from it
@@ -463,15 +463,14 @@ Telemetry view of a connected printer both meters are the printer's own status w
 A step stepped back to, or played from a recording, has the meters of where it ends: a gate change is drawn from the
 gate it left, and the meters do not go back there with it.
 
-## FlowGuard graph
+## MMU/Extruder synchronization
 
-The **FlowGuard graph** panel, in the main area and shut until it is wanted, is the graph Happy Hare's
+The **MMU/Extruder synchronization** panel, in the main area and shut until it is wanted, is the graph Happy Hare's
 `make plot_sync` draws of a `sync_<gate>.jsonl` (written with `sync_feedback_debug_log: 1`), with the same lines,
 marks and scales. It is drawn from one of two sources:
 
 - **A log**: drop a `sync_<gate>.jsonl` anywhere a recording can be dropped, or choose **Load log**. A log has
-  everything the graph can draw. The simulator's own log (`utils/sync_feedback_sim.py`) is read too, with its
-  `rd_true` and Bowden spring.
+  everything the graph can draw. The simulator's own log (`utils/sync_feedback_sim.py`) is read too.
 - **Live**: while a printer is followed, what its status says of sync feedback and FlowGuard is kept (the newest
   20,000 readings, a run of identical ones as its first and last) and drawn as it arrives. Status has the sensor
   reading and its estimate (`sync_feedback_bias_raw`, `sync_feedback_bias_modelled`), FlowGuard's level, whether
@@ -486,8 +485,8 @@ What is drawn, against time along the bottom:
 | Left scale | `rotation_distance` and `rd_tuned` in mm, at least a quarter either side of where it started. Live, the rotation distance's correction in percent |
 | Right scale | `sensor_reading` and `sensor_ui`, from -1 (tension) to 1 (compression), and **FlowGuard headroom**: the relief headroom as its share of the most there was, from -1, all of it, to 0, none, where the line marked `flowguard_max_relief` is. Live, FlowGuard's level in its place, which trips at -1 and 1 |
 | Top scale | The extruder's distance: round distances, each at the time the extruder reached it, so the scale is not an even one. **Signed distance** reads forward less back. The short marks under it are when the extruder moved |
-| Marks | Green dots where autotune suggested a rotation distance (hover for why), × on the rotation distance where the controller noted an extreme bias, × along the foot where FlowGuard was not watching (a load, an unload, a purge), a dashed line where the controller was reset, and a heavy red line where FlowGuard tripped, with its reason in the corner |
-| **Debug traces** | The controller's workings, where the log has them: `rd_ref`, `rd_ref_smoothed`, `rd_target`, `x_est`, `c_est` |
+| Marks | Green dots where autotune suggested a rotation distance (hover for why), × on the rotation distance where the controller noted an extreme bias, × along the foot where FlowGuard was not watching (a load, an unload, a purge), a dashed line where the controller was reset, and a heavy red line where FlowGuard tripped, with its reason above the graph |
+| **Show flowguard debug** | A debug setting (Ctrl-D in the open Settings menu), off unless asked for, so that the graph is the same clean one whatever wrote the log. It adds the controller's workings where the log has them (`rd_ref`, `rd_ref_smoothed`, `rd_target`, `x_est`, `c_est`) and what only the simulator knows (`rd_true` and the Bowden spring, with a scale of its own) |
 | **Updates** | A dot at each update of the rotation distance, once zoomed in far enough for them to be told apart |
 
 A long print is thousands of updates, so the graph zooms along time (never up and down): drag across it to zoom in

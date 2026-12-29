@@ -46,8 +46,7 @@ export const useFlowGraph = defineStore('flowGraph', () => {
   // While zoomed in on a printer, the stretch in view keeps up with its newest reading
   const follow = ref(true)
   const hidden = ref<TraceName[]>([])
-  const debug = ref(false),
-    ticks = ref(false),
+  const ticks = ref(false),
     signed = ref(false)
   const error = ref('')
   // Counts the logs loaded, for the panel to open itself for one
@@ -115,7 +114,6 @@ export const useFlowGraph = defineStore('flowGraph', () => {
     zoomed: computed(() => zoom.value !== null),
     follow,
     hidden,
-    debug,
     ticks,
     signed,
     error,

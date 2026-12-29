@@ -112,6 +112,8 @@ export const useUi = defineStore('ui', () => {
     previewGateCount: 0,
     slowAnimation: false,
     scaleBoundaries: false,
+    // The FlowGuard graph's extra traces: the controller's workings, and what only the simulator knows
+    flowDebug: false,
   }
   const debug = reactive({ ...debugDefaults })
   const debugShown = ref(false)
