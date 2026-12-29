@@ -76,6 +76,10 @@ export interface ReasonPart {
   text: string
   parameter?: string
 }
+// Which of a machine's units holds a gate, as its place among them, or -1 where none does: the unit whose parameters
+// a trip's link is to
+export const gateUnit = (units: { gates: number[] }[] | null | undefined, gate: number | null | undefined) =>
+  gate == null ? -1 : (units ?? []).findIndex((unit) => unit.gates.includes(gate))
 export function reasonParts(reason: string): ReasonPart[] {
   const named = /triggering parameter: (\w+)/.exec(reason)
   if (!named) return [{ text: reason }]

@@ -202,7 +202,8 @@
       "Note": "Runtime settings and macro variables apply to the live system. Macro values use Python literals. Changes are temporary.",
       "NoMacroVariables": "This macro has no editable variables in the current configuration.",
       "NoParameter": "This item has no editable parameter in the current configuration.",
-      "Selected": "Parameter selected. Apply to update the live configuration."
+      "Selected": "Parameter selected. Apply to update the live configuration.",
+      "SelectedIn": "Parameter selected in {unit}. Apply to update the live configuration."
     },
     "Scene": {
       "Title": "Playback window",

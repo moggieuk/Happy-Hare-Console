@@ -16,9 +16,10 @@
 -->
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { duration, flowGraph, flowOverview, reasonParts } from '../core/flow-graph.ts'
+import { duration, flowGraph, flowOverview, gateUnit, reasonParts } from '../core/flow-graph.ts'
 import { followParameterLink } from '../composables/useParameterLink'
 import { usePage } from '../stores/page'
+import { useFrame } from '../composables/useFrame'
 import { useFlowGraph } from '../stores/flowGraph'
 import { useUi } from '../stores/ui'
 import { t } from '../composables/useI18n'
@@ -26,10 +27,13 @@ import { t } from '../composables/useI18n'
 const emit = defineEmits<{ hover: [time: number | null] }>()
 const flow = useFlowGraph(),
   ui = useUi(),
-  page = usePage()
+  page = usePage(),
+  published = useFrame()
 const frame = ref<HTMLElement | null>(null)
 const size = ref({ width: 600, height: 320 })
-const OVERVIEW_HEIGHT = 34
+const OVERVIEW_HEIGHT = 34,
+  // The strip's border, which its place allows for
+  STRIP_BORDER = 1
 // How far the pointer is dragged before it is a stretch to zoom in to, and how much one notch of the wheel zooms
 const DRAG_PX = 4,
   WHEEL_ZOOM = 1.0015
@@ -46,7 +50,14 @@ const drawing = computed(() =>
 )
 // What tripped it, with the parameter it names a link to that parameter while there is a printer to ask for it
 const reason = computed(() => reasonParts(drawing.value.banner?.reason ?? ''))
-const overview = computed(() => flowOverview(flow.history, size.value.width, OVERVIEW_HEIGHT))
+// The unit of the printer followed that holds the gate it tripped on, for the link to look in: -1 where it has none,
+// as a log of another printer's may
+const tripUnit = computed(() =>
+  gateUnit(published.value?.state.unit_layouts, drawing.value.banner?.gate ?? flow.history.header.gate),
+)
+// The whole history in little, as wide as the plot and under it, so that with all of it shown the two line up
+const stripWidth = computed(() => Math.max(10, plot.value.right - plot.value.left))
+const overview = computed(() => flowOverview(flow.history, stripWidth.value, OVERVIEW_HEIGHT))
 const viewed = computed(() => {
   const from = overview.value.x(flow.range.from)
   return { x: from, width: Math.max(2, overview.value.x(flow.range.to) - from) }
@@ -122,7 +133,7 @@ let grip: number | null = null
 function stripAt(event: PointerEvent) {
   const strip = event.currentTarget as SVGSVGElement,
     span = flow.range.to - flow.range.from,
-    time = (across(event, strip) / size.value.width) * duration(flow.history)
+    time = (across(event, strip) / stripWidth.value) * duration(flow.history)
   if (grip === null) grip = time >= flow.range.from && time <= flow.range.to ? time - flow.range.from : span / 2
   flow.setRange({ from: time - grip, to: time - grip + span })
 }
@@ -148,29 +159,6 @@ onBeforeUnmount(() => resized?.disconnect())
 
 <template>
   <div class="flow-graph">
-    <!-- What tripped FlowGuard in the stretch in view: above the graph, which it moves down -->
-    <p
-      v-if="drawing.banner"
-      class="flow-banner"
-      role="status"
-      @click="followParameterLink"
-      @keydown="followParameterLink"
-    >
-      <strong>{{ drawing.banner.kind.toLocaleUpperCase() }}</strong>
-      {{ ' ' }}
-      <template v-for="(part, index) in reason" :key="index">
-        <span
-          v-if="part.parameter && !page.offline"
-          class="flow-parameter"
-          role="button"
-          tabindex="0"
-          :data-parameter="part.parameter"
-          :aria-label="t('Toolhead.Edit', { name: part.parameter })"
-          >{{ part.text }}</span
-        >
-        <template v-else>{{ part.text }}</template>
-      </template>
-    </p>
     <div ref="frame" class="flow-frame">
       <svg
         class="flow-plot"
@@ -369,9 +357,10 @@ onBeforeUnmount(() => resized?.disconnect())
       :class="{ zoomed: flow.zoomed }"
       role="img"
       :aria-label="t('Panels.FlowGraph.OverviewLabel')"
-      :width="size.width"
+      :width="stripWidth"
       :height="OVERVIEW_HEIGHT"
-      :viewBox="`0 0 ${size.width} ${OVERVIEW_HEIGHT}`"
+      :viewBox="`0 0 ${stripWidth} ${OVERVIEW_HEIGHT}`"
+      :style="{ marginLeft: `${plot.left - STRIP_BORDER}px`, width: `${stripWidth + 2 * STRIP_BORDER}px` }"
       @pointerdown="stripPressed"
       @pointermove="stripMoved"
       @pointerup="stripReleased"
@@ -396,5 +385,29 @@ onBeforeUnmount(() => resized?.disconnect())
         :height="OVERVIEW_HEIGHT - 1"
       />
     </svg>
+    <!-- What tripped FlowGuard in the stretch in view: under the graph and its overview, above the legend -->
+    <p
+      v-if="drawing.banner"
+      class="flow-banner"
+      role="status"
+      @click="followParameterLink"
+      @keydown="followParameterLink"
+    >
+      <strong>{{ drawing.banner.kind.toLocaleUpperCase() }}</strong>
+      {{ ' ' }}
+      <template v-for="(part, index) in reason" :key="index">
+        <span
+          v-if="part.parameter && !page.offline"
+          class="flow-parameter"
+          role="button"
+          tabindex="0"
+          :data-parameter="part.parameter"
+          :data-unit="tripUnit >= 0 ? tripUnit : undefined"
+          :aria-label="t('Toolhead.Edit', { name: part.parameter })"
+          >{{ part.text }}</span
+        >
+        <template v-else>{{ part.text }}</template>
+      </template>
+    </p>
   </div>
 </template>

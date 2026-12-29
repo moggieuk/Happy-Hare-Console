@@ -36,6 +36,10 @@ const picker = ref<HTMLInputElement | null>(null)
 // A trace by Happy Hare's own name for it, or failing one by ours
 const named = (name: TraceName) => TRACE_INFO[name].text ?? t(TRACE_INFO[name].label!)
 const traces = computed(() => shownTraces(flow.history, ui.debug.flowDebug))
+const legend = computed(() => [
+  traces.value.filter((name) => !TRACE_INFO[name].debug),
+  traces.value.filter((name) => TRACE_INFO[name].debug),
+])
 const present = computed(() => flow.history.t.length > 1)
 const marks = computed(() => ({
   autotune: flow.history.autotune.length > 0,
@@ -156,41 +160,46 @@ watch(
         <template v-else>{{ t('Panels.FlowGraph.Hint') }}</template>
       </div>
       <div class="flow-legend">
-        <button
-          v-for="name in traces"
-          :key="name"
-          type="button"
-          class="flow-key"
-          :data-trace="name"
-          :data-tooltip="t(TRACE_INFO[name].tip)"
-          :aria-pressed="!flow.hidden.includes(name)"
-          @click="flow.toggle(name)"
-        >
-          <svg viewBox="0 0 22 8" aria-hidden="true"><path class="flow-line" :data-trace="name" d="M1 4H21" /></svg
-          >{{ named(name) }}
-        </button>
-        <span v-if="marks.autotune" class="flow-key" :data-tooltip="t('Panels.FlowGraph.Tips.Autotune')"
-          ><svg viewBox="0 0 10 8" aria-hidden="true"><circle class="flow-autotune" cx="5" cy="4" r="3" /></svg
-          >{{ t('Panels.FlowGraph.Autotune') }}</span
-        >
-        <span v-if="marks.note" class="flow-key" :data-tooltip="t('Panels.FlowGraph.Tips.RdNote')"
-          ><svg viewBox="0 0 10 8" aria-hidden="true"><path class="flow-note" d="M2 1l6 6m0 -6l-6 6" /></svg
-          >{{ t('Panels.FlowGraph.RdNote') }}</span
-        >
-        <span v-if="marks.inactive" class="flow-key" :data-tooltip="t('Panels.FlowGraph.Tips.NotActive')"
-          ><svg viewBox="0 0 10 8" aria-hidden="true"><path class="flow-inactive" d="M2.5 1.5l5 5m0 -5l-5 5" /></svg
-          >{{ t('Panels.FlowGraph.NotActive') }}</span
-        >
-        <span v-if="marks.trip" class="flow-key" :data-tooltip="t('Panels.FlowGraph.Tips.Trip')"
-          ><svg viewBox="0 0 10 8" aria-hidden="true">
-            <path class="flow-trip" d="M5 -1V6" />
-            <circle class="flow-trip-dot" cx="5" cy="7" r="2" /></svg
-          >{{ t('Panels.FlowGraph.Trip') }}</span
-        >
-        <span v-if="marks.reset" class="flow-key" :data-tooltip="t('Panels.FlowGraph.Tips.Reset')"
-          ><svg viewBox="0 0 10 8" aria-hidden="true"><path class="flow-reset" d="M5 0V8" /></svg
-          >{{ t('Panels.FlowGraph.Reset') }}</span
-        >
+        <!-- The usual traces, then the marks, then the debug traces where they are asked for -->
+        <template v-for="(names, at) in legend" :key="at">
+          <button
+            v-for="name in names"
+            :key="name"
+            type="button"
+            class="flow-key"
+            :data-trace="name"
+            :data-tooltip="t(TRACE_INFO[name].tip)"
+            :aria-pressed="!flow.hidden.includes(name)"
+            @click="flow.toggle(name)"
+          >
+            <svg viewBox="0 0 22 8" aria-hidden="true"><path class="flow-line" :data-trace="name" d="M1 4H21" /></svg
+            >{{ named(name) }}
+          </button>
+          <template v-if="at === 0">
+            <span v-if="marks.autotune" class="flow-key" :data-tooltip="t('Panels.FlowGraph.Tips.Autotune')"
+              ><svg viewBox="0 0 10 8" aria-hidden="true"><circle class="flow-autotune" cx="5" cy="4" r="3" /></svg
+              >{{ t('Panels.FlowGraph.Autotune') }}</span
+            >
+            <span v-if="marks.note" class="flow-key" :data-tooltip="t('Panels.FlowGraph.Tips.RdNote')"
+              ><svg viewBox="0 0 10 8" aria-hidden="true"><path class="flow-note" d="M2 1l6 6m0 -6l-6 6" /></svg
+              >{{ t('Panels.FlowGraph.RdNote') }}</span
+            >
+            <span v-if="marks.inactive" class="flow-key" :data-tooltip="t('Panels.FlowGraph.Tips.NotActive')"
+              ><svg viewBox="0 0 10 8" aria-hidden="true"><path class="flow-inactive" d="M2.5 1.5l5 5m0 -5l-5 5" /></svg
+              >{{ t('Panels.FlowGraph.NotActive') }}</span
+            >
+            <span v-if="marks.trip" class="flow-key" :data-tooltip="t('Panels.FlowGraph.Tips.Trip')"
+              ><svg viewBox="0 0 10 8" aria-hidden="true">
+                <path class="flow-trip" d="M5 -1V6" />
+                <circle class="flow-trip-dot" cx="5" cy="7" r="2" /></svg
+              >{{ t('Panels.FlowGraph.Trip') }}</span
+            >
+            <span v-if="marks.reset" class="flow-key" :data-tooltip="t('Panels.FlowGraph.Tips.Reset')"
+              ><svg viewBox="0 0 10 8" aria-hidden="true"><path class="flow-reset" d="M5 0V8" /></svg
+              >{{ t('Panels.FlowGraph.Reset') }}</span
+            >
+          </template>
+        </template>
       </div>
       <p v-if="!flow.showingLog" class="flow-note-line">{{ t('Panels.FlowGraph.LiveLimits') }}</p>
     </template>

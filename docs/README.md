@@ -424,7 +424,7 @@ during an MMU command, and beside it a strip showing the height along that path.
   where the toolhead comes in to it, Blobifier's tray, brush, the point beside the brush it waits at and its
   shaker when that is enabled, and the position parking has saved. Parks set to the same place are each named, so each opens its own variable. Names of markers too close together to each have one beside it are stacked
   in a column next to them, each joined to its marker by a line. Point at one for its coordinates; click one set by a macro variable to open that variable
-  in **Runtime parameters**.
+  in **Runtime parameters**. A linked parameter the chosen unit lacks, as one without a buffer lacks FlowGuard's, is looked for in the other units, and the panel says which it was found in.
 - **The plate** is Klipper's travel, `axis_minimum` to `axis_maximum`, so an origin inside it is marked where
   it is. Klipper does not say which corner of the printer X 0, Y 0 is at: choose it with **Origin** in the
   panel's heading. It is remembered with the printer's other [settings](#settings).
@@ -483,15 +483,15 @@ What is drawn, against time along the bottom:
 | | |
 |---|---|
 | Left scale | **RD** (`rotation_distance`) and **RD tuned** (`rd_tuned`) in mm, at least a quarter either side of where it started. Live, the rotation distance's correction in percent |
-| Right scale | **Sensor** (`sensor_reading`) and **Sensor UI** (`sensor_ui`), from -1 (tension) to 1 (compression), and **FlowGuard headroom**: the relief headroom as its share of the most there was, from -1, all of it, to 0, none, where a line is drawn. Each entry of the legend says what it is when pointed at, and the parameter named in what tripped FlowGuard is a link to it in Runtime parameters while a printer is connected. Live, FlowGuard's level in its place, which trips at -1 and 1 |
+| Right scale | **Sensor** (`sensor_reading`) and **Sensor UI** (`sensor_ui`), from -1 (tension) to 1 (compression), and **FlowGuard headroom**: the relief headroom as its share of the most there was, from -1, all of it, to 0, none, where a line is drawn. Each entry of the legend says what it is when pointed at, and the parameter named in what tripped FlowGuard is a link to it in Runtime parameters while a printer is connected: in the unit that holds the gate FlowGuard was watching, or for a log the gate its name gives. Live, FlowGuard's level in its place, which trips at -1 and 1 |
 | Top scale | The extruder's distance: round distances, each at the time the extruder reached it, so the scale is not an even one. **Signed distance** reads forward less back. The short marks under it are when the extruder moved |
-| Marks | Green dots where autotune suggested a rotation distance (hover for why), × on the rotation distance where the controller noted an extreme bias, × along the foot where FlowGuard was not watching (a load, an unload, a purge), a dashed line where the controller was reset, and a heavy red line where FlowGuard tripped, with its reason above the graph |
+| Marks | Green dots where autotune suggested a rotation distance (hover for why), × on the rotation distance where the controller noted an extreme bias, × along the foot where FlowGuard was not watching (a load, an unload, a purge), a dashed line where the controller was reset, and a heavy red line where FlowGuard tripped, ending in a dot on the time scale, with its reason under the graph and its overview. The legend lists the usual traces, then the marks, then the debug traces |
 | **Show flowguard debug** | A debug setting (Ctrl-D in the open Settings menu), off unless asked for, so that the graph is the same clean one whatever wrote the log. It adds the controller's workings where the log has them (`rd_ref`, `rd_ref_smoothed`, `rd_target`, `x_est`, `c_est`) and what only the simulator knows (`rd_true` and the Bowden spring, with a scale of its own, marked every 2 mm) |
 | **Show samples** | A dot at each update of the rotation distance, once zoomed in far enough for them to be told apart |
 
 A long print is thousands of updates, so the graph zooms along time (never up and down): drag across it to zoom in
 to that stretch, pinch or hold Ctrl and turn the wheel to zoom about the pointer, scroll sideways or use the arrow
-keys to move along, and double-click or **Show all** for the whole of it. The strip beneath shows the whole history
+keys to move along, and double-click or **Show all** for the whole of it. The strip beneath, as wide as the plot so that the two line up with all of it shown, shows the whole history
 with the part in view marked, and that mark can be dragged. Where there are more updates than pixels each pixel
 column keeps its lowest and highest value, so a spike one update wide is still drawn. Following a printer, a
 zoomed view that reaches the newest reading keeps up with it.

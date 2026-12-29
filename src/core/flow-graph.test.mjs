@@ -18,7 +18,16 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { LiveFlow, flowSample, tracesOf } from './flow-history.ts'
 import { flowLogText, isFlowLog, parseFlowLog } from './flow-log.ts'
-import { clampRange, flowGraph, flowReadout, niceStep, reasonParts, shownTraces, zoomRange } from './flow-graph.ts'
+import {
+  clampRange,
+  flowGraph,
+  flowReadout,
+  niceStep,
+  gateUnit,
+  reasonParts,
+  shownTraces,
+  zoomRange,
+} from './flow-graph.ts'
 
 const header = { rd_start: 20, sensor_type: 'P', twolevel_active: false, buffer_range_mm: 8, buffer_max_range_mm: 12 }
 // One update of the controller, as Happy Hare logs it
@@ -219,7 +228,7 @@ test('a trip and a change of gate are marked as status reports them', () => {
   live.add(sample(5, { gate: 1, trigger: 'clog', reason: 'Compression stuck', level: 1 }))
   const history = live.history()
   assert.deepEqual(history.resets, [3])
-  assert.deepEqual(history.trips, [{ index: 4, kind: 'clog', reason: 'Compression stuck' }])
+  assert.deepEqual(history.trips, [{ index: 4, kind: 'clog', reason: 'Compression stuck', gate: 1 }])
   // The level trips at either end of its scale
   assert.equal(flowGraph(history, options(history)).limits.length, 2)
 })
@@ -310,4 +319,12 @@ test('the parameter named in what tripped FlowGuard is set apart, to be a link t
     { text: ')' },
   ])
   assert.deepEqual(reasonParts('Compression stuck'), [{ text: 'Compression stuck' }])
+})
+
+test("a trip is on the gate that was being watched, and that gate belongs to one of the machine's units", () => {
+  const units = [{ gates: [0, 1, 2, 3] }, { gates: [4, 5] }]
+  assert.equal(gateUnit(units, 5), 1)
+  assert.equal(gateUnit(units, 9), -1)
+  assert.equal(gateUnit(units, undefined), -1)
+  assert.equal(gateUnit(null, 0), -1)
 })

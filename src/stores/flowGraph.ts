@@ -66,6 +66,9 @@ export const useFlowGraph = defineStore('flowGraph', () => {
     try {
       const parsed = parseFlowLog(await file.text())
       if (!parsed.t.length) throw Error(t('Panels.FlowGraph.NotALog', { name: file.name }))
+      // Happy Hare names the log for its gate
+      const gate = /sync_(\d+)\.jsonl?$/i.exec(file.name)
+      if (gate) parsed.header.gate = Number(gate[1])
       log.value = parsed
       logName.value = file.name
       showingLog.value = true

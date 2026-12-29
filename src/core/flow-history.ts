@@ -45,12 +45,16 @@ export interface FlowHeader {
   twolevel_active?: boolean
   buffer_range_mm?: number
   buffer_max_range_mm?: number
+  // The gate a log was written for, which its name says
+  gate?: number
 }
 export interface FlowTrip {
   index: number
   // Happy Hare's own words for what tripped and why
   kind: string
   reason: string
+  // The gate it was watching, where that is known
+  gate?: number
 }
 export interface FlowHistory {
   header: FlowHeader
@@ -180,7 +184,13 @@ export class LiveFlow {
       history.moved.push(moved !== 0)
       history.active.push(sample.active)
       if (sample.reset) history.resets.push(index)
-      if (sample.tripped) history.trips.push({ index, kind: sample.trigger, reason: sample.reason })
+      if (sample.tripped)
+        history.trips.push({
+          index,
+          kind: sample.trigger,
+          reason: sample.reason,
+          ...(sample.gate !== null && sample.gate >= 0 ? { gate: sample.gate } : {}),
+        })
     })
     return history
   }
