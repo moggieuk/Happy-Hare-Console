@@ -128,9 +128,13 @@ Give a module's shapes real types: no `any`, and `unknown` for what arrives from
 
 ## Branches
 
-There is one branch, `main`, and pull requests target it. Printers install and update from
-published releases, not from the branch. The simulator that serves this checkout's `dist/` is on
-Happy Hare's `development` branch until it reaches a Happy Hare release.
+There are two branches. `main` is what is released: every merge to it that changes the site is
+published as a pre-release, which printers on the beta channel update to. `development` holds work
+that is still being tested, and nothing is published from it: pull requests for such work target
+it, and it is merged to `main` by pull request when it is good. A change that needs no such testing
+targets `main` as before. Printers install and update from published releases, not from a branch.
+The simulator that serves this checkout's `dist/` is on Happy Hare's `development` branch until it
+reaches a Happy Hare release.
 
 ## Commit and PR titles
 
