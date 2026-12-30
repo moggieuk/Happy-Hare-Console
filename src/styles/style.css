@@ -3044,7 +3044,7 @@ body.refusing-spool #console-tooltip {
 .flow-files {
   margin-left: auto;
 }
-/* The zoom, over the plot's top right corner: faint, so that what is drawn under it shows, until it is used */
+/* The zoom, over the plot's top right corner, clear of the scale's marks along its top: small and faint, so that what is drawn under it shows, until it is used */
 .flow-zoom {
   position: absolute;
   z-index: 1;
@@ -3053,6 +3053,10 @@ body.refusing-spool #console-tooltip {
 }
 .flow-zoom:is(:hover, :focus-within) {
   opacity: 1;
+}
+.flow-zoom button {
+  padding: 2px 7px;
+  font-size: 10px;
 }
 .flow-buttons button {
   margin: 0;
