@@ -825,6 +825,11 @@ h2[data-tooltip] {
 }
 #console-tooltip {
   position: fixed;
+  /* It is shown as a popover, over an open list or dialog: none of a popover's own placing or frame */
+  inset: auto;
+  margin: 0;
+  border: 0;
+  overflow: visible;
   z-index: 70;
   top: calc(100% + 6px);
   left: 0;
@@ -2899,6 +2904,17 @@ body.refusing-spool #console-tooltip {
   margin: 0;
   padding: 2px 4px;
   font-size: 11px;
+}
+.flow-gate-choice {
+  position: relative;
+  display: inline-flex;
+}
+.flow-gate-arrow {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 18px;
 }
 /* Its list is under its title and in line with it: no tick's width before a gate, the one chosen in bold */
 @supports (appearance: base-select) {

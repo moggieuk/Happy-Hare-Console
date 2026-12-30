@@ -76,6 +76,16 @@ const summary = computed(() => {
 const live = computed(() => !flow.showingLog && !page.offline)
 // The gate to draw, as the list has it: none is the one that is loaded
 const FOLLOW = 'follow'
+// The triangle opens the list as a press anywhere on it does, and closes one that was open
+const gateSelect = ref<HTMLSelectElement | null>(null),
+  gateWasOpen = ref(false)
+function gateOpen() {
+  try {
+    return Boolean(gateSelect.value?.matches(':open'))
+  } catch {
+    return false // A browser without the selector
+  }
+}
 const choice = computed({
   get: () => (flow.chosen === null ? FOLLOW : String(flow.chosen)),
   set: (value) => flow.choose(value === FOLLOW ? null : Number(value)),
@@ -155,12 +165,22 @@ watch(
       </div>
       <label v-if="!flow.showingLog && flow.source === 'stream' && flow.gates.length" class="flow-gate">
         {{ t('Panels.FlowGraph.GateLabel') }}
-        <select v-model="choice" :data-tooltip="t('Panels.FlowGraph.GateTip')">
-          <option :value="FOLLOW">{{ following }}</option>
-          <option v-for="gate in flow.gates" :key="gate" :value="String(gate)">
-            {{ t('Panels.FlowGraph.Gate', { gate }) }}
-          </option>
-        </select>
+        <span class="flow-gate-choice">
+          <select ref="gateSelect" v-model="choice" :aria-description="t('Panels.FlowGraph.GateTip')">
+            <option :value="FOLLOW">{{ following }}</option>
+            <option v-for="gate in flow.gates" :key="gate" :value="String(gate)">
+              {{ t('Panels.FlowGraph.Gate', { gate }) }}
+            </option>
+          </select>
+          <!-- The tooltip is the triangle's alone, as the URL's is: over the title or the list it would be in the way -->
+          <span
+            class="flow-gate-arrow"
+            aria-hidden="true"
+            :data-tooltip="t('Panels.FlowGraph.GateTip')"
+            @pointerdown="gateWasOpen = gateOpen()"
+            @click="gateWasOpen || gateSelect?.showPicker?.()"
+          ></span>
+        </span>
       </label>
       <label><input v-model="flow.ticks" type="checkbox" />{{ t('Panels.FlowGraph.Ticks') }}</label>
       <label><input v-model="flow.signed" type="checkbox" />{{ t('Panels.FlowGraph.Signed') }}</label>
