@@ -3055,9 +3055,6 @@ body.refusing-spool #console-tooltip {
   font-size: 11px;
   color: var(--flow-faint);
 }
-.flow-note-line.error {
-  color: var(--flow-trip);
-}
 .flow-graph {
   display: flex;
   flex-direction: column;

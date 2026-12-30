@@ -361,6 +361,17 @@ export class StreamFlow {
   }
 }
 
+// Whether a file is a recording of the whole telemetry stream, by its first line: one for the page to play, which
+// holds every gate's updates among its moves
+export function isTelemetryFile(text: string): boolean {
+  const first = text.trimStart().split('\n', 1)[0]
+  try {
+    const start = fields(JSON.parse(first))
+    return start.schema === 'happy_hare.motion' && start.event !== FLOW_FILE
+  } catch {
+    return false
+  }
+}
 // Whether a file's text is one gate's updates, by its first line
 export function isFlowFile(text: string): boolean {
   const first = text.trimStart().split('\n', 1)[0]

@@ -23,7 +23,7 @@ import type { FlowHistory, FlowView, TraceName } from '../core/flow-history.ts'
 import { clampRange, cursorIndex, duration, flowReadout, zoomRange } from '../core/flow-graph.ts'
 import type { TimeRange } from '../core/flow-graph.ts'
 import { flowLogText, isFlowLog, parseFlowLog } from '../core/flow-log.ts'
-import { isFlowFile, parseFlowFile } from '../core/flow-stream.ts'
+import { isFlowFile, isTelemetryFile, parseFlowFile } from '../core/flow-stream.ts'
 import type { StreamFlow } from '../core/flow-stream.ts'
 import { gateSummary } from '../core/file-summary.ts'
 import { usePage } from './page'
@@ -70,7 +70,6 @@ export const useFlowGraph = defineStore('flowGraph', () => {
   const hidden = ref<TraceName[]>([])
   const ticks = ref(false),
     signed = ref(false)
-  const error = ref('')
   // Of a gate with both a sync-feedback buffer and an encoder, the one whose graph is wanted
   const wanted = ref<FlowView>('buffer')
   // Counts the files loaded, for the panel to open itself for one
@@ -112,7 +111,12 @@ export const useFlowGraph = defineStore('flowGraph', () => {
         const named = /sync_(\d+)\.jsonl?$/i.exec(chosenFile.name)
         if (named) parsed.header.gate = Number(named[1])
       }
-      if (!parsed.t.length) throw Error(t('Panels.FlowGraph.NotALog', { name: chosenFile.name }))
+      if (!parsed.t.length)
+        throw Error(
+          t(isTelemetryFile(text) ? 'Panels.FlowGraph.IsRecording' : 'Panels.FlowGraph.NotALog', {
+            name: chosenFile.name,
+          }),
+        )
       // What it holds is said first, and it is drawn only if that is accepted
       const gateRead = read?.gates()[0] ?? null,
         all = read ? read.views(gateRead).map((view) => read!.history(gateRead, view)) : [parsed]
@@ -122,10 +126,10 @@ export const useFlowGraph = defineStore('flowGraph', () => {
       logName.value = chosenFile.name
       zoom.value = null
       pointed.value = null
-      error.value = ''
       loaded.value++
     } catch (failure) {
-      error.value = usePage().fileError = (failure as Error).message
+      // Nothing was loaded and the graph is as it was: the page says why, once
+      usePage().fileError = (failure as Error).message
     }
   }
   function closeFile() {
@@ -278,7 +282,6 @@ export const useFlowGraph = defineStore('flowGraph', () => {
     hidden,
     ticks,
     signed,
-    error,
     opened: loaded,
     setRange,
     zoomBy,

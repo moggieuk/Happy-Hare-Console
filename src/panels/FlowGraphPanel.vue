@@ -231,7 +231,6 @@ watch(
         <input ref="picker" type="file" accept=".jsonl,.json,.log,.txt" hidden @change="picked" />
       </div>
     </div>
-    <p v-if="flow.error" class="flow-note-line error" role="alert">{{ flow.error }}</p>
     <p v-if="!present" class="flow-empty">{{ t('Panels.FlowGraph.Empty') }}</p>
     <template v-else>
       <FlowGraph v-slot="{ left, width }" @hover="flow.pointed = $event">

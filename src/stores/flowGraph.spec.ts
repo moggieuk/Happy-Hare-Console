@@ -18,6 +18,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { StreamFlow } from '../core/flow-stream.ts'
 import { useFlowGraph } from './flowGraph'
+import { usePage } from './page'
 
 beforeEach(() => {
   setActivePinia(createPinia())
@@ -75,4 +76,15 @@ test("a gate's other graph is drawn at once when it is chosen, however lately th
   expect(graph.view).toBe('encoder')
   graph.setView('buffer')
   expect(graph.view).toBe('buffer')
+})
+
+test('a file with nothing for the graph is not loaded, and the page says what it is', async () => {
+  const graph = useFlowGraph(),
+    page = usePage()
+  const file = (name: string, text: string) => Object.assign(new Blob([text]), { name }) as File
+  await graph.load(file('mmu-telemetry.jsonl', '{"schema":"happy_hare.motion","version":1,"event":"session"}\n'))
+  expect(page.fileError).toContain('mmu-telemetry.jsonl looks like a full telemetry log')
+  expect(graph.showingLog).toBe(false)
+  await graph.load(file('notes.txt', 'not a log\n'))
+  expect(page.fileError).toBe('notes.txt does not contain FlowGuard telemetry for a single gate.')
 })
