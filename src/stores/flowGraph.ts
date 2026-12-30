@@ -111,12 +111,12 @@ export const useFlowGraph = defineStore('flowGraph', () => {
         const named = /sync_(\d+)\.jsonl?$/i.exec(chosenFile.name)
         if (named) parsed.header.gate = Number(named[1])
       }
-      if (!parsed.t.length)
+      if (!parsed.t.length) {
+        const name = chosenFile.name
         throw Error(
-          t(isTelemetryFile(text) ? 'Panels.FlowGraph.IsRecording' : 'Panels.FlowGraph.NotALog', {
-            name: chosenFile.name,
-          }),
+          isTelemetryFile(text) ? t('Panels.FlowGraph.IsRecording', { name }) : t('Panels.FlowGraph.NotALog', { name }),
         )
+      }
       // What it holds is said first, and it is drawn only if that is accepted
       const gateRead = read?.gates()[0] ?? null,
         all = read ? read.views(gateRead).map((view) => read!.history(gateRead, view)) : [parsed]
