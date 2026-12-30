@@ -564,10 +564,9 @@ thirds, or a half and a third sit side by side, as tall as the tallest of them w
 shut together. Where a row has room left over, its last panel has it: the map shows that with an arrow to where the
 panel ends, and another panel that fits can still be put there.
 
-A side panel can be dragged into the main area, where it is a third wide and never wider than it is in the side
-column, and back: where the page has the window's width, the other panels in its row have what it leaves. Its
-contents keep the size they have in the side column and sit in the middle of the panel when that is taller; the
-Sensors panel alone uses the room it is given, and there its width can be changed with a click like a main panel's. Back in
+A side panel can be dragged into the main area, where it is a third wide, and back. Its contents keep the size they
+have in the side column and sit in the middle of the panel when that is stretched, wider or taller; the Sensors
+panel alone uses the room it is given, and there its width can be changed with a click like a main panel's. Back in
 the side column it has that column's width again.
 
 Movement trace and Status capture take the same place and width, since only one of them shows at a time. A panel

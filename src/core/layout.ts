@@ -200,26 +200,3 @@ export function mainSpans(layout: Layout, shown: (id: string) => boolean = () =>
   }
   return spans
 }
-
-// The width a side panel has in its column, which in the main area it is never wider than
-export const SIDE_WIDTH = 320
-// How a row's width is shared out. A side panel that keeps its size is `fixed`: no wider than it is in the side
-// column. The others have a `share` of what the `fixed` ones in their row leave, by the columns they take
-export function mainShares(layout: Layout, shown: (id: string) => boolean = () => true) {
-  const spans = mainSpans(layout, shown)
-  const shares = new Map<string, { fixed: boolean; share: number; fixedInRow: number }>()
-  for (const row of mainRows(layout, shown)) {
-    const free = row.filter((id) => !keepsSize(id))
-    const fixedInRow = row.length - free.length
-    // What the last of the row was given to fill the row is the last free panel's where a fixed one ends it
-    const own = free.map((id) => (id === row.at(-1) ? spans.get(id)! : spanOf(layout.main.find((t) => t.id === id)!)))
-    if (fixedInRow && free.length && keepsSize(row.at(-1)!))
-      own[own.length - 1] += spans.get(row.at(-1)!)! - WIDTHS.third.span
-    const total = own.reduce((sum, span) => sum + span, 0)
-    for (const id of row) {
-      const at = free.indexOf(id)
-      shares.set(id, { fixed: at < 0, share: at < 0 ? 0 : own[at] / total, fixedInRow })
-    }
-  }
-  return shares
-}

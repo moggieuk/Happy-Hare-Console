@@ -17,10 +17,11 @@
 import { defineStore } from 'pinia'
 import { computed, reactive, ref, watch } from 'vue'
 import {
+  ROW_SPAN,
   clampHeight,
   normalizeLayout,
   mainRows,
-  mainShares,
+  mainSpans,
   setHeight as withHeight,
   type Layout,
 } from '../core/layout.ts'
@@ -67,8 +68,8 @@ export const useUi = defineStore('ui', () => {
   // A panel with others beside it in its row, so narrower than the page's main area
   const shared = (id: string) => mates(id).length > 0
   // How many of its row's columns a main panel has: the last in a row has what the others leave
-  const shares = computed(() => mainShares(layout.value, onPage))
-  const share = (id: string) => shares.value.get(id) ?? { fixed: false, share: 1, fixedInRow: 0 }
+  const spans = computed(() => mainSpans(layout.value, onPage))
+  const span = (id: string) => spans.value.get(id) ?? ROW_SPAN
   // A side panel that has been moved to the main area
   const inMain = (id: string) => layout.value.main.some((tile) => tile.id === id)
 
@@ -140,7 +141,7 @@ export const useUi = defineStore('ui', () => {
     rows,
     order,
     shared,
-    share,
+    span,
     inMain,
     height,
     resize,

@@ -24,7 +24,6 @@ import {
   setHeight,
   mainRows,
   mainSpans,
-  mainShares,
   keepsSize,
 } from './layout.ts'
 
@@ -187,22 +186,4 @@ test('a side panel moves to the main area as a third, and back, and a main panel
   assert.equal(moveTile(DEFAULT_LAYOUT, 'trace', 0, 'side'), DEFAULT_LAYOUT)
   // Most side panels keep their contents the size they are in the side column; the sensors' uses the room it has
   assert.deepEqual(['flowguard', 'sensors', 'trace'].map(keepsSize), [true, false, false])
-})
-
-test('a side panel in the main area is a fixed width, and the others in its row share what it leaves', () => {
-  // Beside nothing fixed a panel's share is its columns of the six
-  const plain = mainShares(DEFAULT_LAYOUT)
-  assert.deepEqual(plain.get('toolhead-movement'), { fixed: false, share: 0.5, fixedInRow: 0 })
-  assert.deepEqual(plain.get('scene'), { fixed: false, share: 1, fixedInRow: 0 })
-  // The FlowGuard meters after the toolhead's half: the toolhead's panel has all that the meters leave
-  const one = mainShares(moveTile(DEFAULT_LAYOUT, 'flowguard', 2, 'main'))
-  assert.deepEqual(one.get('flowguard'), { fixed: true, share: 0, fixedInRow: 1 })
-  assert.deepEqual(one.get('toolhead-movement'), { fixed: false, share: 1, fixedInRow: 1 })
-  // Between two thirds, they have half each of what is left
-  const thirds = cycleWidth(cycleWidth(DEFAULT_LAYOUT, 'toolhead-movement'), 'trace')
-  const between = mainShares(moveTile(thirds, 'flowguard', 2, 'main'))
-  assert.deepEqual(between.get('toolhead-movement'), { fixed: false, share: 0.5, fixedInRow: 1 })
-  assert.deepEqual(between.get('trace'), { fixed: false, share: 0.5, fixedInRow: 1 })
-  // The sensors' panel uses the room it has, so it is not fixed
-  assert.equal(mainShares(moveTile(DEFAULT_LAYOUT, 'sensors', 2, 'main')).get('sensors').fixed, false)
 })
