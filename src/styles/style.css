@@ -372,17 +372,31 @@ input {
   color: #ff92ac;
 }
 
-/* The main panels, each full width or, where chosen, half or third: those next to each other share a row */
+/* The main panels, each full width or, where chosen, two thirds, half or a third: those next to each other share a
+   row. A row is six columns with a gap between them, and a panel made for the side column is never wider there than
+   it is in that column, the others in its row having what it leaves */
 main > section {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 16px;
+  --gap: 16px;
+  --fixed-width: min(320px, (100% + var(--gap)) / 3 - var(--gap));
+  --share: 1;
+  --fixed-in-row: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap);
   align-self: start;
-  align-items: start;
+  align-items: flex-start;
 }
-/* Each panel says how many of the six columns it has */
+/* Each panel says what share it has of the row, and how many in the row are a fixed width. Half a pixel short and
+   grown to fit, so that rounding never sends the last of a row to the next */
 main > section > * {
   min-width: 0;
+  flex: 1 1
+    calc(
+      (100% + var(--gap) - var(--fixed-in-row) * (var(--fixed-width) + var(--gap))) * var(--share) - var(--gap) - 0.5px
+    );
+}
+main > section > [data-fixed-width] {
+  flex: 0 0 var(--fixed-width);
 }
 /* Two panels in a row are as tall as the taller would be alone, the other's contents growing to fill it */
 main > section > .shared {
@@ -497,7 +511,7 @@ main > section > .shared h2[data-short]::after {
   }
   /* One column: every panel has the whole width, whatever the layout gives it */
   main > section > * {
-    grid-column: 1 / -1 !important;
+    flex: 0 0 100% !important;
   }
   main > section > .shared h2[data-short] {
     font-size: 15px;
