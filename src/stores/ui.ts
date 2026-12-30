@@ -68,7 +68,7 @@ export const useUi = defineStore('ui', () => {
   const shared = (id: string) => mates(id).length > 0
   // How many of its row's columns a main panel has: the last in a row has what the others leave
   const shares = computed(() => mainShares(layout.value, onPage))
-  const share = (id: string) => shares.value.get(id) ?? { fixed: false, share: 1, fixedInRow: 0 }
+  const share = (id: string) => shares.value.get(id) ?? { fixed: 0, share: 1, rowFixed: [] }
   // A side panel that has been moved to the main area
   const inMain = (id: string) => layout.value.main.some((tile) => tile.id === id)
 

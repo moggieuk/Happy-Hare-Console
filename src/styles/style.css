@@ -374,29 +374,28 @@ input {
 
 /* The main panels, each full width or, where chosen, two thirds, half or a third: those next to each other share a
    row. A row is six columns with a gap between them, and a panel made for the side column is never wider there than
-   it is in that column, the others in its row having what it leaves */
+   the width it says, the others in its row having what it leaves */
 main > section {
   --gap: 16px;
-  --fixed-width: min(320px, (100% + var(--gap)) / 3 - var(--gap));
+  /* The most a panel of a fixed width is where the row is narrow: a third of it, and never less than the
+     narrowest of them is */
+  --third: max(174px, (100% + var(--gap)) / 3 - var(--gap));
   --share: 1;
-  --fixed-in-row: 0;
+  --row-fixed: 0px;
   display: flex;
   flex-wrap: wrap;
   gap: var(--gap);
   align-self: start;
   align-items: flex-start;
 }
-/* Each panel says what share it has of the row, and how many in the row are a fixed width. Half a pixel short and
+/* Each panel says what share it has of the row, and what the fixed panels in the row take. Half a pixel short and
    grown to fit, so that rounding never sends the last of a row to the next */
 main > section > * {
   min-width: 0;
-  flex: 1 1
-    calc(
-      (100% + var(--gap) - var(--fixed-in-row) * (var(--fixed-width) + var(--gap))) * var(--share) - var(--gap) - 0.5px
-    );
+  flex: 1 1 calc((100% + var(--gap) - (var(--row-fixed))) * var(--share) - var(--gap) - 0.5px);
 }
 main > section > [data-fixed-width] {
-  flex: 0 0 var(--fixed-width);
+  flex: 0 0 min(var(--own-width), var(--third));
 }
 /* Two panels in a row are as tall as the taller would be alone, the other's contents growing to fill it */
 main > section > .shared {
@@ -801,6 +800,23 @@ body.dragging-layout .layout-tile {
   --dial-track: #344554;
   --dial-shade: #223140;
   --dial-frame: #344554;
+}
+/* In the main area the meters are one above the other, in a panel as wide as one of them. On a narrow screen, where
+   every panel has the whole width, they are side by side as in the side column */
+@media (min-width: 801px) {
+  main > section > :not(.collapsed) > .panel-body:has(> .flow-meters) {
+    width: auto;
+  }
+  main > section .flow-meters {
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+  }
+  main > section .flow-meter {
+    flex: none;
+    width: 136px;
+    max-width: 100%;
+  }
 }
 /* A unit with neither an encoder nor a sync-feedback buffer */
 .flow-none {

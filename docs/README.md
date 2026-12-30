@@ -460,7 +460,7 @@ during an MMU command, and beside it a strip showing the height along that path.
 
 ## Clog/Tangle
 
-The side column's **Clog/Tangle** panel holds the two meters of the Happy Hare edition of Mainsail, drawn
+The **Clog/Tangle** panel, which starts beside the FlowGuard graph and can be dragged to the side column, holds the two meters of the Happy Hare edition of Mainsail, drawn
 from the same status. It shows whichever the selected unit has, and reads **n/a** for a unit with neither.
 
 - **The encoder's meter**, for a unit with an encoder (`mmu_encoder`): the arc is how much of the clog detection
@@ -565,7 +565,9 @@ shut together. Where a row has room left over, its last panel has it: the map sh
 panel ends, and another panel that fits can still be put there.
 
 A side panel can be dragged into the main area, where it is a third wide and never wider than it is in the side
-column, and back: where the page has the window's width, the other panels in its row have what it leaves. Its
+column, and back: where the page has the window's width, the other panels in its row have what it leaves. The
+Clog/Tangle panel starts there, to the left of the FlowGuard graph, and is narrower still: its meters are one above
+the other, so the graph has the rest of the row. Its
 contents keep the size they have in the side column and sit in the middle of the panel when that is taller; the
 Sensors panel alone uses the room it is given, and there its width can be changed with a click like a main panel's. Back in
 the side column it has that column's width again.

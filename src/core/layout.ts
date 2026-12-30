@@ -75,11 +75,22 @@ export const MIN_HEIGHT = 200,
   MAX_HEIGHT = 1600
 export const clampHeight = (height: number) => Math.round(Math.max(MIN_HEIGHT, Math.min(MAX_HEIGHT, height)))
 
-// The toolhead's movement and the trace share a row
-const DEFAULT_HALF = ['toolhead-movement', 'trace']
+// The toolhead's movement and the trace share a row, and so do the clog and tangle meters and the graph of what
+// they watch: the meters start in the main area, to the graph's left
+const DEFAULT_WIDTH: Record<string, Partial<Tile>> = {
+  'toolhead-movement': { half: true },
+  trace: { half: true },
+  'flow-graph': { twoThirds: true },
+}
+const DEFAULT_MOVED: Record<string, string> = { flowguard: 'flow-graph' }
 export const DEFAULT_LAYOUT: Layout = {
-  side: PANELS.side.map(([id]) => id),
-  main: PANELS.main.map(([id]): Tile => (DEFAULT_HALF.includes(id) ? { id, half: true } : { id })),
+  side: PANELS.side.map(([id]) => id).filter((id) => !(id in DEFAULT_MOVED)),
+  main: PANELS.main.flatMap(([id]): Tile[] => [
+    ...Object.keys(DEFAULT_MOVED)
+      .filter((moved) => DEFAULT_MOVED[moved] === id)
+      .map((moved) => ({ id: moved, third: true })),
+    { id, ...DEFAULT_WIDTH[id] },
+  ]),
 }
 
 // A saved layout made whole: panels no longer known are dropped and those it lacks follow in their usual order, each
@@ -201,24 +212,27 @@ export function mainSpans(layout: Layout, shown: (id: string) => boolean = () =>
   return spans
 }
 
-// The width a side panel has in its column, which in the main area it is never wider than
+// The width a side panel has in its column, which in the main area it is never wider than. The clog and tangle
+// meters are narrower there: one above the other, to leave the panel beside them the room
 export const SIDE_WIDTH = 320
-// How a row's width is shared out. A side panel that keeps its size is `fixed`: no wider than it is in the side
-// column. The others have a `share` of what the `fixed` ones in their row leave, by the columns they take
+const NARROW: Record<string, number> = { flowguard: 174 }
+export const fixedWidth = (id: string) => (keepsSize(id) ? (NARROW[id] ?? SIDE_WIDTH) : 0)
+// How a row's width is shared out. A side panel that keeps its size has a `fixed` width, the most it is. The others
+// have a `share` of what the fixed ones in their row, `rowFixed`, leave, by the columns they take
 export function mainShares(layout: Layout, shown: (id: string) => boolean = () => true) {
   const spans = mainSpans(layout, shown)
-  const shares = new Map<string, { fixed: boolean; share: number; fixedInRow: number }>()
+  const shares = new Map<string, { fixed: number; share: number; rowFixed: number[] }>()
   for (const row of mainRows(layout, shown)) {
-    const free = row.filter((id) => !keepsSize(id))
-    const fixedInRow = row.length - free.length
+    const free = row.filter((id) => !fixedWidth(id))
+    const rowFixed = row.map(fixedWidth).filter(Boolean)
     // What the last of the row was given to fill the row is the last free panel's where a fixed one ends it
     const own = free.map((id) => (id === row.at(-1) ? spans.get(id)! : spanOf(layout.main.find((t) => t.id === id)!)))
-    if (fixedInRow && free.length && keepsSize(row.at(-1)!))
+    if (rowFixed.length && free.length && fixedWidth(row.at(-1)!))
       own[own.length - 1] += spans.get(row.at(-1)!)! - WIDTHS.third.span
     const total = own.reduce((sum, span) => sum + span, 0)
     for (const id of row) {
       const at = free.indexOf(id)
-      shares.set(id, { fixed: at < 0, share: at < 0 ? 0 : own[at] / total, fixedInRow })
+      shares.set(id, { fixed: fixedWidth(id), share: at < 0 ? 0 : own[at] / total, rowFixed })
     }
   }
   return shares
