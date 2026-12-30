@@ -209,6 +209,48 @@ test('where the recording of one toolchange starts and ends is internal bookkeep
     ],
   )
 })
+test('in a print, a toolchange that ends with a filament loaded is a step saying what is printed with', async () => {
+  const { duration, CALLOUT_MS } = await import('./playback-timing.ts')
+  const r = stream()
+  const mmu = r.facts.printer.mmu
+  Object.assign(mmu, { gate: 1, tool: 2, filament_pos: 10 })
+  event(r, 'toolchange_end', { command: 'MMU_CHANGE_TOOL', status: 'completed' })
+  assert.equal(r.events.at(-1).label, 'Toolchange ended', 'not in a print')
+  assert.equal(r.events.at(-1).internal, true)
+  assert.equal(duration(r.events.at(-1)), 0)
+  mmu.print_state = 'printing'
+  event(r, 'toolchange_end', { command: 'MMU_CHANGE_TOOL', status: 'completed' })
+  const step = r.events.at(-1)
+  assert.equal(step.label, 'Printing with T2 (gate 1)')
+  assert.ok(!step.internal && step.callout)
+  assert.equal(duration(step), CALLOUT_MS, 'held while its box is read')
+  mmu.filament_pos = 0
+  event(r, 'toolchange_end', { command: 'MMU_UNLOAD', status: 'completed' })
+  assert.equal(r.events.at(-1).label, 'Toolchange ended', 'nothing loaded')
+  // A print that starts on a loaded filament says both
+  mmu.filament_pos = 10
+  event(r, 'print_start', { filename: 'cube.gcode' })
+  assert.deepEqual(
+    [r.events.at(-1).label, r.events.at(-1).callout.detail],
+    ['Print started: cube.gcode', 'Printing with T2 (gate 1)'],
+  )
+  event(r, 'print_end', { print_state: 'complete' })
+  assert.ok(r.events.at(-1).callout && !r.events.at(-1).callout.detail)
+})
+test("a print's start and end are steps of their own, named for the file and how it ended", () => {
+  const r = stream()
+  event(r, 'print_start', { filename: 'benchy.gcode' })
+  event(r, 'print_start', { filename: '' })
+  event(r, 'print_end', { print_state: 'complete' })
+  assert.deepEqual(
+    r.events.slice(-3).map((step) => [step.label, Boolean(step.internal)]),
+    [
+      ['Print started: benchy.gcode', false],
+      ['Print started', false],
+      ['Print ended: complete', false],
+    ],
+  )
+})
 test('a change to and from the bypass is named, and starts from the bypass slot', () => {
   const r = stream(),
     slot = r.facts.printer.mmu_machine.num_gates

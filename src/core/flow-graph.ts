@@ -91,6 +91,8 @@ export function reasonParts(reason: string): ReasonPart[] {
   ]
 }
 
+// What FlowGuard watches: drawn solid where it was watching, and fainter and dashed where it was not
+export const WATCHED: TraceName[] = ['headroom', 'level']
 // The sensor's scale, as the plot has it: room above 1 for the legend
 const SENSOR_MIN = -1.1,
   SENSOR_MAX = 1.3
@@ -102,12 +104,8 @@ const TIME_TICKS = 8,
   VALUE_TICKS = 6,
   SPRING_STEP = 2,
   SPRING_TICKS = 16
-// How far apart the marks of a stretch FlowGuard was not watching are, in pixels
-const INACTIVE_GAP = 6
 // The least room between two marks of the distance scale, in pixels
 const DISTANCE_GAP = 34
-// The least room, in px, a run needs before the next one for its name to be written
-const RUN_LABEL_ROOM = 70
 // The shortest stretch of time the graph zooms in to, in seconds
 export const MIN_SPAN = 2
 
@@ -140,16 +138,14 @@ export interface FlowDrawing {
   width: number
   height: number
   plot: { left: number; right: number; top: number; bottom: number }
-  lines: { name: TraceName; path: string }[]
+  // A trace, and of what FlowGuard watches the part it was not watching for, which is drawn apart
+  lines: { name: TraceName; path: string; inactive?: boolean }[]
   dots: Point[]
   autotune: (Point & { rd: number; note: string })[]
   notes: (Point & { note: string })[]
-  // Where FlowGuard was not watching, and the height its marks are drawn at
-  inactive: number[]
-  inactiveY: number
   trips: { x: number; kind: string }[]
   resets: number[]
-  // Where each run of a gate used more than once begins, and what it is called
+  // Where each run of the gate begins, and what it is called: said when the line there is pointed at
   runs: { x: number; label: string }[]
   // Where a recording is being played
   cursor: number | null
@@ -402,10 +398,25 @@ export function flowGraph(history: FlowHistory, options: GraphOptions): FlowDraw
 
   const lines = shownTraces(history, options.debug)
     .filter((name) => !options.hidden.has(name))
-    .map((name) => {
+    .flatMap((name): FlowDrawing['lines'] => {
       const info = TRACE_INFO[name]
       const value = name === 'headroom' ? (headroom: number) => y.sensor(-headroom / scale.headroom) : y[info.axis]
-      return { name, path: linePath(times, history.traces[name]!, first, last, x, value, wide) }
+      const path = (from: number, to: number) => linePath(times, history.traces[name]!, from, to, x, value, wide)
+      if (!WATCHED.includes(name)) return [{ name, path: path(first, last) }]
+      // What FlowGuard watches is drawn in two: where it was watching, and where it was not. It was not from an
+      // update that says so until the next, since status that says nothing new for a while leaves a gap
+      const parts = { watching: '', idle: '' }
+      for (let start = first; start < last;) {
+        const idle = history.active[start] === false
+        let end = start + 1
+        while (end < last && (history.active[end] === false) === idle) end++
+        parts[idle ? 'idle' : 'watching'] += path(start, end)
+        start = end
+      }
+      return [
+        { name, path: parts.watching },
+        { name, path: parts.idle, inactive: true },
+      ]
     })
     .filter((line) => line.path)
 
@@ -457,17 +468,6 @@ export function flowGraph(history: FlowHistory, options: GraphOptions): FlowDraw
     return ticks
   }
   const tripped = history.trips.filter((trip) => inView(trip.index))
-  // Where FlowGuard was not watching: at each such update, and along the way to the next where that is one too, since
-  // status that says nothing new for a while leaves a gap
-  const off = new Set<number>()
-  for (let index = first; index <= last; index++) {
-    if (history.active[index] !== false) continue
-    const start = clamp(x(times[index]), plot.left, plot.right),
-      end = history.active[index + 1] === false ? clamp(x(times[index + 1]), plot.left, plot.right) : start
-    if (inView(index)) off.add(Math.round(start))
-    for (let at = start + INACTIVE_GAP; at < end; at += INACTIVE_GAP) off.add(Math.round(at))
-  }
-  const inactive = [...off]
 
   return {
     width,
@@ -491,29 +491,21 @@ export function flowGraph(history: FlowHistory, options: GraphOptions): FlowDraw
           return at ? [{ ...at, note: note.note }] : []
         })
       : [],
-    inactive,
-    inactiveY: round(y.sensor(-1)),
     trips: tripped.map((trip) => ({ x: round(x(times[trip.index])), kind: trip.kind })),
     resets: history.resets.filter(inView).map((index) => round(x(times[index]))),
-    runs:
-      (history.runs?.length ?? 0) > 1
-        ? history
-            .runs!.flatMap((run, number) =>
-              inView(run.index)
-                ? [
-                    {
-                      x: round(x(times[run.index])),
-                      label:
-                        run.tool === undefined
-                          ? t('Panels.FlowGraph.Run', { number: number + 1 })
-                          : t('Panels.FlowGraph.RunTool', { number: number + 1, tool: run.tool }),
-                    },
-                  ]
-                : [],
-            )
-            // A run too short for its name to fit before the next one begins goes unnamed
-            .filter((run, index, all) => index === all.length - 1 || all[index + 1].x - run.x >= RUN_LABEL_ROOM)
+    runs: (history.runs ?? []).flatMap((run, number) =>
+      inView(run.index)
+        ? [
+            {
+              x: round(x(times[run.index])),
+              label:
+                run.tool === undefined
+                  ? t('Panels.FlowGraph.Run', { number: number + 1 })
+                  : t('Panels.FlowGraph.RunTool', { number: number + 1, tool: run.tool }),
+            },
+          ]
         : [],
+    ),
     cursor: cursorX(history, options.cursor, from, to, x),
     moves: columnsOf(
       (function* () {

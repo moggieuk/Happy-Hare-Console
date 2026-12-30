@@ -67,9 +67,13 @@ export const positions = [
   'LOADED IN NOZZLE',
 ]
 
-// The recording among dropped files: the first with a recording's extension, else the first of any kind
-export const recordingFile = (files: ArrayLike<File>): File | undefined =>
-  Array.from(files).find((file) => /\.(jsonl|ndjson|json)$/i.test(file.name)) || files[0]
+// The file among those dropped or chosen: there may be only one, since each takes the place of what is shown
+export function oneFile<F>(files: ArrayLike<F>): F | undefined {
+  if (files.length > 1) throw Error(t('Errors.File.Several', { count: files.length }))
+  return files[0]
+}
+// Whether a file's text could be records at all: every kind the page reads is JSON, a document or a line each
+export const looksLikeRecords = (text: string) => /^\s*[[{]/.test(text)
 
 // Happy Hare's filament position: where the stepper has got to while that is reported, else where it was commanded
 export function positionLabel(state: { filament_position_live?: unknown; filament_position?: unknown }) {

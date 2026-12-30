@@ -26,6 +26,7 @@ import { purgeColor } from './purge.ts'
 import { bufferDevice, encoderDevice, sensedTip, shortenedHair } from './filament-motion.ts'
 import { finite, number, short, positions } from './util.ts'
 import { BYPASS, gateChange } from './bypass.ts'
+import { FILAMENT_POS_LOADED } from './constants.ts'
 import { t } from './i18n.ts'
 import { StreamFlow, isFlowRecord } from './flow-stream.ts'
 
@@ -483,7 +484,10 @@ export class TelemetryReplay extends SceneModel {
     } else if (record.event === 'toolchange_end') {
       if (this.operation) this.operation.tool = record.tool
       this.operation = undefined
-      this.emit(record, 'state', t('Trace.Steps.ToolchangeEnded'), { internal: true, telemetry: record })
+      // In a print, a filament now loaded is what is printed with from here: a step of its own, called out
+      const printing = ['started', 'printing'].includes(String(mmu.print_state)) ? this.printingWith() : null
+      if (printing) this.emit(record, 'state', printing.label, { callout: { sync: printing.sync }, telemetry: record })
+      else this.emit(record, 'state', t('Trace.Steps.ToolchangeEnded'), { internal: true, telemetry: record })
     } else if (record.event === 'record_mode') {
       this.emit(record, 'state', t('Trace.Steps.Recording', { mode: String(record.mode) }), {
         internal: true,
@@ -496,6 +500,21 @@ export class TelemetryReplay extends SceneModel {
           ? t('Trace.Steps.RecordingStarted')
           : t('Trace.Steps.RecordingEnded', { reason: String(record.reason ?? '') })
       this.emit(record, 'state', label, { internal: true, telemetry: record })
+    } else if (record.event === 'print_start' || record.event === 'print_end') {
+      // Where a print began and ended, and the file it is of where Happy Hare knows one
+      const file = String(record.filename ?? '')
+      const label =
+        record.event === 'print_end'
+          ? t('Trace.Steps.PrintEnded', { state: String(record.print_state ?? '') })
+          : file
+            ? t('Trace.Steps.PrintStarted', { file })
+            : t('Trace.Steps.PrintStartedUnnamed')
+      // A print that starts with a filament loaded is printed with it at once
+      const printing = record.event === 'print_start' ? this.printingWith() : null
+      this.emit(record, 'state', label, {
+        callout: printing ? { detail: printing.label, sync: printing.sync } : {},
+        telemetry: record,
+      })
     } else if (record.event === 'cut' && record.cutter === 'mmu') {
       // The offcut stays in the bowden, slid aside with it, until the release drops it
       const gate = mmu.gate,
@@ -916,6 +935,18 @@ export class TelemetryReplay extends SceneModel {
       Object.entries(state.sensors).find(([name]) => short(name) === `mmu_${kind}_${gate}`)?.[1]
     const entry = reading('entry')
     return entry?.state === true && reading('exit')?.state !== true && finite(entry.position) ? entry.position : null
+  }
+
+  // The tool and gate that are loaded, as a step says them, and whether that gate's unit has a sync-feedback
+  // buffer, so that there is something of the printing to look at in the synchronization graph
+  printingWith() {
+    const { gate, tool, filament_pos: pos } = this.facts.printer.mmu
+    if (pos !== FILAMENT_POS_LOADED || gate < 0) return null
+    const unit = this.snapshot().unit_layouts.find((layout) => layout.gates.includes(gate))
+    return {
+      label: tool >= 0 ? t('Trace.Steps.PrintingWith', { tool, gate }) : t('Trace.Steps.PrintingWithGate', { gate }),
+      sync: Boolean(unit?.buffer),
+    }
   }
 
   emit(

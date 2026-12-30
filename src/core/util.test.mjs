@@ -16,7 +16,7 @@
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { brightness, spanArrow, recordingFile } from './util.ts'
+import { brightness, spanArrow, looksLikeRecords, oneFile } from './util.ts'
 
 test('brightness is the relative luminance of a hex colour, from 0 for black to 1 for white', () => {
   assert.equal(brightness('000000'), 0)
@@ -43,12 +43,16 @@ test('the spool spacing setting of 10 to 60 scales to 45 to 75 pixels', async ()
   assert.equal(spoolSpacingPixels(60), 75)
   assert.equal(spoolSpacingPixels(99), 75)
 })
-test('of the files dropped on the Connection panel the recording is loaded, whatever else came with it', () => {
+test('one file dropped is taken, and several at once are refused', () => {
   const named = (name) => ({ name })
-  assert.equal(
-    recordingFile([named('notes.txt'), named('happy-hare-status (2).jsonl')]).name,
-    'happy-hare-status (2).jsonl',
-  )
-  assert.equal(recordingFile([named('capture.LOG')]).name, 'capture.LOG')
-  assert.equal(recordingFile([]), undefined)
+  assert.equal(oneFile([named('capture.LOG')]).name, 'capture.LOG')
+  assert.equal(oneFile([]), undefined)
+  assert.throws(() => oneFile([named('notes.txt'), named('happy-hare-status (2).jsonl')]), /2 files.*one at a time/)
+})
+test('a file that does not start as JSON is not one the page reads', () => {
+  assert.ok(looksLikeRecords('{"event":"session"}\n{"event":"toolchange"}'))
+  assert.ok(looksLikeRecords('\n  [{"event":"session"}]'))
+  assert.ok(!looksLikeRecords('\u0089PNG\r\n'))
+  assert.ok(!looksLikeRecords('G1 X10 Y10'))
+  assert.ok(!looksLikeRecords(''))
 })

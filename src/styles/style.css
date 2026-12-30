@@ -773,6 +773,9 @@ body.dragging-layout .layout-tile {
 .flow-meter .dial-value.warning {
   fill: var(--dial-warning);
 }
+.flow-meter .dial-name {
+  font-size: 10px;
+}
 .flow-meter .dial-note {
   font-size: 8px;
 }
@@ -1422,6 +1425,39 @@ select option:disabled,
   background: #30291c;
   color: #f2ce8b;
 }
+/* A step said over the scene: a print starting or ending, and what is printed with */
+.scene-callout {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 5;
+  display: grid;
+  gap: 4px;
+  max-width: min(420px, 80%);
+  padding: 14px 18px 12px 20px;
+  border: 1px solid #c48b27;
+  border-radius: 8px;
+  background: #fff4d9;
+  color: #65430e;
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.25);
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: center;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+}
+.scene-callout strong {
+  font-size: 15px;
+}
+.scene-callout-hint {
+  font-size: 11px;
+  opacity: 0.85;
+}
+[data-theme='dark'] .scene-callout {
+  background: #30291c;
+  color: #f2ce8b;
+}
 
 .trace-heading {
   margin-bottom: 10px;
@@ -2044,6 +2080,27 @@ dialog.confirm button[value='cancel'] {
   background: none;
   color: inherit;
   border: 1px solid rgb(127 140 152 / 0.55);
+}
+dialog.file-summary {
+  max-width: 420px;
+}
+dialog.file-summary h2 {
+  margin: 0 0 4px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+dialog.file-summary dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 14px;
+  margin: 0 0 14px;
+}
+dialog.file-summary dt {
+  opacity: 0.7;
+}
+dialog.file-summary dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
 }
 [data-theme='dark'] dialog.confirm {
   border-color: #344554;
@@ -2798,6 +2855,16 @@ body.refusing-spool #console-tooltip {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* The printer followed is what is drawn */
+.flow-summary.live::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: #48c982;
+}
 .flow-tools {
   display: flex;
   flex-wrap: wrap;
@@ -2816,11 +2883,6 @@ body.refusing-spool #console-tooltip {
 .flow-tools input[type='checkbox'] {
   width: auto;
   margin: 0;
-}
-.flow-run {
-  fill: var(--flow-ink);
-  font-size: 9px;
-  opacity: 0.75;
 }
 .flow-cursor {
   fill: none;
@@ -2914,7 +2976,8 @@ body.refusing-spool #console-tooltip {
   font-variant-numeric: tabular-nums;
 }
 .flow-scale .flow-distance text,
-.flow-titles .flow-distance {
+.flow-titles .flow-distance,
+.flow-titles .flow-end {
   font-size: 9px;
   fill: var(--flow-faint);
 }
@@ -2968,7 +3031,13 @@ body.refusing-spool #console-tooltip {
 .flow-line[data-trace='headroom'],
 .flow-line[data-trace='level'] {
   stroke: var(--flow-headroom);
-  stroke-dasharray: 6 2 1 2;
+  stroke-width: 2;
+}
+/* Where FlowGuard was not watching */
+.flow-line.idle[data-trace] {
+  stroke-width: 1.5;
+  stroke-dasharray: 5 3;
+  opacity: 0.75;
 }
 .flow-line[data-trace='spring'] {
   stroke: var(--flow-spring);
@@ -2987,10 +3056,9 @@ body.refusing-spool #console-tooltip {
   stroke: var(--flow-rd);
   stroke-width: 1.2;
 }
-.flow-inactive {
-  fill: none;
-  stroke: var(--flow-headroom);
-  stroke-width: 1;
+.flow-reset-hit {
+  stroke: transparent;
+  stroke-width: 9;
 }
 .flow-moves {
   fill: none;
@@ -3075,12 +3143,15 @@ body.refusing-spool #console-tooltip {
 .flow-strip.zoomed {
   cursor: grab;
 }
+/* The whole history is the background to the part in view, so it is drawn fainter than the graph */
 .flow-strip .flow-line {
   stroke-width: 1;
   stroke-dasharray: none;
+  opacity: 0.55;
 }
 .flow-strip .flow-trip {
   stroke-width: 1.5;
+  opacity: 0.55;
 }
 .flow-readout {
   display: flex;

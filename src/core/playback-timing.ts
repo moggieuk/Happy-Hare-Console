@@ -52,7 +52,10 @@ const lifts = (event: ReplayEvent) =>
   Number.isFinite(event.toolhead?.from?.[2]) && event.toolhead?.from[2] !== event.toolhead?.to?.[2]
 // How many times faster than its usual pace a fast Bowden move (`bowdenSpeed`: 1, 2 or 4) and a purge (`purgeSpeed`:
 // 1, 4 or 8) are played
+// How long a step that is called out over the scene is held: its box fades in, is read, and fades out
+export const CALLOUT_MS = 2600
 export function duration(event: ReplayEvent, bowdenSpeed = 1, purgeSpeed = 1) {
+  if (event.callout) return CALLOUT_MS
   if (event.gate_transition) return gateTransitionMs(event.gate_transition)
   if (event.kind === 'gate_changed') return gateDuration(event)
   if (event.kind === 'cut' || event.kind === 'release') return 650

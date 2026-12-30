@@ -16,6 +16,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, watch, watchEffect } from 'vue'
 import ConfirmDialog from './components/ConfirmDialog.vue'
+import FileSummary from './components/FileSummary.vue'
 import ActionPrompt from './components/ActionPrompt.vue'
 import SettingsMenu from './components/SettingsMenu.vue'
 import ConnectionPanel from './panels/ConnectionPanel.vue'
@@ -120,5 +121,6 @@ onBeforeUnmount(() => stops.forEach((stop) => stop()))
     </section>
   </main>
   <ConfirmDialog />
+  <FileSummary />
   <ActionPrompt />
 </template>

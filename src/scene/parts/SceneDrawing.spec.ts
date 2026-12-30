@@ -506,6 +506,29 @@ test('the bypass badge reads in capitals and has no border, though it keeps the 
   drawer.remove()
 })
 
+test("a filament fed in by hand and waiting at its entry sensor has its tip on its end, not at the gate's park", async () => {
+  const store = await recordedStore('boxturtle-eject')
+  const view = show(store, 0, false)
+  const state = view.state as unknown as { fed_in_gates: number[]; gate_status: number[]; tip_shapes: string[] }
+  state.tip_shapes = state.gate_status.map(() => 'cone')
+  const drawn = () =>
+    createSceneModel(HOOKS)
+      .render(view, SETTINGS)
+      .branches.filter((branch) => branch.tip)
+  // The cone's first point is a corner of its base, which sits on the end of the filament below it, a few px either way
+  const gap = ({ parked, tip }: ReturnType<typeof drawn>[number]) =>
+    Math.abs(Number(/^M\S+ (\S+)/.exec(tip!.cone)![1]) - parked!.bottom)
+  const parked = drawn()
+  expect(parked.length).toBeGreaterThan(0)
+  const reach = parked[0].parked!.bottom
+  expect(gap(parked[0])).toBeLessThan(6)
+  state.fed_in_gates = [parked[0].gate]
+  const fed = drawn().find((branch) => branch.gate === parked[0].gate)!
+  // It ends lower down, at the entry sensor, and its tip is there with it
+  expect(fed.parked!.bottom).toBeGreaterThan(reach + 20)
+  expect(gap(fed)).toBeLessThan(6)
+})
+
 test('a unit with an encoder on each gate has a wheel on every branch, below the shared exit', async () => {
   const store = await recordedStore('qidi-plus4-per-gate')
   const drawer = scene(() => {})

@@ -131,7 +131,16 @@ test('the marks of a log are drawn where they happened', () => {
   )
   const drawing = flowGraph(history, options(history))
   const { left, right } = drawing.plot
-  assert.deepEqual(drawing.inactive, [left])
+  // FlowGuard was not watching from the first update to the second, and was from there on
+  const headroom = drawing.lines.filter((line) => line.name === 'headroom')
+  assert.deepEqual(
+    headroom.map((line) => [Boolean(line.inactive), line.path.match(/[ML]/g).length]),
+    [
+      [false, 4],
+      [true, 2],
+    ],
+  )
+  assert.ok(headroom[1].path.startsWith(`M${left} `))
   assert.equal(drawing.autotune.length, 1)
   assert.equal(drawing.autotune[0].x, left + (right - left) / 4)
   assert.deepEqual(drawing.resets, [left + ((right - left) * 3) / 4])
@@ -278,15 +287,20 @@ test('distance marks too near each other to be read are left out', () => {
   assert.ok(marks.length >= 1 && marks.length < 3)
 })
 
-test('a stretch FlowGuard was not watching is marked all along, not only where status said so', () => {
+test('what FlowGuard watches is drawn apart where it was not watching, all the way to the update that says it is', () => {
   const live = new LiveFlow()
   live.add(sample(0, { active: false }))
   live.add(sample(50, { active: false, level: 0.1 }))
   live.add(sample(100))
   const history = live.history()
-  const { inactive, plot } = flowGraph(history, options(history))
-  assert.ok(inactive.length > 40)
-  assert.ok(Math.max(...inactive) <= (plot.left + plot.right) / 2)
+  const { lines, plot } = flowGraph(history, options(history))
+  const ends = (line) => [...line.path.matchAll(/[ML]([\d.]+) /g)].map((point) => Number(point[1]))
+  const watching = lines.find((line) => line.name === 'level' && !line.inactive),
+    idle = lines.find((line) => line.name === 'level' && line.inactive)
+  assert.equal(watching, undefined)
+  assert.deepEqual([Math.min(...ends(idle)), Math.max(...ends(idle))], [plot.left, plot.right])
+  // And nothing else is drawn in two
+  assert.equal(lines.filter((line) => line.inactive).length, 1)
 })
 
 test('what only the simulator knows is drawn, and given its scale, only with the debug traces', () => {

@@ -15,7 +15,7 @@ on the simulator.
 | `src/stores/` | Pinia stores, what the panels are drawn from: `settings`, `connection`, `ui` (layout, shut panels), `page` (source, messages, alert boxes, the mode line), `consoleLog`, `prompt`, `trace`, `capture`, `editor`, `library` |
 | `src/composables/` | What components share: the published frame (`useFrame`), the engine and the scene as panels reach them (`useEngine`, `useScene`), the tooltip, the confirm dialog, pressed buttons, parameter links, and the pointer handling of a spool drag and of the tool map's edits |
 | `src/components/` | `Panel` (placed by the layout, opened and shut), `SceneView` (the scene's `<svg>` and the menus of what is clicked in it), `GateMenu`, `SettingsMenu`, `LayoutEditor`, `SpoolStylePicker`, `ConfirmDialog`, `ActionPrompt` and the trace's rows |
-| `src/panels/` | One component a panel: Connection, Playback, Tool mapping, Clog/Tangle Detection, MMU/Extruder synchronization, Sensors, Runtime parameters, the playback window, Toolhead movement, Spoolman library, Movement trace, Status capture and Console |
+| `src/panels/` | One component a panel: Connection, Playback, Tool mapping, Clog/Tangle Detection, Feed synchronization, Sensors, Runtime parameters, the playback window, Toolhead movement, Spoolman library, Movement trace, Status capture and Console |
 | `src/styles/style.css` | The one stylesheet |
 
 The engine's store is plain and is written many times a frame. Each drawn frame is worked out from it
@@ -232,6 +232,23 @@ update at move endpoints.
 `mmu.telemetry_mode` printer variable (off, on or next toolchange only); see the telemetry README. **Save** exports the bounded source recording as JSONL. **Load telemetry**
 opens that JSONL (or a JSON array/envelope of records) with the same replay reducer
 used live, or a saved status capture (see Live view below): the file says which it is.
+A file that is chosen or dropped, a gate's saved graph included, is first summed up in a dialog, and is loaded on **Ok** and
+left alone on **Cancel**: what kind
+of file it is, how long, its toolchanges and moves, and what it has of the sync controller and of FlowGuard's trips
+(`src/core/file-summary.ts`).
+The dialog also says when a recording was made and which print it is of, where Happy Hare's telemetry says so: the
+session record's `clock_epoch` (the Unix time at which the clock its records are stamped with read zero) and its
+`print_start` and `print_end` records, which are steps of the trace too ("Print started: cube.gcode"). A recording from
+a Happy Hare without them has neither line.
+Those two steps, and the step a toolchange in a print ends with once its filament is loaded ("Printing with T0
+(gate 0)", which takes the place of the internal "Toolchange ended"), carry a `callout` and are said in a box over
+the scene (`ScenePanel.vue`): played, the box fades in, is held and fades out over `CALLOUT_MS` of the wall clock
+whatever the playback speed, and then playback goes on; stepped to, or played as one step, it stays. Where the
+filament's unit has a sync-feedback buffer the box points at the Feed synchronization panel, since the printing that
+follows has no moves to play. Whether a print is under way is read from `print_state` in the replay state, so a
+recording from a Happy Hare without it has no such step.
+Several files given at once, a file that is not JSON at all, and any other file that cannot be loaded are refused in a
+dialog that says why, and what is shown stays as it was.
 Loading starts paused at the beginning. Printer controls are disabled,
 live updates cannot overwrite the file, and playback stops at its end. The Console
 continues working if the simulator disconnects after the page has loaded.
@@ -464,9 +481,9 @@ Telemetry view of a connected printer both meters are the printer's own status w
 A step stepped back to, or played from a recording, has the meters of where it ends: a gate change is drawn from the
 gate it left, and the meters do not go back there with it.
 
-## MMU/Extruder synchronization
+## Feed synchronization
 
-The **MMU/Extruder synchronization** panel, in the main area and shut until it is wanted, is the graph Happy Hare's
+The **Feed synchronization** panel, in the main area and shut until it is wanted, is the graph Happy Hare's
 `make plot_sync` draws of a `sync_<gate>.jsonl` (written with `sync_feedback_debug_log: 1`), with the same lines,
 marks and scales. It is drawn from one of three sources:
 
@@ -479,10 +496,10 @@ marks and scales. It is drawn from one of three sources:
   `sync_feedback_history`. The Console asks
   for them when it subscribes (`sync_feedback: true`), since a page that did not know them would make a step of
   each. They have everything a log has, and are kept a gate at a time: a gate's runs are joined end to end, with
-  the time other gates were printing left out and a reset where two runs meet, named for the run and its tool
-  ("Run 2 · T3") where the gate has more than one. The panel's heading names what is drawn ("Gate 2 · T2 · unit0 ·
+  the time other gates were printing left out and a line where two runs meet (**Change** in the key), which says
+  which run begins there ("Run 2 · T3") when it is pointed at. The panel's heading names what is drawn ("Gate 2 · T2 · unit0 ·
   loaded"), and its **Gate** list chooses: **Follow**, which is the gate that is loaded and so changes with a
-  toolchange, or one gate, which stays. They are saved with **Save telemetry** and a recording that has them draws
+  toolchange, and reads "Following T2" while it is chosen, or one gate, which stays. They are saved with **Save telemetry** and a recording that has them draws
   the graph when it is loaded: Follow is then the gate loaded where the recording is being played, with a line at
   the start of the run that the toolchange being played leads into, so stepping to the next toolchange moves the
   line or changes the gate. The Clog/Tangle Detection panel's FlowGuard dial, which a recording has no status for,

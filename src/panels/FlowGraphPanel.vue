@@ -19,7 +19,7 @@ import { computed, ref, watch } from 'vue'
 import Panel from '../components/Panel.vue'
 import FlowGraph from '../components/FlowGraph.vue'
 import { useRecordingDrop } from '../composables/useRecordingDrop'
-import { TRACE_INFO, flowReadout, shownTraces } from '../core/flow-graph.ts'
+import { TRACE_INFO, WATCHED, flowReadout, shownTraces } from '../core/flow-graph.ts'
 import type { TraceName } from '../core/flow-history.ts'
 import { useFlowGraph } from '../stores/flowGraph'
 import { usePage } from '../stores/page'
@@ -42,11 +42,12 @@ const legend = computed(() => [
   traces.value.filter((name) => !TRACE_INFO[name].debug),
   traces.value.filter((name) => TRACE_INFO[name].debug),
 ])
+// Whether FlowGuard was ever not watching, which what it watches is then drawn differently for
+const idle = computed(() => flow.history.active.includes(false))
 const present = computed(() => flow.history.t.length > 1)
 const marks = computed(() => ({
   autotune: flow.history.autotune.length > 0,
   note: flow.history.notes.length > 0,
-  inactive: flow.history.active.includes(false),
   reset: flow.history.resets.length > 0,
   trip: flow.history.trips.length > 0,
 }))
@@ -71,11 +72,21 @@ const summary = computed(() => {
     .filter(Boolean)
     .join(' · ')
 })
+// Whether it is the printer being followed that is drawn, which a dot beside the summary then says
+const live = computed(() => !flow.showingLog && !page.offline)
 // The gate to draw, as the list has it: none is the one that is loaded
 const FOLLOW = 'follow'
 const choice = computed({
   get: () => (flow.chosen === null ? FOLLOW : String(flow.chosen)),
   set: (value) => flow.choose(value === FOLLOW ? null : Number(value)),
+})
+
+// What following reads as: the tool being followed while it is, since the graph no longer names it
+const following = computed(() => {
+  const tool = flow.history.header.tool
+  return flow.chosen === null && tool !== undefined
+    ? t('Panels.FlowGraph.Following', { tool })
+    : t('Panels.FlowGraph.Follow')
 })
 
 const readout = computed(() =>
@@ -118,7 +129,7 @@ watch(
   >
     <template #heading>
       <h2 :data-short="t('Panels.FlowGraph.Short')">{{ t('Panels.FlowGraph.Title') }}</h2>
-      <span class="flow-summary" role="status">{{ summary }}</span>
+      <span class="flow-summary" role="status" :class="{ live }">{{ summary }}</span>
     </template>
     <div class="flow-tools">
       <div class="flow-buttons">
@@ -145,7 +156,7 @@ watch(
       <label v-if="!flow.showingLog && flow.source === 'stream' && flow.gates.length" class="flow-gate">
         {{ t('Panels.FlowGraph.GateLabel') }}
         <select v-model="choice" :data-tooltip="t('Panels.FlowGraph.GateTip')">
-          <option :value="FOLLOW">{{ t('Panels.FlowGraph.Follow') }}</option>
+          <option :value="FOLLOW">{{ following }}</option>
           <option v-for="gate in flow.gates" :key="gate" :value="String(gate)">
             {{ t('Panels.FlowGraph.Gate', { gate }) }}
           </option>
@@ -203,6 +214,15 @@ watch(
             <svg viewBox="0 0 22 8" aria-hidden="true"><path class="flow-line" :data-trace="name" d="M1 4H21" /></svg
             >{{ named(name) }}
           </button>
+          <span
+            v-for="name in names.filter((name) => idle && WATCHED.includes(name))"
+            :key="`${name} idle`"
+            class="flow-key"
+            :data-tooltip="t('Panels.FlowGraph.Tips.NotActive')"
+            ><svg viewBox="0 0 22 8" aria-hidden="true">
+              <path class="flow-line idle" :data-trace="name" d="M1 4H21" /></svg
+            >{{ t('Panels.FlowGraph.NotActive') }}</span
+          >
           <template v-if="at === 0">
             <span v-if="marks.autotune" class="flow-key" :data-tooltip="t('Panels.FlowGraph.Tips.Autotune')"
               ><svg viewBox="0 0 10 8" aria-hidden="true"><circle class="flow-autotune" cx="5" cy="4" r="3" /></svg
@@ -211,10 +231,6 @@ watch(
             <span v-if="marks.note" class="flow-key" :data-tooltip="t('Panels.FlowGraph.Tips.RdNote')"
               ><svg viewBox="0 0 10 8" aria-hidden="true"><path class="flow-note" d="M2 1l6 6m0 -6l-6 6" /></svg
               >{{ t('Panels.FlowGraph.RdNote') }}</span
-            >
-            <span v-if="marks.inactive" class="flow-key" :data-tooltip="t('Panels.FlowGraph.Tips.NotActive')"
-              ><svg viewBox="0 0 10 8" aria-hidden="true"><path class="flow-inactive" d="M2.5 1.5l5 5m0 -5l-5 5" /></svg
-              >{{ t('Panels.FlowGraph.NotActive') }}</span
             >
             <span v-if="marks.trip" class="flow-key" :data-tooltip="t('Panels.FlowGraph.Tips.Trip')"
               ><svg viewBox="0 0 10 8" aria-hidden="true">
