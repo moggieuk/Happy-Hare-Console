@@ -277,7 +277,6 @@
     },
     "Library": {
       "Title": "Spoolman library",
-      "Short": "Spoolman",
       "FilterPlaceholder": "Material, filament, vendor",
       "FilterLabel": "Show spools whose material, filament name or vendor has this",
       "ColorLabel": "Show spools of about this color",
@@ -344,7 +343,6 @@
     "UnitNames": "Show unit names",
     "ToolNumbers": "Show tool numbers",
     "Dimensions": "Show dimensions",
-    "LibraryDrawer": "Show Spoolman library as drawer",
     "Language": "Language",
     "LanguageLabel": "Language of the Console's text",
     "LanguageBrowser": "Browser's language",
@@ -352,6 +350,7 @@
     "EventWindowLabel": "Events kept for replay",
     "Events": "{count} events",
     "PanelLayout": "Panel layout",
+    "FillWidth": "Use the window's whole width",
     "Playback": {
       "Title": "Telemetry playback",
       "StatusTitle": "Status playback",
@@ -379,10 +378,11 @@
     "Documentation": "Documentation"
   },
   "Layout": {
-    "TileDrawer": "{name} · shown as a drawer",
+    "TileTwoThirds": "{name} · two thirds width, click to change",
     "TileHalf": "{name} · half width, click to change",
+    "TileThird": "{name} · third width, click to change",
     "TileFull": "{name} · full width, click to change",
-    "Help": "Drag to reorder · click for half width"
+    "Help": "Drag to reorder · click for width change"
   },
   "GateMenu": {
     "Select": "Select",

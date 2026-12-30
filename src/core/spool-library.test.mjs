@@ -214,7 +214,8 @@ test('a full-width wall holds sixteen spools to a shelf; narrower it holds fewer
   const narrow = rackLayout(450, 900)
   assert.deepEqual([narrow.unit, narrow.perRow], [2, 10])
   assert.ok(narrow.perRow * 22.5 * narrow.unit <= 450)
-  assert.deepEqual(rackLayout(450, 450, 8, 8), { unit: 2.5, perRow: 8 })
+  // Wider than the page usually allows: the same size, and more to a shelf
+  assert.deepEqual(rackLayout(1800, 900), { unit: 2.5, perRow: 32 })
 })
 
 test('a translucent spool keeps its alpha: wound translucent, and said so in its tooltip', () => {

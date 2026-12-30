@@ -72,7 +72,7 @@ The logic modules, in `src/core/` unless a folder is given:
 | `composables/ttg-edit.ts` | Editing the tool-to-gate map and the endless-spool groups in that chart |
 | `spool-library.ts` | The Spoolman library: every spool Spoolman knows and where each one is, as markup |
 | `spool-drop.ts`, `composables/spool-drag.ts` | What dropping a spool on a gate or the library does, as G-code; and the pointer handling of the drag |
-| `layout.ts` | Where the page's panels go: their order, and which main panels are half width |
+| `layout.ts` | Where the page's panels go: their order, which main panels are two thirds, half or a third wide, and which side panels have been moved to the main area |
 | `settings.ts` | What the Console remembers: each setting's usual value and what it may hold |
 | `settings-store.ts` | Those settings kept in the browser and in the printer's Moonraker database |
 | `toolhead-map.ts` | The toolhead movement chart: the build plate, the macros' positions, the path and its height, as SVG markup |
@@ -555,19 +555,33 @@ what is drawn as a `sync_<gate>.jsonl`, which loads back here; a saved live hist
 
 ## Panel layout
 
-**Panel layout** in the settings menu is a small map of the page: the side column's panels on the left and the main
-area's on the right. Drag a tile to move its panel within its own column, the playback window included. Click a main
-tile to switch its panel between full and half width; the playback window is always full width. Two half panels
-next to each other sit side by side, as tall as the taller of them would be alone, and are opened and shut together.
-A half panel with no half panel beside it on the page has the whole row.
+**Panel layout** in the settings menu is a small map of the page, to scale: the side column's panels on the left
+and the main area's on the right, the side column as wide as a third of the main area. Drag a tile to move its
+panel, the playback window included. Click a main tile to switch its panel between full, two thirds, half and third width (such a tile has a mark in
+its corner); the
+playback window is always full width. A panel joins the row before it where that row has room, so two halves, three
+thirds, or a half and a third sit side by side, as tall as the tallest of them would be alone, and are opened and
+shut together. Where a row has room left over, its last panel has it: the map shows that with an arrow to where the
+panel ends, and another panel that fits can still be put there.
+
+A side panel can be dragged into the main area, where it is a third wide, and back. Its contents keep the size they
+have in the side column and sit in the middle of the panel when that is stretched, wider or taller; the Sensors
+panel alone uses the room it is given, and there its width can be changed with a click like a main panel's. Back in
+the side column it has that column's width again.
 
 Movement trace and Status capture take the same place and width, since only one of them shows at a time. A panel
 that is not on the page for now (no gates, not in Live view) is dimmed in the map and can still be placed. The
-Spoolman library's tile is dimmed and fixed while the library is a drawer, and comes to life when it is a panel. Under 800px wide, where the page is one column, every panel is full width.
+Spoolman library is a drawer at the foot of the playback window and has no tile. Under 800px wide, where the page is
+one column, every panel is full width.
+
+**Use the window's whole width** lets the page grow past its usual 1400px: the side column keeps its width and the
+main area has the rest. The playback window grows no larger than it is at the usual width; a wider one shows more of
+the spool rack instead, with more gates to a row.
 
 Toolhead movement, Movement trace (and Status capture) and the Console can be made taller or shorter: drag the
 handle along the panel's foot, or focus it and press the Up and Down arrows; double-click it for the usual height
-again. Two panels side by side have one height, so a change to one is a change to both. A shut panel has no handle.
+again. Panels side by side have one height, so a change to one is a change to all, and none is shorter than a
+side panel in the row, whose contents are a fixed size. A shut panel has no handle.
 
 The layout, these heights included, is [remembered](#settings); **Reset** returns to the usual one. Panels are placed for the eye only:
 the Tab key still goes through them in their usual order.
