@@ -34,6 +34,10 @@ header {
   justify-content: space-between;
   align-items: center;
 }
+/* The page as wide as the window: the side column keeps its width and the main panels have the rest */
+[data-page-width='fill'] :is(header, main) {
+  max-width: none;
+}
 h1 {
   margin: 3px 0;
 }
@@ -54,7 +58,9 @@ h2 {
   font-size: 15px;
 }
 main {
-  max-width: 1400px;
+  /* The page's usual width, which it keeps to unless it is given the window's */
+  --page-width: 1400px;
+  max-width: var(--page-width);
   margin: auto;
   padding: 0 24px 30px;
   display: grid;
@@ -131,6 +137,10 @@ svg {
   max-height: none;
   margin: 0 -12px;
   width: calc(100% + 24px);
+}
+/* With nothing drawn yet it is no taller than a drawn scene is on a page of the usual width */
+#scene:empty {
+  max-height: 838px;
 }
 .controls {
   display: flex;
@@ -362,59 +372,67 @@ input {
   color: #ff92ac;
 }
 
-/* The main panels, each full width or, where chosen, half: two half panels next to each other share a row */
+/* The main panels, each full width or, where chosen, half or third: those next to each other share a row */
 main > section {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 16px;
   align-self: start;
   align-items: start;
 }
+/* Each panel says how many of the six columns it has */
 main > section > * {
-  grid-column: 1 / -1;
   min-width: 0;
 }
-main > section > .half {
-  grid-column: span 1;
-}
 /* Two panels in a row are as tall as the taller would be alone, the other's contents growing to fill it */
-main > section > .half {
+main > section > .shared {
   align-self: stretch;
 }
-main > section > .half:not(.collapsed, [hidden]) {
+main > section > .shared:not(.collapsed, [hidden]) {
   display: flex;
   flex-direction: column;
 }
-main > section > .half:not(.collapsed) > :is(#trace, #status-capture, #mini-console, #spool-wall, #thm-map) {
+main > section > .shared:not(.collapsed) > :is(#trace, #status-capture, #mini-console, #thm-map) {
   flex: 1 1 auto;
   min-height: 0;
 }
-main > section > .half:not(.collapsed) > #thm-map {
+main > section > .shared:not(.collapsed) > #thm-map {
   flex-basis: 330px;
   max-height: none;
 }
 /* Across the whole width the toolhead's map has half as much height again */
-main > section > :not(.half) > #thm-map {
+main > section > :not(.shared) > #thm-map {
   max-width: 1038px;
   max-height: 495px;
 }
-/* The library as a panel, and the trace, are as tall as the toolhead's: what they list takes what is left and scrolls */
-main > section > :is(#spool-library, [data-panel='trace']):not(.collapsed, [hidden], .resized) {
+/* The trace is as tall as the toolhead's panel: what it lists takes what is left and scrolls */
+main > section > [data-panel='trace']:not(.collapsed, [hidden], .resized) {
   min-height: 384px;
 }
-main > section > :is(#spool-library, [data-panel='trace']):not(.collapsed, [hidden]) {
+main > section > [data-panel='trace']:not(.collapsed, [hidden]) {
   display: flex;
   flex-direction: column;
-}
-main > section > #spool-library:not(.collapsed) > #spool-wall {
-  flex: 1 1 0;
-  min-height: 0;
-  max-height: none;
 }
 main > section > [data-panel='trace']:not(.collapsed) > :is(#trace, #status-capture) {
   flex: 1 1 0;
   min-height: 0;
   height: auto;
+}
+/* The contents of a panel made for the side column are one block, which in the side column is not there to the
+   layout. In the main area it keeps the width it has in the side column and sits in the middle of the panel, however far that is stretched */
+.panel-body {
+  display: contents;
+}
+main > section > :has(> .panel-body):not(.collapsed, [hidden]) {
+  display: flex;
+  flex-direction: column;
+}
+main > section > :not(.collapsed) > .panel-body {
+  display: block;
+  flex: none;
+  width: 282px;
+  max-width: 100%;
+  margin: auto;
 }
 /* A panel given a height of its own: what it lists or charts takes what is left */
 .resized:not(.collapsed, [hidden]) {
@@ -464,27 +482,33 @@ body.resizing-panel {
   user-select: none;
 }
 /* A half panel's title is its short one */
-main > section > .half h2[data-short] {
+main > section > .shared h2[data-short] {
   font-size: 0;
 }
-main > section > .half h2[data-short]::after {
+main > section > .shared h2[data-short]::after {
   content: attr(data-short);
   font-size: 15px;
 }
 @media (max-width: 800px) {
-  main > section > .half {
-    grid-column: 1 / -1;
+  main > section > :not(.collapsed) > .panel-body {
+    width: auto;
+    margin: 0;
   }
-  main > section > .half h2[data-short] {
+  /* One column: every panel has the whole width, whatever the layout gives it */
+  main > section > * {
+    grid-column: 1 / -1 !important;
+  }
+  main > section > .shared h2[data-short] {
     font-size: 15px;
   }
-  main > section > .half h2[data-short]::after {
+  main > section > .shared h2[data-short]::after {
     content: none;
   }
 }
+/* To scale: the side column is as wide as a third of the main area */
 .layout-map {
   display: grid;
-  grid-template-columns: 1fr 2fr;
+  grid-template-columns: 1fr 3fr;
   gap: 6px;
   align-items: start;
 }
@@ -496,11 +520,52 @@ main > section > .half h2[data-short]::after {
   min-width: 0;
 }
 .layout-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 3px;
 }
-.layout-row.lone .layout-tile {
+/* The room a row has left over, which its last panel has on the page: an arrow to where that panel would end */
+.layout-spare {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding: 0 14px 0 3px;
+  opacity: 0.8;
+}
+.layout-spare::before {
+  content: '';
+  flex: 1;
+  height: 0;
+  border-top: 2px solid #b9c7d3;
+}
+.layout-spare > span {
+  width: 6px;
+  height: 6px;
+  margin-left: -6px;
+  border: solid #b9c7d3;
+  border-width: 2px 2px 0 0;
+  transform: rotate(45deg);
+}
+.layout-spare::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 9px;
+  border: 2px solid #b9c7d3;
+  border-left: 0;
+  border-radius: 0 4px 4px 0;
+}
+[data-theme='dark'] .layout-spare::before,
+[data-theme='dark'] .layout-spare::after,
+[data-theme='dark'] .layout-spare > span {
+  border-color: #526779;
+}
+.layout-tile {
   flex: 0 0 calc(50% - 1.5px);
+}
+.layout-row.lone.third .layout-tile {
+  flex: 0 0 calc(33.3% - 2px);
 }
 /* On the page a half panel alone in its row has the whole row */
 .layout-row.lone::after {
@@ -534,6 +599,20 @@ main > section > .half h2[data-short]::after {
 .layout-side .layout-tile {
   flex: none;
 }
+/* A tile whose width a click changes: a small mark in its bottom right corner */
+.layout-tile.sizable {
+  position: relative;
+}
+.layout-tile.sizable::after {
+  content: '';
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  border: solid transparent;
+  border-width: 0 0 7px 7px;
+  border-bottom-color: currentColor;
+  opacity: 0.65;
+}
 .layout-tile[data-tile='scene'] {
   height: 33px;
   line-height: 29px;
@@ -545,9 +624,6 @@ main > section > .half h2[data-short]::after {
 }
 .layout-tile.absent {
   opacity: 0.45;
-}
-.layout-tile:disabled {
-  cursor: default;
 }
 .layout-tile.dragging {
   outline: 2px solid #f0a020;
@@ -565,7 +641,14 @@ body.dragging-layout .layout-tile {
   gap: 8px;
   margin-top: 6px;
 }
+/* Small enough to stand on one line beside the button */
+.layout-help .note {
+  margin: 0;
+  font-size: 10.5px;
+  white-space: nowrap;
+}
 .layout-reset {
+  flex: none;
   margin: 0;
   padding: 2px 10px;
   font-size: 11px;
@@ -2495,14 +2578,6 @@ button.collapse-toggle,
     order: 3;
     flex: 1 1 100%;
   }
-}
-.half .library-heading h2 {
-  flex: 0 0 auto;
-  white-space: nowrap;
-}
-.half .library-tools {
-  flex: 0 0 auto;
-  margin-left: auto;
 }
 #library-refresh {
   flex: none;

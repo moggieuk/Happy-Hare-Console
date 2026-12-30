@@ -119,6 +119,16 @@ Give a module's shapes real types: no `any`, and `unknown` for what arrives from
 - **The scene's components only draw.** What is drawn, and where, is worked out in `src/scene/model/`;
   a part's template renders the drawing it is given. The spools are the exception: `SpoolMount.vue`
   holds a `SpoolRenderer`, which keeps its own nodes between frames.
+- **A panel's place belongs to the layout.** `src/core/layout.ts` works out the order, the width
+  (full, two thirds, half or a third) and the rows of the main area, and `Panel.vue` applies it. A
+  side panel dragged to the main area is the same component, teleported there by `App.vue`, so
+  nothing may assume a panel's parent or column: style it by its own id or `data-panel`, not by
+  `.left-column`. There its contents are held in `.panel-body` at the side column's width unless
+  `layout.ts` lists it as fluid. A main panel that shares its row has the class `.shared`. A new
+  panel is added to `PANELS`, and the Spoolman library, a drawer in the playback window, is not one.
+- **The scene grows wider, not taller.** Past `maxScenePx` (`src/scene/model/rack.ts`) the scale
+  holds and the viewBox opens out to each side, which shows more of the rack. What is drawn to the
+  scene's edges takes them from the frame's `bleed`, never from `SCENE_WIDTH` alone.
 - **Happy Hare is a separate repository.** The telemetry stream, the `mmu_machine` object and the
   simulator's `sim.console.*` calls are a contract with it. A change to what the Console expects
   usually needs a matching change there, and nothing here tests that side.

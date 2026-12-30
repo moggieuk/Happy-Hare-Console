@@ -18,7 +18,6 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useSettings, type Settings } from '../stores/settings'
 import { PLAYBACK_SPEEDS } from '../core/settings.ts'
 import { usePage } from '../stores/page'
-import { useLibrary } from '../stores/library'
 import { useUi } from '../stores/ui'
 import LayoutEditor from './LayoutEditor.vue'
 import SpoolStylePicker from './SpoolStylePicker.vue'
@@ -29,8 +28,7 @@ const EVENT_WINDOWS = [500, 1000, 2500, 5000, 10000]
 const version = __CONSOLE_VERSION__
 const settings = useSettings(),
   ui = useUi(),
-  page = usePage(),
-  library = useLibrary()
+  page = usePage()
 const open = ref(false)
 const toggle = ref<HTMLElement | null>(null),
   menu = ref<HTMLElement | null>(null)
@@ -40,9 +38,9 @@ const dark = computed({
   get: () => settings.values.theme === 'dark',
   set: (on) => settings.set('theme', on ? 'dark' : 'light'),
 })
-const drawer = computed({
-  get: () => settings.values.libraryLayout === 'drawer',
-  set: (on) => settings.set('libraryLayout', on ? 'drawer' : 'panel'),
+const fill = computed({
+  get: () => settings.values.pageWidth === 'fill',
+  set: (on) => settings.set('pageWidth', on ? 'fill' : 'fixed'),
 })
 const spoolRealism = setting('spoolRealism'),
   spoolAngle = setting('spoolAngle'),
@@ -159,9 +157,6 @@ onBeforeUnmount(() => {
         ><input id="show-dimensions" v-model="showDimensions" type="checkbox" />{{ t('Settings.Dimensions') }}</label
       >
     </div>
-    <label v-show="library.available" class="playback-option"
-      ><input id="library-layout" v-model="drawer" type="checkbox" />{{ t('Settings.LibraryDrawer') }}</label
-    >
     <label class="nozzle-control setting-select" for="language"
       >{{ t('Settings.Language') }}
       <select id="language" v-model="language" :aria-label="t('Settings.LanguageLabel')">
@@ -181,6 +176,9 @@ onBeforeUnmount(() => {
       {{ t('Settings.PanelLayout') }}
     </div>
     <LayoutEditor />
+    <label class="playback-option"
+      ><input id="page-width" v-model="fill" type="checkbox" />{{ t('Settings.FillWidth') }}</label
+    >
     <div id="telemetry-settings-divider" class="settings-divider" role="separator" :aria-label="playbackTitle">
       {{ playbackTitle }}
     </div>

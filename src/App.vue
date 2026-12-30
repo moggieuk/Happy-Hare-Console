@@ -58,8 +58,21 @@ watchEffect(() => {
   document.documentElement.dataset.theme = settings.values.theme
 })
 watchEffect(() => {
+  document.documentElement.dataset.pageWidth = settings.values.pageWidth
+})
+watchEffect(() => {
   loadLocale(chosenLocale(settings.values.language, navigator.languages)).catch(() => loadLocale(FALLBACK))
 })
+
+// The side column's panels, by their names in the layout
+const SIDE_PANELS = [
+  ['connection', ConnectionPanel],
+  ['playback', PlaybackPanel],
+  ['tool-mapping', ToolMappingPanel],
+  ['flowguard', FlowGuardPanel],
+  ['sensors', SensorsPanel],
+  ['parameters', ParametersPanel],
+] as const
 
 const stops: Array<() => void> = []
 onMounted(() => {
@@ -103,14 +116,12 @@ onBeforeUnmount(() => stops.forEach((stop) => stop()))
   </header>
   <main>
     <div class="left-column">
-      <ConnectionPanel />
-      <PlaybackPanel />
-      <ToolMappingPanel />
-      <FlowGuardPanel />
-      <SensorsPanel />
-      <ParametersPanel />
+      <!-- A side panel moved to the main area is drawn there, and is still the same panel -->
+      <Teleport v-for="[id, panel] in SIDE_PANELS" :key="id" to="#main-panels" :disabled="!ui.inMain(id)" defer>
+        <component :is="panel" />
+      </Teleport>
     </div>
-    <section>
+    <section id="main-panels">
       <ScenePanel />
       <ToolheadPanel />
       <LibraryPanel />

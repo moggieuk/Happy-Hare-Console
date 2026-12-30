@@ -2351,3 +2351,18 @@ test('a park behind where the path map ends still moves with its filament', () =
   assert.equal(at(-200), 316)
   assert.equal(at(-300), 276)
 })
+
+test('a scene wider than usual gives the rack more room: more gates to a row, and less to scroll to', () => {
+  const options = { spacing: 54, angle: (77 * Math.PI) / 180, focus: 10 }
+  const units = [
+    { name: 'a', gates: Array.from({ length: 16 }, (_, i) => i), selector_type: 'LinearSelector' },
+    { name: 'b', gates: [16, 17, 18], selector_type: 'LinearSelector' },
+  ]
+  const usual = rackGrid(units, { ...options, bleed: 10 }),
+    wide = rackGrid(units, { ...options, bleed: 510, extend: 500 })
+  assert.equal(usual.units[0].rows, 2)
+  assert.equal(wide.units[0].rows, 1)
+  assert.ok(usual.overflow.left && !wide.overflow.left && !wide.overflow.right)
+  // With all of it in view there is nowhere to scroll to
+  assert.equal(rackGrid(units, { ...options, bleed: 510, extend: 500, manual: 100000 }).manual, 0)
+})

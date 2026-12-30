@@ -31,7 +31,8 @@ interface Choices {
   unitNames: boolean
   toolNumbers: boolean
   showDimensions: boolean
-  libraryLayout: 'drawer' | 'panel'
+  // The page held to its usual width, or as wide as the window
+  pageWidth: 'fixed' | 'fill'
   statusHistory: number
   bowdenSpeed: number
   purgeSpeed: number
@@ -72,7 +73,7 @@ const SETTINGS: { [K in keyof Choices]: [usual: Choices[K], valid: Valid] } = {
   unitNames: [true, flag],
   toolNumbers: [true, flag],
   showDimensions: [true, flag],
-  libraryLayout: ['drawer', oneOf('drawer', 'panel')],
+  pageWidth: ['fixed', oneOf('fixed', 'fill')],
   statusHistory: [5000, oneOf(500, 1000, 2500, 5000, 10000)],
   bowdenSpeed: [2, oneOf(1, 2, 4)],
   purgeSpeed: [4, oneOf(1, 4, 8)],

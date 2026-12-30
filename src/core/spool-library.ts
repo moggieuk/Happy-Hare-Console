@@ -231,13 +231,15 @@ const LIBRARY_CELL = { x: -6, y: -19, width: 22, height: 36 }
 // How far apart the spools stand, in the same units: almost touching
 const LIBRARY_PITCH = 22.5
 
-// How large the spools are drawn, in pixels to a unit, and how many stand on a shelf. A wall as wide as the page allows
-// holds sixteen to a shelf. Narrower, they stay that size and fewer fit, down to ten; narrower still, ten are kept and
-// the spools are drawn smaller. A panel at half width asks for eight exactly
-export function rackLayout(width: number, fullWidth: number, most = 16, fewest = 10) {
-  const full = fullWidth / (most * LIBRARY_PITCH),
-    unit = Math.min(full, width / (fewest * LIBRARY_PITCH))
-  return { unit, perRow: Math.max(fewest, Math.min(most, Math.floor(width / (LIBRARY_PITCH * unit) + 1e-6))) }
+// How large the spools are drawn, in pixels to a unit, and how many stand on a shelf. A wall as wide as the page
+// usually allows (`fullWidth`) holds sixteen to a shelf. Narrower, they stay that size and fewer fit, down to ten;
+// narrower still, ten are kept and the spools are drawn smaller. Wider, on a page with the whole window's width, they
+// stay that size too and the shelf holds more
+const SHELF_USUAL = 16,
+  SHELF_FEWEST = 10
+export function rackLayout(width: number, fullWidth: number) {
+  const unit = Math.min(fullWidth / (SHELF_USUAL * LIBRARY_PITCH), width / (SHELF_FEWEST * LIBRARY_PITCH))
+  return { unit, perRow: Math.max(SHELF_FEWEST, Math.floor(width / (LIBRARY_PITCH * unit) + 1e-6)) }
 }
 
 // One cell for each spool, on a shelf: the spool as the MMU draws it. The cell carries the spool's id for whatever is

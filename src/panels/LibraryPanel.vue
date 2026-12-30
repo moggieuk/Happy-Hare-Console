@@ -5,8 +5,7 @@
   Copyright (C) 2022-2026  moggieuk#6538 (discord)
                            moggieuk@hotmail.com
 
-  Goal: The Spoolman library: a drawer at the foot of the playback window, two shelves deep, unless a panel of
-        its own is chosen
+  Goal: The Spoolman library: a drawer at the foot of the playback window, two shelves deep
 
   (\_/)
   ( *,*)
@@ -42,7 +41,6 @@ const panel = ref<InstanceType<typeof Panel> | null>(null)
 const wall = ref<HTMLElement | null>(null),
   rack = ref<HTMLElement | null>(null),
   aside = ref<HTMLElement | null>(null)
-const drawer = computed(() => settings.values.libraryLayout === 'drawer')
 const spoolStyle = computed(() => ({ style: settings.values.spoolStyle, realism: settings.values.spoolRealism }))
 const markup = computed(() => spoolLibraryMarkup(library.shown, spoolStyle.value))
 const line = computed(() => (page.offline ? '' : spoolmanModeLine(library.mode)))
@@ -63,27 +61,24 @@ watchEffect(() => {
 // Where nothing can be dragged, nothing offers to be
 watchEffect(() => document.body.classList.toggle('spools-fixed', page.offline || !canAssign(library.mode)))
 
-// The spools are sized to the wall: see rackLayout. What the wall would be on a page at its full width is the wall as
-// it is and the width the page has lost, while the page still has its two columns
+// The spools are sized to the wall: see rackLayout. What the wall would be on a page at its usual width is the wall as
+// it is and the width the page has lost, or less the width it has gained where it has the whole window's: there the
+// spools stay that size and the shelves hold more. That holds while the page still has its two columns
 let fullWidth = 0
 function size() {
-  const card = wall.value?.parentElement,
-    shelf = rack.value,
+  const shelf = rack.value,
     main = document.querySelector('main')
-  if (!card || !shelf || !main) return
+  if (!wall.value || !shelf || !main) return
   const style = getComputedStyle(main),
     padding = getComputedStyle(shelf)
   const width = shelf.clientWidth - parseFloat(padding.paddingLeft) - parseFloat(padding.paddingRight)
   if (!(width > 0)) return
-  // A panel set to half the main area's width holds eight to a shelf
-  const half =
-    card.classList.contains('half') && !drawer.value && card.offsetWidth < card.parentElement!.clientWidth * 0.75
-  if (!half && style.gridTemplateColumns.trim().split(/\s+/).length > 1)
-    fullWidth = width + Math.max(0, parseFloat(style.maxWidth) - parseFloat(style.width))
-  const layout = half ? rackLayout(width, width, 8, 8) : rackLayout(width, fullWidth || width)
-  wall.value!.style.setProperty('--unit', `${(layout.unit * 0.999).toFixed(3)}px`)
+  if (style.gridTemplateColumns.trim().split(/\s+/).length > 1)
+    fullWidth = width + parseFloat(style.getPropertyValue('--page-width')) - parseFloat(style.width)
+  const layout = rackLayout(width, fullWidth || width)
+  wall.value.style.setProperty('--unit', `${(layout.unit * 0.999).toFixed(3)}px`)
 }
-watch([markup, drawer], () =>
+watch(markup, () =>
   nextTick(() => {
     size()
     engine().redraw()
@@ -170,21 +165,21 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <Teleport defer to="[data-panel=scene]" :disabled="!drawer">
+  <Teleport defer to="[data-panel=scene]">
     <Panel
       id="spool-library"
       ref="panel"
-      :class="drawer ? 'library-drawer' : 'card'"
+      class="library-drawer"
       panel="library"
       :name="t('Panels.Library.Title')"
       start-collapsed
       heading-class="library-heading"
-      :drawer="drawer"
+      drawer
       :hidden="!library.available || page.offline"
     >
       <template #heading>
-        <!-- As a drawer its title opens and shuts it, as its arrow does -->
-        <h2 :data-short="t('Panels.Library.Short')" @click="drawer && panel?.toggle()">
+        <!-- Its title opens and shuts it, as its arrow does -->
+        <h2 @click="panel?.toggle()">
           {{ t('Panels.Library.Title') }}
         </h2>
         <div class="library-search">

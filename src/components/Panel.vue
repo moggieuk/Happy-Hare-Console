@@ -17,7 +17,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, onUpdated, ref, watchEffect } from 'vue'
 import { useUi } from '../stores/ui'
-import { canResize } from '../core/layout.ts'
+import { canResize, keepsSize } from '../core/layout.ts'
 import { t } from '../composables/useI18n'
 
 defineOptions({ inheritAttrs: false })
@@ -45,15 +45,21 @@ const { entry, remove } = ui.register({
   id: props.view || props.panel,
   startCollapsed: props.startCollapsed,
   present: true,
-  drawer: false,
 })
 const collapsed = computed(() => props.collapsible && ui.collapsed(entry))
+
+// The contents of a panel made for the side column are held together: moved to the main area they keep their size,
+// in the middle of the panel
+const held = keepsSize(props.panel)
 
 const resizable = computed(() => canResize(props.panel) && !collapsed.value)
 const height = computed(() => (resizable.value ? ui.height(props.panel) : null))
 const STEP_PX = 16
 let drag: { y: number; from: number; moved: boolean } | null = null
 const measured = () => root.value!.getBoundingClientRect().height
+// The height it has on the page: the one it was given, or more where a panel beside it that cannot be made
+// shorter is taller. That is the height kept, so the handle always moves the panel from where it is seen to be
+const shown = () => Math.max(height.value ?? 0, measured())
 function move(event: PointerEvent) {
   if (!drag) return
   event.preventDefault()
@@ -65,7 +71,7 @@ function end() {
   document.removeEventListener('pointerup', end)
   document.removeEventListener('pointercancel', end)
   document.body.classList.remove('resizing-panel')
-  if (drag?.moved) ui.setHeight(props.panel, height.value)
+  if (drag?.moved) ui.setHeight(props.panel, shown())
   drag = null
 }
 function press(event: PointerEvent) {
@@ -77,16 +83,15 @@ function press(event: PointerEvent) {
   document.addEventListener('pointerup', end)
   document.addEventListener('pointercancel', end)
 }
-const step = (by: number) => ui.setHeight(props.panel, (height.value ?? measured()) + by)
+const step = (by: number) => ui.setHeight(props.panel, shown() + by)
 
 watchEffect(() => {
   entry.present = !props.hidden
-  entry.drawer = props.drawer
 })
 // The classes are set one at a time: a spool being dragged gives the library's element one of its own
 function classes() {
   root.value?.classList.toggle('collapsed', collapsed.value)
-  root.value?.classList.toggle('half', ui.half(props.panel))
+  root.value?.classList.toggle('shared', ui.shared(props.panel))
   root.value?.classList.toggle('resized', height.value !== null)
 }
 onMounted(() => watchEffect(classes))
@@ -106,7 +111,16 @@ defineExpose({ expand: () => ui.expand(entry), toggle: () => ui.toggle(entry), c
     v-bind="$attrs"
     :hidden="hidden"
     :data-panel="panel"
-    :style="{ order: ui.order(panel), height: height === null ? undefined : `${height}px` }"
+    :style="
+      drawer
+        ? undefined
+        : {
+            order: ui.order(panel),
+            gridColumn: `span ${ui.span(panel)}`,
+            // The least it is: a panel beside it whose contents are a fixed size may hold the row taller
+            minHeight: height === null ? undefined : `${height}px`,
+          }
+    "
   >
     <div class="heading" :class="headingClass">
       <button
@@ -121,7 +135,8 @@ defineExpose({ expand: () => ui.expand(entry), toggle: () => ui.toggle(entry), c
       </button>
       <slot name="heading" />
     </div>
-    <slot />
+    <div v-if="held" class="panel-body"><slot /></div>
+    <slot v-else />
     <div
       v-if="resizable"
       class="panel-resize"
