@@ -450,7 +450,8 @@ main > section > .resized:not(.collapsed) > :is(#trace, #status-capture, #mini-c
   position: relative;
   flex: none;
   height: 14px;
-  margin: 0 -18px -14px;
+  /* At the panel's foot whatever is above it: a panel held taller by the one beside it may have room to spare */
+  margin: auto -18px -14px;
   cursor: ns-resize;
   touch-action: none;
 }
@@ -3036,6 +3037,14 @@ body.refusing-spool #console-tooltip {
   position: relative;
   height: 340px;
   min-height: 120px;
+}
+/* Beside a taller panel the plot takes the height the row has to spare */
+main > section > #flow-graph.shared:not(.collapsed) > .flow-graph {
+  flex: 1 1 auto;
+}
+main > section > #flow-graph.shared:not(.collapsed) .flow-frame {
+  flex: 1 1 340px;
+  height: auto;
 }
 #flow-graph.resized:not(.collapsed) > .flow-graph {
   flex: 1 1 0;
