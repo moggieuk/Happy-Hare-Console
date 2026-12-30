@@ -562,7 +562,9 @@ its corner); the
 playback window is always full width. A panel joins the row before it where that row has room, so two halves, three
 thirds, or a half and a third sit side by side, as tall as the tallest of them would be alone, and are opened and
 shut together. Where a row has room left over, its last panel has it: the map shows that with an arrow to where the
-panel ends, and another panel that fits can still be put there.
+panel ends (not after a panel of a fixed width, which stays the width it is), and another panel can still be put
+there: one too wide for the room is made the widest that fits while it is held there, and has its own width again
+when dragged on.
 
 A side panel can be dragged into the main area, where it is a third wide and never wider than it is in the side
 column, and back: where the page has the window's width, the other panels in its row have what it leaves. The

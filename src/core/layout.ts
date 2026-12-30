@@ -142,7 +142,7 @@ export function moveTile(layout: Layout, id: string, index: number, to?: Column)
 // A row is six columns wide, and a tile takes this many of them
 export const ROW_SPAN = 6
 // The widths a panel may have, widest first, each with how many of the row's columns it takes and how a tile says it
-type Width = 'full' | 'twoThirds' | 'half' | 'third'
+export type Width = 'full' | 'twoThirds' | 'half' | 'third'
 const WIDTHS: Record<Width, { span: number; flag: Partial<Tile> }> = {
   full: { span: 6, flag: {} },
   twoThirds: { span: 4, flag: { twoThirds: true } },
@@ -166,6 +166,24 @@ export function cycleWidth(layout: Layout, id: string): Layout {
       return { id: tile.id, ...WIDTHS[next].flag, ...(tile.height !== undefined && { height: tile.height }) }
     }),
   }
+}
+
+// The panel at the width given, where its width can be set
+export function setWidth(layout: Layout, id: string, width: Width): Layout {
+  const tile = layout.main.find((other) => other.id === id)
+  if (!tile || !canSetWidth(id) || widthOf(tile) === width) return layout
+  return {
+    ...layout,
+    main: layout.main.map((other) =>
+      other === tile ? { id, ...WIDTHS[width].flag, ...(tile.height !== undefined && { height: tile.height }) } : other,
+    ),
+  }
+}
+// The width a panel of the width given has in a row with this many columns left: its own where that fits, else the
+// widest that does, and its own again where none does
+export function widthToFit(width: Width, room: number): Width {
+  if (WIDTHS[width].span <= room) return width
+  return ORDER.find((other) => WIDTHS[other].span <= room) ?? width
 }
 
 // The panels given a height, or with `null` their usual one again

@@ -28,7 +28,10 @@ import {
   canSetWidth,
   isSide,
   fixedWidth,
+  setWidth,
+  widthToFit,
 } from '../core/layout.ts'
+import type { Width } from '../core/layout.ts'
 import { key } from '../core/i18n.ts'
 import type { MessageKey } from '../core/i18n.ts'
 import { useUi } from '../stores/ui'
@@ -59,6 +62,9 @@ function reset() {
 const editor = ref<HTMLElement | null>(null)
 const drag = ref<string | null>(null)
 let pending: { id: string; x: number; y: number } | null = null
+// The width the dragged tile had when it was picked up, where its width can be set: it has it again wherever it
+// fits
+let origin: Width | null = null
 
 function tile(id: string) {
   const main = ui.layout.main.find((item) => item.id === id),
@@ -89,36 +95,57 @@ const rows = computed(() =>
 
 // Where the dragged tile would stand. A side tile goes to the column the pointer is over, a main tile stays in the
 // main area. In the side column it stands after every other tile whose middle is above the pointer; in the main
-// area after every other tile above the pointer, or left of it in the pointer's own row
+// area after every other tile above the pointer, or left of it in the pointer's own row. `room` is how many columns
+// that row has left where the tile would end it, the room it is being dragged to
 function placeAt(x: number, y: number) {
   const main = editor.value!.querySelector('.layout-main')!
   const to = !isSide(drag.value!) || x >= main.getBoundingClientRect().left ? 'main' : 'side'
   const column = to === 'main' ? main : editor.value!.querySelector('.layout-side')!
-  const index = [...column.querySelectorAll<HTMLElement>('.layout-tile')]
-    .filter((other) => other.dataset.tile !== drag.value)
-    .filter((other) => {
+  const others = (within: Element) =>
+    [...within.querySelectorAll<HTMLElement>('.layout-tile')].filter((other) => other.dataset.tile !== drag.value)
+  const index = others(column).filter((other) => {
+    const box = other.getBoundingClientRect()
+    if (to === 'side') return box.top + box.height / 2 < y
+    return box.bottom <= y || (box.top <= y && box.left + box.width / 2 < x)
+  }).length
+  let room: number | null = null
+  if (to === 'main') {
+    const row = [...main.querySelectorAll('.layout-row')].find((each) => {
+      const box = each.getBoundingClientRect()
+      return box.top <= y && y < box.bottom
+    })
+    const before = row ? others(row) : []
+    const ends = before.every((other) => {
       const box = other.getBoundingClientRect()
-      if (to === 'side') return box.top + box.height / 2 < y
-      return box.bottom <= y || (box.top <= y && box.left + box.width / 2 < x)
-    }).length
-  return { to, index } as const
+      return box.left + box.width / 2 < x
+    })
+    if (before.length && ends)
+      room =
+        ROW_SPAN -
+        before.reduce((sum, other) => sum + spanOf(ui.layout.main.find((item) => item.id === other.dataset.tile)!), 0)
+  }
+  return { to, index, room } as const
 }
 function move(event: PointerEvent) {
   if (!drag.value && pending && Math.hypot(event.clientX - pending.x, event.clientY - pending.y) >= START_PX) {
     drag.value = pending.id
+    const tile = ui.layout.main.find((item) => item.id === pending!.id)
+    origin = tile && canSetWidth(tile.id) ? widthOf(tile) : null
     document.body.classList.add('dragging-layout')
   }
   if (!drag.value) return
   event.preventDefault()
-  const { to, index } = placeAt(event.clientX, event.clientY)
-  ui.setLayout(moveTile(ui.layout, drag.value, index, to))
+  const { to, index, room } = placeAt(event.clientX, event.clientY)
+  const moved = moveTile(ui.layout, drag.value, index, to)
+  // Dragged to the room a row has left, it is made to fit there
+  ui.setLayout(origin ? setWidth(moved, drag.value, room === null ? origin : widthToFit(origin, room)) : moved)
 }
 function end() {
   document.removeEventListener('pointermove', move)
   document.removeEventListener('pointerup', end)
   document.removeEventListener('pointercancel', end)
   if (drag.value) swallowClick()
-  drag.value = pending = null
+  drag.value = pending = origin = null
   document.body.classList.remove('dragging-layout')
 }
 function press(event: PointerEvent) {

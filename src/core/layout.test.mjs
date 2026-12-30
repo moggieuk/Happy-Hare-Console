@@ -25,6 +25,8 @@ import {
   mainRows,
   mainSpans,
   mainShares,
+  setWidth,
+  widthToFit,
   keepsSize,
 } from './layout.ts'
 
@@ -230,4 +232,20 @@ test('the clog and tangle meters start in the main area, a narrow panel to the l
   assert.deepEqual(normalizeLayout(JSON.parse(JSON.stringify(DEFAULT_LAYOUT))), DEFAULT_LAYOUT)
   // One saved before the meters had a place in the main area keeps them in the side column
   assert.deepEqual(normalizeLayout(JSON.parse(JSON.stringify(PLAIN))), PLAIN)
+})
+
+test('a panel dragged to the room a row has left is made the widest that fits there', () => {
+  assert.equal(widthToFit('full', 3), 'half')
+  assert.equal(widthToFit('full', 4), 'twoThirds')
+  assert.equal(widthToFit('twoThirds', 2), 'third')
+  // One that fits keeps its width, and so does one that no width would make fit
+  assert.equal(widthToFit('third', 4), 'third')
+  assert.equal(widthToFit('half', 1), 'half')
+  // The console after the toolhead's half, with the trace moved away, shares its row as a half
+  const apart = moveTile(PLAIN, 'trace', 5)
+  const fitted = setWidth(moveTile(apart, 'console', 2), 'console', widthToFit('full', 3))
+  assert.deepEqual(mainRows(fitted).slice(1, 2), [['toolhead-movement', 'console']])
+  // A panel whose width cannot be set is left as it is
+  assert.equal(setWidth(PLAIN, 'scene', 'half'), PLAIN)
+  assert.equal(setWidth(PLAIN, 'flow-graph', 'full'), PLAIN)
 })
