@@ -32,7 +32,7 @@ test('the subscription note is information that gives way, the amber box is for 
   assert.equal(shown.warning, '')
   assert.match(shown.info, /subscriptions may skip/)
   shown = boxes(['IN BOWDEN but the toolhead sensor is triggered'])
-  assert.equal(shown.warning, 'Status is ambiguous: IN BOWDEN but the toolhead sensor is triggered')
+  assert.equal(shown.warning, 'IN BOWDEN but the toolhead sensor is triggered')
   assert.notEqual(shown.info, '') // A second box moves it down; it is still there to read
   store.pauseShown = true
   assert.equal(boxes(['IN BOWDEN but the toolhead sensor is triggered']).info, '') // A third takes its place, and it stays out
@@ -47,7 +47,7 @@ test('the subscription note is information that gives way, the amber box is for 
   assert.deepEqual(boxes([], 'Selector: moved'), { info: 'Selector: moved', warning: '', linger: false })
   assert.deepEqual(
     boxes(['sensor conflict'], 'Selector: moved'), // Each in its own box
-    { info: 'Selector: moved', warning: 'Displayed tip adjusted to sensor readings: sensor conflict', linger: false },
+    { info: 'Selector: moved', warning: 'sensor conflict', linger: false },
   )
   store.viewMode = 'live'
   store.setup.connection_kind = 'live_machine'

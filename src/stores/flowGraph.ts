@@ -25,6 +25,8 @@ import type { TimeRange } from '../core/flow-graph.ts'
 import { flowLogText, isFlowLog, parseFlowLog } from '../core/flow-log.ts'
 import { isFlowFile, parseFlowFile } from '../core/flow-stream.ts'
 import type { StreamFlow } from '../core/flow-stream.ts'
+import { gateSummary } from '../core/file-summary.ts'
+import { usePage } from './page'
 
 // The most of a log that is read to tell what it is
 const SNIFF_BYTES = 4096
@@ -98,17 +100,20 @@ export const useFlowGraph = defineStore('flowGraph', () => {
     try {
       const text = await chosenFile.text()
       let parsed: FlowHistory
+      let read: StreamFlow | null = null
       if (isFlowFile(text)) {
-        file = parseFlowFile(text)
-        parsed = file.history(file.gates()[0] ?? null)
+        read = parseFlowFile(text)
+        parsed = read.history(read.gates()[0] ?? null)
       } else {
-        file = null
         parsed = parseFlowLog(text)
         // Happy Hare names the log for its gate
         const named = /sync_(\d+)\.jsonl?$/i.exec(chosenFile.name)
         if (named) parsed.header.gate = Number(named[1])
       }
       if (!parsed.t.length) throw Error(t('Panels.FlowGraph.NotALog', { name: chosenFile.name }))
+      // What it holds is said first, and it is drawn only if that is accepted
+      if (!(await usePage().confirmFile(gateSummary(chosenFile.name, parsed, !read)))) return
+      file = read
       log.value = parsed
       logName.value = chosenFile.name
       zoom.value = null
@@ -116,7 +121,7 @@ export const useFlowGraph = defineStore('flowGraph', () => {
       error.value = ''
       loaded.value++
     } catch (failure) {
-      error.value = (failure as Error).message
+      error.value = usePage().fileError = (failure as Error).message
     }
   }
   function closeFile() {

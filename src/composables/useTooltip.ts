@@ -34,11 +34,22 @@ export function installTooltip() {
   tooltip.id = 'console-tooltip'
   tooltip.setAttribute('role', 'tooltip')
   tooltip.hidden = true
+  // A popover is drawn over everything, an open list and a dialog included; the last one shown is on top
+  tooltip.popover = 'manual'
   document.body.append(tooltip)
+  const raise = (up: boolean) => {
+    try {
+      if (up) tooltip.showPopover()
+      else tooltip.hidePopover()
+    } catch {
+      // Already so, or a browser without popovers: `hidden` alone shows and hides it
+    }
+  }
   let timer: ReturnType<typeof setTimeout> | undefined,
     shown: HTMLElement | null = null
   function hide() {
     clearTimeout(timer)
+    raise(false)
     tooltip.hidden = true
     if (shown) {
       const ids = (shown.getAttribute('aria-describedby') || '').split(' ').filter((id) => id && id !== tooltip.id)
@@ -64,6 +75,8 @@ export function installTooltip() {
     const target = shown!
     tooltip.textContent = target.dataset.tooltip ?? ''
     tooltip.hidden = false
+    raise(false)
+    raise(true)
     const rect = target.getBoundingClientRect()
     const box = tooltip.getBoundingClientRect()
     tooltip.style.left = `${Math.max(8, Math.min(rect.left + (rect.width - box.width) / 2, innerWidth - box.width - 8))}px`
@@ -109,6 +122,8 @@ export function installTooltip() {
     if (next) shown = next
     else if (!shown?.contains(event.relatedTarget as Node | null)) hide()
   })
+  // A press may open a list over the tooltip: the tooltip still showing is put back on top of it
+  on(document, 'click', () => setTimeout(() => shown?.isConnected && !tooltip.hidden && place()))
   on(document, 'focusin', (event) => showLater(carrier(event)))
   on(document, 'focusout', hide)
   on(document, 'keydown', (event) => {

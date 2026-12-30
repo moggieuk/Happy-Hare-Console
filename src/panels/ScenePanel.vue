@@ -21,6 +21,7 @@ import { engine } from '../composables/useEngine'
 import { followParameterLink } from '../composables/useParameterLink'
 import { useFrame } from '../composables/useFrame'
 import { macroEntries } from '../core/readout.ts'
+import type { ReplayEvent } from '../core/types.ts'
 import { usePage } from '../stores/page'
 import { t } from '../composables/useI18n'
 
@@ -28,6 +29,20 @@ const page = usePage(),
   frame = useFrame()
 const macros = computed(() => (frame.value ? macroEntries(frame.value.state) : []))
 const linkable = computed(() => !page.offline && page.identified)
+// The step being shown, where it is one that is said over the scene. Played, it fades in over the first of its
+// time and out over the last; stepped to, or played as one step, it stays
+const FADE = 0.12
+const callout = computed(() => {
+  const view = frame.value,
+    step = view?.event as ReplayEvent | undefined
+  if (!view || !step?.callout) return null
+  const played = view.playing && view.playing.event === step ? (view.playing.fraction ?? 0) : null,
+    passing = view.running && !view.pauseAfterStep
+  // Between its end and the next step's start it has passed, unless playback is paused on it
+  const opacity =
+    played === null ? (view.paused ? 1 : 0) : Math.min(1, played / FADE, passing ? (1 - played) / FADE : 1)
+  return { ...step.callout, seq: step.seq, title: step.label, opacity }
+})
 </script>
 
 <template>
@@ -112,6 +127,12 @@ const linkable = computed(() => !page.offline && page.identified)
         </div>
       </div>
       <SceneView />
+      <div v-if="callout" :key="callout.seq" class="scene-callout" :style="{ opacity: callout.opacity }" role="status">
+        <span class="warning-bang" aria-hidden="true">i</span>
+        <strong>{{ callout.title }}</strong>
+        <span v-if="callout.detail">{{ callout.detail }}</span>
+        <span v-if="callout.sync" class="scene-callout-hint">{{ t('Panels.Scene.CalloutSync') }}</span>
+      </div>
     </div>
   </Panel>
 </template>

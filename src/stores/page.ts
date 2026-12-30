@@ -19,6 +19,7 @@
 import { defineStore } from 'pinia'
 import { t } from '../core/i18n.ts'
 import type { AlertBox } from '../core/alerts.ts'
+import type { FileSummary } from '../core/file-summary.ts'
 import type { Setup, Store } from '../core/store.ts'
 
 interface Told {
@@ -26,6 +27,8 @@ interface Told {
   error: boolean
 }
 type Profile = NonNullable<Setup['profiles']>[number]
+// What waits on the answer to whether a file is loaded
+let fileAnswer: ((load: boolean) => void) | null = null
 const box = (): AlertBox => ({ hidden: true, leaving: false, order: 0, text: '' })
 
 export const usePage = defineStore('page', {
@@ -51,6 +54,10 @@ export const usePage = defineStore('page', {
     urls: [] as string[],
     connectionError: '',
     recordingName: '',
+    // What a file about to be loaded holds, until it is accepted or turned down
+    fileSummary: null as FileSummary | null,
+    // Why a file was not loaded, until that is closed
+    fileError: '',
     profiles: [] as Profile[],
     profile: '',
     running: '',
@@ -68,6 +75,20 @@ export const usePage = defineStore('page', {
     commandable: (state) => (state.live || state.paused) && !state.operating,
   },
   actions: {
+    // Asks whether to load a file, given what it holds: true if so
+    confirmFile(summary: FileSummary): Promise<boolean> {
+      // One asked for while another waits takes its place
+      fileAnswer?.(false)
+      this.fileSummary = summary
+      return new Promise((resolve) => (fileAnswer = resolve))
+    },
+    // Answered once: the dialog's own close event comes after the press, and also when Escape closes it
+    answerFile(load: boolean) {
+      const answer = fileAnswer
+      fileAnswer = null
+      this.fileSummary = null
+      answer?.(load)
+    },
     sync(store: Store) {
       this.ready = true
       this.viewMode = store.viewMode

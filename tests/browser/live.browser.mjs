@@ -81,6 +81,8 @@ test('live subscriptions remain isolated from file playback', async () => {
     await page
       .locator('#telemetry-file')
       .setInputFiles(new URL('../../src/fixtures/emu.json', import.meta.url).pathname)
+    // What the file holds is summed up first, and loaded on Ok
+    await page.locator('dialog.file-summary button[value=ok]').click()
     await page.waitForTimeout(100)
     assert.match(await page.locator('#mode').textContent(), /^Telemetry playback/)
     const position = await page.locator('#position').textContent()
@@ -99,6 +101,8 @@ test('live subscriptions remain isolated from file playback', async () => {
     await page
       .locator('#telemetry-file')
       .setInputFiles({ name: 'happy-hare-status.jsonl', mimeType: 'application/x-ndjson', buffer: saved })
+    // What the file holds is summed up first, and loaded on Ok
+    await page.locator('dialog.file-summary button[value=ok]').click()
     await page.waitForTimeout(200)
     assert.equal(await page.locator('#recording-name').textContent(), 'Loaded: happy-hare-status.jsonl')
     // The handle along the console's foot makes it taller, its lines taking the room

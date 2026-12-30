@@ -412,6 +412,11 @@ export interface TelemetryRecord {
   version?: number
   session_id?: string
   checkpoint?: boolean
+  // In a session record: when the clock the records are stamped with read zero, as Unix time
+  clock_epoch?: number
+  // In a print_start record: the file being printed, where one is named. In a print_end record: how it ended
+  filename?: string
+  print_state?: string
   // In a session record: what each unit's sync controller did before it (flow-stream.ts)
   sync_feedback_history?: Record<string, unknown>[]
   // In a recording_end record: why the recording of one toolchange ended (unloaded, print_end or error)
@@ -495,6 +500,9 @@ export interface ReplayEvent {
   path?: [number, number]
   telemetry?: StepTelemetry
   internal?: boolean
+  // A step that is said over the scene as it is played (a print starting or ending, what is printed with): a
+  // second line, and whether to point at the synchronization graph
+  callout?: { detail?: string; sync?: boolean }
   during_move?: boolean
   // The tool a toolchange step's command ended on
   tool?: number

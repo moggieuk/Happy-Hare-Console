@@ -250,6 +250,8 @@ export function gateScales(c: Context) {
   // How far along its own branch an unselected gate's parked filament reaches
   const parkReach = (gateIndex: number, route: MeasuredPath) => {
     const onRoute = (y: number) => heightOn(route, y)
+    // One fed in by hand that no preload has picked up is still at its entry sensor, and its tip with it
+    if (s.fed_in_gates?.includes(gateIndex)) return parkAt(gateIndex)
     return directFeed && s.gate_feed === undefined
       ? heightOn(route, directParkY(parkedAt(s, gateIndex)))
       : s.gate_feed === undefined && backPark(onRoute, parkedAt(s, gateIndex)) !== null

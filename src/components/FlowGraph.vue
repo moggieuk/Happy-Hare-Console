@@ -64,6 +64,8 @@ const viewed = computed(() => {
   return { x: from, width: Math.max(2, overview.value.x(flow.range.to) - from) }
 })
 const plot = computed(() => drawing.value.plot)
+// The run that begins at each place across the plot
+const runAt = computed(() => new Map(drawing.value.runs.map((run) => [run.x, run.label])))
 const middle = computed(() => ({
   x: (plot.value.left + plot.value.right) / 2,
   y: (plot.value.top + plot.value.bottom) / 2,
@@ -233,9 +235,17 @@ onBeforeUnmount(() => resized?.disconnect())
             :y1="plot.top"
             :y2="plot.bottom"
           />
-          <text v-for="run in drawing.runs" :key="`run${run.x}`" class="flow-run" :x="run.x + 4" :y="plot.top + 11">
-            {{ run.label }}
-          </text>
+          <!-- Wider than the line it lies on, so that the line can be pointed at for which run begins there -->
+          <line
+            v-for="at in drawing.resets"
+            :key="`run${at}`"
+            class="flow-reset-hit"
+            :data-tooltip="runAt.get(at) ?? t('Panels.FlowGraph.Tips.Reset')"
+            :x1="at"
+            :x2="at"
+            :y1="plot.top"
+            :y2="plot.bottom"
+          />
           <line
             v-if="drawing.cursor !== null"
             class="flow-cursor"
@@ -248,9 +258,9 @@ onBeforeUnmount(() => resized?.disconnect())
           </line>
           <path
             v-for="line in drawing.lines"
-            :key="line.name"
+            :key="`${line.name}${line.inactive ? ' idle' : ''}`"
             class="flow-line"
-            :class="{ sampled: flow.ticks }"
+            :class="{ sampled: flow.ticks, idle: line.inactive }"
             :data-trace="line.name"
             :d="line.path"
           />
@@ -261,12 +271,6 @@ onBeforeUnmount(() => resized?.disconnect())
             :cx="dot.x"
             :cy="dot.y"
             r="1.6"
-          />
-          <path
-            v-for="at in drawing.inactive"
-            :key="`off${at}`"
-            class="flow-inactive"
-            :d="`M${at - 2.5} ${drawing.inactiveY - 2.5}l5 5m0 -5l-5 5`"
           />
           <path
             v-for="(note, index) in drawing.notes"
@@ -360,6 +364,13 @@ onBeforeUnmount(() => resized?.disconnect())
           </text>
           <text :transform="`translate(${plot.right + 38} ${middle.y}) rotate(-90)`" text-anchor="middle">
             {{ t('Panels.FlowGraph.AxisSensor') }}
+          </text>
+          <!-- What each end of the sensor's scale means, beside it -->
+          <text class="flow-end" :transform="`translate(${plot.right + 38} ${plot.top}) rotate(-90)`" text-anchor="end">
+            {{ t('Panels.FlowGraph.AxisCompression') }}
+          </text>
+          <text class="flow-end" :transform="`translate(${plot.right + 38} ${plot.bottom}) rotate(-90)`">
+            {{ t('Panels.FlowGraph.AxisTension') }}
           </text>
           <text
             v-if="drawing.spring.length"

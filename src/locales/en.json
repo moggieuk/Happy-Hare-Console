@@ -1,4 +1,31 @@
 {
+  "FileSummary": {
+    "Recording": "Telemetry recording",
+    "RecordingPart": "Telemetry recording, starting part-way through a session",
+    "Capture": "Status capture",
+    "GateFile": "One gate's synchronization graph",
+    "OldLog": "Sync-feedback log in the old format",
+    "Recorded": "Recorded",
+    "Print": "Print",
+    "PrintUnnamed": "A print, with no file named",
+    "Records": "Records",
+    "Duration": "Duration",
+    "Toolchanges": "Toolchanges",
+    "Moves": "Moves",
+    "Steps": "Steps",
+    "Sync": "FlowGuard updates",
+    "SyncGates": "{updates}, on gate {gates} | {updates}, on gates {gates}",
+    "Trips": "FlowGuard trips",
+    "Trip": "{kind} on gate {gate}",
+    "None": "None",
+    "Gate": "Gate",
+    "Tool": "Tool",
+    "Updates": "Updates",
+    "Printing": "Printing time",
+    "Runs": "Times loaded",
+    "Ok": "Ok",
+    "Refused": "Not loaded"
+  },
   "Common": {
     "Cancel": "Cancel",
     "Close": "Close",
@@ -125,7 +152,7 @@
       "FlowRateCalibrated": "Calibrated flow rate: {value}"
     },
     "FlowGraph": {
-      "Title": "MMU/Extruder synchronization",
+      "Title": "Feed synchronization",
       "Short": "Sync",
       "GraphLabel": "Sync feedback and FlowGuard over time. Drag across it to zoom in, double-click to show it all",
       "OverviewLabel": "The whole history, with the part in view marked",
@@ -139,6 +166,7 @@
       "CloseFileTip": "Put the file away and draw the printer or the recording again",
       "GateLabel": "Gate",
       "Follow": "Follow",
+      "Following": "Following T{tool}",
       "GateTip": "The gate to draw. Follow draws the gate that is loaded, or loaded where the recording is being played",
       "Run": "Run {number}",
       "RunTool": "Run {number} · T{tool}",
@@ -150,6 +178,7 @@
       "ZoomOutLabel": "Zoom out",
       "Ticks": "Show samples",
       "Signed": "Signed distance",
+      "SignedTip": "How the extruder distance on the top scale and in the readout is counted. Off: all the filament the extruder has moved, forward and back added together. On: forward less back, so a retraction takes the distance down",
       "Sensor": "Type {type}",
       "SensorTwoLevel": "Type {type} (two-level)",
       "Tripped": "Tripped: {kind}",
@@ -164,6 +193,8 @@
       "AxisCorrection": "Rotation distance correction",
       "AxisSpring": "Simulated bowden/buffer spring (mm)",
       "AxisSensor": "Sensor",
+      "AxisTension": "Tension",
+      "AxisCompression": "Compression",
       "TraceRd": "RD",
       "TraceRdTuned": "RD tuned",
       "TraceSensor": "Sensor",
@@ -177,7 +208,7 @@
       "RdNote": "Extreme bias",
       "NotActive": "FlowGuard not active",
       "Trip": "Trip",
-      "Reset": "Reset",
+      "Reset": "Change",
       "LiveLimits": "A printer's status has no rotation distance, autotune points or headroom in mm: those come with Happy Hare's telemetry.",
       "Tips": {
         "Rd": "The gear stepper's rotation distance, as the controller set it at each update to keep the MMU in step with the extruder",
@@ -196,9 +227,9 @@
         "Spring": "How far the simulator's Bowden and buffer are really compressed or stretched, in mm",
         "Autotune": "Autotune recommended a new rotation distance here",
         "RdNote": "An update the controller remarked on, as when the sensor is at an extreme: point at the mark for what it said",
-        "NotActive": "FlowGuard was not watching here, as during a load or an unload",
+        "NotActive": "Where FlowGuard was not watching, as during a load or an unload, what it watches is drawn fainter and dashed",
         "Trip": "FlowGuard tripped here",
-        "Reset": "The controller was started afresh here"
+        "Reset": "The controller was started afresh here, as when the gate is loaded again"
       }
     },
     "Parameters": {
@@ -221,6 +252,7 @@
       "Title": "Playback window",
       "About": "Live view animates subscribed printer state. Telemetry playback reconstructs recorded movement.",
       "BrowseVariables": "Browse {macro} variables",
+      "CalloutSync": "The Feed synchronization panel graphs how this filament is fed while it prints",
       "Unlock": "Unlock",
       "Resume": "Resume"
     },
@@ -526,18 +558,16 @@
       "Disable": "Disable scanner"
     },
     "Warnings": {
-      "Ambiguous": "Status is ambiguous: {warnings}",
-      "Adjusted": "Displayed tip adjusted to sensor readings: {warnings}",
       "SubscriptionNote": "Status subscriptions may skip movement updates. Select Telemetry stream for complete movement animation.",
       "TelemetryNote": "Telemetry events are animated once each move has completed, so the animation is delayed.",
-      "PositionUnknown": "filament position is unknown",
-      "SensorTriggered": "{position} but the {sensor} sensor is triggered",
-      "SensorClear": "{position} but the {sensor} sensor is clear",
-      "SensorsDisagree": "presence sensors disagree",
-      "GateEmpty": "{position} but the gate is marked empty",
-      "BowdenProgress": "{position} but Bowden progress is reported",
-      "TipBeyondSensor": "{sensor}: estimated tip is beyond a clear sensor",
-      "TipSensorsDisagree": "Presence sensors disagree"
+      "PositionUnknown": "Happy Hare does not know where the filament is",
+      "SensorTriggered": "Happy Hare reports {position}, but the filament has triggered a sensor beyond that ({sensor})",
+      "SensorClear": "Happy Hare reports {position}, but a sensor the filament should have passed is untriggered ({sensor})",
+      "SensorsDisagree": "Sensors disagree about where the filament is: one is triggered beyond another that is untriggered",
+      "GateEmpty": "Happy Hare reports {position}, but the gate is marked empty",
+      "BowdenProgress": "Happy Hare reports {position}, but also reports progress along the Bowden",
+      "TipBeyondSensor": "Filament position adjusted because of untriggered sensor ({sensors}) | Filament position adjusted because of untriggered sensors ({sensors})",
+      "TipSensorsDisagree": "Sensors disagree about where the filament is: one is triggered beyond another that is untriggered"
     },
     "Pause": {
       "Paused": "MMU paused: {reason}",
@@ -648,6 +678,11 @@
       "ToolchangeEnded": "Toolchange ended",
       "Recording": "Recording {mode}",
       "RecordingStarted": "Recording of one toolchange started",
+      "PrintStarted": "Print started: {file}",
+      "PrintStartedUnnamed": "Print started",
+      "PrintEnded": "Print ended: {state}",
+      "PrintingWith": "Printing with T{tool} (gate {gate})",
+      "PrintingWithGate": "Printing with gate {gate}",
       "RecordingEnded": "Recording of one toolchange ended: {reason}",
       "MmuCut": "MMU filament cut",
       "MmuRelease": "MMU cutter release",
@@ -794,6 +829,10 @@
     }
   },
   "Errors": {
+    "File": {
+      "Several": "{count} files were given. Load one at a time.",
+      "Unrecognized": "{name} is not a file the Console reads. It loads a telemetry recording, a status capture or a gate's saved graph."
+    },
     "DrawingFailed": "Drawing failed: {message}",
     "CaptureNewer": "This status capture was saved by a newer console",
     "CaptureEmpty": "This status capture has no status updates",

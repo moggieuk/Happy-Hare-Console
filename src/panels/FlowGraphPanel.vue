@@ -19,7 +19,7 @@ import { computed, ref, watch } from 'vue'
 import Panel from '../components/Panel.vue'
 import FlowGraph from '../components/FlowGraph.vue'
 import { useRecordingDrop } from '../composables/useRecordingDrop'
-import { TRACE_INFO, flowReadout, shownTraces } from '../core/flow-graph.ts'
+import { TRACE_INFO, WATCHED, flowReadout, shownTraces } from '../core/flow-graph.ts'
 import type { TraceName } from '../core/flow-history.ts'
 import { useFlowGraph } from '../stores/flowGraph'
 import { usePage } from '../stores/page'
@@ -42,11 +42,12 @@ const legend = computed(() => [
   traces.value.filter((name) => !TRACE_INFO[name].debug),
   traces.value.filter((name) => TRACE_INFO[name].debug),
 ])
+// Whether FlowGuard was ever not watching, which what it watches is then drawn differently for
+const idle = computed(() => flow.history.active.includes(false))
 const present = computed(() => flow.history.t.length > 1)
 const marks = computed(() => ({
   autotune: flow.history.autotune.length > 0,
   note: flow.history.notes.length > 0,
-  inactive: flow.history.active.includes(false),
   reset: flow.history.resets.length > 0,
   trip: flow.history.trips.length > 0,
 }))
@@ -71,11 +72,31 @@ const summary = computed(() => {
     .filter(Boolean)
     .join(' · ')
 })
+// Whether it is the printer being followed that is drawn, which a dot beside the summary then says
+const live = computed(() => !flow.showingLog && !page.offline)
 // The gate to draw, as the list has it: none is the one that is loaded
 const FOLLOW = 'follow'
+// The triangle opens the list as a press anywhere on it does, and closes one that was open
+const gateSelect = ref<HTMLSelectElement | null>(null),
+  gateWasOpen = ref(false)
+function gateOpen() {
+  try {
+    return Boolean(gateSelect.value?.matches(':open'))
+  } catch {
+    return false // A browser without the selector
+  }
+}
 const choice = computed({
   get: () => (flow.chosen === null ? FOLLOW : String(flow.chosen)),
   set: (value) => flow.choose(value === FOLLOW ? null : Number(value)),
+})
+
+// What following reads as: the tool being followed while it is, since the graph no longer names it
+const following = computed(() => {
+  const tool = flow.history.header.tool
+  return flow.chosen === null && tool !== undefined
+    ? t('Panels.FlowGraph.Following', { tool })
+    : t('Panels.FlowGraph.Follow')
 })
 
 const readout = computed(() =>
@@ -118,7 +139,7 @@ watch(
   >
     <template #heading>
       <h2 :data-short="t('Panels.FlowGraph.Short')">{{ t('Panels.FlowGraph.Title') }}</h2>
-      <span class="flow-summary" role="status">{{ summary }}</span>
+      <span class="flow-summary" role="status" :class="{ live }">{{ summary }}</span>
     </template>
     <div class="flow-tools">
       <div class="flow-buttons">
@@ -144,15 +165,27 @@ watch(
       </div>
       <label v-if="!flow.showingLog && flow.source === 'stream' && flow.gates.length" class="flow-gate">
         {{ t('Panels.FlowGraph.GateLabel') }}
-        <select v-model="choice" :data-tooltip="t('Panels.FlowGraph.GateTip')">
-          <option :value="FOLLOW">{{ t('Panels.FlowGraph.Follow') }}</option>
-          <option v-for="gate in flow.gates" :key="gate" :value="String(gate)">
-            {{ t('Panels.FlowGraph.Gate', { gate }) }}
-          </option>
-        </select>
+        <span class="flow-gate-choice">
+          <select ref="gateSelect" v-model="choice" :aria-description="t('Panels.FlowGraph.GateTip')">
+            <option :value="FOLLOW">{{ following }}</option>
+            <option v-for="gate in flow.gates" :key="gate" :value="String(gate)">
+              {{ t('Panels.FlowGraph.Gate', { gate }) }}
+            </option>
+          </select>
+          <!-- The tooltip is the triangle's alone, as the URL's is: over the title or the list it would be in the way -->
+          <span
+            class="flow-gate-arrow"
+            aria-hidden="true"
+            :data-tooltip="t('Panels.FlowGraph.GateTip')"
+            @pointerdown="gateWasOpen = gateOpen()"
+            @click="gateWasOpen || gateSelect?.showPicker?.()"
+          ></span>
+        </span>
       </label>
       <label><input v-model="flow.ticks" type="checkbox" />{{ t('Panels.FlowGraph.Ticks') }}</label>
-      <label><input v-model="flow.signed" type="checkbox" />{{ t('Panels.FlowGraph.Signed') }}</label>
+      <label :data-tooltip="t('Panels.FlowGraph.SignedTip')"
+        ><input v-model="flow.signed" type="checkbox" />{{ t('Panels.FlowGraph.Signed') }}</label
+      >
       <div class="flow-buttons flow-files">
         <button
           v-if="flow.showingLog"
@@ -203,6 +236,15 @@ watch(
             <svg viewBox="0 0 22 8" aria-hidden="true"><path class="flow-line" :data-trace="name" d="M1 4H21" /></svg
             >{{ named(name) }}
           </button>
+          <span
+            v-for="name in names.filter((name) => idle && WATCHED.includes(name))"
+            :key="`${name} idle`"
+            class="flow-key"
+            :data-tooltip="t('Panels.FlowGraph.Tips.NotActive')"
+            ><svg viewBox="0 0 22 8" aria-hidden="true">
+              <path class="flow-line idle" :data-trace="name" d="M1 4H21" /></svg
+            >{{ t('Panels.FlowGraph.NotActive') }}</span
+          >
           <template v-if="at === 0">
             <span v-if="marks.autotune" class="flow-key" :data-tooltip="t('Panels.FlowGraph.Tips.Autotune')"
               ><svg viewBox="0 0 10 8" aria-hidden="true"><circle class="flow-autotune" cx="5" cy="4" r="3" /></svg
@@ -211,10 +253,6 @@ watch(
             <span v-if="marks.note" class="flow-key" :data-tooltip="t('Panels.FlowGraph.Tips.RdNote')"
               ><svg viewBox="0 0 10 8" aria-hidden="true"><path class="flow-note" d="M2 1l6 6m0 -6l-6 6" /></svg
               >{{ t('Panels.FlowGraph.RdNote') }}</span
-            >
-            <span v-if="marks.inactive" class="flow-key" :data-tooltip="t('Panels.FlowGraph.Tips.NotActive')"
-              ><svg viewBox="0 0 10 8" aria-hidden="true"><path class="flow-inactive" d="M2.5 1.5l5 5m0 -5l-5 5" /></svg
-              >{{ t('Panels.FlowGraph.NotActive') }}</span
             >
             <span v-if="marks.trip" class="flow-key" :data-tooltip="t('Panels.FlowGraph.Tips.Trip')"
               ><svg viewBox="0 0 10 8" aria-hidden="true">

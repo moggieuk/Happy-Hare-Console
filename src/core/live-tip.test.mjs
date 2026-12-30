@@ -580,12 +580,16 @@ test('sensors hold the tip and a state they contradict is reported', () => {
   assert.deepEqual([held.tip, held.warnings], [350, []])
   const early = run([{ filament_pos: 3 }], scene({ toolhead: [730, true] }))[0]
   assert.equal(early.tip, 730)
-  assert.deepEqual(early.warnings, ['IN BOWDEN but the toolhead sensor is triggered'])
+  assert.deepEqual(early.warnings, [
+    'Happy Hare reports IN BOWDEN, but the filament has triggered a sensor beyond that (toolhead)',
+  ])
   const late = run([{ filament_pos: 3 }], scene({ mmu_exit_0: [0, false] }))[0]
   assert.equal(late.tip, 0)
-  assert.deepEqual(late.warnings, ['IN BOWDEN but the mmu_exit sensor is clear'])
+  assert.deepEqual(late.warnings, [
+    'Happy Hare reports IN BOWDEN, but a sensor the filament should have passed is untriggered (mmu_exit)',
+  ])
   assert.deepEqual(run([{ filament_pos: 10 }], scene({ toolhead: [730, false] }))[0].warnings, [
-    'LOADED IN NOZZLE but the toolhead sensor is clear',
+    'Happy Hare reports LOADED IN NOZZLE, but a sensor the filament should have passed is untriggered (toolhead)',
   ])
   // A homing move has yet to report where it has got to: the sensors it passes are not a mismatch
   assert.deepEqual(
@@ -603,15 +607,15 @@ test('sensors hold the tip and a state they contradict is reported', () => {
     { tip: -10, warnings: [], memory: { unit: 'u', gate: 0, pos: 0, filamentPosition: undefined, tip: -10 } },
   )
   assert.deepEqual(run([{ filament_pos: 3 }], scene({ toolhead: [730, true], extruder: [690, false] }))[0].warnings, [
-    'IN BOWDEN but the toolhead sensor is triggered',
-    'presence sensors disagree',
+    'Happy Hare reports IN BOWDEN, but the filament has triggered a sensor beyond that (toolhead)',
+    'Sensors disagree about where the filament is: one is triggered beyond another that is untriggered',
   ])
-  assert.deepEqual(run([{ filament_pos: -1 }])[0].warnings, ['filament position is unknown'])
+  assert.deepEqual(run([{ filament_pos: -1 }])[0].warnings, ['Happy Hare does not know where the filament is'])
   assert.deepEqual(run([{ filament_pos: 3 }], scene({}, { gate_status: [0] }))[0].warnings, [
-    'IN BOWDEN but the gate is marked empty',
+    'Happy Hare reports IN BOWDEN, but the gate is marked empty',
   ])
   assert.deepEqual(run([{ filament_pos: 6, bowden_progress: 40 }])[0].warnings, [
-    'AT EXTRUDER GEAR but Bowden progress is reported',
+    'Happy Hare reports AT EXTRUDER GEAR, but also reports progress along the Bowden',
   ])
 })
 test('a gate sensor the gate does not home on has no known place, so only its being clear is evidence', () => {
@@ -620,7 +624,7 @@ test('a gate sensor the gate does not home on has no known place, so only its be
   assert.deepEqual([parked.tip, parked.warnings], [-10, []])
   assert.deepEqual(run([{ filament_pos: 3 }], scene({ mmu_exit_0: [0, false] }, shared))[0], {
     tip: 350,
-    warnings: ['IN BOWDEN but the mmu_exit sensor is clear'],
+    warnings: ['Happy Hare reports IN BOWDEN, but a sensor the filament should have passed is untriggered (mmu_exit)'],
     memory: { unit: 'u', gate: 0, pos: 3, filamentPosition: undefined, tip: 350 },
   })
 })
@@ -709,8 +713,8 @@ test('the live snapshot carries the resolved tip, its warnings and steps of fila
   assert.deepEqual(b.live_warnings, [])
   assert.equal(b.tips[b.gate], a.tips[a.gate] - 2)
   assert.deepEqual(r.accept({ mmu: { filament_pos: 3, sensors: { ...loaded, extruder: false } } }, 4).live_warnings, [
-    'IN BOWDEN but the toolhead sensor is triggered',
-    'presence sensors disagree',
+    'Happy Hare reports IN BOWDEN, but the filament has triggered a sensor beyond that (toolhead)',
+    'Sensors disagree about where the filament is: one is triggered beyond another that is untriggered',
   ])
 })
 test('a movement lasts as long as the updates are apart, a long step sweeps, and an update that moves nothing does not restart it', () => {

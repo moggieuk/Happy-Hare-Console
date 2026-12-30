@@ -35,6 +35,7 @@ import { StatusLog } from './core/status-log.ts'
 import { settings } from './core/settings-store.ts'
 import { createStore } from './core/store.ts'
 import { t } from './core/i18n.ts'
+import { looksLikeRecords } from './core/util.ts'
 import { viewModel } from './core/view-model.ts'
 import { flowMeters, meteredState } from './core/flow-meters.ts'
 import { LiveFlow, flowSample } from './core/flow-history.ts'
@@ -50,6 +51,7 @@ import { createPlayback } from './core/playback-control.ts'
 import { createCommands } from './core/commands.ts'
 import { createSource } from './core/source.ts'
 import { readRecording, showRecording, RECORDING_LIMIT } from './core/recording.ts'
+import { captureSummary, recordingSummary } from './core/file-summary.ts'
 import { warningBoxes } from './core/alert-text.ts'
 import type { Batch } from './core/telemetry-stream.ts'
 import type { Setup } from './core/store.ts'
@@ -594,8 +596,17 @@ export function startEngine(shell: Shell) {
     if (!file) return
     try {
       if (file.size > RECORDING_LIMIT) throw Error(t('Errors.Telemetry.TooLarge'))
-      const loaded = readRecording(await file.text()),
+      const text = await file.text()
+      if (!looksLikeRecords(text)) throw Error(t('Errors.File.Unrecognized', { name: file.name }))
+      const loaded = readRecording(text),
         { capture: captured, replay } = loaded
+      // What it holds is said first, and it is loaded only if that is accepted
+      const wanted = await page.confirmFile(
+        captured
+          ? captureSummary(file.name, captured.steps.length)
+          : recordingSummary(file.name, loaded.records, replay.flow, replay.checkpoint),
+      )
+      if (!wanted) return
       if (store.connected) rpc('printer.objects.subscribe', { objects: {} }).catch(() => {}) // Not awaited: a long G-code would hold the load up
       await telemetryStream.stop()
       showRecording(store, loaded, () => transport.abandon(t('Errors.SwitchedOffline')))
@@ -628,6 +639,8 @@ export function startEngine(shell: Shell) {
       if (replay.checkpoint) message(t('Status.Checkpoint'))
     } catch (error) {
       message(failure(error), true)
+      // Said where it cannot be missed: the status line may be out of sight
+      page.fileError = failure(error)
     }
   }
 
@@ -708,6 +721,7 @@ export function startEngine(shell: Shell) {
   })
   const frameLoop = createFrameLoop(store, {
     now: animationNow,
+    rate: clock.rate,
     scene,
     settings,
     indicate: updateLiveIndicator,
