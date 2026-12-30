@@ -195,10 +195,17 @@ export const useFlowGraph = defineStore('flowGraph', () => {
     if (follow.value) zoom.value = { from: duration(live.value) - span, to: duration(live.value) }
     else if (duration(live.value) < ended) zoom.value = null
   }
+  // What is followed, drawn again now for a choice just made: that does not wait for the interval to pass
+  function redraw() {
+    if (!followed) return
+    const now = told
+    told = -Infinity
+    followPrinter(followed, now, source.value, false, playing.value)
+  }
   // The gate to draw: one of those the telemetry has, or none for the one that is loaded
   function choose(next: number | null) {
     chosen.value = next
-    if (followed) followPrinter(followed, 0, source.value, false, playing.value)
+    redraw()
   }
 
   // The other of a gate's two graphs: the same gate and the same stretch of time
@@ -210,7 +217,7 @@ export const useFlowGraph = defineStore('flowGraph', () => {
     else if (followed) {
       const kept = zoom.value
       version = -1
-      followPrinter(followed, 0, source.value, false, playing.value)
+      redraw()
       zoom.value = kept
     }
   }

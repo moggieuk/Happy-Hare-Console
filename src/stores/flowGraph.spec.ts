@@ -47,3 +47,29 @@ test('updates that arrive just after the graph was drawn are drawn though nothin
   vi.advanceTimersByTime(500)
   expect(graph.history.t.length).toBe(3)
 })
+
+test("a gate's other graph is drawn at once when it is chosen, however lately the graph was drawn", () => {
+  const flow = new StreamFlow(),
+    graph = useFlowGraph()
+  const columns = ['d_mm', 'sensor', 'active', 'enc_headroom', 'enc_detection_length', 'enc_active']
+  flow.accept({
+    event: 'sync_feedback_reset',
+    unit: 'unit0',
+    gate: 1,
+    tool: 1,
+    timestamp: 99,
+    hard: true,
+    columns,
+    encoder: { name: 'encoder', desired_headroom: 6, detection_mode: 2 },
+  })
+  for (const timestamp of [100, 101])
+    flow.accept({ event: 'sync_feedback', unit: 'unit0', gate: 1, timestamp, v: [2, 0, 1, 6, 12, 1] })
+  // A page that has been open a while: the graph was last drawn long after it opened
+  graph.followPrinter(flow, 60_000, 'stream')
+  expect(graph.views).toEqual(['buffer', 'encoder'])
+  expect(graph.view).toBe('buffer')
+  graph.setView('encoder')
+  expect(graph.view).toBe('encoder')
+  graph.setView('buffer')
+  expect(graph.view).toBe('buffer')
+})
