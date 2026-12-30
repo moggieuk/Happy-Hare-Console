@@ -2901,6 +2901,8 @@ body.refusing-spool #console-tooltip {
   gap: 5px;
 }
 .flow-gate select {
+  /* Its title in the middle of its height, where the label beside it is */
+  align-items: center;
   margin: 0;
   padding: 2px 4px;
   font-size: 11px;
