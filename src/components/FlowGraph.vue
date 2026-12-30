@@ -25,6 +25,7 @@ import { useUi } from '../stores/ui'
 import { t } from '../composables/useI18n'
 
 const emit = defineEmits<{ hover: [time: number | null] }>()
+const SIGNS = { in: '+', out: '−' }
 const flow = useFlowGraph(),
   ui = useUi(),
   page = usePage(),
@@ -166,6 +167,26 @@ onBeforeUnmount(() => resized?.disconnect())
 <template>
   <div class="flow-graph">
     <div ref="frame" class="flow-frame">
+      <!-- The zoom is worked where it shows: in the plot's corner, faint until it is pointed at -->
+      <div
+        class="flow-buttons flow-zoom"
+        :style="{ top: `${plot.top + 5}px`, right: `${size.width - plot.right + 5}px` }"
+      >
+        <button type="button" :aria-label="t('Panels.FlowGraph.ZoomInLabel')" @click="flow.zoomBy(0.5)">
+          {{ SIGNS.in }}
+        </button>
+        <button
+          type="button"
+          :aria-label="t('Panels.FlowGraph.ZoomOutLabel')"
+          :disabled="!flow.zoomed"
+          @click="flow.zoomBy(2)"
+        >
+          {{ SIGNS.out }}
+        </button>
+        <button type="button" :disabled="!flow.zoomed" @click="flow.setRange(null)">
+          {{ t('Panels.FlowGraph.ShowAll') }}
+        </button>
+      </div>
       <svg
         class="flow-plot"
         role="img"

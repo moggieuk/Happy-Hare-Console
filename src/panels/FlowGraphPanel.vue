@@ -32,7 +32,6 @@ const flow = useFlowGraph(),
   ui = useUi(),
   page = usePage()
 // What the zoom buttons are marked with
-const SIGNS = { in: '+', out: '−' }
 const recordingDrop = useRecordingDrop()
 const panel = ref<InstanceType<typeof Panel> | null>(null)
 const picker = ref<HTMLInputElement | null>(null)
@@ -152,27 +151,6 @@ watch(
       <span class="flow-summary" role="status" :class="{ live }">{{ summary }}</span>
     </template>
     <div class="flow-tools">
-      <div class="flow-buttons">
-        <button
-          type="button"
-          :aria-label="t('Panels.FlowGraph.ZoomInLabel')"
-          :disabled="!present"
-          @click="flow.zoomBy(0.5)"
-        >
-          {{ SIGNS.in }}
-        </button>
-        <button
-          type="button"
-          :aria-label="t('Panels.FlowGraph.ZoomOutLabel')"
-          :disabled="!flow.zoomed"
-          @click="flow.zoomBy(2)"
-        >
-          {{ SIGNS.out }}
-        </button>
-        <button type="button" :disabled="!flow.zoomed" @click="flow.setRange(null)">
-          {{ t('Panels.FlowGraph.ShowAll') }}
-        </button>
-      </div>
       <label v-if="!flow.showingLog && flow.source === 'stream' && flow.gates.length" class="flow-gate">
         {{ t('Panels.FlowGraph.GateLabel') }}
         <span class="flow-gate-choice">

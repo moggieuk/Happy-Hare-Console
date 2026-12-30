@@ -544,7 +544,8 @@ What is drawn, against time along the bottom:
 
 A long print is thousands of updates, so the graph zooms along time (never up and down): drag across it to zoom in
 to that stretch, pinch or hold Ctrl and turn the wheel to zoom about the pointer, scroll sideways or use the arrow
-keys to move along, and double-click or **Show all** for the whole of it. The strip beneath, as wide as the plot so that the two line up with all of it shown, shows the whole history
+keys to move along, and double-click or **Show all** for the whole of it. The zoom's buttons are in the plot's top
+right corner, faint until pointed at. The strip beneath, as wide as the plot so that the two line up with all of it shown, shows the whole history
 with the part in view marked, and that mark can be dragged. Where there are more updates than pixels each pixel
 column keeps its lowest and highest value, so a spike one update wide is still drawn. Following a printer, a
 zoomed view that reaches the newest reading keeps up with it.

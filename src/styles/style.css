@@ -3044,6 +3044,16 @@ body.refusing-spool #console-tooltip {
 .flow-files {
   margin-left: auto;
 }
+/* The zoom, over the plot's top right corner: faint, so that what is drawn under it shows, until it is used */
+.flow-zoom {
+  position: absolute;
+  z-index: 1;
+  opacity: 0.55;
+  transition: opacity 0.15s;
+}
+.flow-zoom:is(:hover, :focus-within) {
+  opacity: 1;
+}
 .flow-buttons button {
   margin: 0;
   padding: 4px 9px;
