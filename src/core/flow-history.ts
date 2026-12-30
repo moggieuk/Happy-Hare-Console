@@ -18,7 +18,9 @@
 import { finite } from './util.ts'
 
 // Each line the graph can draw. `headroom` is FlowGuard's relief headroom in mm, which only a log has; `level` is
-// what status has in its place, from -1, a tangle, to 1, a clog; `correction` is the rotation distance's, in percent
+// what status has in its place, from -1, a tangle, to 1, a clog; `correction` is the rotation distance's, in percent.
+// Those named `enc_` are an encoder's clog detection: the extrusion left before it declares a clog, the least that
+// has been, the detection length in force, all in mm, and the flow it measured, in percent
 export const TRACES = [
   'rd',
   'rd_tuned',
@@ -34,9 +36,17 @@ export const TRACES = [
   'headroom',
   'level',
   'spring',
+  'enc_headroom',
+  'enc_least',
+  'enc_length',
+  'enc_flow',
 ] as const
 export type TraceName = (typeof TRACES)[number]
 export type Series = (number | null)[]
+// What a gate's updates are drawn as: its sync-feedback buffer's controller, or its encoder's clog detection. A unit
+// with both has both in the same updates, and they are drawn one at a time
+export const FLOW_VIEWS = ['buffer', 'encoder'] as const
+export type FlowView = (typeof FLOW_VIEWS)[number]
 
 // What the sync controller says of itself when it starts, and again each time it is reset
 export interface FlowHeader {
@@ -50,6 +60,8 @@ export interface FlowHeader {
   // The unit that holds the gate, and the tool it was last loaded as, where the stream says
   unit?: string
   tool?: number
+  // The unit's encoder, where its clog detection is in the updates
+  encoder?: { name?: string; desired_headroom?: number; detection_mode?: number }
 }
 // A run: a gate synced, printed with and unloaded. A gate used again has another
 export interface FlowRun {
@@ -60,6 +72,9 @@ export interface FlowRun {
 // What the FlowGuard dial shows that the graph has no line for
 export const DIAL_VALUES = ['level', 'max_clog', 'max_tangle', 'flow_rate'] as const
 export type DialValue = (typeof DIAL_VALUES)[number]
+// What the encoder's dial shows, by the column each is in
+export const ENCODER_VALUES = ['enc_headroom', 'enc_min_headroom', 'enc_detection_length', 'enc_flow_rate'] as const
+export type EncoderValue = (typeof ENCODER_VALUES)[number]
 export interface FlowTrip {
   index: number
   // Happy Hare's own words for what tripped and why
@@ -67,6 +82,8 @@ export interface FlowTrip {
   reason: string
   // The gate it was watching, where that is known
   gate?: number
+  // Which detector it was, where the update says: `encoder`, or the buffer's FlowGuard
+  source?: string
 }
 export interface FlowHistory {
   header: FlowHeader
@@ -92,6 +109,13 @@ export interface FlowHistory {
   dial?: Record<DialValue, Series>
   // What FlowGuard had tripped on at each sample, which it says until it is cleared
   triggers?: string[]
+  // Which of the gate's detectors this is a history of, and those the gate has
+  view?: FlowView
+  views?: FlowView[]
+  // What each detector's dial shows, whichever of them the history is of: whether each was watching, and the
+  // encoder's numbers
+  watching?: Record<FlowView, (boolean | null)[]>
+  encoder?: Record<EncoderValue, Series>
 }
 
 export const emptyHistory = (): FlowHistory => ({

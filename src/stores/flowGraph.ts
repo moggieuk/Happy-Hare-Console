@@ -19,7 +19,7 @@ import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
 import { t } from '../core/i18n.ts'
 import { emptyHistory } from '../core/flow-history.ts'
-import type { FlowHistory, TraceName } from '../core/flow-history.ts'
+import type { FlowHistory, FlowView, TraceName } from '../core/flow-history.ts'
 import { clampRange, cursorIndex, duration, flowReadout, zoomRange } from '../core/flow-graph.ts'
 import type { TimeRange } from '../core/flow-graph.ts'
 import { flowLogText, isFlowLog, parseFlowLog } from '../core/flow-log.ts'
@@ -38,7 +38,7 @@ export type FlowSource = 'status' | 'stream'
 // Readings that say when they have changed. Those of the telemetry are kept a gate at a time
 interface Readings {
   version: number
-  history(gate?: number | null): FlowHistory
+  history(gate?: number | null, view?: FlowView): FlowHistory
   current?: number | null
   gates?(): number[]
   gateFrom?(stamp: number): number | null
@@ -71,6 +71,8 @@ export const useFlowGraph = defineStore('flowGraph', () => {
   const ticks = ref(false),
     signed = ref(false)
   const error = ref('')
+  // Of a gate with both a sync-feedback buffer and an encoder, the one whose graph is wanted
+  const wanted = ref<FlowView>('buffer')
   // Counts the files loaded, for the panel to open itself for one
   const loaded = ref(0)
   const source = ref<FlowSource>('status')
@@ -103,7 +105,7 @@ export const useFlowGraph = defineStore('flowGraph', () => {
       let read: StreamFlow | null = null
       if (isFlowFile(text)) {
         read = parseFlowFile(text)
-        parsed = read.history(read.gates()[0] ?? null)
+        parsed = read.history(read.gates()[0] ?? null, wanted.value)
       } else {
         parsed = parseFlowLog(text)
         // Happy Hare names the log for its gate
@@ -112,7 +114,9 @@ export const useFlowGraph = defineStore('flowGraph', () => {
       }
       if (!parsed.t.length) throw Error(t('Panels.FlowGraph.NotALog', { name: chosenFile.name }))
       // What it holds is said first, and it is drawn only if that is accepted
-      if (!(await usePage().confirmFile(gateSummary(chosenFile.name, parsed, !read)))) return
+      const gateRead = read?.gates()[0] ?? null,
+        all = read ? read.views(gateRead).map((view) => read!.history(gateRead, view)) : [parsed]
+      if (!(await usePage().confirmFile(gateSummary(chosenFile.name, parsed, !read, all)))) return
       file = read
       log.value = parsed
       logName.value = chosenFile.name
@@ -179,7 +183,7 @@ export const useFlowGraph = defineStore('flowGraph', () => {
     // A gate chosen that the readings no longer have is let go
     if (chosen.value !== null && !gates.value.includes(chosen.value)) chosen.value = null
     const ended = duration(live.value)
-    live.value = readings.history(chosen.value ?? there)
+    live.value = readings.history(chosen.value ?? there, wanted.value)
     if (showingLog.value) return
     if (other || moved) {
       zoom.value = null
@@ -195,6 +199,20 @@ export const useFlowGraph = defineStore('flowGraph', () => {
   function choose(next: number | null) {
     chosen.value = next
     if (followed) followPrinter(followed, 0, source.value, false, playing.value)
+  }
+
+  // The other of a gate's two graphs: the same gate and the same stretch of time
+  function setView(next: FlowView) {
+    if (next === wanted.value) return
+    wanted.value = next
+    pointed.value = null
+    if (log.value && file) log.value = file.history(file.gates()[0] ?? null, next)
+    else if (followed) {
+      const kept = zoom.value
+      version = -1
+      followPrinter(followed, 0, source.value, false, playing.value)
+      zoom.value = kept
+    }
   }
 
   const toggle = (name: TraceName) => {
@@ -239,6 +257,9 @@ export const useFlowGraph = defineStore('flowGraph', () => {
     gates,
     gate,
     chosen,
+    view: computed<FlowView>(() => history.value.view ?? 'buffer'),
+    views: computed<FlowView[]>(() => history.value.views ?? []),
+    setView,
     // Whether the gate drawn is the one that is loaded
     loaded: computed(() => gate.value !== null && gate.value === loadedGate.value),
     cursor: computed(() => (showingLog.value || gate.value !== loadedGate.value ? null : playing.value)),

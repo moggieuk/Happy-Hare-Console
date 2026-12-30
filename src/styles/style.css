@@ -3060,9 +3060,29 @@ body.refusing-spool #console-tooltip {
   stroke-dasharray: 4 3;
 }
 .flow-line[data-trace='headroom'],
-.flow-line[data-trace='level'] {
+.flow-line[data-trace='level'],
+.flow-line[data-trace='enc_headroom'] {
   stroke: var(--flow-headroom);
   stroke-width: 2;
+}
+/* An encoder's clog detection: its least headroom, its detection length and the flow it measured */
+.flow-line[data-trace='enc_least'] {
+  stroke: var(--flow-headroom);
+  stroke-dasharray: 2 3;
+}
+.flow-line[data-trace='enc_length'] {
+  stroke: var(--flow-rd);
+}
+.flow-line[data-trace='enc_flow'] {
+  stroke: var(--flow-ref);
+}
+.flow-band {
+  fill: var(--flow-headroom);
+  opacity: 0.1;
+}
+/* Of a gate's two graphs, the one not drawn is the fainter */
+.flow-view button[aria-pressed='false'] {
+  opacity: 0.55;
 }
 /* Where FlowGuard was not watching */
 .flow-line.idle[data-trace] {

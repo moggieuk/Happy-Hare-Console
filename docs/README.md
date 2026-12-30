@@ -517,6 +517,20 @@ marks and scales. It is drawn from one of three sources:
   in mm, autotune points, controller notes or headroom in mm: those need a log. The readings are lost when the page
   is reloaded.
 
+**An encoder's clog detection** is drawn by the same panel, from the same updates. Where a unit has an encoder,
+Happy Hare adds its numbers to each `sync_feedback` update as more columns (`enc_headroom`, `enc_min_headroom`,
+`enc_detection_length`, `enc_flow_rate`, `enc_active`), and a reset says of the encoder its `name`,
+`desired_headroom` and `detection_mode`; a unit with an encoder and no buffer sends updates of those columns and
+`d_mm` alone. No update is added for it, so a stream has no more records than without. A gate's updates are then
+drawn as one of two graphs (`FlowView`), never both: the buffer's, as below, or the encoder's, with a **Buffer |
+Encoder** switch in the panel where the gate has both. The encoder's graph has, on the left in mm, **Encoder
+headroom** (the extrusion left before a clog is declared, dashed where detection was not armed), **Least headroom**
+and **Detection length**, over a band that is the headroom it is meant to keep; and on the right **Flow rate** in
+percent. A trip says which detector made it (`source: encoder`) and is drawn on that detector's graph. Changes
+between runs, the zoom and the overview are common to both. The encoder's dial follows the pointer on the graph of
+a recording, as FlowGuard's does, whichever graph is shown. An older Happy Hare sends no such columns, and the
+encoder then has its live dial and no graph.
+
 What is drawn, against time along the bottom:
 
 | | |
