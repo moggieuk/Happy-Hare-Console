@@ -19,6 +19,7 @@ import assert from 'node:assert/strict'
 import { LiveFlow, flowSample, tracesOf } from './flow-history.ts'
 import { flowLogText, isFlowLog, parseFlowLog } from './flow-log.ts'
 import {
+  flowOverview,
   clampRange,
   flowGraph,
   flowReadout,
@@ -341,4 +342,35 @@ test("a trip is on the gate that was being watched, and that gate belongs to one
   assert.equal(gateUnit(units, 9), -1)
   assert.equal(gateUnit(units, undefined), -1)
   assert.equal(gateUnit(null, 0), -1)
+})
+
+test('a trace is broken where FlowGuard tripped, and not joined to what the controller says once it starts afresh', () => {
+  const pieces = (line) => line.path.split('M').length - 1
+  const sensor = (history) => flowGraph(history, options(history)).lines.find((line) => line.name === 'sensor')
+  // No trip: the sensor's trace is one line
+  const clean = parseFlowLog(log([0, 1, 2, 3, 4].map((tick) => update(tick))))
+  assert.equal(pieces(sensor(clean)), 1)
+  // Tripped at the third update; the controller starts afresh and says two more
+  const tripped = parseFlowLog(
+    log([
+      update(0),
+      update(1),
+      update(2, { headroom: 0, trigger: 'tangle', sensor: -1 }),
+      JSON.stringify({ header }),
+      update(3),
+      update(4),
+      update(5),
+    ]),
+  )
+  assert.deepEqual(
+    tripped.trips.map((trip) => trip.index),
+    [2],
+  )
+  assert.deepEqual(tripped.resets, [3])
+  // Up to the trip, and what follows it
+  assert.equal(pieces(sensor(tripped)), 2)
+  assert.equal(pieces(flowOverview(tripped, 400, 30).lines.find((line) => line.name === 'sensor')), 2)
+  // In telemetry the controller starts afresh in an update at the trip's own moment, which is left on its own
+  const stream = { ...tripped, t: tripped.t.map((time, index) => (index === 3 ? tripped.t[2] : time)) }
+  assert.equal(pieces(sensor(stream)), 3)
 })

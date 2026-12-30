@@ -327,6 +327,29 @@ export function shownTraces(history: FlowHistory, debug: boolean): TraceName[] {
 
 const round = (value: number) => Math.round(value * 10) / 10
 
+// Where a trace is broken: after the update that tripped FlowGuard, and after the one that follows it where that
+// is the controller starting afresh at the same moment, which says again what the trip did. What comes next is of
+// another run, and a line to it would be a change that never was
+function tripCuts(history: FlowHistory): number[] {
+  const cuts = new Set<number>()
+  for (const { index } of history.trips) {
+    cuts.add(index)
+    if (history.resets.includes(index + 1) && history.t[index + 1] === history.t[index]) cuts.add(index + 1)
+  }
+  return [...cuts].sort((a, b) => a - b)
+}
+// A stretch of a trace drawn in the pieces its cuts leave
+function cutPath(cuts: number[], from: number, to: number, path: (from: number, to: number) => string): string {
+  let drawn = '',
+    start = from
+  for (const cut of cuts) {
+    if (cut < start || cut >= to) continue
+    drawn += path(start, cut)
+    start = cut + 1
+  }
+  return drawn + path(start, to)
+}
+
 // A trace as an SVG path. Where there are more samples than pixels, each pixel column keeps its lowest and its
 // highest, so that a spike one sample wide is still drawn
 function linePath(
@@ -430,12 +453,14 @@ export function flowGraph(history: FlowHistory, options: GraphOptions): FlowDraw
     for (let index = first; index <= last; index++) if (inView(index)) yield index
   }
 
+  const cuts = tripCuts(history)
   const lines = shownTraces(history, options.debug)
     .filter((name) => !options.hidden.has(name))
     .flatMap((name): FlowDrawing['lines'] => {
       const info = TRACE_INFO[name]
       const value = name === 'headroom' ? (headroom: number) => y.sensor(-headroom / scale.headroom) : y[info.axis]
-      const path = (from: number, to: number) => linePath(times, history.traces[name]!, from, to, x, value, wide)
+      const path = (from: number, to: number) =>
+        cutPath(cuts, from, to, (start, end) => linePath(times, history.traces[name]!, start, end, x, value, wide))
       if (!WATCHED.includes(name)) return [{ name, path: path(first, last) }]
       // What FlowGuard watches is drawn in two: where it was watching, and where it was not. It was not from an
       // update that says so until the next, since status that says nothing new for a while leaves a gap
@@ -636,14 +661,16 @@ export function flowOverview(history: FlowHistory, width: number, height: number
       .filter((name) => history.traces[name])
       .map((name) => ({
         name,
-        path: linePath(
-          times,
-          history.traces[name]!,
-          0,
-          times.length - 1,
-          x,
-          name === 'enc_headroom' ? share : name === 'headroom' ? (value) => y(-value / scale.headroom) : y,
-          width,
+        path: cutPath(tripCuts(history), 0, times.length - 1, (start, end) =>
+          linePath(
+            times,
+            history.traces[name]!,
+            start,
+            end,
+            x,
+            name === 'enc_headroom' ? share : name === 'headroom' ? (value) => y(-value / scale.headroom) : y,
+            width,
+          ),
         ),
       })),
     trips: history.trips.map((trip) => round(x(times[trip.index]))),
