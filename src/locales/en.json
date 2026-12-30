@@ -125,7 +125,7 @@
       "JumpToLive": "Jump to live to change sensors"
     },
     "FlowGuard": {
-      "Title": "Clog/Tangle Detection",
+      "Title": "Clog/Tangle",
       "Short": "Clog/Tangle",
       "Label": "Clog and tangle detection meters",
       "None": "n/a",

@@ -15,7 +15,7 @@ on the simulator.
 | `src/stores/` | Pinia stores, what the panels are drawn from: `settings`, `connection`, `ui` (layout, shut panels), `page` (source, messages, alert boxes, the mode line), `consoleLog`, `prompt`, `trace`, `capture`, `editor`, `library` |
 | `src/composables/` | What components share: the published frame (`useFrame`), the engine and the scene as panels reach them (`useEngine`, `useScene`), the tooltip, the confirm dialog, pressed buttons, parameter links, and the pointer handling of a spool drag and of the tool map's edits |
 | `src/components/` | `Panel` (placed by the layout, opened and shut), `SceneView` (the scene's `<svg>` and the menus of what is clicked in it), `GateMenu`, `SettingsMenu`, `LayoutEditor`, `SpoolStylePicker`, `ConfirmDialog`, `ActionPrompt` and the trace's rows |
-| `src/panels/` | One component a panel: Connection, Playback, Tool mapping, Clog/Tangle Detection, FlowGuard, Sensors, Runtime parameters, the playback window, Toolhead movement, Spoolman library, Movement trace, Status capture and Console |
+| `src/panels/` | One component a panel: Connection, Playback, Tool mapping, Clog/Tangle, FlowGuard, Sensors, Runtime parameters, the playback window, Toolhead movement, Spoolman library, Movement trace, Status capture and Console |
 | `src/styles/style.css` | The one stylesheet |
 
 The engine's store is plain and is written many times a frame. Each drawn frame is worked out from it
@@ -458,9 +458,9 @@ during an MMU command, and beside it a strip showing the height along that path.
   far the filament is retracted, as in `Parked for pause · retracted 2 mm`. The saved position is named with the
   height the toolhead returns to. A recording does not hold what the park was for, so it reads `Parked`.
 
-## Clog/Tangle Detection
+## Clog/Tangle
 
-The side column's **Clog/Tangle Detection** panel holds the two meters of the Happy Hare edition of Mainsail, drawn
+The side column's **Clog/Tangle** panel holds the two meters of the Happy Hare edition of Mainsail, drawn
 from the same status. It shows whichever the selected unit has, and reads **n/a** for a unit with neither.
 
 - **The encoder's meter**, for a unit with an encoder (`mmu_encoder`): the arc is how much of the clog detection
@@ -502,7 +502,7 @@ marks and scales. It is drawn from one of three sources:
   toolchange, and reads "Following T2" while it is chosen, or one gate, which stays. They are saved with **Save telemetry** and a recording that has them draws
   the graph when it is loaded: Follow is then the gate loaded where the recording is being played, with a line at
   the start of the run that the toolchange being played leads into, so stepping to the next toolchange moves the
-  line or changes the gate. The Clog/Tangle Detection panel's FlowGuard dial, which a recording has no status for,
+  line or changes the gate. The Clog/Tangle panel's FlowGuard dial, which a recording has no status for,
   is drawn of the update the pointer is on in the graph, and otherwise of the last update of the run being played.
 - **One gate's file**: the panel's **Save** writes the gate drawn as `mmu-sync-gate<N>.jsonl`, the records the
   stream had under a first line that says what it is (`sync_feedback_file`). **Load**, or dropping one on the page,
