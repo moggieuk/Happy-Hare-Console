@@ -19,7 +19,7 @@ import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
 import { t } from '../core/i18n.ts'
 import { emptyHistory } from '../core/flow-history.ts'
-import type { FlowHistory, LiveFlow, TraceName } from '../core/flow-history.ts'
+import type { FlowHistory, TraceName } from '../core/flow-history.ts'
 import { clampRange, duration, zoomRange } from '../core/flow-graph.ts'
 import type { TimeRange } from '../core/flow-graph.ts'
 import { flowLogText, isFlowLog, parseFlowLog } from '../core/flow-log.ts'
@@ -28,6 +28,14 @@ import { flowLogText, isFlowLog, parseFlowLog } from '../core/flow-log.ts'
 const SNIFF_BYTES = 4096
 // How often the graph is told of what a printer has said since, in milliseconds
 const LIVE_INTERVAL = 500
+
+// What the graph of a printer is drawn from: its status, or the sync controller's own updates in its telemetry
+export type FlowSource = 'status' | 'stream'
+// Readings that say when they have changed
+interface Readings {
+  version: number
+  history(): FlowHistory
+}
 
 // Whether a file is a log of Happy Hare's sync controller, by how it starts
 export const isFlowLogFile = async (file: File | undefined) =>
@@ -85,13 +93,18 @@ export const useFlowGraph = defineStore('flowGraph', () => {
     follow.value = true
   }
 
+  const source = ref<FlowSource>('status')
   let told = 0,
-    version = -1
-  // The engine's readings of the printer, taken up no more often than the graph need be drawn
-  function followPrinter(readings: LiveFlow, now: number) {
-    if (readings.version === version || now - told < LIVE_INTERVAL) return
+    version = -1,
+    followed: Readings | null = null
+  // The engine's readings of the printer, taken up no more often than the graph need be drawn, unless at once
+  function followPrinter(readings: Readings, now: number, from: FlowSource = 'status', atOnce = false) {
+    const same = readings === followed && readings.version === version
+    if (same || (!atOnce && readings === followed && now - told < LIVE_INTERVAL)) return
     told = now
+    followed = readings
     version = readings.version
+    source.value = from
     const ended = duration(live.value)
     live.value = readings.history()
     if (showingLog.value || !zoom.value) return
@@ -113,6 +126,7 @@ export const useFlowGraph = defineStore('flowGraph', () => {
     showingLog,
     logName,
     hasLog: computed(() => Boolean(log.value)),
+    source,
     range,
     zoomed: computed(() => zoom.value !== null),
     follow,

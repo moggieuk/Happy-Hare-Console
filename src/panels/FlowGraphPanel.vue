@@ -22,11 +22,13 @@ import { useRecordingDrop } from '../composables/useRecordingDrop'
 import { TRACE_INFO, flowReadout, shownTraces } from '../core/flow-graph.ts'
 import type { TraceName } from '../core/flow-history.ts'
 import { useFlowGraph } from '../stores/flowGraph'
+import { usePage } from '../stores/page'
 import { useUi } from '../stores/ui'
 import { t } from '../composables/useI18n'
 
 const flow = useFlowGraph(),
-  ui = useUi()
+  ui = useUi(),
+  page = usePage()
 // What the zoom buttons are marked with
 const SIGNS = { in: '+', out: '−' }
 const recordingDrop = useRecordingDrop()
@@ -50,10 +52,12 @@ const marks = computed(() => ({
 }))
 // What the controller said of its sensor when it started, and whether FlowGuard has tripped
 const summary = computed(() => {
-  const { sensor_type: type, twolevel_active: twolevel } = flow.history.header,
+  const { sensor_type: type, twolevel_active: twolevel, gate } = flow.history.header,
     trip = flow.history.trips.at(-1)
   return [
-    flow.showingLog ? flow.logName : t('Panels.FlowGraph.Live'),
+    flow.showingLog ? flow.logName : page.offline ? '' : t('Panels.FlowGraph.Live'),
+    // The stream's updates are kept a gate at a time: the one drawn is named
+    !flow.showingLog && flow.source === 'stream' && gate !== undefined && t('Panels.FlowGraph.Gate', { gate }),
     type && (twolevel ? t('Panels.FlowGraph.SensorTwoLevel', { type }) : t('Panels.FlowGraph.Sensor', { type })),
     trip && t('Panels.FlowGraph.Tripped', { kind: trip.kind.toLocaleUpperCase() }),
   ]
@@ -202,7 +206,9 @@ watch(
           </template>
         </template>
       </div>
-      <p v-if="!flow.showingLog" class="flow-note-line">{{ t('Panels.FlowGraph.LiveLimits') }}</p>
+      <p v-if="!flow.showingLog && flow.source === 'status'" class="flow-note-line">
+        {{ t('Panels.FlowGraph.LiveLimits') }}
+      </p>
     </template>
   </Panel>
 </template>

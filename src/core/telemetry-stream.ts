@@ -114,6 +114,8 @@ export class TelemetryStream {
     try {
       const batch = await this.rpc<Batch>('server.mmu.telemetry.subscribe', {
         history: checkpoint ? 'current' : history,
+        // The sync controller's updates are sent only to a page that asks: an older one would make a step of each
+        sync_feedback: true,
       })
       if (this.active && generation === this.generation) {
         this.ready = true
