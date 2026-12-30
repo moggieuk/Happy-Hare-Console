@@ -2900,6 +2900,19 @@ body.refusing-spool #console-tooltip {
   padding: 2px 4px;
   font-size: 11px;
 }
+/* Its list is under its title and in line with it: no tick's width before a gate, the one chosen in bold */
+@supports (appearance: base-select) {
+  .flow-gate select option {
+    padding: 4px;
+    font-size: 11px;
+  }
+  .flow-gate select option::checkmark {
+    display: none;
+  }
+  .flow-gate select option:checked {
+    font-weight: 700;
+  }
+}
 .flow-buttons {
   display: inline-flex;
   gap: 4px;

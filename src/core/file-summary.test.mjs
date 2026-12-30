@@ -62,7 +62,7 @@ test('a recording is summed up by what was done in it and what it has of the syn
   assert.equal(value(summary, 'Duration'), '1:30')
   assert.equal(value(summary, 'Toolchanges'), '1')
   assert.equal(value(summary, 'Moves'), '2')
-  assert.equal(value(summary, 'Synchronization updates'), '2, of gates 2')
+  assert.equal(value(summary, 'FlowGuard updates'), '2, on gate 2')
   assert.equal(value(summary, 'FlowGuard trips'), 'TANGLE on gate 2')
 })
 
@@ -93,7 +93,7 @@ test('a recording with nothing of the sync controller says so, and says nothing 
   const records = [{ event: 'session', timestamp: 100 }]
   const summary = recordingSummary('print.jsonl', records, new StreamFlow(), true)
   assert.equal(summary.kind, 'Telemetry recording, starting part-way through a session')
-  assert.equal(value(summary, 'Synchronization updates'), 'None')
+  assert.equal(value(summary, 'FlowGuard updates'), 'None')
   assert.equal(value(summary, 'FlowGuard trips'), undefined)
 })
 

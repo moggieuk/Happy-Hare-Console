@@ -17,7 +17,7 @@
 import { duration } from './flow-graph.ts'
 import type { FlowHistory } from './flow-history.ts'
 import type { StreamFlow } from './flow-stream.ts'
-import { t } from './i18n.ts'
+import { t, tc } from './i18n.ts'
 import { finite } from './util.ts'
 
 export interface FileSummary {
@@ -90,7 +90,7 @@ function summed(name: string, records: Fields[], flow: StreamFlow, checkpoint: b
       row(
         t('FileSummary.Sync'),
         gates.length
-          ? t('FileSummary.SyncGates', { count: flow.length, gates: gates.join(', ') })
+          ? tc('FileSummary.SyncGates', gates.length, { updates: flow.length, gates: gates.join(', ') })
           : t('FileSummary.None'),
       ),
       ...(gates.length ? [row(t('FileSummary.Trips'), tripsOf(gates.map((gate) => flow.history(gate))))] : []),
