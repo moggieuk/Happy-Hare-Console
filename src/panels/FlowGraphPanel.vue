@@ -183,7 +183,9 @@ watch(
         </span>
       </label>
       <label><input v-model="flow.ticks" type="checkbox" />{{ t('Panels.FlowGraph.Ticks') }}</label>
-      <label><input v-model="flow.signed" type="checkbox" />{{ t('Panels.FlowGraph.Signed') }}</label>
+      <label :data-tooltip="t('Panels.FlowGraph.SignedTip')"
+        ><input v-model="flow.signed" type="checkbox" />{{ t('Panels.FlowGraph.Signed') }}</label
+      >
       <div class="flow-buttons flow-files">
         <button
           v-if="flow.showingLog"
