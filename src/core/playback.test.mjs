@@ -1409,9 +1409,18 @@ test('triggered sensors silently advance the visual tip but conflicting sensors 
   assert.deepEqual(constrainFilament(10, null, [triggered]), { tip: 20, warnings: [] })
   assert.ok(
     constrainFilament(10, null, [triggered, { name: 'exit', position: 15, state: false }]).warnings.includes(
-      'Presence sensors disagree',
+      'Sensors disagree about where the filament is: one is triggered beyond another that is untriggered',
     ),
   )
+  // A tip drawn back to sensors that are not triggered says so once, naming them
+  const clear = (name, position) => ({ name, position, state: false })
+  assert.deepEqual(constrainFilament(30, null, [clear('mmu_exit_0', 20)]), {
+    tip: 20,
+    warnings: ['Filament position adjusted because of untriggered sensor (mmu_exit_0)'],
+  })
+  assert.deepEqual(constrainFilament(30, null, [clear('mmu_exit_0', 20), clear('mmu_entry_0', 5)]).warnings, [
+    'Filament position adjusted because of untriggered sensors (mmu_exit_0, mmu_entry_0)',
+  ])
 })
 
 test('gate swap restores its starting grip in either playback direction', () => {

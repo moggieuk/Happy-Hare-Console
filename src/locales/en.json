@@ -558,18 +558,16 @@
       "Disable": "Disable scanner"
     },
     "Warnings": {
-      "Ambiguous": "Status is ambiguous: {warnings}",
-      "Adjusted": "Displayed tip adjusted to sensor readings: {warnings}",
       "SubscriptionNote": "Status subscriptions may skip movement updates. Select Telemetry stream for complete movement animation.",
       "TelemetryNote": "Telemetry events are animated once each move has completed, so the animation is delayed.",
-      "PositionUnknown": "filament position is unknown",
-      "SensorTriggered": "{position} but the {sensor} sensor is triggered",
-      "SensorClear": "{position} but the {sensor} sensor is clear",
-      "SensorsDisagree": "presence sensors disagree",
-      "GateEmpty": "{position} but the gate is marked empty",
-      "BowdenProgress": "{position} but Bowden progress is reported",
-      "TipBeyondSensor": "{sensor}: estimated tip is beyond a clear sensor",
-      "TipSensorsDisagree": "Presence sensors disagree"
+      "PositionUnknown": "Happy Hare does not know where the filament is",
+      "SensorTriggered": "Happy Hare reports {position}, but the filament has triggered a sensor beyond that ({sensor})",
+      "SensorClear": "Happy Hare reports {position}, but a sensor the filament should have passed is untriggered ({sensor})",
+      "SensorsDisagree": "Sensors disagree about where the filament is: one is triggered beyond another that is untriggered",
+      "GateEmpty": "Happy Hare reports {position}, but the gate is marked empty",
+      "BowdenProgress": "Happy Hare reports {position}, but also reports progress along the Bowden",
+      "TipBeyondSensor": "Filament position adjusted because of untriggered sensor ({sensors}) | Filament position adjusted because of untriggered sensors ({sensors})",
+      "TipSensorsDisagree": "Sensors disagree about where the filament is: one is triggered beyond another that is untriggered"
     },
     "Pause": {
       "Paused": "MMU paused: {reason}",
