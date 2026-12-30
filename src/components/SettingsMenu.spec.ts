@@ -19,6 +19,8 @@ import { mount } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import SettingsMenu from './SettingsMenu.vue'
 import { useSettings } from '../stores/settings'
+import { useUi } from '../stores/ui'
+import { DEFAULT_LAYOUT, moveTile } from '../core/layout.ts'
 import { usePage } from '../stores/page'
 
 test('the menu opens from its button, and one speed of a pair is chosen at a time', async () => {
@@ -102,5 +104,23 @@ test("the layout's Reset also gives the page its usual width again", async () =>
   await wrapper.get('.layout-reset').trigger('click')
   expect(settings.values.pageWidth).toBe('fixed')
   expect((wrapper.get('#page-width').element as HTMLInputElement).checked).toBe(false)
+  wrapper.unmount()
+})
+
+test('the layout map marks the room a row has left, but not after a panel of a fixed width', async () => {
+  const pinia = createPinia()
+  const wrapper = mount(SettingsMenu, { attachTo: document.body, global: { plugins: [pinia] } })
+  await wrapper.get('#settings-toggle').trigger('click')
+  const ui = useUi(pinia)
+  const row = (id: string) => wrapper.get(`.layout-main [data-tile="${id}"]`).element.parentElement!
+  // The connection's panel after the toolhead's half leaves a sixth of the row, which no panel is drawn to take
+  ui.setLayout(moveTile(DEFAULT_LAYOUT, 'connection', 2, 'main'))
+  await wrapper.vm.$nextTick()
+  expect(row('connection').querySelector('.layout-spare')).toBeNull()
+  // Before it, the toolhead's panel ends the row and has what is left
+  ui.setLayout(moveTile(DEFAULT_LAYOUT, 'connection', 1, 'main'))
+  await wrapper.vm.$nextTick()
+  expect(row('connection')).toBe(row('toolhead-movement'))
+  expect(row('connection').querySelector('.layout-spare')).not.toBeNull()
   wrapper.unmount()
 })

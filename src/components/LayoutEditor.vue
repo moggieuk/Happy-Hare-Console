@@ -27,6 +27,7 @@ import {
   mainRows,
   canSetWidth,
   isSide,
+  fixedWidth,
 } from '../core/layout.ts'
 import { key } from '../core/i18n.ts'
 import type { MessageKey } from '../core/i18n.ts'
@@ -80,7 +81,9 @@ const rows = computed(() =>
   (mainRows(ui.layout) as string[][]).map((row) => {
     const tiles = row.map(tile)
     // The room the row has left: on the page its last panel has it, and another panel that fits can be put there
-    return { tiles, spare: ROW_SPAN - tiles.reduce((sum, item) => sum + item.span, 0) }
+    // It is not drawn after a panel of a fixed width, which stays the width it is
+    const spare = fixedWidth(row.at(-1)!) ? 0 : ROW_SPAN - tiles.reduce((sum, item) => sum + item.span, 0)
+    return { tiles, spare }
   }),
 )
 
