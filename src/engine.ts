@@ -214,7 +214,16 @@ export function startEngine(shell: Shell) {
   function showFlow(now = false) {
     const stream = store.sourceReplay.flow,
       streamed = store.offline || stream.length > 0
-    shell.flowGraph.followPrinter(streamed ? stream : liveFlow, performance.now(), streamed ? 'stream' : 'status', now)
+    // Where a recording is being played says which gate is loaded there
+    const stamp =
+      store.offline && store.viewMode === 'playback' ? (store.events[store.currentIndex]?.time ?? null) : null
+    shell.flowGraph.followPrinter(
+      streamed ? stream : liveFlow,
+      performance.now(),
+      streamed ? 'stream' : 'status',
+      now,
+      stamp,
+    )
   }
   function sampleFlow(time: number) {
     const sample = flowSample(store.unitObjects, time)
@@ -491,6 +500,7 @@ export function startEngine(shell: Shell) {
   function renderScene() {
     if (store.viewMode === 'live' ? !store.displayed : !store.events.length || store.historyPending) return
     const view = currentView()
+    if (store.offline) showFlow()
     page.modeText = view.modeText
     page.positionText = view.positionText
     if (store.viewMode === 'live') statusView.show()

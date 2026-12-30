@@ -489,6 +489,13 @@ export class TelemetryReplay extends SceneModel {
         internal: true,
         telemetry: record,
       })
+    } else if (record.event === 'recording_start' || record.event === 'recording_end') {
+      // Where Happy Hare began and ended the recording of one toolchange: its load, the printing and its unload
+      const label =
+        record.event === 'recording_start'
+          ? t('Trace.Steps.RecordingStarted')
+          : t('Trace.Steps.RecordingEnded', { reason: String(record.reason ?? '') })
+      this.emit(record, 'state', label, { internal: true, telemetry: record })
     } else if (record.event === 'cut' && record.cutter === 'mmu') {
       // The offcut stays in the bowden, slid aside with it, until the release drops it
       const gate = mmu.gate,

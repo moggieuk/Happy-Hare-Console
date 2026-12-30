@@ -20,10 +20,23 @@ import Panel from '../components/Panel.vue'
 import EncoderMeter from '../components/EncoderMeter.vue'
 import FlowguardMeter from '../components/FlowguardMeter.vue'
 import { useFrame } from '../composables/useFrame'
+import { dialStatus, flowMeters } from '../core/flow-meters.ts'
+import { useFlowGraph } from '../stores/flowGraph'
+import { usePage } from '../stores/page'
 import { t } from '../composables/useI18n'
 
-const frame = useFrame()
-const meters = computed(() => frame.value?.meters)
+const frame = useFrame(),
+  flow = useFlowGraph(),
+  page = usePage()
+// A recording has no status for FlowGuard's dial to be drawn of. It has the sync controller's updates, where Happy
+// Hare recorded them, and the dial is drawn of the one pointed at on the graph
+const meters = computed(() => {
+  const published = frame.value,
+    status = page.offline || flow.showingLog ? dialStatus(flow.history, flow.dialIndex) : null
+  if (!published || !status) return published?.meters
+  const state = { ...published.state, unit: flow.history.header.unit ?? published.state.unit, flow: status }
+  return { encoder: published.meters.encoder, flowguard: flowMeters(state).flowguard }
+})
 </script>
 
 <template>

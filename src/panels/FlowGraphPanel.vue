@@ -50,24 +50,36 @@ const marks = computed(() => ({
   reset: flow.history.resets.length > 0,
   trip: flow.history.trips.length > 0,
 }))
-// What the controller said of its sensor when it started, and whether FlowGuard has tripped
+// What is drawn: the file or the gate, what the controller said of its sensor when it started, and whether
+// FlowGuard has tripped
 const summary = computed(() => {
-  const { sensor_type: type, twolevel_active: twolevel, gate } = flow.history.header,
-    trip = flow.history.trips.at(-1)
+  const { sensor_type: type, twolevel_active: twolevel, gate, tool, unit } = flow.history.header,
+    trip = flow.history.trips.at(-1),
+    stream = flow.showingLog || flow.source === 'stream'
   return [
-    flow.showingLog ? flow.logName : page.offline ? '' : t('Panels.FlowGraph.Live'),
-    // The stream's updates are kept a gate at a time: the one drawn is named
-    !flow.showingLog && flow.source === 'stream' && gate !== undefined && t('Panels.FlowGraph.Gate', { gate }),
+    flow.showingLog ? t('Panels.FlowGraph.File', { name: flow.logName }) : !page.offline && t('Panels.FlowGraph.Live'),
+    stream && gate !== undefined && t('Panels.FlowGraph.Gate', { gate }),
+    stream && tool !== undefined && t('Panels.FlowGraph.Tool', { tool }),
+    stream && unit,
+    !flow.showingLog &&
+      flow.source === 'stream' &&
+      gate !== undefined &&
+      (flow.loaded ? t('Panels.FlowGraph.Loaded') : t('Panels.FlowGraph.NotLoaded')),
     type && (twolevel ? t('Panels.FlowGraph.SensorTwoLevel', { type }) : t('Panels.FlowGraph.Sensor', { type })),
     trip && t('Panels.FlowGraph.Tripped', { kind: trip.kind.toLocaleUpperCase() }),
   ]
     .filter(Boolean)
     .join(' · ')
 })
+// The gate to draw, as the list has it: none is the one that is loaded
+const FOLLOW = 'follow'
+const choice = computed({
+  get: () => (flow.chosen === null ? FOLLOW : String(flow.chosen)),
+  set: (value) => flow.choose(value === FOLLOW ? null : Number(value)),
+})
 
-const hovered = ref<number | null>(null)
 const readout = computed(() =>
-  hovered.value === null ? null : flowReadout(flow.history, hovered.value, ui.debug.flowDebug),
+  flow.pointed === null ? null : flowReadout(flow.history, flow.pointed, ui.debug.flowDebug),
 )
 const places = (name: TraceName) => (TRACE_INFO[name].axis === 'sensor' ? 3 : name === 'correction' ? 1 : 4)
 
@@ -80,13 +92,13 @@ function save() {
   const url = URL.createObjectURL(new Blob([flow.saved()], { type: 'application/x-ndjson' }))
   const link = document.createElement('a')
   link.href = url
-  link.download = flow.showingLog ? flow.logName : 'happy-hare-flowguard.jsonl'
+  link.download = flow.savedName
   link.click()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 // A log is loaded to be looked at
 watch(
-  () => flow.loaded,
+  () => flow.opened,
   () => panel.value?.expand(),
 )
 </script>
@@ -130,14 +142,25 @@ watch(
           {{ t('Panels.FlowGraph.ShowAll') }}
         </button>
       </div>
+      <label v-if="!flow.showingLog && flow.source === 'stream' && flow.gates.length" class="flow-gate">
+        {{ t('Panels.FlowGraph.GateLabel') }}
+        <select v-model="choice" :data-tooltip="t('Panels.FlowGraph.GateTip')">
+          <option :value="FOLLOW">{{ t('Panels.FlowGraph.Follow') }}</option>
+          <option v-for="gate in flow.gates" :key="gate" :value="String(gate)">
+            {{ t('Panels.FlowGraph.Gate', { gate }) }}
+          </option>
+        </select>
+      </label>
       <label><input v-model="flow.ticks" type="checkbox" />{{ t('Panels.FlowGraph.Ticks') }}</label>
       <label><input v-model="flow.signed" type="checkbox" />{{ t('Panels.FlowGraph.Signed') }}</label>
       <div class="flow-buttons flow-files">
-        <button v-if="flow.hasLog && flow.showingLog" type="button" @click="flow.show('live')">
-          {{ t('Panels.FlowGraph.Live') }}
-        </button>
-        <button v-else-if="flow.hasLog" type="button" :data-tooltip="flow.logName" @click="flow.show('log')">
-          {{ t('Panels.FlowGraph.ShowLog') }}
+        <button
+          v-if="flow.showingLog"
+          type="button"
+          :data-tooltip="t('Panels.FlowGraph.CloseFileTip')"
+          @click="flow.closeFile()"
+        >
+          {{ page.offline ? t('Panels.FlowGraph.Recording') : t('Panels.FlowGraph.Live') }}
         </button>
         <button type="button" :data-tooltip="t('Panels.FlowGraph.LoadTip')" @click="picker?.click()">
           {{ t('Panels.FlowGraph.Load') }}
@@ -149,7 +172,7 @@ watch(
     <p v-if="flow.error" class="flow-note-line error" role="alert">{{ flow.error }}</p>
     <p v-if="!present" class="flow-empty">{{ t('Panels.FlowGraph.Empty') }}</p>
     <template v-else>
-      <FlowGraph v-slot="{ left, width }" @hover="hovered = $event">
+      <FlowGraph v-slot="{ left, width }" @hover="flow.pointed = $event">
         <div class="flow-readout" aria-live="off" :style="{ marginLeft: `${left}px`, width: `${width}px` }">
           <template v-if="readout">
             <span>{{ t('Panels.FlowGraph.ReadTime', { seconds: readout.time.toFixed(1) }) }}</span>

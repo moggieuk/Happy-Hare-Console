@@ -1,0 +1,49 @@
+/*
+ * Happy Hare Console
+ * Tests: flowGraph
+ *
+ * Copyright (C) 2022-2026  moggieuk#6538 (discord)
+ *                          moggieuk@hotmail.com
+ *
+ * Goal: Tests for flowGraph.ts
+ *
+ * (\_/)
+ * ( *,*)
+ * (")_(") Happy Hare Ready
+ *
+ * This file may be distributed under the terms of the GNU GPLv3 license.
+ */
+
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { createPinia, setActivePinia } from 'pinia'
+import { StreamFlow } from '../core/flow-stream.ts'
+import { useFlowGraph } from './flowGraph'
+
+beforeEach(() => {
+  setActivePinia(createPinia())
+  vi.useFakeTimers()
+})
+afterEach(() => vi.useRealTimers())
+
+const tick = (timestamp: number) => ({
+  event: 'sync_feedback',
+  unit: 'unit0',
+  gate: 1,
+  timestamp,
+  v: [2, 0, 0, 20, 20, 20, 20, 0, 1, 0, 0, 0, 40, 1, 100, 0],
+})
+
+test('updates that arrive just after the graph was drawn are drawn though nothing follows them', () => {
+  const flow = new StreamFlow(),
+    graph = useFlowGraph()
+  flow.accept(tick(100))
+  graph.followPrinter(flow, 1000, 'stream')
+  expect(graph.history.t.length).toBe(1)
+  // The last of a history's batches, or the update that paused the print: the printer then goes quiet
+  flow.accept(tick(101))
+  flow.accept(tick(102))
+  graph.followPrinter(flow, 1100, 'stream')
+  expect(graph.history.t.length).toBe(1)
+  vi.advanceTimersByTime(500)
+  expect(graph.history.t.length).toBe(3)
+})

@@ -197,6 +197,18 @@ test('a recording mode record is internal bookkeeping', () => {
   assert.ok(r.events.at(-1).internal)
   assert.equal(visibleSteps(r.events).at(-1).kind, r.events.find((e) => !e.internal).kind)
 })
+test('where the recording of one toolchange starts and ends is internal bookkeeping', () => {
+  const r = stream()
+  event(r, 'recording_start', { tool: 1, gate: 1 })
+  event(r, 'recording_end', { tool: 1, gate: 1, reason: 'unloaded' })
+  assert.deepEqual(
+    r.events.slice(-2).map((step) => [step.label, step.internal]),
+    [
+      ['Recording of one toolchange started', true],
+      ['Recording of one toolchange ended: unloaded', true],
+    ],
+  )
+})
 test('a change to and from the bypass is named, and starts from the bypass slot', () => {
   const r = stream(),
     slot = r.facts.printer.mmu_machine.num_gates

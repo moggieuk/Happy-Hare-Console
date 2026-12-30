@@ -18,8 +18,11 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import { FLOW_COLUMNS, StreamFlow, isFlowRecord } from './flow-stream.ts'
+import { FLOW_COLUMNS, StreamFlow, isFlowFile, isFlowRecord, parseFlowFile } from './flow-stream.ts'
 import { TelemetryReplay, parseRecords } from './telemetry.ts'
+import { cursorIndex, duration, flowGraph } from './flow-graph.ts'
+import { LiveFlow } from './flow-history.ts'
+import { dialStatus } from './flow-meters.ts'
 
 // An update: the extruder moved 2 mm, with the numbers named
 const values = (named) => FLOW_COLUMNS.map((name) => named[name] ?? (name === 'd_mm' ? 2 : name === 'active' ? 1 : 0))
@@ -63,7 +66,7 @@ test('the updates of the stream are kept a gate at a time, and the loaded gate i
   assert.deepEqual(first.traces.headroom, [6, 5])
   assert.deepEqual(first.mm, [2, 4])
   assert.deepEqual(first.active, [true, true])
-  assert.deepEqual(first.header, { gate: 1, rd_start: 20, sensor_type: 'P' })
+  assert.deepEqual(first.header, { gate: 1, rd_start: 20, sensor_type: 'P', unit: 'unit0', tool: 1 })
   // The level is drawn only where there is no headroom
   assert.equal(first.traces.level, undefined)
   assert.deepEqual(flow.history().traces.rd, [21])
@@ -88,6 +91,60 @@ test('a gate used again has its runs joined, with the time between them left out
   const history = flow.history(1)
   assert.deepEqual(history.t, [0, 1, 1, 1.5, 3.5])
   assert.deepEqual(history.resets, [2, 4])
+  // Its runs, and each update's own time on the printer's clock
+  assert.deepEqual(history.runs, [
+    { index: 0, tool: 1 },
+    { index: 2, tool: 1 },
+  ])
+  assert.deepEqual(history.stamps, [100.5, 101.5, 300.5, 301, 303])
+  // The gate a time belongs to is the one updated next, which a toolchange then is loading; after the last, the last
+  assert.equal(flow.gateFrom(50), 1)
+  assert.equal(flow.gateFrom(150), 2)
+  assert.equal(flow.gateFrom(250), 1)
+  assert.equal(flow.gateFrom(400), 1)
+})
+
+test('one gate’s updates are written as a file of their own, which reads back as the same history', () => {
+  const flow = new StreamFlow()
+  for (const record of [
+    reset(1, 100, { flowguard_max_relief: 8 }),
+    tick(
+      1,
+      100.5,
+      { rd_current: 20.1, level: 0.2, max_clog: 0.4, flow_rate: 97 },
+      { autotune: { rd: 20.3, note: 'n' } },
+    ),
+    reset(2, 200),
+    tick(2, 200.5),
+    reset(1, 300),
+    tick(1, 300.5, { rd_current: 20.2 }, { trigger: 'clog', reason: 'why' }),
+  ])
+    flow.accept(record)
+  const text = flow.fileText(1),
+    lines = text
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line))
+  assert.equal(isFlowFile(text), true)
+  assert.equal(isFlowFile(JSON.stringify(tick(1, 1))), false)
+  assert.deepEqual(lines[0], {
+    event: 'sync_feedback_file',
+    schema: 'happy_hare.motion',
+    version: 1,
+    unit: 'unit0',
+    gate: 1,
+  })
+  assert.deepEqual(
+    lines.map((line) => line.event),
+    ['sync_feedback_file', 'sync_feedback_reset', 'sync_feedback', 'sync_feedback_reset', 'sync_feedback'],
+  )
+  assert.equal(lines[1].flowguard_max_relief, 8)
+  const read = parseFlowFile(text)
+  assert.deepEqual(read.gates(), [1])
+  assert.deepEqual(read.history(1), flow.history(1))
+  // The dial's values go with it
+  assert.deepEqual(read.history(1).dial.max_clog, [0.4, 0])
+  assert.deepEqual(read.history(1).dial.flow_rate, [97, 0])
 })
 
 test('an autotune, a note and a trip are marked where they happen, and a trip said again is marked once', () => {
@@ -137,7 +194,7 @@ test('what Happy Hare kept from before the stream was opened stands in place of 
   assert.deepEqual(flow.history(1).traces.rd, [20, 20.5])
   assert.deepEqual(flow.history(1).trips, [{ index: 1, kind: 'tangle', reason: 'why', gate: 1 }])
   flow.accept(tick(4, 300, { rd_current: 19.2 }))
-  assert.deepEqual(flow.history().header, { gate: 4, rd_start: 19, sensor_type: 'P' })
+  assert.deepEqual(flow.history().header, { gate: 4, rd_start: 19, sensor_type: 'P', unit: 'unit0', tool: 4 })
   assert.deepEqual(flow.history().traces.rd, [19.2])
 })
 
@@ -178,4 +235,99 @@ test('the sync controller’s records of a recording are never steps, and are co
   assert.equal(parseRecords(many.map((record) => JSON.stringify(record)).join('\n')).length, 25001)
   const others = [header, ...Array.from({ length: 25000 }, () => ({ event: 'state_delta' }))]
   assert.throws(() => parseRecords(others.map((record) => JSON.stringify(record)).join('\n')))
+})
+
+const graphed = (history, more = {}) =>
+  flowGraph(history, {
+    from: 0,
+    to: duration(history),
+    width: 600,
+    height: 300,
+    hidden: new Set(),
+    debug: false,
+    ticks: false,
+    signed: false,
+    ...more,
+  })
+test('a run with no tool selected is named by its number alone', () => {
+  const flow = new StreamFlow()
+  const records = [
+    reset(1, 100, { tool: -1 }),
+    tick(1, 100.5),
+    tick(1, 110),
+    reset(1, 300, { tool: 5 }),
+    tick(1, 300.5),
+  ]
+  for (const record of [...records, tick(1, 310)]) flow.accept(record)
+  assert.deepEqual(
+    graphed(flow.history(1)).runs.map((run) => run.label),
+    ['Run 1', 'Run 2 · T5'],
+  )
+  flow.accept(reset(1, 400, { tool: -1 }))
+  assert.equal(flow.history(1).header.tool, undefined)
+})
+test('a gate used more than once has its runs named on the graph, and a gate used once has none', () => {
+  const flow = new StreamFlow()
+  for (const record of [reset(1, 100), tick(1, 100.5), tick(1, 110), reset(2, 200), tick(2, 200.5)]) flow.accept(record)
+  assert.deepEqual(graphed(flow.history(1)).runs, [])
+  for (const record of [reset(1, 300, { tool: 5 }), tick(1, 300.5), tick(1, 310)]) flow.accept(record)
+  const drawing = graphed(flow.history(1))
+  assert.deepEqual(
+    drawing.runs.map((run) => run.label),
+    ['Run 1 · T1', 'Run 2 · T5'],
+  )
+  assert.equal(drawing.runs[0].x, drawing.plot.left)
+  assert.equal(drawing.runs[1].x, drawing.resets[0])
+})
+
+test('a run too short for its name to fit before the next run is not named', () => {
+  const flow = new StreamFlow()
+  const records = [reset(1, 100), tick(1, 100.5), reset(1, 101), tick(1, 101.5), tick(1, 300)]
+  for (const record of records) flow.accept(record)
+  const drawing = graphed(flow.history(1))
+  assert.deepEqual(
+    drawing.runs.map((run) => run.label),
+    ['Run 2 · T1'],
+  )
+  // The line where the second run begins is still drawn
+  assert.equal(drawing.resets.length, 1)
+})
+
+test('where a recording is being played is marked at the start of the run its toolchange leads into', () => {
+  const flow = new StreamFlow()
+  for (const record of [reset(1, 100), tick(1, 100.5), tick(1, 110), reset(1, 300), tick(1, 300.5), tick(1, 310)])
+    flow.accept(record)
+  const history = flow.history(1)
+  // A step of the toolchange before the second run
+  assert.equal(cursorIndex(history, 250), 2)
+  assert.equal(graphed(history, { cursor: 250 }).cursor, graphed(history).resets[0])
+  // After the last update it is at the last, and with no place being played there is none
+  assert.equal(cursorIndex(history, 999), 3)
+  assert.equal(graphed(history).cursor, null)
+  assert.equal(cursorIndex(new LiveFlow().history(), 250), null)
+})
+
+test('the dial of a recording is drawn of one update: its level, its furthest, its flow rate and what tripped it', () => {
+  const flow = new StreamFlow()
+  for (const record of [
+    reset(0, 10),
+    tick(0, 10.5, { level: 0.25, max_clog: 0.5, max_tangle: 0.1, flow_rate: 96, rd_correction: 1.5 }),
+    tick(0, 11, { level: 1, max_clog: 1, active: 0 }, { trigger: 'clog', reason: 'why' }),
+    tick(0, 11.5, { level: 1, max_clog: 1, active: 0 }, { trigger: 'clog', reason: 'why' }),
+  ])
+    flow.accept(record)
+  const history = flow.history(0)
+  assert.deepEqual(dialStatus(history, 0), {
+    sync_feedback_state: 'active',
+    sync_feedback_flow_rate: 96,
+    sync_feedback_rd_correction: 1.5,
+    flowguard: { enabled: true, active: true, trigger: '', reason: '', level: 0.25, max_clog: 0.5, max_tangle: 0.1 },
+  })
+  // A trip stands for as long as the updates say it
+  assert.equal(dialStatus(history, 2).flowguard.trigger, 'clog')
+  assert.equal(dialStatus(history, 2).flowguard.reason, 'why')
+  assert.equal(dialStatus(history, 9), null)
+  assert.equal(dialStatus(history, null), null)
+  // What is drawn of status has no dial of its own
+  assert.equal(dialStatus(new LiveFlow().history(), 0), null)
 })
