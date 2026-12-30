@@ -91,3 +91,16 @@ test('slow motion greys out the telemetry playback options, which it overrides',
   expect(options.contains(wrapper.get('#compress-purge').element)).toBe(true)
   wrapper.unmount()
 })
+
+test("the layout's Reset also gives the page its usual width again", async () => {
+  const pinia = createPinia()
+  const wrapper = mount(SettingsMenu, { attachTo: document.body, global: { plugins: [pinia] } })
+  const settings = useSettings(pinia)
+  await wrapper.get('#settings-toggle').trigger('click')
+  await wrapper.get('#page-width').setValue(true)
+  expect(settings.values.pageWidth).toBe('fill')
+  await wrapper.get('.layout-reset').trigger('click')
+  expect(settings.values.pageWidth).toBe('fixed')
+  expect((wrapper.get('#page-width').element as HTMLInputElement).checked).toBe(false)
+  wrapper.unmount()
+})

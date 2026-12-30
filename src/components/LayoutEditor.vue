@@ -31,6 +31,7 @@ import {
 import { key } from '../core/i18n.ts'
 import type { MessageKey } from '../core/i18n.ts'
 import { useUi } from '../stores/ui'
+import { useSettings } from '../stores/settings'
 import { t } from '../composables/useI18n'
 import { swallowClick } from '../composables/swallowClick.ts'
 
@@ -48,6 +49,12 @@ const WIDTH_TIPS = {
 }
 
 const ui = useUi()
+const settings = useSettings()
+// The page as it first was: the panels where they started, and its usual width
+function reset() {
+  ui.setLayout(DEFAULT_LAYOUT)
+  settings.set('pageWidth', 'fixed')
+}
 const editor = ref<HTMLElement | null>(null)
 const drag = ref<string | null>(null)
 let pending: { id: string; x: number; y: number } | null = null
@@ -164,7 +171,7 @@ onBeforeUnmount(end)
     </div>
     <div class="layout-help">
       <span class="note">{{ t('Layout.Help') }}</span>
-      <button type="button" class="layout-reset" @click="ui.setLayout(DEFAULT_LAYOUT)">{{ t('Common.Reset') }}</button>
+      <button type="button" class="layout-reset" @click="reset">{{ t('Common.Reset') }}</button>
     </div>
   </div>
 </template>
