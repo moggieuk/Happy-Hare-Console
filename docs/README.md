@@ -15,7 +15,7 @@ on the simulator.
 | `src/stores/` | Pinia stores, what the panels are drawn from: `settings`, `connection`, `ui` (layout, shut panels), `page` (source, messages, alert boxes, the mode line), `consoleLog`, `prompt`, `trace`, `capture`, `editor`, `library` |
 | `src/composables/` | What components share: the published frame (`useFrame`), the engine and the scene as panels reach them (`useEngine`, `useScene`), the tooltip, the confirm dialog, pressed buttons, parameter links, and the pointer handling of a spool drag and of the tool map's edits |
 | `src/components/` | `Panel` (placed by the layout, opened and shut), `SceneView` (the scene's `<svg>` and the menus of what is clicked in it), `GateMenu`, `SettingsMenu`, `LayoutEditor`, `SpoolStylePicker`, `ConfirmDialog`, `ActionPrompt` and the trace's rows |
-| `src/panels/` | One component a panel: Connection, Playback, Tool mapping, Clog/Tangle Detection, Feed synchronization, Sensors, Runtime parameters, the playback window, Toolhead movement, Spoolman library, Movement trace, Status capture and Console |
+| `src/panels/` | One component a panel: Connection, Playback, Tool mapping, Clog/Tangle Detection, FlowGuard, Sensors, Runtime parameters, the playback window, Toolhead movement, Spoolman library, Movement trace, Status capture and Console |
 | `src/styles/style.css` | The one stylesheet |
 
 The engine's store is plain and is written many times a frame. Each drawn frame is worked out from it
@@ -244,7 +244,7 @@ Those two steps, and the step a toolchange in a print ends with once its filamen
 (gate 0)", which takes the place of the internal "Toolchange ended"), carry a `callout` and are said in a box over
 the scene (`ScenePanel.vue`): played, the box fades in, is held and fades out over `CALLOUT_MS` of the wall clock
 whatever the playback speed, and then playback goes on; stepped to, or played as one step, it stays. Where the
-filament's unit has a sync-feedback buffer the box points at the Feed synchronization panel, since the printing that
+filament's unit has a sync-feedback buffer the box points at the FlowGuard panel, since the printing that
 follows has no moves to play. Whether a print is under way is read from `print_state` in the replay state, so a
 recording from a Happy Hare without it has no such step.
 Several files given at once, a file that is not JSON at all, and any other file that cannot be loaded are refused in a
@@ -481,9 +481,9 @@ Telemetry view of a connected printer both meters are the printer's own status w
 A step stepped back to, or played from a recording, has the meters of where it ends: a gate change is drawn from the
 gate it left, and the meters do not go back there with it.
 
-## Feed synchronization
+## FlowGuard
 
-The **Feed synchronization** panel, in the main area and shut until it is wanted, is the graph Happy Hare's
+The **FlowGuard** panel, in the main area and shut until it is wanted, is the graph Happy Hare's
 `make plot_sync` draws of a `sync_<gate>.jsonl` (written with `sync_feedback_debug_log: 1`), with the same lines,
 marks and scales. It is drawn from one of three sources:
 

@@ -126,7 +126,7 @@
     },
     "FlowGuard": {
       "Title": "Clog/Tangle Detection",
-      "Short": "FlowGuard",
+      "Short": "Clog/Tangle",
       "Label": "Clog and tangle detection meters",
       "None": "n/a",
       "EncoderCaption": "Encoder",
@@ -155,8 +155,8 @@
       "FlowRateCalibrated": "Calibrated flow rate: {value}"
     },
     "FlowGraph": {
-      "Title": "Feed synchronization",
-      "Short": "Sync",
+      "Title": "FlowGuard",
+      "Short": "FlowGuard",
       "GraphLabel": "Sync feedback and FlowGuard over time. Drag across it to zoom in, double-click to show it all",
       "OverviewLabel": "The whole history, with the part in view marked",
       "Live": "Live",
@@ -271,7 +271,7 @@
       "Title": "Playback window",
       "About": "Live view animates subscribed printer state. Telemetry playback reconstructs recorded movement.",
       "BrowseVariables": "Browse {macro} variables",
-      "CalloutSync": "The Feed synchronization panel graphs how this filament is fed while it prints",
+      "CalloutSync": "The FlowGuard panel graphs how this filament is fed while it prints",
       "Unlock": "Unlock",
       "Resume": "Resume"
     },
