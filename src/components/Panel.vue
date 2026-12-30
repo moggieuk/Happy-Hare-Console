@@ -111,12 +111,15 @@ defineExpose({ expand: () => ui.expand(entry), toggle: () => ui.toggle(entry), c
     v-bind="$attrs"
     :hidden="hidden"
     :data-panel="panel"
+    :data-fixed-width="!drawer && ui.share(panel).fixed ? '' : undefined"
     :style="
       drawer
         ? undefined
         : {
             order: ui.order(panel),
-            gridColumn: `span ${ui.span(panel)}`,
+            // Its part of the row: see `main > section` in the stylesheet
+            '--share': ui.share(panel).share,
+            '--fixed-in-row': ui.share(panel).fixedInRow,
             // The least it is: a panel beside it whose contents are a fixed size may hold the row taller
             minHeight: height === null ? undefined : `${height}px`,
           }
