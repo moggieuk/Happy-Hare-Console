@@ -52,7 +52,7 @@ test("a gate's other graph is drawn at once when it is chosen, however lately th
   const flow = new StreamFlow(),
     graph = useFlowGraph()
   const columns = ['d_mm', 'sensor', 'active', 'enc_headroom', 'enc_detection_length', 'enc_active']
-  flow.accept({
+  const reset = {
     event: 'sync_feedback_reset',
     unit: 'unit0',
     gate: 1,
@@ -61,9 +61,12 @@ test("a gate's other graph is drawn at once when it is chosen, however lately th
     hard: true,
     columns,
     encoder: { name: 'encoder', desired_headroom: 6, detection_mode: 2 },
-  })
-  for (const timestamp of [100, 101])
-    flow.accept({ event: 'sync_feedback', unit: 'unit0', gate: 1, timestamp, v: [2, 0, 1, 6, 12, 1] })
+  }
+  flow.accept(reset)
+  for (const timestamp of [100, 101]) {
+    const update = { event: 'sync_feedback', unit: 'unit0', gate: 1, timestamp, v: [2, 0, 1, 6, 12, 1] }
+    flow.accept(update)
+  }
   // A page that has been open a while: the graph was last drawn long after it opened
   graph.followPrinter(flow, 60_000, 'stream')
   expect(graph.views).toEqual(['buffer', 'encoder'])
