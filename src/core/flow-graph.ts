@@ -22,8 +22,8 @@ import type { FlowHistory, FlowTrip, Series, TraceName } from './flow-history.ts
 import { clamp, finite } from './util.ts'
 
 // The scale a trace is drawn against: the rotation distance's on the left, the sensor's on the right, and beyond
-// that the simulator's spring
-type Axis = 'left' | 'sensor' | 'spring'
+// that the simulator's spring. An encoder's clog detection is in mm on the left and its flow in percent on the right
+type Axis = 'left' | 'sensor' | 'spring' | 'percent'
 interface TraceInfo {
   axis: Axis
   // Happy Hare's own name for it, or the message that names it
@@ -68,7 +68,24 @@ export const TRACE_INFO: Record<TraceName, TraceInfo> = {
     tip: key('Panels.FlowGraph.Tips.Spring'),
     debug: true,
   },
+  enc_headroom: {
+    axis: 'left',
+    label: key('Panels.FlowGraph.EncHeadroom'),
+    tip: key('Panels.FlowGraph.Tips.EncHeadroom'),
+  },
+  enc_least: { axis: 'left', label: key('Panels.FlowGraph.EncLeast'), tip: key('Panels.FlowGraph.Tips.EncLeast') },
+  enc_length: { axis: 'left', label: key('Panels.FlowGraph.EncLength'), tip: key('Panels.FlowGraph.Tips.EncLength') },
+  enc_flow: { axis: 'percent', label: key('Panels.FlowGraph.EncFlow'), tip: key('Panels.FlowGraph.Tips.EncFlow') },
 }
+// How many decimal places a trace's value is read to
+export const tracePlaces = (name: TraceName) =>
+  name === 'enc_flow'
+    ? 0
+    : name.startsWith('enc_') || name === 'correction'
+      ? 1
+      : TRACE_INFO[name].axis === 'sensor'
+        ? 3
+        : 4
 
 // What tripped FlowGuard, as Happy Hare worded it, with the parameter it names set apart so that it can be a link to
 // that parameter
@@ -92,10 +109,12 @@ export function reasonParts(reason: string): ReasonPart[] {
 }
 
 // What FlowGuard watches: drawn solid where it was watching, and fainter and dashed where it was not
-export const WATCHED: TraceName[] = ['headroom', 'level']
+export const WATCHED: TraceName[] = ['headroom', 'level', 'enc_headroom']
 // The sensor's scale, as the plot has it: room above 1 for the legend
 const SENSOR_MIN = -1.1,
   SENSOR_MAX = 1.3
+// The scale of an encoder's flow, in percent, with the same room above
+const PERCENT: [number, number] = [0, 130]
 // The room about the plot for its scales
 const MARGIN = { left: 50, right: 40, top: 30, bottom: 24, spring: 56 }
 // About how many marks a scale has
@@ -156,8 +175,13 @@ export interface FlowDrawing {
   left: Tick[]
   sensor: Tick[]
   spring: Tick[]
-  // What the left scale measures: the rotation distance in mm, or its correction in percent
-  leftKind: 'rd' | 'correction' | null
+  // What the left scale measures: the rotation distance in mm, its correction in percent, or the extrusion an
+  // encoder has left before it declares a clog, in mm
+  leftKind: 'rd' | 'correction' | 'encoder' | null
+  // What the right scale measures, whose marks are `sensor`: the sensor, or an encoder's flow in percent
+  right: 'sensor' | 'percent'
+  // The headroom an encoder is meant to keep, as the heights it lies between
+  band: { top: number; bottom: number } | null
   // The heights FlowGuard trips at
   limits: number[]
   // The trip in view, for its reason to be read
@@ -263,7 +287,14 @@ function scales(history: FlowHistory, debug: boolean): Scales {
     spring = debug ? spread(traces.spring) : null
   let left: [number, number] = [0, 1],
     leftKind: Scales['leftKind'] = null
-  if (rd) {
+  const length = spread(traces.enc_length),
+    room = spread(traces.enc_headroom)
+  if (length || room) {
+    // From none to the longest the detection length was, and what it is meant to keep where that is more
+    const most = Math.max(length?.[1] ?? 0, room?.[1] ?? 0, history.header.encoder?.desired_headroom ?? 0, 1)
+    left = [0, most * 1.15]
+    leftKind = 'encoder'
+  } else if (rd) {
     // A quarter either side of where it started, and wider where it went further
     const start = traces.rd!.find((value) => value !== null) ?? history.header.rd_start ?? rd[0],
       truth = (debug ? spread(traces.rd_true) : null) ?? rd
@@ -387,7 +418,10 @@ export function flowGraph(history: FlowHistory, options: GraphOptions): FlowDraw
     left: along(scale.left),
     sensor: along([SENSOR_MIN, SENSOR_MAX]),
     spring: along(scale.spring ?? [-1, 1]),
+    percent: along(PERCENT),
   }
+  const encoder = scale.leftKind === 'encoder',
+    desired = history.header.encoder?.desired_headroom
   // The samples in view, and one either side so that a line runs to the plot's edge
   const first = Math.max(0, lowerBound(times, from) - 1),
     last = Math.min(times.length - 1, lowerBound(times, to))
@@ -517,15 +551,21 @@ export function flowGraph(history: FlowHistory, options: GraphOptions): FlowDraw
     time: time.values.map((value) => ({ at: round(x(value)), label: timeLabel(value, time.step, clock) })),
     distance,
     left: scale.leftKind ? valueTicks(scale.left, 'left', scale.leftKind === 'correction' ? '%' : '') : [],
-    sensor: [-1, -0.5, 0, 0.5, 1].map((value) => ({ at: round(y.sensor(value)), label: String(value) })),
+    sensor: encoder
+      ? [0, 25, 50, 75, 100].map((value) => ({ at: round(y.percent(value)), label: `${value}%` }))
+      : [-1, -0.5, 0, 0.5, 1].map((value) => ({ at: round(y.sensor(value)), label: String(value) })),
+    right: encoder ? 'percent' : 'sensor',
+    band: encoder && finite(desired) && desired > 0 ? { top: round(y.left(desired)), bottom: round(y.left(0)) } : null,
     spring: scale.spring ? springTicks(scale.spring) : [],
     leftKind: scale.leftKind,
     // The headroom is gone at 0. The level trips at either end of its scale
-    limits: history.traces.headroom
-      ? [round(y.sensor(0))]
-      : history.traces.level
-        ? [round(y.sensor(-1)), round(y.sensor(1))]
-        : [],
+    limits: encoder
+      ? []
+      : history.traces.headroom
+        ? [round(y.sensor(0))]
+        : history.traces.level
+          ? [round(y.sensor(-1)), round(y.sensor(1))]
+          : [],
     banner: tripped.at(-1) ?? null,
   }
 }
@@ -586,7 +626,10 @@ export function flowOverview(history: FlowHistory, width: number, height: number
   const x = (time: number) => (time / end) * width,
     y = (value: number) =>
       height - ((clamp(value, SENSOR_MIN, SENSOR_MAX) - SENSOR_MIN) / (SENSOR_MAX - SENSOR_MIN)) * height
-  const names: TraceName[] = ['sensor', history.traces.headroom ? 'headroom' : 'level']
+  const names: TraceName[] =
+    scale.leftKind === 'encoder' ? ['enc_headroom'] : ['sensor', history.traces.headroom ? 'headroom' : 'level']
+  // An encoder's headroom fills the strip from none to the most there was
+  const share = (value: number) => height - (clamp(value / scale.left[1], 0, 1) * height * 0.9 + height * 0.05)
   return {
     x,
     lines: names
@@ -599,7 +642,7 @@ export function flowOverview(history: FlowHistory, width: number, height: number
           0,
           times.length - 1,
           x,
-          name === 'headroom' ? (value) => y(-value / scale.headroom) : y,
+          name === 'enc_headroom' ? share : name === 'headroom' ? (value) => y(-value / scale.headroom) : y,
           width,
         ),
       })),

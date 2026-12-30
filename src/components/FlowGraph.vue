@@ -217,6 +217,15 @@ onBeforeUnmount(() => resized?.disconnect())
           :height="plot.bottom - plot.top"
         />
         <g clip-path="url(#flow-clip)">
+          <rect
+            v-if="drawing.band"
+            class="flow-band"
+            :x="plot.left"
+            :y="drawing.band.top"
+            :width="plot.right - plot.left"
+            :height="drawing.band.bottom - drawing.band.top"
+            :data-tooltip="t('Panels.FlowGraph.Tips.EncBand')"
+          />
           <line
             v-for="at in drawing.limits"
             :key="`limit${at}`"
@@ -360,18 +369,30 @@ onBeforeUnmount(() => resized?.disconnect())
             {{ flow.signed ? t('Panels.FlowGraph.AxisDisplacement') : t('Panels.FlowGraph.AxisDistance') }}
           </text>
           <text v-if="drawing.leftKind" :transform="`translate(10 ${middle.y}) rotate(-90)`" text-anchor="middle">
-            {{ drawing.leftKind === 'rd' ? t('Panels.FlowGraph.AxisRd') : t('Panels.FlowGraph.AxisCorrection') }}
+            {{
+              drawing.leftKind === 'rd'
+                ? t('Panels.FlowGraph.AxisRd')
+                : drawing.leftKind === 'encoder'
+                  ? t('Panels.FlowGraph.AxisEncoder')
+                  : t('Panels.FlowGraph.AxisCorrection')
+            }}
           </text>
           <text :transform="`translate(${plot.right + 38} ${middle.y}) rotate(-90)`" text-anchor="middle">
-            {{ t('Panels.FlowGraph.AxisSensor') }}
+            {{ drawing.right === 'percent' ? t('Panels.FlowGraph.AxisFlow') : t('Panels.FlowGraph.AxisSensor') }}
           </text>
           <!-- What each end of the sensor's scale means, beside it -->
-          <text class="flow-end" :transform="`translate(${plot.right + 38} ${plot.top}) rotate(-90)`" text-anchor="end">
-            {{ t('Panels.FlowGraph.AxisCompression') }}
-          </text>
-          <text class="flow-end" :transform="`translate(${plot.right + 38} ${plot.bottom}) rotate(-90)`">
-            {{ t('Panels.FlowGraph.AxisTension') }}
-          </text>
+          <template v-if="drawing.right === 'sensor'">
+            <text
+              class="flow-end"
+              :transform="`translate(${plot.right + 38} ${plot.top}) rotate(-90)`"
+              text-anchor="end"
+            >
+              {{ t('Panels.FlowGraph.AxisCompression') }}
+            </text>
+            <text class="flow-end" :transform="`translate(${plot.right + 38} ${plot.bottom}) rotate(-90)`">
+              {{ t('Panels.FlowGraph.AxisTension') }}
+            </text>
+          </template>
           <text
             v-if="drawing.spring.length"
             class="flow-distance"

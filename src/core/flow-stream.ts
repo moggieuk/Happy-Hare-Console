@@ -16,12 +16,14 @@
  */
 
 import { emptyHistory } from './flow-history.ts'
-import { DIAL_VALUES } from './flow-history.ts'
-import type { FlowHeader, FlowHistory, Series, TraceName } from './flow-history.ts'
+import { DIAL_VALUES, ENCODER_VALUES } from './flow-history.ts'
+import type { FlowHeader, FlowHistory, FlowView, Series, TraceName } from './flow-history.ts'
 import { finite } from './util.ts'
 
 // The records the controller puts in the stream. None of them is a step: they are drawn by the graph alone
-//   sync_feedback          one update of the controller, its numbers in `v` in the order of `columns`
+//   sync_feedback          one update of the controller, its numbers in `v` in the order of `columns`. Where the
+//                          unit has an encoder, its clog detection is more columns of the same update (`enc_...`),
+//                          and they are all of them where it has no buffer
 //   sync_feedback_reset    the controller starting again; `hard` where it is a gate newly synced, which begins a run
 //   sync_feedback_history  the updates Happy Hare kept of one unit from before a baseline: not a record of the
 //                          stream, but an entry of its session record's `sync_feedback_history`
@@ -64,6 +66,18 @@ const SOURCES: [TraceName, string][] = [
   ['level', 'level'],
   ['correction', 'rd_correction'],
 ]
+// The same for an encoder's clog detection, and what each column is multiplied by: its flow is a fraction
+const ENCODER_SOURCES: [TraceName, string, number][] = [
+  ['enc_headroom', 'enc_headroom', 1],
+  ['enc_least', 'enc_min_headroom', 1],
+  ['enc_length', 'enc_detection_length', 1],
+  ['enc_flow', 'enc_flow_rate', 100],
+]
+// The columns that say a gate's updates have a view
+const VIEW_COLUMNS: Record<FlowView, string[]> = {
+  buffer: ['sensor', 'rd_current', 'level'],
+  encoder: ['enc_headroom'],
+}
 
 type Fields = Record<string, unknown>
 const fields = (value: unknown): Fields => (value && typeof value === 'object' ? (value as Fields) : {})
@@ -80,6 +94,8 @@ interface Tick {
   note?: string
   trigger?: string
   reason?: string
+  // The detector that tripped, where it is said
+  source?: string
 }
 interface GateFlow {
   unit?: string
@@ -92,7 +108,7 @@ interface GateFlow {
 
 const HEADER = ['rd_start', 'sensor_type', 'twolevel_active', 'buffer_range_mm', 'buffer_max_range_mm'] as const
 // What a reset says that is kept to be written out again
-const RESET = [...HEADER, 'flowguard_max_relief'] as const
+const RESET = [...HEADER, 'flowguard_max_relief', 'encoder'] as const
 const hard = (reset: Fields | undefined) => Boolean(reset) && reset!.hard !== false
 
 // The first line of a file that holds one gate's updates and nothing else
@@ -156,6 +172,14 @@ export class StreamFlow {
     if (typeof record.unit === 'string') flow.unit = record.unit
     const header: FlowHeader = { gate }
     for (const name of HEADER) if (record[name] != null) Object.assign(header, { [name]: record[name] })
+    if (record.encoder && typeof record.encoder === 'object') {
+      const { name, desired_headroom: desired, detection_mode: mode } = fields(record.encoder)
+      header.encoder = {
+        ...(typeof name === 'string' ? { name } : {}),
+        ...(finite(desired) ? { desired_headroom: desired } : {}),
+        ...(finite(mode) ? { detection_mode: mode } : {}),
+      }
+    }
     if (flow.unit !== undefined) header.unit = flow.unit
     // No tool is selected (-1) when a gate is loaded by hand: the run is then not a tool's
     const tool = finite(record.tool) && record.tool >= 0 ? record.tool : undefined
@@ -188,6 +212,7 @@ export class StreamFlow {
     if (marks.trigger) {
       tick.trigger = String(marks.trigger)
       tick.reason = String(marks.reason ?? '')
+      if (typeof marks.source === 'string') tick.source = marks.source
     }
     // A clock that has gone back is a printer that has restarted: what the gate had is of another run
     if (flow.ticks.length && time < flow.ticks.at(-1)!.time) flow.ticks = []
@@ -223,17 +248,40 @@ export class StreamFlow {
     this.version++
   }
 
-  // One gate's runs, joined end to end: the time other gates were printing is left out
-  history(gate: number | null = this.current): FlowHistory {
+  // What a gate's updates can be drawn as: the buffer's controller, the encoder's clog detection, or either
+  views(gate: number | null = this.current): FlowView[] {
+    const flow = gate === null ? undefined : this.flows.get(gate),
+      seen = new Set<string[]>()
+    for (const tick of flow?.ticks ?? []) seen.add(tick.columns)
+    const has = (view: FlowView) =>
+      [...seen].some((columns) => VIEW_COLUMNS[view].some((name) => columns.includes(name)))
+    return (['buffer', 'encoder'] as const).filter(has)
+  }
+
+  // One gate's runs, joined end to end: the time other gates were printing is left out. Of a gate with both a
+  // buffer and an encoder it is one of them, the buffer unless the encoder is asked for
+  history(gate: number | null = this.current, wanted?: FlowView): FlowHistory {
     const history = emptyHistory(),
       flow = gate === null ? undefined : this.flows.get(gate)
     if (!flow) return history
+    const views = this.views(gate),
+      view = wanted && views.includes(wanted) ? wanted : (views[0] ?? 'buffer'),
+      encoder = view === 'encoder'
+    history.view = view
+    history.views = views
     history.header = flow.header
-    const traces: Record<string, Series> = Object.fromEntries(SOURCES.map(([name]) => [name, []]))
+    const sources: [TraceName, string, number][] = encoder ? ENCODER_SOURCES : SOURCES.map(([name, c]) => [name, c, 1])
+    const traces: Record<string, Series> = Object.fromEntries(sources.map(([name]) => [name, []]))
     const dial = Object.fromEntries(DIAL_VALUES.map((name) => [name, [] as Series])) as NonNullable<FlowHistory['dial']>
     history.stamps = []
     history.runs = []
     history.dial = dial
+    const watching = { buffer: [] as (boolean | null)[], encoder: [] as (boolean | null)[] },
+      encoderDial = Object.fromEntries(ENCODER_VALUES.map((name) => [name, [] as Series])) as NonNullable<
+        FlowHistory['encoder']
+      >
+    history.watching = watching
+    if (views.includes('encoder')) history.encoder = encoderDial
     history.triggers = []
     let elapsed = 0,
       mm = 0,
@@ -244,10 +292,17 @@ export class StreamFlow {
         begins = hard(tick.reset) || index === 0,
         at = (name: string) => tick.v[tick.columns.indexOf(name)] ?? null
       if (before && !begins) elapsed += Math.max(0, tick.time - before.time)
-      for (const [name, column] of SOURCES) traces[name].push(at(column))
+      for (const [name, column, times] of sources) {
+        const value = at(column)
+        traces[name].push(value === null ? null : value * times)
+      }
       for (const name of DIAL_VALUES) dial[name].push(at(name))
+      for (const name of ENCODER_VALUES) encoderDial[name].push(at(name))
+      const armed = (value: number | null) => (value === null ? null : value !== 0)
+      watching.buffer.push(armed(at('active')))
+      watching.encoder.push(armed(at('enc_active')))
       const moved = at('d_mm') ?? 0,
-        active = at('active')
+        active = at(encoder ? 'enc_active' : 'active')
       mm += Math.abs(moved)
       signed += moved
       history.t.push(elapsed)
@@ -262,14 +317,21 @@ export class StreamFlow {
       if (tick.note !== undefined) history.notes.push({ index, note: tick.note })
       // A trip is said again by every update until it is cleared: it is marked once
       if (begins) tripped = ''
-      const trigger = tick.trigger ?? ''
+      // A trip is drawn with the detector that made it: an update that does not say which is the buffer's
+      const trigger = (tick.source === 'encoder') === encoder ? (tick.trigger ?? '') : ''
       if (trigger && trigger !== tripped)
-        history.trips.push({ index, kind: trigger, reason: tick.reason ?? '', gate: gate! })
+        history.trips.push({
+          index,
+          kind: trigger,
+          reason: tick.reason ?? '',
+          gate: gate!,
+          ...(tick.source ? { source: tick.source } : {}),
+        })
       tripped = trigger
       history.triggers!.push(trigger)
     })
     // The level says less than the headroom it is worked out from, so it is drawn only where that is missing
-    if (traces.headroom.some((value) => value !== null)) traces.level = []
+    if (traces.headroom?.some((value) => value !== null)) traces.level = []
     for (const [name, series] of Object.entries(traces))
       if (series.some((value) => value !== null)) history.traces[name as TraceName] = series
     return history
@@ -292,6 +354,7 @@ export class StreamFlow {
         ...(tick.autotune ? { autotune: tick.autotune } : {}),
         ...(tick.note !== undefined ? { rd_note: tick.note } : {}),
         ...(tick.trigger ? { trigger: tick.trigger, reason: tick.reason } : {}),
+        ...(tick.trigger && tick.source ? { source: tick.source } : {}),
       })
     }
     return lines.map((line) => JSON.stringify(line)).join('\n') + '\n'

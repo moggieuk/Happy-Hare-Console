@@ -19,8 +19,10 @@ import { computed, ref, watch } from 'vue'
 import Panel from '../components/Panel.vue'
 import FlowGraph from '../components/FlowGraph.vue'
 import { useRecordingDrop } from '../composables/useRecordingDrop'
-import { TRACE_INFO, WATCHED, flowReadout, shownTraces } from '../core/flow-graph.ts'
-import type { TraceName } from '../core/flow-history.ts'
+import { TRACE_INFO, WATCHED, flowReadout, shownTraces, tracePlaces } from '../core/flow-graph.ts'
+import type { FlowView, TraceName } from '../core/flow-history.ts'
+import type { MessageKey } from '../core/i18n.ts'
+import { key } from '../core/i18n.ts'
 import { useFlowGraph } from '../stores/flowGraph'
 import { usePage } from '../stores/page'
 import { useUi } from '../stores/ui'
@@ -54,7 +56,8 @@ const marks = computed(() => ({
 // What is drawn: the file or the gate, what the controller said of its sensor when it started, and whether
 // FlowGuard has tripped
 const summary = computed(() => {
-  const { sensor_type: type, twolevel_active: twolevel, gate, tool, unit } = flow.history.header,
+  const { sensor_type: type, twolevel_active: twolevel, gate, tool, unit, encoder } = flow.history.header,
+    encoderView = flow.view === 'encoder',
     trip = flow.history.trips.at(-1),
     stream = flow.showingLog || flow.source === 'stream'
   return [
@@ -66,7 +69,10 @@ const summary = computed(() => {
       flow.source === 'stream' &&
       gate !== undefined &&
       (flow.loaded ? t('Panels.FlowGraph.Loaded') : t('Panels.FlowGraph.NotLoaded')),
-    type && (twolevel ? t('Panels.FlowGraph.SensorTwoLevel', { type }) : t('Panels.FlowGraph.Sensor', { type })),
+    encoderView && t('Panels.FlowGraph.EncoderNamed', { name: encoder?.name ?? '' }).trim(),
+    !encoderView &&
+      type &&
+      (twolevel ? t('Panels.FlowGraph.SensorTwoLevel', { type }) : t('Panels.FlowGraph.Sensor', { type })),
     trip && t('Panels.FlowGraph.Tripped', { kind: trip.kind.toLocaleUpperCase() }),
   ]
     .filter(Boolean)
@@ -102,7 +108,11 @@ const following = computed(() => {
 const readout = computed(() =>
   flow.pointed === null ? null : flowReadout(flow.history, flow.pointed, ui.debug.flowDebug),
 )
-const places = (name: TraceName) => (TRACE_INFO[name].axis === 'sensor' ? 3 : name === 'correction' ? 1 : 4)
+// The two graphs a gate with a buffer and an encoder has, as the switch between them names them
+const VIEW_NAMES: Record<FlowView, MessageKey> = {
+  buffer: key('Panels.FlowGraph.ViewBuffer'),
+  encoder: key('Panels.FlowGraph.ViewEncoder'),
+}
 
 function picked() {
   const file = picker.value?.files?.[0]
@@ -182,7 +192,26 @@ watch(
           ></span>
         </span>
       </label>
-      <label><input v-model="flow.ticks" type="checkbox" />{{ t('Panels.FlowGraph.Ticks') }}</label>
+      <span
+        v-if="flow.views.length > 1"
+        class="flow-buttons flow-view"
+        role="group"
+        :aria-label="t('Panels.FlowGraph.ViewLabel')"
+        :data-tooltip="t('Panels.FlowGraph.ViewTip')"
+      >
+        <button
+          v-for="view in flow.views"
+          :key="view"
+          type="button"
+          :aria-pressed="flow.view === view"
+          @click="flow.setView(view)"
+        >
+          {{ t(VIEW_NAMES[view]) }}
+        </button>
+      </span>
+      <label v-if="flow.view !== 'encoder'"
+        ><input v-model="flow.ticks" type="checkbox" />{{ t('Panels.FlowGraph.Ticks') }}</label
+      >
       <label :data-tooltip="t('Panels.FlowGraph.SignedTip')"
         ><input v-model="flow.signed" type="checkbox" />{{ t('Panels.FlowGraph.Signed') }}</label
       >
@@ -213,7 +242,7 @@ watch(
               t('Panels.FlowGraph.ReadDistance', { mm: (flow.signed ? readout.signed : readout.mm).toFixed(1) })
             }}</span>
             <span v-for="{ name, value } in readout.values" :key="name" class="flow-value" :data-trace="name"
-              >{{ named(name) }} <b>{{ value.toFixed(places(name)) }}</b></span
+              >{{ named(name) }} <b>{{ value.toFixed(tracePlaces(name)) }}</b></span
             >
             <span v-if="readout.active === false">{{ t('Panels.FlowGraph.NotActive') }}</span>
           </template>

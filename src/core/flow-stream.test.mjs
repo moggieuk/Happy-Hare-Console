@@ -22,7 +22,7 @@ import { FLOW_COLUMNS, StreamFlow, isFlowFile, isFlowRecord, parseFlowFile } fro
 import { TelemetryReplay, parseRecords } from './telemetry.ts'
 import { cursorIndex, duration, flowGraph } from './flow-graph.ts'
 import { LiveFlow } from './flow-history.ts'
-import { dialStatus } from './flow-meters.ts'
+import { dialStatus, encoderDialStatus } from './flow-meters.ts'
 
 // An update: the extruder moved 2 mm, with the numbers named
 const values = (named) => FLOW_COLUMNS.map((name) => named[name] ?? (name === 'd_mm' ? 2 : name === 'active' ? 1 : 0))
@@ -321,4 +321,128 @@ test('the dial of a recording is drawn of one update: its level, its furthest, i
   assert.equal(dialStatus(history, null), null)
   // What is drawn of status has no dial of its own
   assert.equal(dialStatus(new LiveFlow().history(), 0), null)
+})
+
+// A unit with an encoder says its clog detection in more columns of the same updates
+const ENCODER = ['enc_headroom', 'enc_min_headroom', 'enc_detection_length', 'enc_flow_rate', 'enc_active']
+const encoderReset = (gate, timestamp, columns, more = {}) => ({
+  event: 'sync_feedback_reset',
+  unit: 'unit0',
+  gate,
+  tool: gate,
+  timestamp,
+  hard: true,
+  columns,
+  encoder: { name: 'encoder', desired_headroom: 6, detection_mode: 2 },
+  ...more,
+})
+const encoderTick = (gate, timestamp, columns, named, marks = {}) => ({
+  event: 'sync_feedback',
+  unit: 'unit0',
+  gate,
+  timestamp,
+  v: columns.map((name) => named[name] ?? (name === 'd_mm' || name === 'active' || name === 'enc_active' ? 1 : 0)),
+  ...marks,
+})
+
+test('a gate with an encoder alone is drawn as its clog detection: headroom, least, length and flow in percent', () => {
+  const flow = new StreamFlow(),
+    columns = ['d_mm', ...ENCODER]
+  flow.accept(encoderReset(0, 10, columns))
+  flow.accept(
+    encoderTick(0, 10.5, columns, {
+      enc_headroom: 9,
+      enc_min_headroom: 8,
+      enc_detection_length: 10,
+      enc_flow_rate: 0.9,
+    }),
+  )
+  flow.accept(
+    encoderTick(0, 11, columns, { enc_headroom: 4, enc_min_headroom: 4, enc_detection_length: 10, enc_active: 0 }),
+  )
+  flow.accept(
+    encoderTick(0, 11.5, columns, { enc_headroom: 4, enc_min_headroom: 4, enc_detection_length: 10, enc_active: 0 }),
+  )
+  assert.deepEqual(flow.views(0), ['encoder'])
+  const history = flow.history(0)
+  assert.equal(history.view, 'encoder')
+  assert.deepEqual(history.traces.enc_headroom, [9, 4, 4])
+  assert.deepEqual(history.traces.enc_flow, [90, 0, 0])
+  assert.deepEqual(history.active, [true, false, false], 'whether the encoder was armed')
+  assert.equal(history.traces.sensor, undefined)
+  assert.equal(history.header.encoder.desired_headroom, 6)
+  assert.equal(history.mm.at(-1), 3, 'the distance is still the extruder\u2019s')
+  // Its graph is in mm on the left and percent on the right, with the headroom it should keep as a band
+  const drawing = flowGraph(history, { width: 600, height: 300, from: 0, to: 1, hidden: new Set(), debug: false })
+  assert.equal(drawing.leftKind, 'encoder')
+  assert.equal(drawing.right, 'percent')
+  assert.ok(drawing.band && drawing.band.top < drawing.band.bottom)
+  assert.deepEqual(
+    drawing.lines.map((line) => [line.name, Boolean(line.inactive)]),
+    [
+      ['enc_headroom', false],
+      ['enc_headroom', true],
+      ['enc_least', false],
+      ['enc_length', false],
+      ['enc_flow', false],
+    ],
+  )
+  assert.equal(dialStatus(history, 0), null, 'nothing of FlowGuard\u2019s own dial')
+})
+
+test('a gate with a buffer and an encoder has both graphs in the same updates, drawn one at a time', () => {
+  const flow = new StreamFlow(),
+    columns = [...FLOW_COLUMNS, ...ENCODER]
+  flow.accept(encoderReset(2, 10, columns, { rd_start: 20, sensor_type: 'P' }))
+  flow.accept(encoderTick(2, 10.5, columns, { rd_current: 20.1, sensor: 0.2, relief_headroom: 6, enc_headroom: 9 }))
+  flow.accept(
+    encoderTick(
+      2,
+      11,
+      columns,
+      { rd_current: 20.2, sensor: 0.3, relief_headroom: 5, enc_headroom: 0 },
+      {
+        trigger: 'clog',
+        reason: 'encoder saw no movement',
+        source: 'encoder',
+      },
+    ),
+  )
+  flow.accept(encoderTick(2, 11.5, columns, { relief_headroom: 0 }, { trigger: 'tangle', reason: 'buffer' }))
+  assert.deepEqual(flow.views(2), ['buffer', 'encoder'])
+  const buffer = flow.history(2),
+    encoder = flow.history(2, 'encoder')
+  assert.equal(buffer.view, 'buffer')
+  assert.deepEqual(buffer.traces.headroom, [6, 5, 0])
+  assert.equal(buffer.traces.enc_headroom, undefined)
+  assert.deepEqual(
+    buffer.trips.map((trip) => [trip.index, trip.kind]),
+    [[2, 'tangle']],
+    'a trip is drawn with the detector that made it',
+  )
+  assert.deepEqual(encoder.traces.enc_headroom, [9, 0, 0])
+  assert.equal(encoder.traces.headroom, undefined)
+  assert.deepEqual(
+    encoder.trips.map((trip) => [trip.index, trip.kind, trip.source]),
+    [[1, 'clog', 'encoder']],
+  )
+  // Each dial is drawn of the same update, whichever graph is shown
+  assert.equal(dialStatus(encoder, 0).flowguard.active, true)
+  const dial = encoderDialStatus(buffer, 0)
+  assert.equal(dial.name, 'mmu_encoder encoder')
+  assert.deepEqual([dial.status.headroom, dial.status.desired_headroom, dial.status.enabled], [9, 6, true])
+  // Saved and read back, the gate still has both
+  const read = parseFlowFile(flow.fileText(2))
+  assert.deepEqual(read.views(2), ['buffer', 'encoder'])
+  assert.deepEqual(read.history(2, 'encoder').trips.length, 1)
+  assert.equal(read.history(2, 'encoder').header.encoder.name, 'encoder')
+})
+
+test('updates with no encoder columns have the buffer\u2019s graph alone', () => {
+  const flow = new StreamFlow()
+  flow.accept(reset(1, 100))
+  flow.accept(tick(1, 100.5, { sensor: 0.2 }))
+  assert.deepEqual(flow.views(1), ['buffer'])
+  assert.equal(flow.history(1, 'encoder').view, 'buffer', 'a graph the gate lacks is not drawn')
+  assert.equal(encoderDialStatus(flow.history(1), 0), null)
 })

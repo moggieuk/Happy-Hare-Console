@@ -15,9 +15,11 @@
  */
 
 import { duration } from './flow-graph.ts'
-import type { FlowHistory } from './flow-history.ts'
+import { FLOW_VIEWS } from './flow-history.ts'
+import type { FlowHistory, FlowView } from './flow-history.ts'
 import type { StreamFlow } from './flow-stream.ts'
-import { t, tc } from './i18n.ts'
+import { key, t, tc } from './i18n.ts'
+import type { MessageKey } from './i18n.ts'
 import { finite } from './util.ts'
 
 export interface FileSummary {
@@ -93,7 +95,15 @@ function summed(name: string, records: Fields[], flow: StreamFlow, checkpoint: b
           ? tc('FileSummary.SyncGates', gates.length, { updates: flow.length, gates: gates.join(', ') })
           : t('FileSummary.None'),
       ),
-      ...(gates.length ? [row(t('FileSummary.Trips'), tripsOf(gates.map((gate) => flow.history(gate))))] : []),
+      ...(gates.length ? [row(t('FileSummary.Detectors'), detectors(gates.flatMap((gate) => flow.views(gate))))] : []),
+      ...(gates.length
+        ? [
+            row(
+              t('FileSummary.Trips'),
+              tripsOf(gates.flatMap((gate) => flow.views(gate).map((view) => flow.history(gate, view)))),
+            ),
+          ]
+        : []),
     ],
   }
 }
@@ -105,8 +115,18 @@ export const captureSummary = (name: string, steps: number): FileSummary => ({
   rows: [row(t('FileSummary.Steps'), steps)],
 })
 
-// One gate's graph, on its own
-export function gateSummary(name: string, history: FlowHistory, old = false): FileSummary {
+// What the updates are of: a sync-feedback buffer's controller, an encoder's clog detection, or both
+const DETECTOR: Record<FlowView, MessageKey> = {
+  buffer: key('FileSummary.DetectorBuffer'),
+  encoder: key('FileSummary.DetectorEncoder'),
+}
+const detectors = (views: FlowView[]) =>
+  FLOW_VIEWS.filter((view) => views.includes(view))
+    .map((view) => t(DETECTOR[view]))
+    .join(', ')
+
+// One gate's graph, on its own: `all` is each graph the file has of the gate, where it has more than the one drawn
+export function gateSummary(name: string, history: FlowHistory, old = false, all = [history]): FileSummary {
   const { gate, tool } = history.header
   return {
     name,
@@ -117,7 +137,8 @@ export function gateSummary(name: string, history: FlowHistory, old = false): Fi
       row(t('FileSummary.Updates'), history.t.length),
       row(t('FileSummary.Printing'), span(duration(history))),
       ...(history.runs ? [row(t('FileSummary.Runs'), history.runs.length)] : []),
-      row(t('FileSummary.Trips'), tripsOf([history])),
+      ...(history.views?.length ? [row(t('FileSummary.Detectors'), detectors(history.views))] : []),
+      row(t('FileSummary.Trips'), tripsOf(all)),
     ],
   }
 }

@@ -190,6 +190,8 @@ function flowguardMeter(s: State): FlowguardMeter | null {
 export function dialStatus(history: FlowHistory, index: number | null): FlowStatus | null {
   const dial = history.dial
   if (!dial || index === null || index < 0 || index >= history.t.length) return null
+  // A gate with an encoder alone has nothing of FlowGuard's own
+  if (history.views && !history.views.includes('buffer')) return null
   const trigger = history.triggers?.[index] ?? '',
     trip = trigger ? history.trips.findLast((tripped) => tripped.index <= index) : undefined
   const value = (name: keyof typeof dial) => dial[name][index] ?? undefined
@@ -199,12 +201,36 @@ export function dialStatus(history: FlowHistory, index: number | null): FlowStat
     sync_feedback_rd_correction: history.traces.correction?.[index] ?? undefined,
     flowguard: {
       enabled: true,
-      active: history.active[index] === true,
+      active: (history.watching?.buffer ?? history.active)[index] === true,
       trigger,
       reason: trip?.reason ?? '',
       level: value('level'),
       max_clog: value('max_clog'),
       max_tangle: value('max_tangle'),
+    },
+  }
+}
+
+// What status would have said of the encoder at one sample of the stream's updates, as the `mmu_encoder` object
+// has it, with the name of that object. Null where the updates have nothing of an encoder
+export function encoderDialStatus(
+  history: FlowHistory,
+  index: number | null,
+): { name: string; status: Record<string, unknown> } | null {
+  const values = history.encoder
+  if (!values || index === null || index < 0 || index >= history.t.length) return null
+  const { name = 'encoder', desired_headroom: desired, detection_mode: mode } = history.header.encoder ?? {}
+  const flow = values.enc_flow_rate[index]
+  return {
+    name: `mmu_encoder ${name}`,
+    status: {
+      detection_length: values.enc_detection_length[index],
+      headroom: values.enc_headroom[index],
+      min_headroom: values.enc_min_headroom[index],
+      desired_headroom: desired,
+      detection_mode: mode,
+      enabled: history.watching?.encoder[index] === true,
+      flow_rate: flow === null ? 0 : Math.round(Math.min(flow, 1) * 100),
     },
   }
 }
