@@ -1,0 +1,53 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+language: en-US
+
+reviews:
+  profile: chill
+  poem: false
+  in_progress_fortune: false
+  suggested_labels: false
+  suggested_reviewers: false
+  auto_review:
+    drafts: false
+    # main is the default branch and is always reviewed; PRs normally target development
+    base_branches:
+      - "^development$"
+    # Contributor PRs only. Comment "@coderabbitai review" to review any other PR
+    ignore_usernames:
+      - moggieuk
+  pre_merge_checks:
+    # Titles are enforced by .github/workflows/semantic-prs.yml
+    title:
+      mode: "off"
+    docstrings:
+      mode: "off"
+  path_filters:
+    - "!dist/**"
+    - "!package-lock.json"
+  path_instructions:
+    - path: "src/core/**"
+      instructions: >-
+        This is the logic layer and must not touch the DOM. A bug fix should
+        come with a test beside the code (*.test.mjs) that fails without it.
+    - path: "src/**"
+      instructions: >-
+        Vue 3 with Pinia, TypeScript and <script setup> components. The
+        console draws telemetry from Happy Hare, so flag any telemetry or
+        status field that is read without allowing for it being absent in an
+        older recording or Happy Hare version. Every source file opens with
+        the Happy Hare header described in AGENTS.md.
+    - path: "{install.sh,nginx/**}"
+      instructions: >-
+        These install a release on a user's printer. Flag anything that could
+        break an existing install or its nginx configuration on upgrade.
+
+knowledge_base:
+  code_guidelines:
+    filePatterns:
+      - "AGENTS.md"
+      - "docs/README.md"
+      - ".agents/skills/**/SKILL.md"
+
+issue_enrichment:
+  planning:
+    enabled: false
