@@ -216,15 +216,17 @@ export function startEngine(shell: Shell) {
   function showFlow(now = false) {
     const stream = store.sourceReplay.flow,
       streamed = store.offline || stream.length > 0
-    // Where a recording is being played says which gate is loaded there
-    const stamp =
-      store.offline && store.viewMode === 'playback' ? (store.events[store.currentIndex]?.time ?? null) : null
+    // The graph is of the gate that is selected: where a recording is being played, or on the printer
+    const played = store.offline && store.viewMode === 'playback' ? store.events[store.currentIndex] : undefined,
+      stamp = played?.time ?? null,
+      selected = (played ? played.state.gate : store.liveState.objects.mmu?.gate) ?? null
     shell.flowGraph.followPrinter(
       streamed ? stream : liveFlow,
       performance.now(),
       streamed ? 'stream' : 'status',
       now,
       stamp,
+      selected,
     )
   }
   function sampleFlow(time: number) {

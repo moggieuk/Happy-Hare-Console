@@ -92,6 +92,31 @@ test("a gate's other graph is drawn at once when it is chosen, however lately th
   expect(graph.view).toBe('buffer')
 })
 
+test('the graph is of the gate that is selected, not of the gate whose updates come next', () => {
+  const graph = useFlowGraph(),
+    flow = new StreamFlow()
+  for (const [gate, timestamp] of [
+    [0, 100],
+    [0, 101],
+    [1, 200],
+    [1, 201],
+  ]) {
+    const update = { ...tick(timestamp), gate }
+    flow.accept(update)
+  }
+  // Gate 0 has had its last update and is being unloaded: it is still the one selected
+  graph.followPrinter(flow, 60_000, 'stream', false, 150, 0)
+  expect(graph.gate).toBe(0)
+  graph.followPrinter(flow, 120_000, 'stream', false, 160, 1)
+  expect(graph.gate).toBe(1)
+  // A gate the readings have nothing of: the one whose updates come next
+  graph.followPrinter(flow, 180_000, 'stream', false, 150, 3)
+  expect(graph.gate).toBe(1)
+  // A printer that is followed: the gate it has selected, not the one last heard of
+  graph.followPrinter(flow, 240_000, 'stream', false, null, 0)
+  expect(graph.gate).toBe(0)
+})
+
 test('a file with nothing for the graph is not loaded, and the page says what it is', async () => {
   const graph = useFlowGraph(),
     page = usePage()
