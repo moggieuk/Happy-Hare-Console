@@ -124,7 +124,8 @@ Give a module's shapes real types: no `any`, and `unknown` for what arrives from
   side panel dragged to the main area is the same component, teleported there by `App.vue`, so
   nothing may assume a panel's parent or column: style it by its own id or `data-panel`, not by
   `.left-column`. There its contents are held in `.panel-body` at the side column's width unless
-  `layout.ts` lists it as fluid. A main panel that shares its row has the class `.shared`. A new
+  `layout.ts` lists it as fluid, and the panel itself is no wider than `fixedWidth` gives it, the rest of
+  its row sharing what it leaves. A main panel that shares its row has the class `.shared`. A new
   panel is added to `PANELS`, and the Spoolman library, a drawer in the playback window, is not one.
 - **The scene grows wider, not taller.** Past `maxScenePx` (`src/scene/model/rack.ts`) the scale
   holds and the viewBox opens out to each side, which shows more of the rack. What is drawn to the

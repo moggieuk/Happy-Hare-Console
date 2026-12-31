@@ -75,11 +75,22 @@ export const MIN_HEIGHT = 200,
   MAX_HEIGHT = 1600
 export const clampHeight = (height: number) => Math.round(Math.max(MIN_HEIGHT, Math.min(MAX_HEIGHT, height)))
 
-// The toolhead's movement and the trace share a row
-const DEFAULT_HALF = ['toolhead-movement', 'trace']
+// The toolhead's movement and the trace share a row, and so do the clog and tangle meters and the graph of what
+// they watch: the meters start in the main area, to the graph's left
+const DEFAULT_WIDTH: Record<string, Partial<Tile>> = {
+  'toolhead-movement': { half: true },
+  trace: { half: true },
+  'flow-graph': { twoThirds: true },
+}
+const DEFAULT_MOVED: Record<string, string> = { flowguard: 'flow-graph' }
 export const DEFAULT_LAYOUT: Layout = {
-  side: PANELS.side.map(([id]) => id),
-  main: PANELS.main.map(([id]): Tile => (DEFAULT_HALF.includes(id) ? { id, half: true } : { id })),
+  side: PANELS.side.map(([id]) => id).filter((id) => !(id in DEFAULT_MOVED)),
+  main: PANELS.main.flatMap(([id]): Tile[] => [
+    ...Object.keys(DEFAULT_MOVED)
+      .filter((moved) => DEFAULT_MOVED[moved] === id)
+      .map((moved) => ({ id: moved, third: true })),
+    { id, ...DEFAULT_WIDTH[id] },
+  ]),
 }
 
 // A saved layout made whole: panels no longer known are dropped and those it lacks follow in their usual order, each
@@ -131,7 +142,7 @@ export function moveTile(layout: Layout, id: string, index: number, to?: Column)
 // A row is six columns wide, and a tile takes this many of them
 export const ROW_SPAN = 6
 // The widths a panel may have, widest first, each with how many of the row's columns it takes and how a tile says it
-type Width = 'full' | 'twoThirds' | 'half' | 'third'
+export type Width = 'full' | 'twoThirds' | 'half' | 'third'
 const WIDTHS: Record<Width, { span: number; flag: Partial<Tile> }> = {
   full: { span: 6, flag: {} },
   twoThirds: { span: 4, flag: { twoThirds: true } },
@@ -155,6 +166,24 @@ export function cycleWidth(layout: Layout, id: string): Layout {
       return { id: tile.id, ...WIDTHS[next].flag, ...(tile.height !== undefined && { height: tile.height }) }
     }),
   }
+}
+
+// The panel at the width given, where its width can be set
+export function setWidth(layout: Layout, id: string, width: Width): Layout {
+  const tile = layout.main.find((other) => other.id === id)
+  if (!tile || !canSetWidth(id) || widthOf(tile) === width) return layout
+  return {
+    ...layout,
+    main: layout.main.map((other) =>
+      other === tile ? { id, ...WIDTHS[width].flag, ...(tile.height !== undefined && { height: tile.height }) } : other,
+    ),
+  }
+}
+// The width a panel of the width given has in a row with this many columns left: its own where that fits, else the
+// widest that does, and its own again where none does
+export function widthToFit(width: Width, room: number): Width {
+  if (WIDTHS[width].span <= room) return width
+  return ORDER.find((other) => WIDTHS[other].span <= room) ?? width
 }
 
 // The panels given a height, or with `null` their usual one again
@@ -199,4 +228,30 @@ export function mainSpans(layout: Layout, shown: (id: string) => boolean = () =>
     row.forEach((id, index) => spans.set(id, own[index] + (index === row.length - 1 ? spare : 0)))
   }
   return spans
+}
+
+// The width a side panel has in its column, which in the main area it is never wider than. The clog and tangle
+// meters are narrower there: one above the other, to leave the panel beside them the room
+export const SIDE_WIDTH = 320
+const NARROW: Record<string, number> = { flowguard: 174 }
+export const fixedWidth = (id: string) => (keepsSize(id) ? (NARROW[id] ?? SIDE_WIDTH) : 0)
+// How a row's width is shared out. A side panel that keeps its size has a `fixed` width, the most it is. The others
+// have a `share` of what the fixed ones in their row, `rowFixed`, leave, by the columns they take
+export function mainShares(layout: Layout, shown: (id: string) => boolean = () => true) {
+  const spans = mainSpans(layout, shown)
+  const shares = new Map<string, { fixed: number; share: number; rowFixed: number[] }>()
+  for (const row of mainRows(layout, shown)) {
+    const free = row.filter((id) => !fixedWidth(id))
+    const rowFixed = row.map(fixedWidth).filter(Boolean)
+    // What the last of the row was given to fill the row is the last free panel's where a fixed one ends it
+    const own = free.map((id) => (id === row.at(-1) ? spans.get(id)! : spanOf(layout.main.find((t) => t.id === id)!)))
+    if (rowFixed.length && free.length && fixedWidth(row.at(-1)!))
+      own[own.length - 1] += spans.get(row.at(-1)!)! - WIDTHS.third.span
+    const total = own.reduce((sum, span) => sum + span, 0)
+    for (const id of row) {
+      const at = free.indexOf(id)
+      shares.set(id, { fixed: fixedWidth(id), share: at < 0 ? 0 : own[at] / total, rowFixed })
+    }
+  }
+  return shares
 }

@@ -23,7 +23,7 @@ import type { FlowHistory, FlowView, TraceName } from '../core/flow-history.ts'
 import { clampRange, cursorIndex, duration, flowReadout, zoomRange } from '../core/flow-graph.ts'
 import type { TimeRange } from '../core/flow-graph.ts'
 import { flowLogText, isFlowLog, parseFlowLog } from '../core/flow-log.ts'
-import { isFlowFile, parseFlowFile } from '../core/flow-stream.ts'
+import { isFlowFile, isTelemetryFile, parseFlowFile } from '../core/flow-stream.ts'
 import type { StreamFlow } from '../core/flow-stream.ts'
 import { gateSummary } from '../core/file-summary.ts'
 import { usePage } from './page'
@@ -68,10 +68,9 @@ export const useFlowGraph = defineStore('flowGraph', () => {
   // While zoomed in on a printer, the stretch in view keeps up with its newest reading
   const follow = ref(true)
   const hidden = ref<TraceName[]>([])
-  const ticks = ref(false),
-    signed = ref(false)
-  const error = ref('')
-  // Of a gate with both a sync-feedback buffer and an encoder, the one whose graph is wanted
+  const signed = ref(false)
+  // Of a gate with both a sync-feedback buffer and an encoder, the one whose graph is wanted. It is kept from
+  // gate to gate, and is the buffer's again for a file or for telemetry newly begun
   const wanted = ref<FlowView>('buffer')
   // Counts the files loaded, for the panel to open itself for one
   const loaded = ref(0)
@@ -105,27 +104,33 @@ export const useFlowGraph = defineStore('flowGraph', () => {
       let read: StreamFlow | null = null
       if (isFlowFile(text)) {
         read = parseFlowFile(text)
-        parsed = read.history(read.gates()[0] ?? null, wanted.value)
+        parsed = read.history(read.gates()[0] ?? null, 'buffer')
       } else {
         parsed = parseFlowLog(text)
         // Happy Hare names the log for its gate
         const named = /sync_(\d+)\.jsonl?$/i.exec(chosenFile.name)
         if (named) parsed.header.gate = Number(named[1])
       }
-      if (!parsed.t.length) throw Error(t('Panels.FlowGraph.NotALog', { name: chosenFile.name }))
+      if (!parsed.t.length) {
+        const name = chosenFile.name
+        throw Error(
+          isTelemetryFile(text) ? t('Panels.FlowGraph.IsRecording', { name }) : t('Panels.FlowGraph.NotALog', { name }),
+        )
+      }
       // What it holds is said first, and it is drawn only if that is accepted
       const gateRead = read?.gates()[0] ?? null,
         all = read ? read.views(gateRead).map((view) => read!.history(gateRead, view)) : [parsed]
       if (!(await usePage().confirmFile(gateSummary(chosenFile.name, parsed, !read, all)))) return
       file = read
+      wanted.value = 'buffer'
       log.value = parsed
       logName.value = chosenFile.name
       zoom.value = null
       pointed.value = null
-      error.value = ''
       loaded.value++
     } catch (failure) {
-      error.value = usePage().fileError = (failure as Error).message
+      // Nothing was loaded and the graph is as it was: the page says why, once
+      usePage().fileError = (failure as Error).message
     }
   }
   function closeFile() {
@@ -174,6 +179,7 @@ export const useFlowGraph = defineStore('flowGraph', () => {
     if (late) clearTimeout(late)
     late = null
     told = now
+    if (other) wanted.value = 'buffer'
     followed = readings
     version = readings.version
     source.value = from
@@ -195,10 +201,17 @@ export const useFlowGraph = defineStore('flowGraph', () => {
     if (follow.value) zoom.value = { from: duration(live.value) - span, to: duration(live.value) }
     else if (duration(live.value) < ended) zoom.value = null
   }
+  // What is followed, drawn again now for a choice just made: that does not wait for the interval to pass
+  function redraw() {
+    if (!followed) return
+    const now = told
+    told = -Infinity
+    followPrinter(followed, now, source.value, false, playing.value)
+  }
   // The gate to draw: one of those the telemetry has, or none for the one that is loaded
   function choose(next: number | null) {
     chosen.value = next
-    if (followed) followPrinter(followed, 0, source.value, false, playing.value)
+    redraw()
   }
 
   // The other of a gate's two graphs: the same gate and the same stretch of time
@@ -210,7 +223,7 @@ export const useFlowGraph = defineStore('flowGraph', () => {
     else if (followed) {
       const kept = zoom.value
       version = -1
-      followPrinter(followed, 0, source.value, false, playing.value)
+      redraw()
       zoom.value = kept
     }
   }
@@ -260,8 +273,6 @@ export const useFlowGraph = defineStore('flowGraph', () => {
     view: computed<FlowView>(() => history.value.view ?? 'buffer'),
     views: computed<FlowView[]>(() => history.value.views ?? []),
     setView,
-    // Whether the gate drawn is the one that is loaded
-    loaded: computed(() => gate.value !== null && gate.value === loadedGate.value),
     cursor: computed(() => (showingLog.value || gate.value !== loadedGate.value ? null : playing.value)),
     pointed,
     dialIndex,
@@ -269,9 +280,7 @@ export const useFlowGraph = defineStore('flowGraph', () => {
     zoomed: computed(() => zoom.value !== null),
     follow,
     hidden,
-    ticks,
     signed,
-    error,
     opened: loaded,
     setRange,
     zoomBy,

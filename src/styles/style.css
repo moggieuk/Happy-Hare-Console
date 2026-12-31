@@ -372,17 +372,30 @@ input {
   color: #ff92ac;
 }
 
-/* The main panels, each full width or, where chosen, half or third: those next to each other share a row */
+/* The main panels, each full width or, where chosen, two thirds, half or a third: those next to each other share a
+   row. A row is six columns with a gap between them, and a panel made for the side column is never wider there than
+   the width it says, the others in its row having what it leaves */
 main > section {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 16px;
+  --gap: 16px;
+  /* The most a panel of a fixed width is where the row is narrow: a third of it, and never less than the
+     narrowest of them is */
+  --third: max(174px, (100% + var(--gap)) / 3 - var(--gap));
+  --share: 1;
+  --row-fixed: 0px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap);
   align-self: start;
-  align-items: start;
+  align-items: flex-start;
 }
-/* Each panel says how many of the six columns it has */
+/* Each panel says what share it has of the row, and what the fixed panels in the row take. Half a pixel short and
+   grown to fit, so that rounding never sends the last of a row to the next */
 main > section > * {
   min-width: 0;
+  flex: 1 1 calc((100% + var(--gap) - (var(--row-fixed))) * var(--share) - var(--gap) - 0.5px);
+}
+main > section > [data-fixed-width] {
+  flex: 0 0 min(var(--own-width), var(--third));
 }
 /* Two panels in a row are as tall as the taller would be alone, the other's contents growing to fill it */
 main > section > .shared {
@@ -450,7 +463,8 @@ main > section > .resized:not(.collapsed) > :is(#trace, #status-capture, #mini-c
   position: relative;
   flex: none;
   height: 14px;
-  margin: 0 -18px -14px;
+  /* At the panel's foot whatever is above it: a panel held taller by the one beside it may have room to spare */
+  margin: auto -18px -14px;
   cursor: ns-resize;
   touch-action: none;
 }
@@ -496,7 +510,7 @@ main > section > .shared h2[data-short]::after {
   }
   /* One column: every panel has the whole width, whatever the layout gives it */
   main > section > * {
-    grid-column: 1 / -1 !important;
+    flex: 0 0 100% !important;
   }
   main > section > .shared h2[data-short] {
     font-size: 15px;
@@ -787,6 +801,23 @@ body.dragging-layout .layout-tile {
   --dial-shade: #223140;
   --dial-frame: #344554;
 }
+/* In the main area the meters are one above the other, in a panel as wide as one of them. On a narrow screen, where
+   every panel has the whole width, they are side by side as in the side column */
+@media (min-width: 801px) {
+  main > section > :not(.collapsed) > .panel-body:has(> .flow-meters) {
+    width: auto;
+  }
+  main > section .flow-meters {
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+  }
+  main > section .flow-meter {
+    flex: none;
+    width: 136px;
+    max-width: 100%;
+  }
+}
 /* A unit with neither an encoder nor a sync-feedback buffer */
 .flow-none {
   margin: 0;
@@ -809,7 +840,7 @@ body.dragging-layout .layout-tile {
   text-align: center;
 }
 .flow-meter.dimmed {
-  opacity: 0.5;
+  opacity: 0.7;
 }
 .flow-meter svg {
   display: block;
@@ -2502,7 +2533,7 @@ button.collapse-toggle,
   transform: rotate(-90deg);
 }
 .collapsed > :not(.heading, .trace-footer, .command-row),
-.collapsed > .heading > :not(h2, .collapse-toggle, .thm-status, .console-live, #position) {
+.collapsed > .heading > :not(h2, .collapse-toggle, .thm-status, .console-live, .flow-summary, #position) {
   display: none !important;
 }
 .collapsed > .heading {
@@ -2984,7 +3015,20 @@ body.refusing-spool #console-tooltip {
 }
 .flow-gate-choice {
   position: relative;
-  display: inline-flex;
+  display: inline-grid;
+}
+.flow-gate-choice > :not(.flow-gate-arrow) {
+  grid-area: 1 / 1;
+}
+/* The widest entry, unseen, which the list takes its width from: the title's own size, and room for the triangle */
+.flow-gate-widest {
+  visibility: hidden;
+  padding: 0 24px 0 5px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.flow-gate select {
+  min-width: 0;
 }
 .flow-gate-arrow {
   position: absolute;
@@ -3013,6 +3057,20 @@ body.refusing-spool #console-tooltip {
 .flow-files {
   margin-left: auto;
 }
+/* The zoom, over the plot's top right corner, clear of the scale's marks along its top: small and faint, so that what is drawn under it shows, until it is used */
+.flow-zoom {
+  position: absolute;
+  z-index: 1;
+  opacity: 0.55;
+  transition: opacity 0.15s;
+}
+.flow-zoom:is(:hover, :focus-within) {
+  opacity: 1;
+}
+.flow-zoom button {
+  padding: 2px 7px;
+  font-size: 10px;
+}
 .flow-buttons button {
   margin: 0;
   padding: 4px 9px;
@@ -3024,18 +3082,43 @@ body.refusing-spool #console-tooltip {
   font-size: 11px;
   color: var(--flow-faint);
 }
-.flow-note-line.error {
-  color: var(--flow-trip);
-}
 .flow-graph {
   display: flex;
   flex-direction: column;
   min-height: 0;
 }
+/* The top scale's title, above the plot's middle, and the box that says how its distance is counted */
+.flow-distance-title {
+  position: absolute;
+  top: 0;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  transform: translateX(-50%);
+  font-size: 9px;
+  line-height: 12px;
+  white-space: nowrap;
+  color: var(--flow-faint);
+}
+.flow-distance-title input[type='checkbox'] {
+  width: 10px;
+  height: 10px;
+  margin: 0;
+}
 .flow-frame {
   position: relative;
   height: 340px;
   min-height: 120px;
+}
+/* Beside a taller panel the plot takes the height the row has to spare */
+main > section > #flow-graph.shared:not(.collapsed) > .flow-graph {
+  flex: 1 1 auto;
+}
+main > section > #flow-graph.shared:not(.collapsed) .flow-frame {
+  flex: 1 1 340px;
+  height: auto;
 }
 #flow-graph.resized:not(.collapsed) > .flow-graph {
   flex: 1 1 0;
@@ -3169,9 +3252,6 @@ body.refusing-spool #console-tooltip {
   stroke: var(--flow-spring);
   stroke-dasharray: 1 2;
 }
-.flow-dot {
-  fill: var(--flow-rd);
-}
 .flow-autotune {
   fill: var(--flow-autotune);
   stroke: var(--flow-ink);
@@ -3204,12 +3284,23 @@ body.refusing-spool #console-tooltip {
   stroke-dasharray: 8 3 2 3;
   opacity: 0.75;
 }
+/* A trip the gate's other detector made: its line is thin and evenly dashed, and its dot is a ring */
+.flow-trip.other {
+  stroke-width: 1.5;
+  stroke-dasharray: 4 4;
+}
+.flow-scale .flow-trip-dot.other,
+.flow-key .flow-trip-dot.other {
+  fill: var(--flow-fill);
+  stroke: var(--flow-trip);
+  stroke-width: 1.5;
+}
+.flow-key .flow-trip.other {
+  stroke-width: 1.5;
+  stroke-dasharray: 2 2;
+}
 .flow-key .flow-trip-dot {
   fill: var(--flow-trip);
-}
-/* With its samples marked, the line is thin enough for them to be seen on it */
-.flow-line.sampled[data-trace='rd'] {
-  stroke-width: 1;
 }
 .flow-scale .flow-trip-dot {
   fill: var(--flow-trip);
@@ -3238,7 +3329,7 @@ body.refusing-spool #console-tooltip {
 }
 /* What tripped FlowGuard, above the graph */
 .flow-banner {
-  margin: 4px 0 2px;
+  margin: 6px 0 2px;
   padding: 5px 8px;
   border: 1px solid var(--flow-faint);
   border-radius: 6px;

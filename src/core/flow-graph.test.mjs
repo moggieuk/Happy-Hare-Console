@@ -19,9 +19,11 @@ import assert from 'node:assert/strict'
 import { LiveFlow, flowSample, tracesOf } from './flow-history.ts'
 import { flowLogText, isFlowLog, parseFlowLog } from './flow-log.ts'
 import {
+  flowOverview,
   clampRange,
   flowGraph,
   flowReadout,
+  tripNear,
   niceStep,
   gateUnit,
   reasonParts,
@@ -59,7 +61,6 @@ const options = (history, extra = {}) => ({
   to: history.t.at(-1),
   hidden: new Set(),
   debug: false,
-  ticks: false,
   signed: false,
   ...extra,
 })
@@ -145,7 +146,6 @@ test('the marks of a log are drawn where they happened', () => {
   assert.equal(drawing.autotune[0].x, left + (right - left) / 4)
   assert.deepEqual(drawing.resets, [left + ((right - left) * 3) / 4])
   assert.deepEqual(drawing.trips, [{ x: right, kind: 'tangle' }])
-  assert.equal(drawing.banner.reason, 'Tension stuck')
   assert.equal(drawing.leftKind, 'rd')
   // The headroom is gone where the sensor's scale reads 0
   assert.deepEqual(drawing.limits, [drawing.sensor.find((tick) => tick.label === '0').at])
@@ -195,6 +195,28 @@ test('the readout is of the update nearest a time', () => {
     readout.values.find((value) => value.name === 'sensor'),
     { name: 'sensor', value: 0.5 },
   )
+})
+
+test('where a trip and the update after it are at one moment, the readout is of the trip', () => {
+  const history = parseFlowLog(log([update(0), update(1), update(2), update(3)]))
+  history.t = [0, 1, 1, 2]
+  history.otherTrips = [{ index: 1, kind: 'clog', reason: '' }]
+  assert.equal(flowReadout(history, 1.2, false).index, 1)
+  history.otherTrips = []
+  assert.equal(flowReadout(history, 1.2, false).index, 2)
+})
+
+test('a trip is said only where the time pointed at is within reach of it, the other detector\u2019s too', () => {
+  const history = parseFlowLog(log([update(0), update(1), update(2), update(3), update(4)]))
+  history.t = [0, 10, 20, 30, 40]
+  history.trips = [{ index: 1, kind: 'clog', reason: 'a' }]
+  history.otherTrips = [{ index: 3, kind: 'tangle', reason: 'b' }]
+  assert.equal(tripNear(history, 20, 4), null)
+  assert.deepEqual(tripNear(history, 12, 4), { index: 1, kind: 'clog', reason: 'a', other: false })
+  assert.deepEqual(tripNear(history, 27, 4), { index: 3, kind: 'tangle', reason: 'b', other: true })
+  // The nearer of two within reach
+  assert.equal(tripNear(history, 22, 15).kind, 'tangle')
+  assert.equal(tripNear(parseFlowLog(log([update(0)])), 0, 100), null)
 })
 
 test('scale steps are 1, 2 or 5 times a power of ten', () => {
@@ -341,4 +363,35 @@ test("a trip is on the gate that was being watched, and that gate belongs to one
   assert.equal(gateUnit(units, 9), -1)
   assert.equal(gateUnit(units, undefined), -1)
   assert.equal(gateUnit(null, 0), -1)
+})
+
+test('a trace is broken where FlowGuard tripped, and not joined to what the controller says once it starts afresh', () => {
+  const pieces = (line) => line.path.split('M').length - 1
+  const sensor = (history) => flowGraph(history, options(history)).lines.find((line) => line.name === 'sensor')
+  // No trip: the sensor's trace is one line
+  const clean = parseFlowLog(log([0, 1, 2, 3, 4].map((tick) => update(tick))))
+  assert.equal(pieces(sensor(clean)), 1)
+  // Tripped at the third update; the controller starts afresh and says two more
+  const tripped = parseFlowLog(
+    log([
+      update(0),
+      update(1),
+      update(2, { headroom: 0, trigger: 'tangle', sensor: -1 }),
+      JSON.stringify({ header }),
+      update(3),
+      update(4),
+      update(5),
+    ]),
+  )
+  assert.deepEqual(
+    tripped.trips.map((trip) => trip.index),
+    [2],
+  )
+  assert.deepEqual(tripped.resets, [3])
+  // Up to the trip, and what follows it
+  assert.equal(pieces(sensor(tripped)), 2)
+  assert.equal(pieces(flowOverview(tripped, 400, 30).lines.find((line) => line.name === 'sensor')), 2)
+  // In telemetry the controller starts afresh in an update at the trip's own moment, which is left on its own
+  const stream = { ...tripped, t: tripped.t.map((time, index) => (index === 3 ? tripped.t[2] : time)) }
+  assert.equal(pieces(sensor(stream)), 3)
 })

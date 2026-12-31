@@ -89,6 +89,23 @@ test('a recording names the prints it has any of: the one under way where it beg
   assert.equal(value(summary, 'Print'), 'benchy.gcode')
 })
 
+test('a trip on a gate with both a buffer and an encoder says which of them made it', () => {
+  const columns = [...FLOW_COLUMNS, 'enc_headroom', 'enc_detection_length', 'enc_active']
+  const v = columns.map(() => 0)
+  const records = [
+    { ...reset(2, 110), columns },
+    { ...tick(2, 111), v },
+    { ...tick(2, 112, { trigger: 'clog', reason: 'no movement', source: 'encoder' }), v },
+    { ...reset(3, 120), columns },
+    { ...tick(3, 121), v },
+    { ...tick(3, 122, { trigger: 'tangle', reason: 'stuck' }), v },
+  ]
+  const flow = new StreamFlow()
+  for (const record of records) flow.accept(record)
+  const summary = recordingSummary('print.jsonl', records, flow, false)
+  assert.equal(value(summary, 'FlowGuard trips'), 'CLOG on gate 2 (encoder), TANGLE on gate 3 (buffer)')
+})
+
 test('a recording with nothing of the sync controller says so, and says nothing of trips', () => {
   const records = [{ event: 'session', timestamp: 100 }]
   const summary = recordingSummary('print.jsonl', records, new StreamFlow(), true)

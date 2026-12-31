@@ -52,6 +52,15 @@ const collapsed = computed(() => props.collapsible && ui.collapsed(entry))
 // in the middle of the panel
 const held = keepsSize(props.panel)
 
+// What the fixed panels in its row take of the row, each with the gap after it
+const rowFixed = computed(
+  () =>
+    ui
+      .share(props.panel)
+      .rowFixed.map((width) => `(min(${width}px, var(--third)) + var(--gap))`)
+      .join(' + ') || '0px',
+)
+
 const resizable = computed(() => canResize(props.panel) && !collapsed.value)
 const height = computed(() => (resizable.value ? ui.height(props.panel) : null))
 const STEP_PX = 16
@@ -111,12 +120,16 @@ defineExpose({ expand: () => ui.expand(entry), toggle: () => ui.toggle(entry), c
     v-bind="$attrs"
     :hidden="hidden"
     :data-panel="panel"
+    :data-fixed-width="!drawer && ui.share(panel).fixed ? '' : undefined"
     :style="
       drawer
         ? undefined
         : {
             order: ui.order(panel),
-            gridColumn: `span ${ui.span(panel)}`,
+            // Its part of the row: see `main > section` in the stylesheet
+            '--share': ui.share(panel).share,
+            '--row-fixed': rowFixed,
+            '--own-width': ui.share(panel).fixed ? `${ui.share(panel).fixed}px` : undefined,
             // The least it is: a panel beside it whose contents are a fixed size may hold the row taller
             minHeight: height === null ? undefined : `${height}px`,
           }

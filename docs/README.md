@@ -15,7 +15,7 @@ on the simulator.
 | `src/stores/` | Pinia stores, what the panels are drawn from: `settings`, `connection`, `ui` (layout, shut panels), `page` (source, messages, alert boxes, the mode line), `consoleLog`, `prompt`, `trace`, `capture`, `editor`, `library` |
 | `src/composables/` | What components share: the published frame (`useFrame`), the engine and the scene as panels reach them (`useEngine`, `useScene`), the tooltip, the confirm dialog, pressed buttons, parameter links, and the pointer handling of a spool drag and of the tool map's edits |
 | `src/components/` | `Panel` (placed by the layout, opened and shut), `SceneView` (the scene's `<svg>` and the menus of what is clicked in it), `GateMenu`, `SettingsMenu`, `LayoutEditor`, `SpoolStylePicker`, `ConfirmDialog`, `ActionPrompt` and the trace's rows |
-| `src/panels/` | One component a panel: Connection, Playback, Tool mapping, Clog/Tangle Detection, Feed synchronization, Sensors, Runtime parameters, the playback window, Toolhead movement, Spoolman library, Movement trace, Status capture and Console |
+| `src/panels/` | One component a panel: Connection, Playback, Tool mapping, Clog/Tangle, FlowGuard, Sensors, Runtime parameters, the playback window, Toolhead movement, Spoolman library, Movement trace, Status capture and Console |
 | `src/styles/style.css` | The one stylesheet |
 
 The engine's store is plain and is written many times a frame. Each drawn frame is worked out from it
@@ -244,7 +244,7 @@ Those two steps, and the step a toolchange in a print ends with once its filamen
 (gate 0)", which takes the place of the internal "Toolchange ended"), carry a `callout` and are said in a box over
 the scene (`ScenePanel.vue`): played, the box fades in, is held and fades out over `CALLOUT_MS` of the wall clock
 whatever the playback speed, and then playback goes on; stepped to, or played as one step, it stays. Where the
-filament's unit has a sync-feedback buffer the box points at the Feed synchronization panel, since the printing that
+filament's unit has a sync-feedback buffer the box points at the FlowGuard panel, since the printing that
 follows has no moves to play. Whether a print is under way is read from `print_state` in the replay state, so a
 recording from a Happy Hare without it has no such step.
 Several files given at once, a file that is not JSON at all, and any other file that cannot be loaded are refused in a
@@ -458,9 +458,9 @@ during an MMU command, and beside it a strip showing the height along that path.
   far the filament is retracted, as in `Parked for pause · retracted 2 mm`. The saved position is named with the
   height the toolhead returns to. A recording does not hold what the park was for, so it reads `Parked`.
 
-## Clog/Tangle Detection
+## Clog/Tangle
 
-The side column's **Clog/Tangle Detection** panel holds the two meters of the Happy Hare edition of Mainsail, drawn
+The **Clog/Tangle** panel, which starts beside the FlowGuard graph and can be dragged to the side column, holds the two meters of the Happy Hare edition of Mainsail, drawn
 from the same status. It shows whichever the selected unit has, and reads **n/a** for a unit with neither.
 
 - **The encoder's meter**, for a unit with an encoder (`mmu_encoder`): the arc is how much of the clog detection
@@ -481,9 +481,9 @@ Telemetry view of a connected printer both meters are the printer's own status w
 A step stepped back to, or played from a recording, has the meters of where it ends: a gate change is drawn from the
 gate it left, and the meters do not go back there with it.
 
-## Feed synchronization
+## FlowGuard
 
-The **Feed synchronization** panel, in the main area and shut until it is wanted, is the graph Happy Hare's
+The **FlowGuard** panel, in the main area and shut until it is wanted, is the graph Happy Hare's
 `make plot_sync` draws of a `sync_<gate>.jsonl` (written with `sync_feedback_debug_log: 1`), with the same lines,
 marks and scales. It is drawn from one of three sources:
 
@@ -499,10 +499,10 @@ marks and scales. It is drawn from one of three sources:
   the time other gates were printing left out and a line where two runs meet (**Change** in the key), which says
   which run begins there ("Run 2 · T3") when it is pointed at. The panel's heading names what is drawn ("Gate 2 · T2 · unit0 ·
   loaded"), and its **Gate** list chooses: **Follow**, which is the gate that is loaded and so changes with a
-  toolchange, and reads "Following T2" while it is chosen, or one gate, which stays. They are saved with **Save telemetry** and a recording that has them draws
+  toolchange, and reads "Following (Gate 2)" while it is chosen, or one gate, which stays. The list is as wide as its widest entry, whichever is chosen. They are saved with **Save telemetry** and a recording that has them draws
   the graph when it is loaded: Follow is then the gate loaded where the recording is being played, with a line at
   the start of the run that the toolchange being played leads into, so stepping to the next toolchange moves the
-  line or changes the gate. The Clog/Tangle Detection panel's FlowGuard dial, which a recording has no status for,
+  line or changes the gate. The Clog/Tangle panel's FlowGuard dial, which a recording has no status for,
   is drawn of the update the pointer is on in the graph, and otherwise of the last update of the run being played.
 - **One gate's file**: the panel's **Save** writes the gate drawn as `mmu-sync-gate<N>.jsonl`, the records the
   stream had under a first line that says what it is (`sync_feedback_file`). **Load**, or dropping one on the page,
@@ -524,9 +524,9 @@ Happy Hare adds its numbers to each `sync_feedback` update as more columns (`enc
 `d_mm` alone. No update is added for it, so a stream has no more records than without. A gate's updates are then
 drawn as one of two graphs (`FlowView`), never both: the buffer's, as below, or the encoder's, with a **Buffer |
 Encoder** switch in the panel where the gate has both. The encoder's graph has, on the left in mm, **Encoder
-headroom** (the extrusion left before a clog is declared, dashed where detection was not armed), **Least headroom**
+headroom** (the extrusion left before a clog is declared, dashed where detection was not armed), **Minimum headroom**
 and **Detection length**, over a band that is the headroom it is meant to keep; and on the right **Flow rate** in
-percent. A trip says which detector made it (`source: encoder`) and is drawn on that detector's graph. Changes
+percent. A trip says which detector made it (`source: encoder`) and is drawn on that detector's graph. On the gate's other graph it is a thin dashed line ending in a ring, which the legend's **Trip** and the ring say is the other detector's when pointed at, as the heading does ("Tripped: CLOG (encoder)"). Each dial says its own detector's trip, whichever graph is drawn, and the encoder's then reads what it tripped on in red. Which detector it was is `flowguard.source` in the printer's status (`buffer` or `encoder`), and a recording's dials are given the same: a Happy Hare whose status does not say it reports a buffer's trips only, on the buffer's dial. Where a trip and the reset after it are two updates at one moment, the one read when it is pointed at is the trip. Changes
 between runs, the zoom and the overview are common to both. The encoder's dial follows the pointer on the graph of
 a recording, as FlowGuard's does, whichever graph is shown. An older Happy Hare sends no such columns, and the
 encoder then has its live dial and no graph.
@@ -537,14 +537,14 @@ What is drawn, against time along the bottom:
 |---|---|
 | Left scale | **RD** (`rotation_distance`) and **RD tuned** (`rd_tuned`) in mm, at least a quarter either side of where it started. Live, the rotation distance's correction in percent |
 | Right scale | **Sensor** (`sensor_reading`) and **Sensor UI** (`sensor_ui`), from -1 (tension) to 1 (compression), and **FlowGuard headroom**: the relief headroom as its share of the most there was, from -1, all of it, to 0, none, where a line is drawn. Each entry of the legend says what it is when pointed at, and the parameter named in what tripped FlowGuard is a link to it in Runtime parameters while a printer is connected: in the unit that holds the gate FlowGuard was watching, or for a log the gate its name gives. Live, FlowGuard's level in its place, which trips at -1 and 1 |
-| Top scale | The extruder's distance: round distances, each at the time the extruder reached it, so the scale is not an even one. **Signed distance** reads forward less back. The short marks under it are when the extruder moved |
-| Marks | Green dots where autotune suggested a rotation distance (hover for why), × on the rotation distance where the controller noted an extreme bias, × along the foot where FlowGuard was not watching (a load, an unload, a purge), a dashed line where the controller was reset, and a heavy red line where FlowGuard tripped, ending in a dot on the time scale, with its reason under the graph, its overview and the line that reads the place pointed at. The legend lists the usual traces, then the marks, then the debug traces |
+| Top scale | The extruder's distance: round distances, each at the time the extruder reached it, so the scale is not an even one. **Signed**, beside the scale's title, reads forward less back. The short marks under it are when the extruder moved |
+| Marks | Green dots where autotune suggested a rotation distance (hover for why), × on the rotation distance where the controller noted an extreme bias, × along the foot where FlowGuard was not watching (a load, an unload, a purge), a dashed line where the controller was reset, and a heavy red line where FlowGuard tripped, at which the traces are broken so that none is joined to what the controller says once it starts afresh, ending in a dot on the time scale. Its reason is said in a box under the legend, where it moves nothing above it, and only while it matters: while the trip is pointed at on the graph or is within 12 px of the pointer (and for a moment after the pointer leaves, or while it is on the box, so that the parameter it names can be followed), and while a printer that is followed still reports the trip in `flowguard`, which Happy Hare does for as long as the print it paused is paused. A trip the gate's other detector made is said with which it was ("CLOG (encoder)"). The legend lists the usual traces, then the marks, then the debug traces |
 | **Show flowguard debug** | A debug setting (Ctrl-D in the open Settings menu), off unless asked for, so that the graph is the same clean one whatever wrote the log. It adds the controller's workings where the log has them (`rd_ref`, `rd_ref_smoothed`, `rd_target`, `x_est`, `c_est`) and what only the simulator knows (`rd_true` and the Bowden spring, with a scale of its own, marked every 2 mm) |
-| **Show samples** | A dot at each update of the rotation distance, once zoomed in far enough for them to be told apart |
 
 A long print is thousands of updates, so the graph zooms along time (never up and down): drag across it to zoom in
 to that stretch, pinch or hold Ctrl and turn the wheel to zoom about the pointer, scroll sideways or use the arrow
-keys to move along, and double-click or **Show all** for the whole of it. The strip beneath, as wide as the plot so that the two line up with all of it shown, shows the whole history
+keys to move along, and double-click or **Show all** for the whole of it. The zoom's buttons are in the plot's top
+right corner, faint until pointed at. The strip beneath, as wide as the plot so that the two line up with all of it shown, shows the whole history
 with the part in view marked, and that mark can be dragged. Where there are more updates than pixels each pixel
 column keeps its lowest and highest value, so a spike one update wide is still drawn. Following a printer, a
 zoomed view that reaches the newest reading keeps up with it.
@@ -562,11 +562,16 @@ its corner); the
 playback window is always full width. A panel joins the row before it where that row has room, so two halves, three
 thirds, or a half and a third sit side by side, as tall as the tallest of them would be alone, and are opened and
 shut together. Where a row has room left over, its last panel has it: the map shows that with an arrow to where the
-panel ends, and another panel that fits can still be put there.
+panel ends (not after a panel of a fixed width, which stays the width it is), and another panel can still be put
+there: one too wide for the room is made the widest that fits while it is held there, and has its own width again
+when dragged on.
 
-A side panel can be dragged into the main area, where it is a third wide, and back. Its contents keep the size they
-have in the side column and sit in the middle of the panel when that is stretched, wider or taller; the Sensors
-panel alone uses the room it is given, and there its width can be changed with a click like a main panel's. Back in
+A side panel can be dragged into the main area, where it is a third wide and never wider than it is in the side
+column, and back: where the page has the window's width, the other panels in its row have what it leaves. The
+Clog/Tangle panel starts there, to the left of the FlowGuard graph, and is narrower still: its meters are one above
+the other, so the graph has the rest of the row. Its
+contents keep the size they have in the side column and sit in the middle of the panel when that is taller; the
+Sensors panel alone uses the room it is given, and there its width can be changed with a click like a main panel's. Back in
 the side column it has that column's width again.
 
 Movement trace and Status capture take the same place and width, since only one of them shows at a time. A panel
@@ -576,7 +581,8 @@ one column, every panel is full width.
 
 **Use the window's whole width** lets the page grow past its usual 1400px: the side column keeps its width and the
 main area has the rest. The playback window grows no larger than it is at the usual width; a wider one shows more of
-the spool rack instead, with more gates to a row.
+the spool rack instead, with more gates to a row. The layout's **Reset** puts the panels back where they started and
+turns this off again, and folds **Sensors & Components** away as it starts.
 
 Toolhead movement, Movement trace (and Status capture) and the Console can be made taller or shorter: drag the
 handle along the panel's foot, or focus it and press the Up and Down arrows; double-click it for the usual height

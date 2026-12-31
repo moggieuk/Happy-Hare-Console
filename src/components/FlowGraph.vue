@@ -16,19 +16,16 @@
 -->
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { duration, flowGraph, flowOverview, gateUnit, reasonParts } from '../core/flow-graph.ts'
-import { followParameterLink } from '../composables/useParameterLink'
-import { usePage } from '../stores/page'
-import { useFrame } from '../composables/useFrame'
+import { duration, flowGraph, flowOverview } from '../core/flow-graph.ts'
 import { useFlowGraph } from '../stores/flowGraph'
 import { useUi } from '../stores/ui'
 import { t } from '../composables/useI18n'
 
-const emit = defineEmits<{ hover: [time: number | null] }>()
+// The time pointed at, and how many seconds a pixel of the plot is, for what is near it to be told
+const emit = defineEmits<{ hover: [time: number | null, perPixel: number] }>()
+const SIGNS = { in: '+', out: '−' }
 const flow = useFlowGraph(),
-  ui = useUi(),
-  page = usePage(),
-  published = useFrame()
+  ui = useUi()
 const frame = ref<HTMLElement | null>(null)
 const size = ref({ width: 600, height: 320 })
 const OVERVIEW_HEIGHT = 34,
@@ -44,17 +41,9 @@ const drawing = computed(() =>
     ...size.value,
     hidden: new Set(flow.hidden),
     debug: ui.debug.flowDebug,
-    ticks: flow.ticks,
     signed: flow.signed,
     cursor: flow.cursor,
   }),
-)
-// What tripped it, with the parameter it names a link to that parameter while there is a printer to ask for it
-const reason = computed(() => reasonParts(drawing.value.banner?.reason ?? ''))
-// The unit of the printer followed that holds the gate it tripped on, for the link to look in: -1 where it has none,
-// as a log of another printer's may
-const tripUnit = computed(() =>
-  gateUnit(published.value?.state.unit_layouts, drawing.value.banner?.gate ?? flow.history.header.gate),
 )
 // The whole history in little, as wide as the plot and under it, so that with all of it shown the two line up
 const stripWidth = computed(() => Math.max(10, plot.value.right - plot.value.left))
@@ -98,7 +87,7 @@ function moved(event: PointerEvent) {
     { left, right } = plot.value
   if (selection.value) selection.value.to = Math.max(left, Math.min(right, x))
   hover.value = x >= left && x <= right ? x : null
-  emit('hover', hover.value === null ? null : timeAt(x))
+  emit('hover', hover.value === null ? null : timeAt(x), (flow.range.to - flow.range.from) / Math.max(1, right - left))
 }
 function released() {
   const dragged = selection.value
@@ -108,7 +97,7 @@ function released() {
 }
 function left() {
   hover.value = null
-  emit('hover', null)
+  emit('hover', null, 0)
 }
 // A pinch, or the wheel with Ctrl held, zooms about the pointer. A sideways scroll moves along the history. The
 // wheel alone is left to scroll the page
@@ -166,6 +155,37 @@ onBeforeUnmount(() => resized?.disconnect())
 <template>
   <div class="flow-graph">
     <div ref="frame" class="flow-frame">
+      <!-- The top scale's title, with how its distance is counted beside it -->
+      <label
+        v-if="drawing.distance.length"
+        class="flow-distance-title"
+        :style="{ left: `${middle.x}px` }"
+        :data-tooltip="t('Panels.FlowGraph.SignedTip')"
+      >
+        {{ flow.signed ? t('Panels.FlowGraph.AxisDisplacement') : t('Panels.FlowGraph.AxisDistance') }}
+        <span aria-hidden="true">·</span>
+        <input v-model="flow.signed" type="checkbox" />{{ t('Panels.FlowGraph.Signed') }}
+      </label>
+      <!-- The zoom is worked where it shows: in the plot's corner, faint until it is pointed at -->
+      <div
+        class="flow-buttons flow-zoom"
+        :style="{ top: `${plot.top + 9}px`, right: `${size.width - plot.right + 6}px` }"
+      >
+        <button type="button" :aria-label="t('Panels.FlowGraph.ZoomInLabel')" @click="flow.zoomBy(0.5)">
+          {{ SIGNS.in }}
+        </button>
+        <button
+          type="button"
+          :aria-label="t('Panels.FlowGraph.ZoomOutLabel')"
+          :disabled="!flow.zoomed"
+          @click="flow.zoomBy(2)"
+        >
+          {{ SIGNS.out }}
+        </button>
+        <button type="button" :disabled="!flow.zoomed" @click="flow.setRange(null)">
+          {{ t('Panels.FlowGraph.ShowAll') }}
+        </button>
+      </div>
       <svg
         class="flow-plot"
         role="img"
@@ -269,17 +289,9 @@ onBeforeUnmount(() => resized?.disconnect())
             v-for="line in drawing.lines"
             :key="`${line.name}${line.inactive ? ' idle' : ''}`"
             class="flow-line"
-            :class="{ sampled: flow.ticks, idle: line.inactive }"
+            :class="{ idle: line.inactive }"
             :data-trace="line.name"
             :d="line.path"
-          />
-          <circle
-            v-for="(dot, index) in drawing.dots"
-            :key="`dot${index}`"
-            class="flow-dot"
-            :cx="dot.x"
-            :cy="dot.y"
-            r="1.6"
           />
           <path
             v-for="(note, index) in drawing.notes"
@@ -287,6 +299,15 @@ onBeforeUnmount(() => resized?.disconnect())
             class="flow-note"
             :data-tooltip="note.note"
             :d="`M${note.x - 3} ${note.y - 3}l6 6m0 -6l-6 6`"
+          />
+          <line
+            v-for="trip in drawing.otherTrips"
+            :key="`other${trip.x}`"
+            class="flow-trip other"
+            :x1="trip.x"
+            :x2="trip.x"
+            :y1="plot.top"
+            :y2="plot.bottom"
           />
           <line
             v-for="trip in drawing.trips"
@@ -356,6 +377,17 @@ onBeforeUnmount(() => resized?.disconnect())
           />
           <!-- A trip is marked on the time scale too, where it is found at a glance -->
           <circle
+            v-for="trip in drawing.otherTrips"
+            :key="`otherTripped${trip.x}`"
+            class="flow-trip-dot other"
+            :data-tooltip="
+              flow.view === 'encoder' ? t('Panels.FlowGraph.Tips.TripBuffer') : t('Panels.FlowGraph.Tips.TripEncoder')
+            "
+            :cx="trip.x"
+            :cy="plot.bottom"
+            r="4"
+          />
+          <circle
             v-for="trip in drawing.trips"
             :key="`tripped${trip.x}`"
             class="flow-trip-dot"
@@ -365,10 +397,7 @@ onBeforeUnmount(() => resized?.disconnect())
           />
         </g>
         <g class="flow-titles">
-          <text v-if="drawing.distance.length" class="flow-distance" :x="middle.x" :y="9" text-anchor="middle">
-            {{ flow.signed ? t('Panels.FlowGraph.AxisDisplacement') : t('Panels.FlowGraph.AxisDistance') }}
-          </text>
-          <text v-if="drawing.leftKind" :transform="`translate(10 ${middle.y}) rotate(-90)`" text-anchor="middle">
+          <text v-if="drawing.leftKind" :transform="`translate(7 ${middle.y}) rotate(-90)`" text-anchor="middle">
             {{
               drawing.leftKind === 'rd'
                 ? t('Panels.FlowGraph.AxisRd')
@@ -444,29 +473,5 @@ onBeforeUnmount(() => resized?.disconnect())
     </svg>
     <!-- What the panel says of the place pointed at, which is under the plot and as wide -->
     <slot :left="plot.left" :width="stripWidth" />
-    <!-- What tripped FlowGuard in the stretch in view: under all of that, above the legend -->
-    <p
-      v-if="drawing.banner"
-      class="flow-banner"
-      role="status"
-      @click="followParameterLink"
-      @keydown="followParameterLink"
-    >
-      <strong>{{ drawing.banner.kind.toLocaleUpperCase() }}</strong>
-      {{ ' ' }}
-      <template v-for="(part, index) in reason" :key="index">
-        <span
-          v-if="part.parameter && !page.offline"
-          class="flow-parameter"
-          role="button"
-          tabindex="0"
-          :data-parameter="part.parameter"
-          :data-unit="tripUnit >= 0 ? tripUnit : undefined"
-          :aria-label="t('Toolhead.Edit', { name: part.parameter })"
-          >{{ part.text }}</span
-        >
-        <template v-else>{{ part.text }}</template>
-      </template>
-    </p>
   </div>
 </template>

@@ -97,6 +97,20 @@ export interface ReasonPart {
 // a trip's link is to
 export const gateUnit = (units: { gates: number[] }[] | null | undefined, gate: number | null | undefined) =>
   gate == null ? -1 : (units ?? []).findIndex((unit) => unit.gates.includes(gate))
+// The trip nearest a time and within reach of it, the gate's other detector's among them (`other`): the one that
+// is said under the graph while it is pointed at
+export function tripNear(history: FlowHistory, time: number, reach: number): (FlowTrip & { other: boolean }) | null {
+  const all = [
+    ...history.trips.map((trip) => ({ ...trip, other: false })),
+    ...(history.otherTrips ?? []).map((trip) => ({ ...trip, other: true })),
+  ]
+  const away = (trip: FlowTrip) => Math.abs((history.t[trip.index] ?? Infinity) - time)
+  const nearest = all.reduce<(typeof all)[number] | null>(
+    (best, trip) => (!best || away(trip) < away(best) ? trip : best),
+    null,
+  )
+  return nearest && away(nearest) <= reach ? nearest : null
+}
 export function reasonParts(reason: string): ReasonPart[] {
   const named = /triggering parameter: (\w+)/.exec(reason)
   if (!named) return [{ text: reason }]
@@ -116,7 +130,7 @@ const SENSOR_MIN = -1.1,
 // The scale of an encoder's flow, in percent, with the same room above
 const PERCENT: [number, number] = [0, 130]
 // The room about the plot for its scales
-const MARGIN = { left: 50, right: 40, top: 30, bottom: 24, spring: 56 }
+const MARGIN = { left: 44, right: 40, top: 30, bottom: 24, spring: 56 }
 // About how many marks a scale has
 const TIME_TICKS = 8,
   DISTANCE_TICKS = 10,
@@ -137,8 +151,6 @@ export interface GraphOptions extends TimeRange {
   height: number
   hidden: ReadonlySet<TraceName>
   debug: boolean
-  // A dot at each update of the rotation distance
-  ticks: boolean
   // The extruder's distance forward less back, in place of the distance in all
   signed: boolean
   // Where a recording is being played, as a time on the printer's clock
@@ -159,9 +171,10 @@ export interface FlowDrawing {
   plot: { left: number; right: number; top: number; bottom: number }
   // A trace, and of what FlowGuard watches the part it was not watching for, which is drawn apart
   lines: { name: TraceName; path: string; inactive?: boolean }[]
-  dots: Point[]
   autotune: (Point & { rd: number; note: string })[]
   notes: (Point & { note: string })[]
+  // Where FlowGuard tripped. One the gate's other detector made, whose graph is not this one, is marked as its
+  otherTrips: { x: number; kind: string }[]
   trips: { x: number; kind: string }[]
   resets: number[]
   // Where each run of the gate begins, and what it is called: said when the line there is pointed at
@@ -184,8 +197,6 @@ export interface FlowDrawing {
   band: { top: number; bottom: number } | null
   // The heights FlowGuard trips at
   limits: number[]
-  // The trip in view, for its reason to be read
-  banner: FlowTrip | null
 }
 
 // The step between a scale's marks: 1, 2 or 5 times a power of ten
@@ -327,6 +338,29 @@ export function shownTraces(history: FlowHistory, debug: boolean): TraceName[] {
 
 const round = (value: number) => Math.round(value * 10) / 10
 
+// Where a trace is broken: after the update that tripped FlowGuard, and after the one that follows it where that
+// is the controller starting afresh at the same moment, which says again what the trip did. What comes next is of
+// another run, and a line to it would be a change that never was
+function tripCuts(history: FlowHistory): number[] {
+  const cuts = new Set<number>()
+  for (const { index } of history.trips) {
+    cuts.add(index)
+    if (history.resets.includes(index + 1) && history.t[index + 1] === history.t[index]) cuts.add(index + 1)
+  }
+  return [...cuts].sort((a, b) => a - b)
+}
+// A stretch of a trace drawn in the pieces its cuts leave
+function cutPath(cuts: number[], from: number, to: number, path: (from: number, to: number) => string): string {
+  let drawn = '',
+    start = from
+  for (const cut of cuts) {
+    if (cut < start || cut >= to) continue
+    drawn += path(start, cut)
+    start = cut + 1
+  }
+  return drawn + path(start, to)
+}
+
 // A trace as an SVG path. Where there are more samples than pixels, each pixel column keeps its lowest and its
 // highest, so that a spike one sample wide is still drawn
 function linePath(
@@ -430,12 +464,14 @@ export function flowGraph(history: FlowHistory, options: GraphOptions): FlowDraw
     for (let index = first; index <= last; index++) if (inView(index)) yield index
   }
 
+  const cuts = tripCuts(history)
   const lines = shownTraces(history, options.debug)
     .filter((name) => !options.hidden.has(name))
     .flatMap((name): FlowDrawing['lines'] => {
       const info = TRACE_INFO[name]
       const value = name === 'headroom' ? (headroom: number) => y.sensor(-headroom / scale.headroom) : y[info.axis]
-      const path = (from: number, to: number) => linePath(times, history.traces[name]!, from, to, x, value, wide)
+      const path = (from: number, to: number) =>
+        cutPath(cuts, from, to, (start, end) => linePath(times, history.traces[name]!, start, end, x, value, wide))
       if (!WATCHED.includes(name)) return [{ name, path: path(first, last) }]
       // What FlowGuard watches is drawn in two: where it was watching, and where it was not. It was not from an
       // update that says so until the next, since status that says nothing new for a while leaves a gap
@@ -458,12 +494,6 @@ export function flowGraph(history: FlowHistory, options: GraphOptions): FlowDraw
     rdShown = Boolean(rd) && !options.hidden.has('rd')
   const onRd = (index: number): Point | null =>
     rd && finite(rd[index]) ? { x: round(x(times[index])), y: round(y.left(rd[index])) } : null
-  const dots: Point[] = []
-  if (options.ticks && rdShown && last - first < wide)
-    for (const index of visible()) {
-      const dot = onRd(index)
-      if (dot) dots.push(dot)
-    }
 
   // Read as a clock once the history is long, and then marked at the steps a clock is read in
   const clock = duration(history) >= 600,
@@ -508,7 +538,6 @@ export function flowGraph(history: FlowHistory, options: GraphOptions): FlowDraw
     height,
     plot,
     lines,
-    dots,
     autotune: rdShown
       ? history.autotune
           .filter((point) => inView(point.index))
@@ -526,6 +555,9 @@ export function flowGraph(history: FlowHistory, options: GraphOptions): FlowDraw
         })
       : [],
     trips: tripped.map((trip) => ({ x: round(x(times[trip.index])), kind: trip.kind })),
+    otherTrips: (history.otherTrips ?? [])
+      .filter((trip) => inView(trip.index))
+      .map((trip) => ({ x: round(x(times[trip.index])), kind: trip.kind })),
     resets: history.resets.filter(inView).map((index) => round(x(times[index]))),
     runs: (history.runs ?? []).flatMap((run, number) =>
       inView(run.index)
@@ -566,7 +598,6 @@ export function flowGraph(history: FlowHistory, options: GraphOptions): FlowDraw
         : history.traces.level
           ? [round(y.sensor(-1)), round(y.sensor(1))]
           : [],
-    banner: tripped.at(-1) ?? null,
   }
 }
 
@@ -604,7 +635,10 @@ export function flowReadout(history: FlowHistory, time: number, debug: boolean):
   if (!times.length) return null
   const after = Math.min(times.length - 1, lowerBound(times, time)),
     before = Math.max(0, after - 1),
-    index = time - times[before] <= times[after] - time ? before : after
+    nearest = time - times[before] <= times[after] - time ? before : after,
+    // A trip and the controller starting afresh after it are two updates at one moment: the trip is the one read
+    tripped = [...history.trips, ...(history.otherTrips ?? [])].find((trip) => times[trip.index] === times[nearest]),
+    index = tripped?.index ?? nearest
   return {
     index,
     time: times[index],
@@ -636,14 +670,16 @@ export function flowOverview(history: FlowHistory, width: number, height: number
       .filter((name) => history.traces[name])
       .map((name) => ({
         name,
-        path: linePath(
-          times,
-          history.traces[name]!,
-          0,
-          times.length - 1,
-          x,
-          name === 'enc_headroom' ? share : name === 'headroom' ? (value) => y(-value / scale.headroom) : y,
-          width,
+        path: cutPath(tripCuts(history), 0, times.length - 1, (start, end) =>
+          linePath(
+            times,
+            history.traces[name]!,
+            start,
+            end,
+            x,
+            name === 'enc_headroom' ? share : name === 'headroom' ? (value) => y(-value / scale.headroom) : y,
+            width,
+          ),
         ),
       })),
     trips: history.trips.map((trip) => round(x(times[trip.index]))),

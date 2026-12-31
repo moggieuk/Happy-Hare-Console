@@ -116,6 +116,10 @@ export interface FlowHistory {
   // encoder's numbers
   watching?: Record<FlowView, (boolean | null)[]>
   encoder?: Record<EncoderValue, Series>
+  // What each detector had tripped on at each sample, for its dial, and the trips the gate's other detector made:
+  // they are marked on this graph too, which says to look at the other
+  tripped?: Record<FlowView, string[]>
+  otherTrips?: FlowTrip[]
 }
 
 export const emptyHistory = (): FlowHistory => ({
@@ -148,6 +152,8 @@ export interface FlowSample {
   active: boolean | null
   trigger: string
   reason: string
+  // The detector that tripped, where status says
+  source?: string
   // The extruder's position, where status has it
   extruder: number | null
 }
@@ -232,6 +238,7 @@ export class LiveFlow {
           index,
           kind: sample.trigger,
           reason: sample.reason,
+          ...(sample.source ? { source: sample.source } : {}),
           ...(sample.gate !== null && sample.gate >= 0 ? { gate: sample.gate } : {}),
         })
     })
@@ -259,6 +266,7 @@ export function flowSample(objects: Objects, time: number): FlowSample | null {
     active: typeof flowguard.active === 'boolean' ? flowguard.active : null,
     trigger: String(flowguard.trigger ?? ''),
     reason: String(flowguard.reason ?? ''),
+    ...(flowguard.source ? { source: String(flowguard.source) } : {}),
     extruder: Array.isArray(position) ? reading(position[3]) : null,
   }
 }

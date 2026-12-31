@@ -18,6 +18,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { StreamFlow } from '../core/flow-stream.ts'
 import { useFlowGraph } from './flowGraph'
+import { usePage } from './page'
 
 beforeEach(() => {
   setActivePinia(createPinia())
@@ -46,4 +47,58 @@ test('updates that arrive just after the graph was drawn are drawn though nothin
   expect(graph.history.t.length).toBe(1)
   vi.advanceTimersByTime(500)
   expect(graph.history.t.length).toBe(3)
+})
+
+test("a gate's other graph is drawn at once when it is chosen, however lately the graph was drawn", () => {
+  const flow = new StreamFlow(),
+    graph = useFlowGraph()
+  const columns = ['d_mm', 'sensor', 'active', 'enc_headroom', 'enc_detection_length', 'enc_active']
+  const reset = {
+    event: 'sync_feedback_reset',
+    unit: 'unit0',
+    gate: 1,
+    tool: 1,
+    timestamp: 99,
+    hard: true,
+    columns,
+    encoder: { name: 'encoder', desired_headroom: 6, detection_mode: 2 },
+  }
+  flow.accept(reset)
+  for (const timestamp of [100, 101]) {
+    const update = { event: 'sync_feedback', unit: 'unit0', gate: 1, timestamp, v: [2, 0, 1, 6, 12, 1] }
+    flow.accept(update)
+  }
+  // A page that has been open a while: the graph was last drawn long after it opened
+  graph.followPrinter(flow, 60_000, 'stream')
+  expect(graph.views).toEqual(['buffer', 'encoder'])
+  expect(graph.view).toBe('buffer')
+  graph.setView('encoder')
+  expect(graph.view).toBe('encoder')
+  graph.setView('buffer')
+  expect(graph.view).toBe('buffer')
+  // The encoder's graph is kept from gate to gate, and telemetry newly begun starts on the buffer's again
+  graph.setView('encoder')
+  const other = { ...reset, gate: 2, timestamp: 110 }
+  flow.accept(other)
+  const moved = { event: 'sync_feedback', unit: 'unit0', gate: 2, timestamp: 111, v: [2, 0, 1, 6, 12, 1] }
+  flow.accept(moved)
+  graph.followPrinter(flow, 120_000, 'stream')
+  expect([graph.gate, graph.view]).toEqual([2, 'encoder'])
+  const begun = new StreamFlow()
+  begun.accept(reset)
+  const first = { event: 'sync_feedback', unit: 'unit0', gate: 1, timestamp: 100, v: [2, 0, 1, 6, 12, 1] }
+  begun.accept(first)
+  graph.followPrinter(begun, 180_000, 'stream')
+  expect(graph.view).toBe('buffer')
+})
+
+test('a file with nothing for the graph is not loaded, and the page says what it is', async () => {
+  const graph = useFlowGraph(),
+    page = usePage()
+  const file = (name: string, text: string) => Object.assign(new Blob([text]), { name }) as File
+  await graph.load(file('mmu-telemetry.jsonl', '{"schema":"happy_hare.motion","version":1,"event":"session"}\n'))
+  expect(page.fileError).toContain('mmu-telemetry.jsonl looks like a full telemetry log')
+  expect(graph.showingLog).toBe(false)
+  await graph.load(file('notes.txt', 'not a log\n'))
+  expect(page.fileError).toBe('notes.txt does not contain FlowGuard telemetry for a single gate.')
 })

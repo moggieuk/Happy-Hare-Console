@@ -245,7 +245,6 @@ const graphed = (history, more = {}) =>
     height: 300,
     hidden: new Set(),
     debug: false,
-    ticks: false,
     signed: false,
     ...more,
   })
@@ -312,11 +311,21 @@ test('the dial of a recording is drawn of one update: its level, its furthest, i
     sync_feedback_state: 'active',
     sync_feedback_flow_rate: 96,
     sync_feedback_rd_correction: 1.5,
-    flowguard: { enabled: true, active: true, trigger: '', reason: '', level: 0.25, max_clog: 0.5, max_tangle: 0.1 },
+    flowguard: {
+      enabled: true,
+      active: true,
+      trigger: '',
+      reason: '',
+      source: '',
+      level: 0.25,
+      max_clog: 0.5,
+      max_tangle: 0.1,
+    },
   })
   // A trip stands for as long as the updates say it
   assert.equal(dialStatus(history, 2).flowguard.trigger, 'clog')
   assert.equal(dialStatus(history, 2).flowguard.reason, 'why')
+  assert.equal(dialStatus(history, 2).flowguard.source, 'buffer')
   assert.equal(dialStatus(history, 9), null)
   assert.equal(dialStatus(history, null), null)
   // What is drawn of status has no dial of its own
@@ -387,7 +396,10 @@ test('a gate with an encoder alone is drawn as its clog detection: headroom, lea
       ['enc_flow', false],
     ],
   )
-  assert.equal(dialStatus(history, 0), null, 'nothing of FlowGuard\u2019s own dial')
+  // Nothing of FlowGuard's own dial, but what its status says of the encoder's trip
+  assert.deepEqual(dialStatus(history, 0), {
+    flowguard: { enabled: true, active: history.watching.encoder[0] === true, trigger: '', reason: '', source: '' },
+  })
 })
 
 test('a gate with a buffer and an encoder has both graphs in the same updates, drawn one at a time', () => {
@@ -426,6 +438,28 @@ test('a gate with a buffer and an encoder has both graphs in the same updates, d
     encoder.trips.map((trip) => [trip.index, trip.kind, trip.source]),
     [[1, 'clog', 'encoder']],
   )
+  // A trip is marked on the other detector's graph too, and each dial says its own detector's, whichever is shown
+  assert.deepEqual(
+    buffer.otherTrips.map((trip) => [trip.index, trip.kind]),
+    [[1, 'clog']],
+  )
+  assert.deepEqual(
+    encoder.otherTrips.map((trip) => [trip.index, trip.kind]),
+    [[2, 'tangle']],
+  )
+  for (const history of [buffer, encoder]) {
+    // As status says it: one trip, and the detector it was
+    assert.deepEqual(
+      [1, 2].map((index) => {
+        const { trigger, source, reason } = dialStatus(history, index).flowguard
+        return [trigger, source, reason]
+      }),
+      [
+        ['clog', 'encoder', 'encoder saw no movement'],
+        ['tangle', 'buffer', 'buffer'],
+      ],
+    )
+  }
   // Each dial is drawn of the same update, whichever graph is shown
   assert.equal(dialStatus(encoder, 0).flowguard.active, true)
   const dial = encoderDialStatus(buffer, 0)
@@ -436,6 +470,18 @@ test('a gate with a buffer and an encoder has both graphs in the same updates, d
   assert.deepEqual(read.views(2), ['buffer', 'encoder'])
   assert.deepEqual(read.history(2, 'encoder').trips.length, 1)
   assert.equal(read.history(2, 'encoder').header.encoder.name, 'encoder')
+})
+
+test('an autotune point is the buffer\u2019s graph\u2019s alone', () => {
+  const flow = new StreamFlow(),
+    columns = [...FLOW_COLUMNS, ...ENCODER]
+  flow.accept(encoderReset(2, 10, columns, { rd_start: 20, sensor_type: 'P' }))
+  flow.accept(encoderTick(2, 10.5, columns, { rd_current: 20.1 }, { autotune: { rd: 20.4, note: 'tuned' } }))
+  assert.deepEqual(
+    flow.history(2).autotune.map((point) => point.rd),
+    [20.4],
+  )
+  assert.deepEqual(flow.history(2, 'encoder').autotune, [])
 })
 
 test('updates with no encoder columns have the buffer\u2019s graph alone', () => {

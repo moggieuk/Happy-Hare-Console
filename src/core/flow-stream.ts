@@ -283,10 +283,12 @@ export class StreamFlow {
     history.watching = watching
     if (views.includes('encoder')) history.encoder = encoderDial
     history.triggers = []
+    history.tripped = { buffer: [], encoder: [] }
+    history.otherTrips = []
+    const said: Record<FlowView, string> = { buffer: '', encoder: '' }
     let elapsed = 0,
       mm = 0,
-      signed = 0,
-      tripped = ''
+      signed = 0
     flow.ticks.forEach((tick, index) => {
       const before = flow.ticks[index - 1],
         begins = hard(tick.reset) || index === 0,
@@ -313,22 +315,28 @@ export class StreamFlow {
       history.active.push(active === null ? null : active !== 0)
       if (tick.reset && index) history.resets.push(index)
       if (begins) history.runs!.push({ index, ...(finite(tick.reset?.tool) ? { tool: tick.reset.tool } : {}) })
-      if (tick.autotune) history.autotune.push({ index, rd: tick.autotune.rd, note: tick.autotune.note })
+      // Autotune is the sync controller's: the encoder's graph has no rotation distance to mark it on
+      if (tick.autotune && !encoder) history.autotune.push({ index, rd: tick.autotune.rd, note: tick.autotune.note })
       if (tick.note !== undefined) history.notes.push({ index, note: tick.note })
       // A trip is said again by every update until it is cleared: it is marked once
-      if (begins) tripped = ''
-      // A trip is drawn with the detector that made it: an update that does not say which is the buffer's
-      const trigger = (tick.source === 'encoder') === encoder ? (tick.trigger ?? '') : ''
-      if (trigger && trigger !== tripped)
-        history.trips.push({
-          index,
-          kind: trigger,
-          reason: tick.reason ?? '',
-          gate: gate!,
-          ...(tick.source ? { source: tick.source } : {}),
-        })
-      tripped = trigger
-      history.triggers!.push(trigger)
+      if (begins) said.buffer = said.encoder = ''
+      // A trip is the detector's that made it: an update that does not say which is the buffer's. It is drawn on
+      // that detector's graph, and marked on the other's where the gate has both
+      const by: FlowView = tick.source === 'encoder' ? 'encoder' : 'buffer'
+      for (const detector of ['buffer', 'encoder'] as const) {
+        const trigger = detector === by ? (tick.trigger ?? '') : ''
+        if (trigger && trigger !== said[detector] && (detector === view || views.includes(detector)))
+          (detector === view ? history.trips : history.otherTrips!).push({
+            index,
+            kind: trigger,
+            reason: tick.reason ?? '',
+            gate: gate!,
+            ...(tick.source ? { source: tick.source } : {}),
+          })
+        said[detector] = trigger
+        history.tripped![detector].push(trigger)
+      }
+      history.triggers!.push(history.tripped![view][index])
     })
     // The level says less than the headroom it is worked out from, so it is drawn only where that is missing
     if (traces.headroom?.some((value) => value !== null)) traces.level = []
@@ -361,6 +369,17 @@ export class StreamFlow {
   }
 }
 
+// Whether a file is a recording of the whole telemetry stream, by its first line: one for the page to play, which
+// holds every gate's updates among its moves
+export function isTelemetryFile(text: string): boolean {
+  const first = text.trimStart().split('\n', 1)[0]
+  try {
+    const start = fields(JSON.parse(first))
+    return start.schema === 'happy_hare.motion' && start.event !== FLOW_FILE
+  } catch {
+    return false
+  }
+}
 // Whether a file's text is one gate's updates, by its first line
 export function isFlowFile(text: string): boolean {
   const first = text.trimStart().split('\n', 1)[0]
