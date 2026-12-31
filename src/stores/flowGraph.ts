@@ -146,21 +146,26 @@ export const useFlowGraph = defineStore('flowGraph', () => {
     version = -1,
     followed: Readings | null = null,
     drawn: number | null = null,
+    following: number | null = null,
     late: ReturnType<typeof setTimeout> | null = null
   // The engine's readings, taken up no more often than the graph need be drawn, unless at once. `stamp` is where a
-  // recording is being played, which says the gate that is loaded there
+  // recording is being played, and `selected` the gate that is selected there, or on the printer: that is the gate
+  // drawn. Where it is not said, or the readings have nothing of it, the gate is the one the readings are nearest to
   function followPrinter(
     readings: Readings,
     now: number,
     from: FlowSource = 'status',
     atOnce = false,
     stamp: number | null = null,
+    selected: number | null = null,
   ) {
     // A recording newly loaded takes the place of a file
     if (atOnce) closeFile()
     const other = readings !== followed
     playing.value = stamp
-    const there = stamp !== null ? (readings.gateFrom?.(stamp) ?? null) : (readings.current ?? null),
+    following = selected
+    const nearest = stamp !== null ? (readings.gateFrom?.(stamp) ?? null) : (readings.current ?? null),
+      there = selected !== null && readings.gates?.().includes(selected) ? selected : nearest,
       shown = chosen.value ?? there,
       moved = shown !== drawn
     if (!other && !moved && readings.version === version) return void (loadedGate.value = there)
@@ -170,7 +175,7 @@ export const useFlowGraph = defineStore('flowGraph', () => {
       late ??= setTimeout(
         () => {
           late = null
-          followPrinter(readings, told + LIVE_INTERVAL, from, false, playing.value)
+          followPrinter(readings, told + LIVE_INTERVAL, from, false, playing.value, following)
         },
         LIVE_INTERVAL - (now - told),
       )
@@ -206,7 +211,7 @@ export const useFlowGraph = defineStore('flowGraph', () => {
     if (!followed) return
     const now = told
     told = -Infinity
-    followPrinter(followed, now, source.value, false, playing.value)
+    followPrinter(followed, now, source.value, false, playing.value, following)
   }
   // The gate to draw: one of those the telemetry has, or none for the one that is loaded
   function choose(next: number | null) {
