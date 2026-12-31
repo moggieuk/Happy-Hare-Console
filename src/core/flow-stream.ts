@@ -313,7 +313,8 @@ export class StreamFlow {
       history.active.push(active === null ? null : active !== 0)
       if (tick.reset && index) history.resets.push(index)
       if (begins) history.runs!.push({ index, ...(finite(tick.reset?.tool) ? { tool: tick.reset.tool } : {}) })
-      if (tick.autotune) history.autotune.push({ index, rd: tick.autotune.rd, note: tick.autotune.note })
+      // Autotune is the sync controller's: the encoder's graph has no rotation distance to mark it on
+      if (tick.autotune && !encoder) history.autotune.push({ index, rd: tick.autotune.rd, note: tick.autotune.note })
       if (tick.note !== undefined) history.notes.push({ index, note: tick.note })
       // A trip is said again by every update until it is cleared: it is marked once
       if (begins) tripped = ''

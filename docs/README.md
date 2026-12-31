@@ -524,7 +524,7 @@ Happy Hare adds its numbers to each `sync_feedback` update as more columns (`enc
 `d_mm` alone. No update is added for it, so a stream has no more records than without. A gate's updates are then
 drawn as one of two graphs (`FlowView`), never both: the buffer's, as below, or the encoder's, with a **Buffer |
 Encoder** switch in the panel where the gate has both. The encoder's graph has, on the left in mm, **Encoder
-headroom** (the extrusion left before a clog is declared, dashed where detection was not armed), **Least headroom**
+headroom** (the extrusion left before a clog is declared, dashed where detection was not armed), **Minimum headroom**
 and **Detection length**, over a band that is the headroom it is meant to keep; and on the right **Flow rate** in
 percent. A trip says which detector made it (`source: encoder`) and is drawn on that detector's graph. Changes
 between runs, the zoom and the overview are common to both. The encoder's dial follows the pointer on the graph of

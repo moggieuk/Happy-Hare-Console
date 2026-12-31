@@ -437,6 +437,18 @@ test('a gate with a buffer and an encoder has both graphs in the same updates, d
   assert.equal(read.history(2, 'encoder').header.encoder.name, 'encoder')
 })
 
+test('an autotune point is the buffer\u2019s graph\u2019s alone', () => {
+  const flow = new StreamFlow(),
+    columns = [...FLOW_COLUMNS, ...ENCODER]
+  flow.accept(encoderReset(2, 10, columns, { rd_start: 20, sensor_type: 'P' }))
+  flow.accept(encoderTick(2, 10.5, columns, { rd_current: 20.1 }, { autotune: { rd: 20.4, note: 'tuned' } }))
+  assert.deepEqual(
+    flow.history(2).autotune.map((point) => point.rd),
+    [20.4],
+  )
+  assert.deepEqual(flow.history(2, 'encoder').autotune, [])
+})
+
 test('updates with no encoder columns have the buffer\u2019s graph alone', () => {
   const flow = new StreamFlow()
   flow.accept(reset(1, 100))
