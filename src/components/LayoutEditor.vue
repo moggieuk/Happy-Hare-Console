@@ -54,10 +54,15 @@ const WIDTH_TIPS = {
 
 const ui = useUi()
 const settings = useSettings()
-// The page as it first was: the panels where they started, and its usual width
+// The page as it first was: the panels where they started, its usual width, and Sensors & Components folded
+// away as it starts. The other panels are left open or closed as they are
 function reset() {
   ui.setLayout(DEFAULT_LAYOUT)
   settings.set('pageWidth', 'fixed')
+  settings.set(
+    'collapsed',
+    Object.fromEntries(Object.entries(settings.values.collapsed).filter(([id]) => id !== 'sensor-readout')),
+  )
 }
 const editor = ref<HTMLElement | null>(null)
 const drag = ref<string | null>(null)

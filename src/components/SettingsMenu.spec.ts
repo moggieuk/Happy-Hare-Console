@@ -107,6 +107,17 @@ test("the layout's Reset also gives the page its usual width again", async () =>
   wrapper.unmount()
 })
 
+test("the layout's Reset folds Sensors & Components away again, and leaves the other panels as they are", async () => {
+  const pinia = createPinia()
+  const wrapper = mount(SettingsMenu, { attachTo: document.body, global: { plugins: [pinia] } })
+  const settings = useSettings(pinia)
+  settings.set('collapsed', { 'sensor-readout': false, trace: true })
+  await wrapper.get('#settings-toggle').trigger('click')
+  await wrapper.get('.layout-reset').trigger('click')
+  expect(settings.values.collapsed).toEqual({ trace: true })
+  wrapper.unmount()
+})
+
 test('the layout map marks the room a row has left, but not after a panel of a fixed width', async () => {
   const pinia = createPinia()
   const wrapper = mount(SettingsMenu, { attachTo: document.body, global: { plugins: [pinia] } })
