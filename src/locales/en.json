@@ -223,8 +223,6 @@
       "RdNote": "Extreme bias",
       "NotActive": "FlowGuard not active",
       "Trip": "Trip",
-      "TripBuffer": "Trip (buffer)",
-      "TripEncoder": "Trip (encoder)",
       "Reset": "Change",
       "LiveLimits": "A printer's status has no rotation distance, autotune points or headroom in mm: those come with Happy Hare's telemetry.",
       "Tips": {
@@ -251,7 +249,8 @@
         "RdNote": "An update the controller remarked on, as when the sensor is at an extreme: point at the mark for what it said",
         "NotActive": "Where FlowGuard was not watching, as during a load or an unload, what it watches is drawn fainter and dashed",
         "Trip": "FlowGuard tripped here",
-        "OtherTrip": "The gate's other detector tripped here: its own graph shows what led to it",
+        "TripBuffer": "The thin dashed line is a trip of the gate's sync-feedback buffer: the Buffer graph shows what led to it",
+        "TripEncoder": "The thin dashed line is a trip of the gate's encoder: the Encoder graph shows what led to it",
         "Reset": "The controller was started afresh here, as when the gate is loaded again"
       }
     },

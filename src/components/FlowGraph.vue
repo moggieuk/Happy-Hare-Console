@@ -391,6 +391,9 @@ onBeforeUnmount(() => resized?.disconnect())
             v-for="trip in drawing.otherTrips"
             :key="`otherTripped${trip.x}`"
             class="flow-trip-dot other"
+            :data-tooltip="
+              flow.view === 'encoder' ? t('Panels.FlowGraph.Tips.TripBuffer') : t('Panels.FlowGraph.Tips.TripEncoder')
+            "
             :cx="trip.x"
             :cy="plot.bottom"
             r="4"

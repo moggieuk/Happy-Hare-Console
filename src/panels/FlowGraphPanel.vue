@@ -79,6 +79,15 @@ const summary = computed(() => {
     .filter(Boolean)
     .join(' · ')
 })
+// What the legend's Trip says when pointed at: a trip the gate's other detector made is said to be that one's
+const otherTip = computed(() =>
+  flow.view === 'encoder' ? t('Panels.FlowGraph.Tips.TripBuffer') : t('Panels.FlowGraph.Tips.TripEncoder'),
+)
+const tripTip = computed(() =>
+  [marks.value.trip && t('Panels.FlowGraph.Tips.Trip'), marks.value.otherTrip && otherTip.value]
+    .filter(Boolean)
+    .join('\n'),
+)
 // Whether it is the printer being followed that is drawn, which a dot beside the summary then says
 const live = computed(() => !flow.showingLog && !page.offline)
 // The gate to draw, as the list has it: none is the one that is loaded
@@ -266,19 +275,17 @@ watch(
               ><svg viewBox="0 0 10 8" aria-hidden="true"><path class="flow-note" d="M2 1l6 6m0 -6l-6 6" /></svg
               >{{ t('Panels.FlowGraph.RdNote') }}</span
             >
-            <span v-if="marks.trip" class="flow-key" :data-tooltip="t('Panels.FlowGraph.Tips.Trip')"
+            <span v-if="marks.trip || marks.otherTrip" class="flow-key" :data-tooltip="tripTip"
               ><svg viewBox="0 0 10 8" aria-hidden="true">
-                <path class="flow-trip" d="M5 -1V6" />
-                <circle class="flow-trip-dot" cx="5" cy="7" r="2" /></svg
+                <path class="flow-trip" :class="{ other: !marks.trip }" d="M5 -1V6" />
+                <circle
+                  class="flow-trip-dot"
+                  :class="{ other: !marks.trip }"
+                  cx="5"
+                  :cy="marks.trip ? 7 : 6.5"
+                  :r="marks.trip ? 2 : 1.5"
+                /></svg
               >{{ t('Panels.FlowGraph.Trip') }}</span
-            >
-            <span v-if="marks.otherTrip" class="flow-key" :data-tooltip="t('Panels.FlowGraph.Tips.OtherTrip')"
-              ><svg viewBox="0 0 10 8" aria-hidden="true">
-                <path class="flow-trip other" d="M5 -1V6" />
-                <circle class="flow-trip-dot other" cx="5" cy="6.5" r="1.5" /></svg
-              >{{
-                flow.view === 'encoder' ? t('Panels.FlowGraph.TripBuffer') : t('Panels.FlowGraph.TripEncoder')
-              }}</span
             >
             <span v-if="marks.reset" class="flow-key" :data-tooltip="t('Panels.FlowGraph.Tips.Reset')"
               ><svg viewBox="0 0 10 8" aria-hidden="true"><path class="flow-reset" d="M5 0V8" /></svg
