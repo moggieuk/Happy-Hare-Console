@@ -76,6 +76,20 @@ test("a gate's other graph is drawn at once when it is chosen, however lately th
   expect(graph.view).toBe('encoder')
   graph.setView('buffer')
   expect(graph.view).toBe('buffer')
+  // The encoder's graph is kept from gate to gate, and telemetry newly begun starts on the buffer's again
+  graph.setView('encoder')
+  const other = { ...reset, gate: 2, timestamp: 110 }
+  flow.accept(other)
+  const moved = { event: 'sync_feedback', unit: 'unit0', gate: 2, timestamp: 111, v: [2, 0, 1, 6, 12, 1] }
+  flow.accept(moved)
+  graph.followPrinter(flow, 120_000, 'stream')
+  expect([graph.gate, graph.view]).toEqual([2, 'encoder'])
+  const begun = new StreamFlow()
+  begun.accept(reset)
+  const first = { event: 'sync_feedback', unit: 'unit0', gate: 1, timestamp: 100, v: [2, 0, 1, 6, 12, 1] }
+  begun.accept(first)
+  graph.followPrinter(begun, 180_000, 'stream')
+  expect(graph.view).toBe('buffer')
 })
 
 test('a file with nothing for the graph is not loaded, and the page says what it is', async () => {

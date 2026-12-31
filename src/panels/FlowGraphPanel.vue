@@ -106,8 +106,6 @@ const widest = computed(() =>
 const readout = computed(() =>
   flow.pointed === null ? null : flowReadout(flow.history, flow.pointed, ui.debug.flowDebug),
 )
-// The switch's buttons: the encoder's first, though the buffer's graph is the one drawn until the other is asked for
-const viewButtons = computed(() => [...flow.views].reverse())
 // The two graphs a gate with a buffer and an encoder has, as the switch between them names them
 const VIEW_NAMES: Record<FlowView, MessageKey> = {
   buffer: key('Panels.FlowGraph.ViewBuffer'),
@@ -180,7 +178,7 @@ watch(
         :data-tooltip="t('Panels.FlowGraph.ViewTip')"
       >
         <button
-          v-for="view in viewButtons"
+          v-for="view in flow.views"
           :key="view"
           type="button"
           :aria-pressed="flow.view === view"

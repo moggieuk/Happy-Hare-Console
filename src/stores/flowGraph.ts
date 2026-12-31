@@ -69,7 +69,8 @@ export const useFlowGraph = defineStore('flowGraph', () => {
   const follow = ref(true)
   const hidden = ref<TraceName[]>([])
   const signed = ref(false)
-  // Of a gate with both a sync-feedback buffer and an encoder, the one whose graph is wanted
+  // Of a gate with both a sync-feedback buffer and an encoder, the one whose graph is wanted. It is kept from
+  // gate to gate, and is the buffer's again for a file or for telemetry newly begun
   const wanted = ref<FlowView>('buffer')
   // Counts the files loaded, for the panel to open itself for one
   const loaded = ref(0)
@@ -103,7 +104,7 @@ export const useFlowGraph = defineStore('flowGraph', () => {
       let read: StreamFlow | null = null
       if (isFlowFile(text)) {
         read = parseFlowFile(text)
-        parsed = read.history(read.gates()[0] ?? null, wanted.value)
+        parsed = read.history(read.gates()[0] ?? null, 'buffer')
       } else {
         parsed = parseFlowLog(text)
         // Happy Hare names the log for its gate
@@ -121,6 +122,7 @@ export const useFlowGraph = defineStore('flowGraph', () => {
         all = read ? read.views(gateRead).map((view) => read!.history(gateRead, view)) : [parsed]
       if (!(await usePage().confirmFile(gateSummary(chosenFile.name, parsed, !read, all)))) return
       file = read
+      wanted.value = 'buffer'
       log.value = parsed
       logName.value = chosenFile.name
       zoom.value = null
@@ -177,6 +179,7 @@ export const useFlowGraph = defineStore('flowGraph', () => {
     if (late) clearTimeout(late)
     late = null
     told = now
+    if (other) wanted.value = 'buffer'
     followed = readings
     version = readings.version
     source.value = from
