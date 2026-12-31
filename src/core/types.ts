@@ -96,6 +96,8 @@ export interface FlowStatus {
     encoder_mode?: number
     trigger?: string
     reason?: string
+    // The detector that tripped, `buffer` or `encoder`. A Happy Hare that does not say is the buffer's
+    source?: string
     // From -1, a tangle, to 1, a clog, and the furthest it has been each way
     level?: number
     max_clog?: number

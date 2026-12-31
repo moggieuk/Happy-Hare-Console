@@ -311,11 +311,21 @@ test('the dial of a recording is drawn of one update: its level, its furthest, i
     sync_feedback_state: 'active',
     sync_feedback_flow_rate: 96,
     sync_feedback_rd_correction: 1.5,
-    flowguard: { enabled: true, active: true, trigger: '', reason: '', level: 0.25, max_clog: 0.5, max_tangle: 0.1 },
+    flowguard: {
+      enabled: true,
+      active: true,
+      trigger: '',
+      reason: '',
+      source: '',
+      level: 0.25,
+      max_clog: 0.5,
+      max_tangle: 0.1,
+    },
   })
   // A trip stands for as long as the updates say it
   assert.equal(dialStatus(history, 2).flowguard.trigger, 'clog')
   assert.equal(dialStatus(history, 2).flowguard.reason, 'why')
+  assert.equal(dialStatus(history, 2).flowguard.source, 'buffer')
   assert.equal(dialStatus(history, 9), null)
   assert.equal(dialStatus(history, null), null)
   // What is drawn of status has no dial of its own
@@ -386,7 +396,10 @@ test('a gate with an encoder alone is drawn as its clog detection: headroom, lea
       ['enc_flow', false],
     ],
   )
-  assert.equal(dialStatus(history, 0), null, 'nothing of FlowGuard\u2019s own dial')
+  // Nothing of FlowGuard's own dial, but what its status says of the encoder's trip
+  assert.deepEqual(dialStatus(history, 0), {
+    flowguard: { enabled: true, active: history.watching.encoder[0] === true, trigger: '', reason: '', source: '' },
+  })
 })
 
 test('a gate with a buffer and an encoder has both graphs in the same updates, drawn one at a time', () => {
@@ -435,16 +448,18 @@ test('a gate with a buffer and an encoder has both graphs in the same updates, d
     [[2, 'tangle']],
   )
   for (const history of [buffer, encoder]) {
+    // As status says it: one trip, and the detector it was
     assert.deepEqual(
-      [1, 2].map((index) => dialStatus(history, index).flowguard.trigger),
-      ['', 'tangle'],
-    )
-    assert.deepEqual(
-      [1, 2].map((index) => encoderDialStatus(history, index).status.trigger),
-      ['clog', ''],
+      [1, 2].map((index) => {
+        const { trigger, source, reason } = dialStatus(history, index).flowguard
+        return [trigger, source, reason]
+      }),
+      [
+        ['clog', 'encoder', 'encoder saw no movement'],
+        ['tangle', 'buffer', 'buffer'],
+      ],
     )
   }
-  assert.equal(dialStatus(encoder, 2).flowguard.reason, 'buffer')
   // Each dial is drawn of the same update, whichever graph is shown
   assert.equal(dialStatus(encoder, 0).flowguard.active, true)
   const dial = encoderDialStatus(buffer, 0)
