@@ -3284,6 +3284,21 @@ main > section > #flow-graph.shared:not(.collapsed) .flow-frame {
   stroke-dasharray: 8 3 2 3;
   opacity: 0.75;
 }
+/* A trip the gate's other detector made: its line is thin and evenly dashed, and its dot is a ring */
+.flow-trip.other {
+  stroke-width: 1.5;
+  stroke-dasharray: 4 4;
+}
+.flow-scale .flow-trip-dot.other,
+.flow-key .flow-trip-dot.other {
+  fill: var(--flow-fill);
+  stroke: var(--flow-trip);
+  stroke-width: 1.5;
+}
+.flow-key .flow-trip.other {
+  stroke-width: 1.5;
+  stroke-dasharray: 2 2;
+}
 .flow-key .flow-trip-dot {
   fill: var(--flow-trip);
 }

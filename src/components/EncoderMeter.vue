@@ -68,7 +68,9 @@ const label = computed(() =>
       <line class="dial-mark zero" :x1="START.x" :y1="START.y" :x2="C" :y2="C" stroke-dasharray="22,63" />
       <line class="dial-mark warning" :x1="END.x" :y1="END.y" :x2="C" :y2="C" stroke-dasharray="22,63" />
       <text class="dial-heading dial-name" :x="C" y="64" text-anchor="middle">{{ meter.heading }}</text>
-      <text class="dial-value" :x="C" y="79" text-anchor="middle">{{ meter.value }}</text>
+      <text class="dial-value" :class="{ warning: meter.triggered }" :x="C" y="79" text-anchor="middle">
+        {{ meter.value }}
+      </text>
       <text v-if="meter.mode" class="dial-heading" :x="C" y="122" text-anchor="middle">{{ meter.mode }}</text>
       <text class="dial-heading" x="32" y="139" text-anchor="end">{{ meter.length }}</text>
       <text class="dial-heading" x="106" y="139">{{ t('Panels.FlowGuard.Millimeters', { value: 0 }) }}</text>

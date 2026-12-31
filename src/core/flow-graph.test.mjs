@@ -197,6 +197,15 @@ test('the readout is of the update nearest a time', () => {
   )
 })
 
+test('where a trip and the update after it are at one moment, the readout is of the trip', () => {
+  const history = parseFlowLog(log([update(0), update(1), update(2), update(3)]))
+  history.t = [0, 1, 1, 2]
+  history.otherTrips = [{ index: 1, kind: 'clog', reason: '' }]
+  assert.equal(flowReadout(history, 1.2, false).index, 1)
+  history.otherTrips = []
+  assert.equal(flowReadout(history, 1.2, false).index, 2)
+})
+
 test('scale steps are 1, 2 or 5 times a power of ten', () => {
   assert.deepEqual([0.3, 1.2, 4, 7, 30].map(niceStep), [0.5, 2, 5, 10, 50])
 })

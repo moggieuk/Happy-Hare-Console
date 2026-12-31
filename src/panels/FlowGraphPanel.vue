@@ -51,6 +51,7 @@ const marks = computed(() => ({
   note: flow.history.notes.length > 0,
   reset: flow.history.resets.length > 0,
   trip: flow.history.trips.length > 0,
+  otherTrip: (flow.history.otherTrips?.length ?? 0) > 0,
 }))
 // What is drawn: the file or the gate, what the controller said of its sensor when it started, and whether
 // FlowGuard has tripped
@@ -58,6 +59,7 @@ const summary = computed(() => {
   const { sensor_type: type, twolevel_active: twolevel, gate, unit, encoder } = flow.history.header,
     encoderView = flow.view === 'encoder',
     trip = flow.history.trips.at(-1),
+    other = flow.history.otherTrips?.at(-1),
     stream = flow.showingLog || flow.source === 'stream'
   return [
     flow.showingLog ? t('Panels.FlowGraph.File', { name: flow.logName }) : !page.offline && t('Panels.FlowGraph.Live'),
@@ -68,6 +70,11 @@ const summary = computed(() => {
       type &&
       (twolevel ? t('Panels.FlowGraph.SensorTwoLevel', { type }) : t('Panels.FlowGraph.Sensor', { type })),
     trip && t('Panels.FlowGraph.Tripped', { kind: trip.kind.toLocaleUpperCase() }),
+    // A trip the gate's other detector made is said too, with which it was: its graph is the one to look at
+    other &&
+      (encoderView
+        ? t('Panels.FlowGraph.TrippedBuffer', { kind: other.kind.toLocaleUpperCase() })
+        : t('Panels.FlowGraph.TrippedEncoder', { kind: other.kind.toLocaleUpperCase() })),
   ]
     .filter(Boolean)
     .join(' · ')
@@ -264,6 +271,14 @@ watch(
                 <path class="flow-trip" d="M5 -1V6" />
                 <circle class="flow-trip-dot" cx="5" cy="7" r="2" /></svg
               >{{ t('Panels.FlowGraph.Trip') }}</span
+            >
+            <span v-if="marks.otherTrip" class="flow-key" :data-tooltip="t('Panels.FlowGraph.Tips.OtherTrip')"
+              ><svg viewBox="0 0 10 8" aria-hidden="true">
+                <path class="flow-trip other" d="M5 -1V6" />
+                <circle class="flow-trip-dot other" cx="5" cy="6.5" r="1.5" /></svg
+              >{{
+                flow.view === 'encoder' ? t('Panels.FlowGraph.TripBuffer') : t('Panels.FlowGraph.TripEncoder')
+              }}</span
             >
             <span v-if="marks.reset" class="flow-key" :data-tooltip="t('Panels.FlowGraph.Tips.Reset')"
               ><svg viewBox="0 0 10 8" aria-hidden="true"><path class="flow-reset" d="M5 0V8" /></svg

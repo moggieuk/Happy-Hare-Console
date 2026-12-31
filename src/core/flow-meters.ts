@@ -56,6 +56,7 @@ export interface EncoderMeter {
   dimmed: boolean
   heading: string
   value: string
+  triggered: boolean
   // How the detection length is set, where detection is on
   mode: string
   length: number
@@ -105,18 +106,21 @@ function encoderMeter(s: State): EncoderMeter | null {
   const length = number(status.detection_length),
     desired = number(status.desired_headroom),
     least = number(status.min_headroom),
-    enabled = status.enabled === true
+    enabled = status.enabled === true,
+    // What it tripped on, which a recording's updates say and a printer's status does not
+    trigger = upper(String(status.trigger ?? ''))
   const mode = number(s.flow?.flowguard?.encoder_mode ?? status.detection_mode, DETECTION_OFF)
   // How much of the detection length has gone, as a fraction of the dial
   const used = (headroom: number) => (length ? Math.min(Math.max(0, length - headroom), length) / length : 1)
   const band = length ? desired / length : 0
   const analog = (status.analog as { value?: unknown } | undefined)?.value
   return {
-    dimmed: mode === DETECTION_OFF || (!enabled && !paused(s.flow)),
-    heading: upper(enabled ? t('Panels.FlowGuard.Flowrate') : t('Panels.FlowGuard.Name')),
-    value: enabled
-      ? t('Panels.FlowGuard.Percent', { value: number(status.flow_rate) })
-      : upper(t('Panels.FlowGuard.Off')),
+    dimmed: mode === DETECTION_OFF || (!enabled && !trigger && !paused(s.flow)),
+    heading: upper(enabled && !trigger ? t('Panels.FlowGuard.Flowrate') : t('Panels.FlowGuard.Name')),
+    value:
+      trigger ||
+      (enabled ? t('Panels.FlowGuard.Percent', { value: number(status.flow_rate) }) : upper(t('Panels.FlowGuard.Off'))),
+    triggered: Boolean(trigger),
     mode:
       mode === DETECTION_OFF
         ? ''
@@ -192,8 +196,10 @@ export function dialStatus(history: FlowHistory, index: number | null): FlowStat
   if (!dial || index === null || index < 0 || index >= history.t.length) return null
   // A gate with an encoder alone has nothing of FlowGuard's own
   if (history.views && !history.views.includes('buffer')) return null
-  const trigger = history.triggers?.[index] ?? '',
-    trip = trigger ? history.trips.findLast((tripped) => tripped.index <= index) : undefined
+  // The dial is the buffer's, whichever of the gate's graphs is drawn: an encoder's trip is not its own
+  const trigger = (history.tripped?.buffer ?? history.triggers)?.[index] ?? '',
+    trips = history.view === 'encoder' ? (history.otherTrips ?? []) : history.trips,
+    trip = trigger ? trips.findLast((tripped) => tripped.index <= index) : undefined
   const value = (name: keyof typeof dial) => dial[name][index] ?? undefined
   return {
     sync_feedback_state: 'active',
@@ -230,6 +236,7 @@ export function encoderDialStatus(
       desired_headroom: desired,
       detection_mode: mode,
       enabled: history.watching?.encoder[index] === true,
+      trigger: history.tripped?.encoder[index] ?? '',
       flow_rate: flow === null ? 0 : Math.round(Math.min(flow, 1) * 100),
     },
   }

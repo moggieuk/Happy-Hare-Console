@@ -312,6 +312,15 @@ onBeforeUnmount(() => resized?.disconnect())
             :d="`M${note.x - 3} ${note.y - 3}l6 6m0 -6l-6 6`"
           />
           <line
+            v-for="trip in drawing.otherTrips"
+            :key="`other${trip.x}`"
+            class="flow-trip other"
+            :x1="trip.x"
+            :x2="trip.x"
+            :y1="plot.top"
+            :y2="plot.bottom"
+          />
+          <line
             v-for="trip in drawing.trips"
             :key="`trip${trip.x}`"
             class="flow-trip"
@@ -378,6 +387,14 @@ onBeforeUnmount(() => resized?.disconnect())
             :y2="plot.bottom"
           />
           <!-- A trip is marked on the time scale too, where it is found at a glance -->
+          <circle
+            v-for="trip in drawing.otherTrips"
+            :key="`otherTripped${trip.x}`"
+            class="flow-trip-dot other"
+            :cx="trip.x"
+            :cy="plot.bottom"
+            r="4"
+          />
           <circle
             v-for="trip in drawing.trips"
             :key="`tripped${trip.x}`"

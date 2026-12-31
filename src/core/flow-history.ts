@@ -116,6 +116,10 @@ export interface FlowHistory {
   // encoder's numbers
   watching?: Record<FlowView, (boolean | null)[]>
   encoder?: Record<EncoderValue, Series>
+  // What each detector had tripped on at each sample, for its dial, and the trips the gate's other detector made:
+  // they are marked on this graph too, which says to look at the other
+  tripped?: Record<FlowView, string[]>
+  otherTrips?: FlowTrip[]
 }
 
 export const emptyHistory = (): FlowHistory => ({

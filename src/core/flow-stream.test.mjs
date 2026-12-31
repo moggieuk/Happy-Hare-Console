@@ -425,6 +425,26 @@ test('a gate with a buffer and an encoder has both graphs in the same updates, d
     encoder.trips.map((trip) => [trip.index, trip.kind, trip.source]),
     [[1, 'clog', 'encoder']],
   )
+  // A trip is marked on the other detector's graph too, and each dial says its own detector's, whichever is shown
+  assert.deepEqual(
+    buffer.otherTrips.map((trip) => [trip.index, trip.kind]),
+    [[1, 'clog']],
+  )
+  assert.deepEqual(
+    encoder.otherTrips.map((trip) => [trip.index, trip.kind]),
+    [[2, 'tangle']],
+  )
+  for (const history of [buffer, encoder]) {
+    assert.deepEqual(
+      [1, 2].map((index) => dialStatus(history, index).flowguard.trigger),
+      ['', 'tangle'],
+    )
+    assert.deepEqual(
+      [1, 2].map((index) => encoderDialStatus(history, index).status.trigger),
+      ['clog', ''],
+    )
+  }
+  assert.equal(dialStatus(encoder, 2).flowguard.reason, 'buffer')
   // Each dial is drawn of the same update, whichever graph is shown
   assert.equal(dialStatus(encoder, 0).flowguard.active, true)
   const dial = encoderDialStatus(buffer, 0)

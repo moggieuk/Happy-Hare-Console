@@ -93,6 +93,15 @@ test('an encoder with detection off, or not watching outside a pause, is dimmed 
   assert.equal(flowMeters(overridden).encoder.dimmed, true)
 })
 
+test("the encoder's dial says what it tripped on as a warning, where a recording's update says it", () => {
+  const tripped = flowMeters(
+    state({ encoderStatus: encoder({ enabled: false, trigger: 'clog' }), flow: flow() }),
+  ).encoder
+  assert.deepEqual([tripped.value, tripped.triggered, tripped.dimmed], ['CLOG', true, false])
+  const watching = flowMeters(state({ encoderStatus: encoder(), flow: flow() })).encoder
+  assert.deepEqual([watching.value, watching.triggered], ['97%', false])
+})
+
 test("FlowGuard's dial follows its level each way from the top, and what tripped it is said as a warning", () => {
   const level = (value) => flowMeters(state({ flow: flow({ level: value }) })).flowguard.dash
   near(level(0), CIRCUMFERENCE)

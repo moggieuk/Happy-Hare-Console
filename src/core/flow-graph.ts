@@ -159,6 +159,8 @@ export interface FlowDrawing {
   lines: { name: TraceName; path: string; inactive?: boolean }[]
   autotune: (Point & { rd: number; note: string })[]
   notes: (Point & { note: string })[]
+  // Where FlowGuard tripped. One the gate's other detector made, whose graph is not this one, is marked as its
+  otherTrips: { x: number; kind: string }[]
   trips: { x: number; kind: string }[]
   resets: number[]
   // Where each run of the gate begins, and what it is called: said when the line there is pointed at
@@ -541,6 +543,9 @@ export function flowGraph(history: FlowHistory, options: GraphOptions): FlowDraw
         })
       : [],
     trips: tripped.map((trip) => ({ x: round(x(times[trip.index])), kind: trip.kind })),
+    otherTrips: (history.otherTrips ?? [])
+      .filter((trip) => inView(trip.index))
+      .map((trip) => ({ x: round(x(times[trip.index])), kind: trip.kind })),
     resets: history.resets.filter(inView).map((index) => round(x(times[index]))),
     runs: (history.runs ?? []).flatMap((run, number) =>
       inView(run.index)
@@ -619,7 +624,10 @@ export function flowReadout(history: FlowHistory, time: number, debug: boolean):
   if (!times.length) return null
   const after = Math.min(times.length - 1, lowerBound(times, time)),
     before = Math.max(0, after - 1),
-    index = time - times[before] <= times[after] - time ? before : after
+    nearest = time - times[before] <= times[after] - time ? before : after,
+    // A trip and the controller starting afresh after it are two updates at one moment: the trip is the one read
+    tripped = [...history.trips, ...(history.otherTrips ?? [])].find((trip) => times[trip.index] === times[nearest]),
+    index = tripped?.index ?? nearest
   return {
     index,
     time: times[index],
