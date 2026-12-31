@@ -19,6 +19,7 @@ import { createPinia } from 'pinia'
 import FlowGraphPanel from './FlowGraphPanel.vue'
 import { StreamFlow } from '../core/flow-stream.ts'
 import { useFlowGraph } from '../stores/flowGraph.ts'
+import { publishFrame, type Frame } from '../composables/useFrame.ts'
 
 test('folded away, the panel follows the loaded gate again and still says which it draws', async () => {
   const pinia = createPinia()
@@ -100,5 +101,62 @@ test('what tripped FlowGuard is said only while the trip is pointed at, under th
   await wrapper.vm.$nextTick()
   expect(wrapper.find('.flow-banner').exists()).toBe(false)
   wrapper.unmount()
+  vi.unstubAllGlobals()
+})
+
+test('a trip the printer says is said of its own status and its own gate, whatever step is played or gate chosen', async () => {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  )
+  const pinia = createPinia()
+  const wrapper = mount(FlowGraphPanel, { attachTo: document.body, global: { plugins: [pinia] } })
+  const graph = useFlowGraph(pinia),
+    flow = new StreamFlow()
+  for (const gate of [0, 1]) {
+    const reset = {
+      event: 'sync_feedback_reset',
+      unit: `unit${gate}`,
+      gate,
+      tool: gate,
+      timestamp: 100 + gate * 10,
+      hard: true,
+      columns: [],
+    }
+    const update = { event: 'sync_feedback', unit: `unit${gate}`, gate, timestamp: 101 + gate * 10, v: [] }
+    flow.accept(reset)
+    flow.accept(update)
+    const next = { ...update, timestamp: update.timestamp + 1 }
+    flow.accept(next)
+  }
+  graph.followPrinter(flow, 60_000, 'stream')
+  // Open, whichever way an earlier test left it
+  if (wrapper.classes().includes('collapsed')) await wrapper.get('.collapse-toggle').trigger('click')
+  // The step of telemetry being played has nothing of FlowGuard's status: the printer's latest has, as the dials do
+  const reason = 'Encoder saw no movement (triggering parameter: flowguard_encoder_max_motion)'
+  const frame = {
+    state: {
+      unit_layouts: [
+        { name: 'unit0', gates: [0] },
+        { name: 'unit1', gates: [1] },
+      ],
+    },
+    metered: { flow: { flowguard: { trigger: 'clog', reason, source: 'encoder' } }, unit: 'unit0' },
+  }
+  publishFrame(frame as unknown as Frame)
+  await wrapper.vm.$nextTick()
+  expect(wrapper.get('.flow-banner').text()).toContain('CLOG')
+  expect(wrapper.get('.flow-parameter').attributes('data-unit')).toBe('0')
+  // Another unit's gate is looked at: the trip is still unit 0's, and so is the parameter its link is to
+  graph.choose(1)
+  await wrapper.vm.$nextTick()
+  expect(graph.gate).toBe(1)
+  expect(wrapper.get('.flow-banner').text()).toContain('CLOG')
+  expect(wrapper.get('.flow-parameter').attributes('data-unit')).toBe('0')
+  wrapper.unmount()
+  publishFrame(null as unknown as Frame)
   vi.unstubAllGlobals()
 })

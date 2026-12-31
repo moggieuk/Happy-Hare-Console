@@ -507,10 +507,13 @@ export function startEngine(shell: Shell) {
     page.positionText = view.positionText
     if (store.viewMode === 'live') statusView.show()
     const { warnings, unitSensors } = scene.render(view)
+    // The printer as the meters are read of it, which is its latest status while it is followed
+    const metered = meteredState(store, view)
     shell.publish({
       ...view,
       unitSensors,
-      meters: flowMeters(meteredState(store, view)),
+      meters: flowMeters(metered),
+      metered: { flow: metered.flow, unit: metered.unit },
       spoolmanSupport: store.unitObjects.mmu?.spoolman_support,
       status: store.viewMode === 'live' ? { count: store.replay.count, following: store.replay.following } : null,
     })

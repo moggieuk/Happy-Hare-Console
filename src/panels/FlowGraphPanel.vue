@@ -102,7 +102,8 @@ function pointedAt(time: number | null, seconds: number) {
   flow.pointed = time
   perPixel.value = seconds
 }
-type Said = { kind: string; reason: string; gate?: number; detector: FlowView | null }
+// What tripped, and where: the gate a recorded trip was on, or the unit a printer's own trip is in
+type Said = { kind: string; reason: string; gate?: number; unit?: string; detector: FlowView | null }
 // The detector is named where it is not the one whose graph is drawn
 const pointedTrip = computed<Said | null>(() => {
   const trip = flow.pointed === null ? null : tripNear(flow.history, flow.pointed, TRIP_REACH_PX * perPixel.value)
@@ -112,12 +113,16 @@ const pointedTrip = computed<Said | null>(() => {
   return { kind: trip.kind, reason: trip.reason, gate: trip.gate, detector }
 })
 const standingTrip = computed<Said | null>(() => {
-  const flowguard = live.value ? published.value?.state.flow?.flowguard : null
+  // The printer's own status, as the dials have it: a step of telemetry being played does not carry it
+  const metered = live.value ? published.value?.metered : null,
+    flowguard = metered?.flow?.flowguard
   if (!flowguard?.trigger) return null
   const by: FlowView = flowguard.source === 'encoder' ? 'encoder' : 'buffer'
   return {
     kind: flowguard.trigger,
     reason: flowguard.reason ?? '',
+    // The unit the printer has selected, which is the one that tripped: not that of the gate whose graph is chosen
+    unit: metered?.unit ?? '',
     detector: flow.views.length > 1 && by !== flow.view ? by : null,
   }
 })
@@ -145,9 +150,13 @@ const banner = computed(() => pointedTrip.value ?? lingering.value ?? standingTr
 const reason = computed(() => reasonParts(banner.value?.reason ?? ''))
 // The unit of the printer followed that holds the gate it tripped on, for the link to look in: -1 where it has none,
 // as a log of another printer's may
-const tripUnit = computed(() =>
-  gateUnit(published.value?.state.unit_layouts, banner.value?.gate ?? flow.history.header.gate),
-)
+const tripUnit = computed(() => {
+  const layouts = published.value?.state.unit_layouts,
+    said = banner.value
+  return said?.unit !== undefined
+    ? (layouts ?? []).findIndex((unit) => unit.name === said.unit)
+    : gateUnit(layouts, said?.gate ?? flow.history.header.gate)
+})
 
 // What the legend's Trip says when pointed at: a trip the gate's other detector made is said to be that one's
 const otherTip = computed(() =>
