@@ -388,7 +388,7 @@ onBeforeUnmount(() => resized?.disconnect())
           />
         </g>
         <g class="flow-titles">
-          <text v-if="drawing.leftKind" :transform="`translate(10 ${middle.y}) rotate(-90)`" text-anchor="middle">
+          <text v-if="drawing.leftKind" :transform="`translate(7 ${middle.y}) rotate(-90)`" text-anchor="middle">
             {{
               drawing.leftKind === 'rd'
                 ? t('Panels.FlowGraph.AxisRd')

@@ -116,7 +116,7 @@ const SENSOR_MIN = -1.1,
 // The scale of an encoder's flow, in percent, with the same room above
 const PERCENT: [number, number] = [0, 130]
 // The room about the plot for its scales
-const MARGIN = { left: 50, right: 40, top: 30, bottom: 24, spring: 56 }
+const MARGIN = { left: 44, right: 40, top: 30, bottom: 24, spring: 56 }
 // About how many marks a scale has
 const TIME_TICKS = 8,
   DISTANCE_TICKS = 10,

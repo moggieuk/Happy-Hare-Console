@@ -3015,7 +3015,20 @@ body.refusing-spool #console-tooltip {
 }
 .flow-gate-choice {
   position: relative;
-  display: inline-flex;
+  display: inline-grid;
+}
+.flow-gate-choice > :not(.flow-gate-arrow) {
+  grid-area: 1 / 1;
+}
+/* The widest entry, unseen, which the list takes its width from: the title's own size, and room for the triangle */
+.flow-gate-widest {
+  visibility: hidden;
+  padding: 0 24px 0 5px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.flow-gate select {
+  min-width: 0;
 }
 .flow-gate-arrow {
   position: absolute;

@@ -91,13 +91,17 @@ const choice = computed({
   set: (value) => flow.choose(value === FOLLOW ? null : Number(value)),
 })
 
-// What following reads as: the tool being followed while it is, since the graph no longer names it
+// What following reads as: the gate being followed while it is
 const following = computed(() => {
-  const tool = flow.history.header.tool
-  return flow.chosen === null && tool !== undefined
-    ? t('Panels.FlowGraph.Following', { tool })
+  const gate = flow.history.header.gate
+  return flow.chosen === null && gate !== undefined
+    ? t('Panels.FlowGraph.Following', { gate })
     : t('Panels.FlowGraph.Follow')
 })
+// The list's widest entry, which gives the list its width: it is then the same whatever is chosen
+const widest = computed(() =>
+  t('Panels.FlowGraph.Following', { gate: Math.max(...flow.gates, flow.history.header.gate ?? 0) }),
+)
 
 const readout = computed(() =>
   flow.pointed === null ? null : flowReadout(flow.history, flow.pointed, ui.debug.flowDebug),
@@ -149,6 +153,7 @@ watch(
       <label v-if="!flow.showingLog && flow.source === 'stream' && flow.gates.length" class="flow-gate">
         {{ t('Panels.FlowGraph.GateLabel') }}
         <span class="flow-gate-choice">
+          <span class="flow-gate-widest" aria-hidden="true">{{ widest }}</span>
           <select ref="gateSelect" v-model="choice" :aria-description="t('Panels.FlowGraph.GateTip')">
             <option :value="FOLLOW">{{ following }}</option>
             <option v-for="gate in flow.gates" :key="gate" :value="String(gate)">

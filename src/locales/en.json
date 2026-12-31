@@ -166,7 +166,7 @@
       "CloseFileTip": "Put the file away and draw the printer or the recording again",
       "GateLabel": "Gate",
       "Follow": "Follow",
-      "Following": "Following T{tool}",
+      "Following": "Following (Gate {gate})",
       "GateTip": "The gate to draw. Follow draws the gate that is loaded, or loaded where the recording is being played",
       "Run": "Run {number}",
       "RunTool": "Run {number} · T{tool}",

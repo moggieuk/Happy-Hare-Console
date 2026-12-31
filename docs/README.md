@@ -499,7 +499,7 @@ marks and scales. It is drawn from one of three sources:
   the time other gates were printing left out and a line where two runs meet (**Change** in the key), which says
   which run begins there ("Run 2 · T3") when it is pointed at. The panel's heading names what is drawn ("Gate 2 · T2 · unit0 ·
   loaded"), and its **Gate** list chooses: **Follow**, which is the gate that is loaded and so changes with a
-  toolchange, and reads "Following T2" while it is chosen, or one gate, which stays. They are saved with **Save telemetry** and a recording that has them draws
+  toolchange, and reads "Following (Gate 2)" while it is chosen, or one gate, which stays. The list is as wide as its widest entry, whichever is chosen. They are saved with **Save telemetry** and a recording that has them draws
   the graph when it is loaded: Follow is then the gate loaded where the recording is being played, with a line at
   the start of the run that the toolchange being played leads into, so stepping to the next toolchange moves the
   line or changes the gate. The Clog/Tangle panel's FlowGuard dial, which a recording has no status for,
