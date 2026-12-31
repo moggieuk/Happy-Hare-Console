@@ -2533,7 +2533,7 @@ button.collapse-toggle,
   transform: rotate(-90deg);
 }
 .collapsed > :not(.heading, .trace-footer, .command-row),
-.collapsed > .heading > :not(h2, .collapse-toggle, .thm-status, .console-live, #position) {
+.collapsed > .heading > :not(h2, .collapse-toggle, .thm-status, .console-live, .flow-summary, #position) {
   display: none !important;
 }
 .collapsed > .heading {

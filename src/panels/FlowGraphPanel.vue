@@ -130,6 +130,11 @@ watch(
   () => flow.opened,
   () => panel.value?.expand(),
 )
+// Folded away it has no list to choose a gate from: it follows again, and its heading says what that is
+watch(
+  () => panel.value?.collapsed,
+  (collapsed) => collapsed && flow.chosen !== null && flow.choose(null),
+)
 </script>
 
 <template>
