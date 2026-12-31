@@ -222,6 +222,7 @@
       "Autotune": "Autotune",
       "RdNote": "Extreme bias",
       "NotActive": "FlowGuard not active",
+      "NotActiveShort": "not active",
       "Trip": "Trip",
       "Reset": "Change",
       "LiveLimits": "A printer's status has no rotation distance, autotune points or headroom in mm: those come with Happy Hare's telemetry.",

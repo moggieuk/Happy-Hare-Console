@@ -264,7 +264,11 @@ watch(
             :data-tooltip="t('Panels.FlowGraph.Tips.NotActive')"
             ><svg viewBox="0 0 22 8" aria-hidden="true">
               <path class="flow-line idle" :data-trace="name" d="M1 4H21" /></svg
-            >{{ t('Panels.FlowGraph.NotActive') }}</span
+            ><!-- Straight after the trace it is of, whose name says FlowGuard, it need not say it again -->{{
+              names.at(-1) === name && name === 'headroom'
+                ? t('Panels.FlowGraph.NotActiveShort')
+                : t('Panels.FlowGraph.NotActive')
+            }}</span
           >
           <template v-if="at === 0">
             <span v-if="marks.autotune" class="flow-key" :data-tooltip="t('Panels.FlowGraph.Tips.Autotune')"
