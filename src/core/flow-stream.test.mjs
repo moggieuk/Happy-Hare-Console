@@ -279,7 +279,7 @@ test('each run of a gate is named where it begins, for the line there to say whe
   const drawing = graphed(flow.history(1))
   assert.deepEqual(
     drawing.runs.map((run) => run.label),
-    ['Run 1 · T1', 'Run 2 · T5'],
+    ['Use 1 · T1', 'Use 2 · T5'],
   )
   assert.equal(drawing.runs[1].x, drawing.resets[0])
 })

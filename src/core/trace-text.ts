@@ -200,6 +200,23 @@ export function traceParts(event: ReplayEvent) {
     type,
     detail: String(detail),
   })
+  if (event.print) {
+    kind = 'print'
+    type = event.print === 'start' ? t('Trace.Kinds.PrintStart') : t('Trace.Kinds.PrintEnd')
+  }
+  if (event.printing) {
+    const { gate, tool, use, toolchange, total } = event.printing,
+      said = { tool: tool >= 0 ? `T${tool}` : '–', gate, use, number: toolchange ?? 0, total: total ?? 0 }
+    kind = 'printing'
+    type = t('Trace.Kinds.Printing')
+    return parts(
+      total
+        ? t('Trace.Steps.PrintingChangeOf', said)
+        : toolchange
+          ? t('Trace.Steps.PrintingChange', said)
+          : t('Trace.Steps.PrintingUse', said),
+    )
+  }
   if (event.kind === 'config') return parts(configurationObjects(event.changes).join(' · '))
   if (event.kind === 'selector_move') return parts(selectorSummary(event))
   if (event.kind === 'toolhead' && event.toolhead) return parts(toolheadText(event.toolhead))

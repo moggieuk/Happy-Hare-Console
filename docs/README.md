@@ -247,6 +247,16 @@ whatever the playback speed, and then playback goes on; stepped to, or played as
 filament's unit has a sync-feedback buffer the box points at the FlowGuard panel, since the printing that
 follows has no moves to play. Whether a print is under way is read from `print_state` in the replay state, so a
 recording from a Happy Hare without it has no such step.
+A print's start and end have a pill of their own in the trace ("print start", "print end") and a purple mark each on
+its timeline (`timelineMarks` in `steps.ts`). Each stretch of printing has one too ("printing"), which says the tool,
+the gate, the print's toolchange that led to it and which use of the gate it is: "T0 · gate 0 · toolchange 3 of 10 ·
+use 2". A stretch begins where a toolchange in a print ends with its filament loaded; at the first state update after
+a print that started on a loaded filament (one record is never two steps, so it cannot share the `print_start`
+record); and where a gate is newly synced outside a toolchange (a hard `sync_feedback_reset`), which is a resume
+after a pause or an EndlessSpool swap. The use is counted a gate at a time and so is the number of the run the
+FlowGuard graph gives the same stretch. Telemetry does not say how many toolchanges a print will have, so "of 10" is
+filled in when the print ends; the print's first load is not counted as a toolchange. While a called-out step is
+played the playback heading names it, not the move before it (`annotatedStep`).
 Several files given at once, a file that is not JSON at all, and any other file that cannot be loaded are refused in a
 dialog that says why, and what is shown stays as it was.
 Loading starts paused at the beginning. Printer controls are disabled,
@@ -497,7 +507,7 @@ marks and scales. It is drawn from one of three sources:
   for them when it subscribes (`sync_feedback: true`), since a page that did not know them would make a step of
   each. They have everything a log has, and are kept a gate at a time: a gate's runs are joined end to end, with
   the time other gates were printing left out and a line where two runs meet (**Change** in the key), which says
-  which run begins there ("Run 2 · T3") when it is pointed at. The panel's heading names what is drawn ("Gate 2 · T2 · unit0 ·
+  which run begins there ("Use 2 · T3") when it is pointed at. The panel's heading names what is drawn ("Gate 2 · T2 · unit0 ·
   loaded"), and its **Gate** list chooses: **Follow**, which is the gate that is loaded and so changes with a
   toolchange, and reads "Following (Gate 2)" while it is chosen, or one gate, which stays. The list is as wide as its widest entry, whichever is chosen. They are saved with **Save telemetry** and a recording that has them draws
   the graph when it is loaded: Follow is then the gate loaded where the recording is being played, with a line at

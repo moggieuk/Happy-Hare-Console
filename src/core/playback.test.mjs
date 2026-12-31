@@ -822,6 +822,9 @@ test('manual navigation retains the selected step annotation', () => {
   assert.equal(annotatedStep(events, events[1], true), events[1])
   assert.equal(annotatedStep(events, events[0], true), events[0])
   assert.equal(annotatedStep(events, events[1], false), events[0])
+  // A step called out over the scene is played for a while itself: the heading names it, not the move before it
+  const called = { seq: 9, kind: 'state', label: 'Print started', callout: {} }
+  assert.equal(annotatedStep([...events, called], called, false), called)
 })
 
 test('purge release has time to fall without shortening slower retractions', () => {

@@ -164,6 +164,14 @@ export class TelemetryReplay extends SceneModel {
   pathStart = 0
   // The toolchange step of the command in progress
   operation?: ReplayEvent
+  // The stretches of printing so far: how many each gate has had, the print's toolchanges, whether a print is under
+  // way, and a stretch said at the print's start whose sync controller has yet to begin
+  uses: Record<number, number> = {}
+  printToolchanges = 0
+  printFrom = 0
+  inPrint = false
+  awaitingSync = false
+  startPrinting = false
   // What the sync controller said of itself, which the FlowGuard graph draws: never a step
   flow = new StreamFlow()
 
@@ -218,7 +226,15 @@ export class TelemetryReplay extends SceneModel {
     if (!this.facts) throw Error(t('Errors.Telemetry.NoSnapshot'))
     if (record.sequence !== this.sequence + 1) throw Error(t('Errors.Telemetry.SequenceGap'))
     this.sequence = record.sequence
-    if (isFlowRecord(record)) return this.flow.accept(record)
+    if (isFlowRecord(record)) {
+      // A gate newly synced outside a toolchange, in a print, is printed with again: after a pause, or where
+      // EndlessSpool loaded another spool. It begins a run on the FlowGuard graph, and is a use here
+      if (record.event === 'sync_feedback_reset' && record.hard !== false && this.inPrint && !this.operation) {
+        if (this.awaitingSync) this.awaitingSync = false
+        else this.printingStep(record)
+      }
+      return this.flow.accept(record)
+    }
     if (record.event === 'state_delta') {
       const before = this.snapshot(),
         changes = record.changes ?? []
@@ -323,6 +339,9 @@ export class TelemetryReplay extends SceneModel {
           { before, changes: configuration.map((c) => ({ name: c.path.join('.'), after: c.remove ? null : c.value })) },
           state,
         )
+      // A print that started on a loaded filament is printed with from its next update: a step of its own, after
+      // the print's start, since one record is never two steps
+      else if (this.startPrinting && !this.pending.size && this.printingStep(record, state)) this.startPrinting = false
       else
         this.emit(
           record,
@@ -470,6 +489,10 @@ export class TelemetryReplay extends SceneModel {
       }
       this.emit(record, 'toolchange', record.label || record.command, { before, telemetry: record })
       this.operation = this.events.at(-1)
+      this.awaitingSync = this.startPrinting = false
+      // A change of tool in a print, which its first load is not
+      if (this.inPrint && /^MMU_CHANGE_TOOL\b/.test(record.command || record.label || '') && this.printed())
+        this.printToolchanges++
     } else if (record.event === 'toolhead_move') {
       // The record is its own path
       const path = record as TelemetryRecord & ToolheadPath
@@ -485,9 +508,8 @@ export class TelemetryReplay extends SceneModel {
       if (this.operation) this.operation.tool = record.tool
       this.operation = undefined
       // In a print, a filament now loaded is what is printed with from here: a step of its own, called out
-      const printing = ['started', 'printing'].includes(String(mmu.print_state)) ? this.printingWith() : null
-      if (printing) this.emit(record, 'state', printing.label, { callout: { sync: printing.sync }, telemetry: record })
-      else this.emit(record, 'state', t('Trace.Steps.ToolchangeEnded'), { internal: true, telemetry: record })
+      if (!(['started', 'printing'].includes(String(mmu.print_state)) && this.printingStep(record)))
+        this.emit(record, 'state', t('Trace.Steps.ToolchangeEnded'), { internal: true, telemetry: record })
     } else if (record.event === 'record_mode') {
       this.emit(record, 'state', t('Trace.Steps.Recording', { mode: String(record.mode) }), {
         internal: true,
@@ -510,9 +532,21 @@ export class TelemetryReplay extends SceneModel {
             ? t('Trace.Steps.PrintStarted', { file })
             : t('Trace.Steps.PrintStartedUnnamed')
       // A print that starts with a filament loaded is printed with it at once
-      const printing = record.event === 'print_start' ? this.printingWith() : null
+      if (record.event === 'print_start') {
+        this.inPrint = true
+        this.printToolchanges = 0
+        this.printFrom = this.events.length
+      } else {
+        // How many toolchanges the print had is known now: each of its stretches says its own out of them
+        for (const step of this.events.slice(this.printFrom))
+          if (step.printing?.toolchange) step.printing.total = this.printToolchanges
+        this.inPrint = false
+      }
+      // With a filament loaded, what is printed with is said next: its sync controller may begin before that
+      this.startPrinting = this.awaitingSync = record.event === 'print_start' && Boolean(this.printingWith())
       this.emit(record, 'state', label, {
-        callout: printing ? { detail: printing.label, sync: printing.sync } : {},
+        callout: {},
+        print: record.event === 'print_start' ? 'start' : 'end',
         telemetry: record,
       })
     } else if (record.event === 'cut' && record.cutter === 'mmu') {
@@ -947,6 +981,37 @@ export class TelemetryReplay extends SceneModel {
       label: tool >= 0 ? t('Trace.Steps.PrintingWith', { tool, gate }) : t('Trace.Steps.PrintingWithGate', { gate }),
       sync: Boolean(unit?.buffer),
     }
+  }
+
+  // The stretch of printing that begins now: the next use of the loaded gate, after the print's latest toolchange
+  use() {
+    const { gate, tool } = this.facts.printer.mmu
+    this.uses[gate] = (this.uses[gate] ?? 0) + 1
+    return {
+      gate,
+      tool,
+      use: this.uses[gate],
+      ...(this.inPrint && this.printToolchanges ? { toolchange: this.printToolchanges } : {}),
+    }
+  }
+
+  // Whether the print under way has printed with anything yet
+  printed() {
+    return this.events.slice(this.printFrom).some((step) => step.printing)
+  }
+
+  // A step saying what is printed with from here, called out over the scene: false where nothing is loaded
+  printingStep(record: TelemetryRecord, state = this.snapshot()) {
+    const printing = this.printingWith()
+    if (!printing) return false
+    this.emit(
+      record,
+      'state',
+      printing.label,
+      { callout: { sync: printing.sync }, printing: this.use(), telemetry: record },
+      state,
+    )
+    return true
   }
 
   emit(

@@ -130,7 +130,6 @@ const callout = computed(() => {
       <div v-if="callout" :key="callout.seq" class="scene-callout" :style="{ opacity: callout.opacity }" role="status">
         <span class="warning-bang" aria-hidden="true">i</span>
         <strong>{{ callout.title }}</strong>
-        <span v-if="callout.detail">{{ callout.detail }}</span>
         <span v-if="callout.sync" class="scene-callout-hint">{{ t('Panels.Scene.CalloutSync') }}</span>
       </div>
     </div>

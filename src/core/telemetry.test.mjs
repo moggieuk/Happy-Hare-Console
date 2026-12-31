@@ -29,7 +29,7 @@ import {
   interpolate,
   constrainFilament,
 } from './filament-motion.ts'
-import { orderedSteps, visibleSteps, annotatedStep, timelineMarkers } from './steps.ts'
+import { orderedSteps, visibleSteps, annotatedStep, timelineMarkers, timelineMarks } from './steps.ts'
 import { playbackFrame, duration, paceEject } from './playback-timing.ts'
 import { purgeOutletColor } from './purge.ts'
 import { selectorNotice, selectorSummary, traceText, toolheadText } from './trace-text.ts'
@@ -227,15 +227,81 @@ test('in a print, a toolchange that ends with a filament loaded is a step saying
   mmu.filament_pos = 0
   event(r, 'toolchange_end', { command: 'MMU_UNLOAD', status: 'completed' })
   assert.equal(r.events.at(-1).label, 'Toolchange ended', 'nothing loaded')
-  // A print that starts on a loaded filament says both
+  // A print that starts on a loaded filament says its start, then what is printed with: a step each, called out
   mmu.filament_pos = 10
   event(r, 'print_start', { filename: 'cube.gcode' })
+  event(r, 'state_delta', { changes: [{ path: ['printer', 'mmu', 'print_state'], value: 'printing' }] })
   assert.deepEqual(
-    [r.events.at(-1).label, r.events.at(-1).callout.detail],
-    ['Print started: cube.gcode', 'Printing with T2 (gate 1)'],
+    r.events.slice(-2).map((s) => [s.label, Boolean(s.callout), Boolean(s.printing), Boolean(s.internal)]),
+    [
+      ['Print started: cube.gcode', true, false, false],
+      ['Printing with T2 (gate 1)', true, true, false],
+    ],
   )
+  // ...once: the updates that follow are bookkeeping again
+  event(r, 'state_delta', { changes: [{ path: ['printer', 'mmu', 'print_state'], value: 'printing' }] })
+  assert.equal(r.events.at(-1).internal, true)
   event(r, 'print_end', { print_state: 'complete' })
-  assert.ok(r.events.at(-1).callout && !r.events.at(-1).callout.detail)
+  assert.ok(r.events.at(-1).callout && !r.events.at(-1).printing)
+})
+test('each stretch of printing says its gate, tool, toolchange and which use of the gate it is', async () => {
+  const { traceParts } = await import('./trace-text.ts')
+  const r = stream()
+  const mmu = r.facts.printer.mmu
+  const said = () => r.events.filter((step) => step.printing).map((step) => traceParts(step).detail)
+  Object.assign(mmu, { gate: 0, tool: 0, filament_pos: 10 })
+  event(r, 'print_start', { filename: 'cube.gcode' })
+  // The sync controller beginning on the filament the print started with is that same stretch
+  event(r, 'sync_feedback_reset', { unit: 'unit0', gate: 0, tool: 0, hard: true, columns: [] })
+  event(r, 'state_delta', { changes: [{ path: ['printer', 'mmu', 'print_state'], value: 'printing' }] })
+  event(r, 'toolchange', { command: 'MMU_CHANGE_TOOL', label: 'MMU_CHANGE_TOOL TOOL=1' })
+  Object.assign(mmu, { gate: 1, tool: 1 })
+  // Within a toolchange the controller's start is the load's: the toolchange's end says the stretch
+  event(r, 'sync_feedback_reset', { unit: 'unit0', gate: 1, tool: 1, hard: true, columns: [] })
+  event(r, 'toolchange_end', { command: 'MMU_CHANGE_TOOL', status: 'completed' })
+  // Resumed after a pause: the gate is synced anew, which is another use of it
+  event(r, 'sync_feedback_reset', { unit: 'unit0', gate: 1, tool: 1, hard: true, columns: [] })
+  // One record is one step: two steps of one sequence number cannot be told apart when stepping through them
+  assert.equal(new Set(r.events.map((step) => step.seq)).size, r.events.length)
+  assert.deepEqual(said(), [
+    'T0 · gate 0 · use 1',
+    'T1 · gate 1 · toolchange 1 · use 1',
+    'T1 · gate 1 · toolchange 1 · use 2',
+  ])
+  assert.equal(traceParts(r.events.at(-1)).kind, 'printing')
+  // How many toolchanges the print had is said once it has ended
+  event(r, 'print_end', { print_state: 'complete' })
+  assert.deepEqual(said().slice(1), [
+    'T1 · gate 1 · toolchange 1 of 1 · use 1',
+    'T1 · gate 1 · toolchange 1 of 1 · use 2',
+  ])
+  // Outside a print the controller starting is not a stretch of printing
+  event(r, 'sync_feedback_reset', { unit: 'unit0', gate: 1, tool: 1, hard: true, columns: [] })
+  assert.equal(said().length, 3)
+})
+test("a print's start and end have a pill of their own in the trace and a mark each on the timeline", async () => {
+  const { traceParts } = await import('./trace-text.ts')
+  const r = stream()
+  event(r, 'print_start', { filename: 'benchy.gcode' })
+  event(r, 'toolchange', { command: 'MMU_CHANGE_TOOL', label: 'MMU_CHANGE_TOOL TOOL=1' })
+  event(r, 'toolchange_end', { command: 'MMU_CHANGE_TOOL', status: 'completed' })
+  event(r, 'print_end', { print_state: 'complete' })
+  const steps = visibleSteps(r.events)
+  assert.deepEqual(
+    steps.filter((step) => step.print).map((step) => [traceParts(step).kind, traceParts(step).type]),
+    [
+      ['print', 'print start'],
+      ['print', 'print end'],
+    ],
+  )
+  assert.deepEqual(
+    timelineMarks(steps).map((mark) => [mark.kind ?? 'toolchange', mark.label]),
+    [
+      ['print', ''],
+      ['toolchange', 'T1'],
+      ['print', ''],
+    ],
+  )
 })
 test("a print's start and end are steps of their own, named for the file and how it ended", () => {
   const r = stream()

@@ -291,6 +291,26 @@ input {
   gap: 10px 12px;
   margin: 10px 0 5px;
 }
+/* A row for the Bowden's speeds and a row for the purge's, named on their left */
+.playback-speeds.extra {
+  grid-template: auto auto / auto auto auto auto;
+  grid-auto-flow: row;
+  justify-content: start;
+  align-items: center;
+  gap: 8px 14px;
+}
+/* The title beside both rows, in the small gray of the slider's ends */
+.playback-speeds-title {
+  grid-row: 1 / span 2;
+  width: min-content;
+  font-size: 11px;
+  line-height: 1.3;
+  text-align: center;
+  opacity: 0.55;
+}
+.playback-speeds-row {
+  font-size: 12px;
+}
 .playback-speeds .playback-option {
   margin: 0;
 }
@@ -1055,6 +1075,22 @@ h2[data-tooltip] {
   color: #216342;
   background: #d8f2e2;
 }
+.trace-type[data-type='print'] {
+  color: #fff;
+  background: #7b3fc4;
+}
+[data-theme='dark'] .trace-type[data-type='print'] {
+  color: #1d1030;
+  background: #b98cf2;
+}
+.trace-type[data-type='printing'] {
+  color: #8a2f58;
+  background: #fbdfeb;
+}
+[data-theme='dark'] .trace-type[data-type='printing'] {
+  color: #ffdcec;
+  background: #7a3355;
+}
 [data-theme='dark'] .trace-type {
   color: #dce5ef;
   background: #40516a;
@@ -1425,6 +1461,16 @@ select option:disabled,
 }
 [data-theme='dark'] :is(#toolchange-ticks, .slider-ticks) span {
   background: #9bafbf;
+}
+/* Where a print starts and ends: taller, in the purple of its trace entry */
+:is(#toolchange-ticks, .slider-ticks) span[data-kind='print'] {
+  width: 3px;
+  height: 16px;
+  top: -3px;
+  background: #7b3fc4;
+}
+[data-theme='dark'] :is(#toolchange-ticks, .slider-ticks) span[data-kind='print'] {
+  background: #b98cf2;
 }
 
 .scene-annotations {

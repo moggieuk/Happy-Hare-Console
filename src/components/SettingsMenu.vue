@@ -209,18 +209,38 @@ onBeforeUnmount(() => {
           }}</span></span
         ></label
       >
-      <div v-if="playback" class="playback-speeds">
+      <div v-if="playback" class="playback-speeds extra">
+        <span class="playback-speeds-title">{{ t('Settings.Playback.Additional') }}</span>
+        <span class="playback-speeds-row">{{ t('Settings.Playback.BowdenMove') }}</span>
         <label class="playback-option"
-          ><input id="compress-bowden-2" v-model="bowden2" type="checkbox" />{{ t('Settings.Playback.Bowden2') }}</label
+          ><input
+            id="compress-bowden-2"
+            v-model="bowden2"
+            type="checkbox"
+            :aria-label="t('Settings.Playback.Bowden2')"
+          />{{ t('Settings.Playback.Rate', { value: 2 }) }}</label
         >
         <label class="playback-option"
-          ><input id="compress-bowden" v-model="bowden4" type="checkbox" />{{ t('Settings.Playback.Bowden4') }}</label
+          ><input
+            id="compress-bowden"
+            v-model="bowden4"
+            type="checkbox"
+            :aria-label="t('Settings.Playback.Bowden4')"
+          />{{ t('Settings.Playback.Rate', { value: 4 }) }}</label
+        >
+        <span class="playback-speeds-row">{{ t('Settings.Playback.Purge') }}</span>
+        <label class="playback-option"
+          ><input id="compress-purge" v-model="purge4" type="checkbox" :aria-label="t('Settings.Playback.Purge4')" />{{
+            t('Settings.Playback.Rate', { value: 4 })
+          }}</label
         >
         <label class="playback-option"
-          ><input id="compress-purge" v-model="purge4" type="checkbox" />{{ t('Settings.Playback.Purge4') }}</label
-        >
-        <label class="playback-option"
-          ><input id="compress-purge-8" v-model="purge8" type="checkbox" />{{ t('Settings.Playback.Purge8') }}</label
+          ><input
+            id="compress-purge-8"
+            v-model="purge8"
+            type="checkbox"
+            :aria-label="t('Settings.Playback.Purge8')"
+          />{{ t('Settings.Playback.Rate', { value: 8 }) }}</label
         >
       </div>
     </fieldset>
