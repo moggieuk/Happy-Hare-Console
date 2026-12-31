@@ -3329,7 +3329,7 @@ main > section > #flow-graph.shared:not(.collapsed) .flow-frame {
 }
 /* What tripped FlowGuard, above the graph */
 .flow-banner {
-  margin: 4px 0 2px;
+  margin: 6px 0 2px;
   padding: 5px 8px;
   border: 1px solid var(--flow-faint);
   border-radius: 6px;

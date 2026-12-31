@@ -23,6 +23,7 @@ import {
   clampRange,
   flowGraph,
   flowReadout,
+  tripNear,
   niceStep,
   gateUnit,
   reasonParts,
@@ -145,7 +146,6 @@ test('the marks of a log are drawn where they happened', () => {
   assert.equal(drawing.autotune[0].x, left + (right - left) / 4)
   assert.deepEqual(drawing.resets, [left + ((right - left) * 3) / 4])
   assert.deepEqual(drawing.trips, [{ x: right, kind: 'tangle' }])
-  assert.equal(drawing.banner.reason, 'Tension stuck')
   assert.equal(drawing.leftKind, 'rd')
   // The headroom is gone where the sensor's scale reads 0
   assert.deepEqual(drawing.limits, [drawing.sensor.find((tick) => tick.label === '0').at])
@@ -204,6 +204,19 @@ test('where a trip and the update after it are at one moment, the readout is of 
   assert.equal(flowReadout(history, 1.2, false).index, 1)
   history.otherTrips = []
   assert.equal(flowReadout(history, 1.2, false).index, 2)
+})
+
+test('a trip is said only where the time pointed at is within reach of it, the other detector\u2019s too', () => {
+  const history = parseFlowLog(log([update(0), update(1), update(2), update(3), update(4)]))
+  history.t = [0, 10, 20, 30, 40]
+  history.trips = [{ index: 1, kind: 'clog', reason: 'a' }]
+  history.otherTrips = [{ index: 3, kind: 'tangle', reason: 'b' }]
+  assert.equal(tripNear(history, 20, 4), null)
+  assert.deepEqual(tripNear(history, 12, 4), { index: 1, kind: 'clog', reason: 'a', other: false })
+  assert.deepEqual(tripNear(history, 27, 4), { index: 3, kind: 'tangle', reason: 'b', other: true })
+  // The nearer of two within reach
+  assert.equal(tripNear(history, 22, 15).kind, 'tangle')
+  assert.equal(tripNear(parseFlowLog(log([update(0)])), 0, 100), null)
 })
 
 test('scale steps are 1, 2 or 5 times a power of ten', () => {

@@ -19,7 +19,18 @@ import { computed, ref, watch } from 'vue'
 import Panel from '../components/Panel.vue'
 import FlowGraph from '../components/FlowGraph.vue'
 import { useRecordingDrop } from '../composables/useRecordingDrop'
-import { TRACE_INFO, WATCHED, flowReadout, shownTraces, tracePlaces } from '../core/flow-graph.ts'
+import {
+  TRACE_INFO,
+  WATCHED,
+  flowReadout,
+  gateUnit,
+  reasonParts,
+  shownTraces,
+  tracePlaces,
+  tripNear,
+} from '../core/flow-graph.ts'
+import { followParameterLink } from '../composables/useParameterLink'
+import { useFrame } from '../composables/useFrame'
 import type { FlowView, TraceName } from '../core/flow-history.ts'
 import type { MessageKey } from '../core/i18n.ts'
 import { key } from '../core/i18n.ts'
@@ -30,7 +41,8 @@ import { t } from '../composables/useI18n'
 
 const flow = useFlowGraph(),
   ui = useUi(),
-  page = usePage()
+  page = usePage(),
+  published = useFrame()
 // What the zoom buttons are marked with
 const recordingDrop = useRecordingDrop()
 const panel = ref<InstanceType<typeof Panel> | null>(null)
@@ -79,6 +91,64 @@ const summary = computed(() => {
     .filter(Boolean)
     .join(' · ')
 })
+// What tripped FlowGuard is said under the legend, and only while it matters: while a trip is pointed at on the
+// graph, or near enough, and while a printer that is followed still says it has tripped, which Happy Hare does for
+// as long as the print it paused is paused
+const TRIP_REACH_PX = 12,
+  // How long a trip pointed at goes on being said once the pointer has left the graph: time to reach its link
+  TRIP_LINGER_MS = 1500
+const perPixel = ref(0)
+function pointedAt(time: number | null, seconds: number) {
+  flow.pointed = time
+  perPixel.value = seconds
+}
+type Said = { kind: string; reason: string; gate?: number; detector: FlowView | null }
+// The detector is named where it is not the one whose graph is drawn
+const pointedTrip = computed<Said | null>(() => {
+  const trip = flow.pointed === null ? null : tripNear(flow.history, flow.pointed, TRIP_REACH_PX * perPixel.value)
+  if (!trip) return null
+  const drawn = flow.view,
+    detector = trip.other ? (drawn === 'encoder' ? 'buffer' : 'encoder') : null
+  return { kind: trip.kind, reason: trip.reason, gate: trip.gate, detector }
+})
+const standingTrip = computed<Said | null>(() => {
+  const flowguard = live.value ? published.value?.state.flow?.flowguard : null
+  if (!flowguard?.trigger) return null
+  const by: FlowView = flowguard.source === 'encoder' ? 'encoder' : 'buffer'
+  return {
+    kind: flowguard.trigger,
+    reason: flowguard.reason ?? '',
+    detector: flow.views.length > 1 && by !== flow.view ? by : null,
+  }
+})
+// The trip last pointed at, kept while the pointer is on what says it and for a moment after it leaves the graph
+const lingering = ref<Said | null>(null),
+  overBanner = ref(false)
+let fading: ReturnType<typeof setTimeout> | null = null
+watch(pointedTrip, (trip, before) => {
+  if (fading) clearTimeout(fading)
+  fading = null
+  if (trip) lingering.value = trip
+  else if (flow.pointed !== null) lingering.value = null
+  else if (before)
+    fading = setTimeout(() => {
+      fading = null
+      if (!overBanner.value) lingering.value = null
+    }, TRIP_LINGER_MS)
+})
+function leftBanner() {
+  overBanner.value = false
+  if (!fading && !pointedTrip.value) lingering.value = null
+}
+const banner = computed(() => pointedTrip.value ?? lingering.value ?? standingTrip.value)
+// What tripped it, with the parameter it names a link to that parameter while there is a printer to ask for it
+const reason = computed(() => reasonParts(banner.value?.reason ?? ''))
+// The unit of the printer followed that holds the gate it tripped on, for the link to look in: -1 where it has none,
+// as a log of another printer's may
+const tripUnit = computed(() =>
+  gateUnit(published.value?.state.unit_layouts, banner.value?.gate ?? flow.history.header.gate),
+)
+
 // What the legend's Trip says when pointed at: a trip the gate's other detector made is said to be that one's
 const otherTip = computed(() =>
   flow.view === 'encoder' ? t('Panels.FlowGraph.Tips.TripBuffer') : t('Panels.FlowGraph.Tips.TripEncoder'),
@@ -226,7 +296,7 @@ watch(
     </div>
     <p v-if="!present" class="flow-empty">{{ t('Panels.FlowGraph.Empty') }}</p>
     <template v-else>
-      <FlowGraph v-slot="{ left, width }" @hover="flow.pointed = $event">
+      <FlowGraph v-slot="{ left, width }" @hover="pointedAt">
         <div class="flow-readout" aria-live="off" :style="{ marginLeft: `${left}px`, width: `${width}px` }">
           <template v-if="readout">
             <span>{{ t('Panels.FlowGraph.ReadTime', { seconds: readout.time.toFixed(1) }) }}</span>
@@ -298,6 +368,38 @@ watch(
           </template>
         </template>
       </div>
+      <!-- What tripped FlowGuard, under the legend so that nothing above it moves when it comes and goes -->
+      <p
+        v-if="banner"
+        class="flow-banner"
+        role="status"
+        @click="followParameterLink"
+        @keydown="followParameterLink"
+        @pointerenter="overBanner = true"
+        @pointerleave="leftBanner"
+      >
+        <strong>{{
+          banner.detector === 'encoder'
+            ? t('Panels.FlowGraph.BannerEncoder', { kind: banner.kind.toLocaleUpperCase() })
+            : banner.detector === 'buffer'
+              ? t('Panels.FlowGraph.BannerBuffer', { kind: banner.kind.toLocaleUpperCase() })
+              : banner.kind.toLocaleUpperCase()
+        }}</strong>
+        {{ ' ' }}
+        <template v-for="(part, index) in reason" :key="index">
+          <span
+            v-if="part.parameter && !page.offline"
+            class="flow-parameter"
+            role="button"
+            tabindex="0"
+            :data-parameter="part.parameter"
+            :data-unit="tripUnit >= 0 ? tripUnit : undefined"
+            :aria-label="t('Toolhead.Edit', { name: part.parameter })"
+            >{{ part.text }}</span
+          >
+          <template v-else>{{ part.text }}</template>
+        </template>
+      </p>
       <p v-if="!flow.showingLog && flow.source === 'status'" class="flow-note-line">
         {{ t('Panels.FlowGraph.LiveLimits') }}
       </p>

@@ -183,6 +183,8 @@
       "Sensor": "Type {type}",
       "SensorTwoLevel": "Type {type} (two-level)",
       "Tripped": "Tripped: {kind}",
+      "BannerBuffer": "{kind} (buffer)",
+      "BannerEncoder": "{kind} (encoder)",
       "TrippedBuffer": "Tripped: {kind} (buffer)",
       "TrippedEncoder": "Tripped: {kind} (encoder)",
       "Empty": "Nothing to draw yet. Follow a printer whose unit has a sync-feedback buffer, load a recording made with MMU_TELEMETRY, or drop a gate's saved graph here.",

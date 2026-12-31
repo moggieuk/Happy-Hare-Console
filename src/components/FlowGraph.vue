@@ -16,20 +16,16 @@
 -->
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { duration, flowGraph, flowOverview, gateUnit, reasonParts } from '../core/flow-graph.ts'
-import { followParameterLink } from '../composables/useParameterLink'
-import { usePage } from '../stores/page'
-import { useFrame } from '../composables/useFrame'
+import { duration, flowGraph, flowOverview } from '../core/flow-graph.ts'
 import { useFlowGraph } from '../stores/flowGraph'
 import { useUi } from '../stores/ui'
 import { t } from '../composables/useI18n'
 
-const emit = defineEmits<{ hover: [time: number | null] }>()
+// The time pointed at, and how many seconds a pixel of the plot is, for what is near it to be told
+const emit = defineEmits<{ hover: [time: number | null, perPixel: number] }>()
 const SIGNS = { in: '+', out: '−' }
 const flow = useFlowGraph(),
-  ui = useUi(),
-  page = usePage(),
-  published = useFrame()
+  ui = useUi()
 const frame = ref<HTMLElement | null>(null)
 const size = ref({ width: 600, height: 320 })
 const OVERVIEW_HEIGHT = 34,
@@ -48,13 +44,6 @@ const drawing = computed(() =>
     signed: flow.signed,
     cursor: flow.cursor,
   }),
-)
-// What tripped it, with the parameter it names a link to that parameter while there is a printer to ask for it
-const reason = computed(() => reasonParts(drawing.value.banner?.reason ?? ''))
-// The unit of the printer followed that holds the gate it tripped on, for the link to look in: -1 where it has none,
-// as a log of another printer's may
-const tripUnit = computed(() =>
-  gateUnit(published.value?.state.unit_layouts, drawing.value.banner?.gate ?? flow.history.header.gate),
 )
 // The whole history in little, as wide as the plot and under it, so that with all of it shown the two line up
 const stripWidth = computed(() => Math.max(10, plot.value.right - plot.value.left))
@@ -98,7 +87,7 @@ function moved(event: PointerEvent) {
     { left, right } = plot.value
   if (selection.value) selection.value.to = Math.max(left, Math.min(right, x))
   hover.value = x >= left && x <= right ? x : null
-  emit('hover', hover.value === null ? null : timeAt(x))
+  emit('hover', hover.value === null ? null : timeAt(x), (flow.range.to - flow.range.from) / Math.max(1, right - left))
 }
 function released() {
   const dragged = selection.value
@@ -108,7 +97,7 @@ function released() {
 }
 function left() {
   hover.value = null
-  emit('hover', null)
+  emit('hover', null, 0)
 }
 // A pinch, or the wheel with Ctrl held, zooms about the pointer. A sideways scroll moves along the history. The
 // wheel alone is left to scroll the page
@@ -484,29 +473,5 @@ onBeforeUnmount(() => resized?.disconnect())
     </svg>
     <!-- What the panel says of the place pointed at, which is under the plot and as wide -->
     <slot :left="plot.left" :width="stripWidth" />
-    <!-- What tripped FlowGuard in the stretch in view: under all of that, above the legend -->
-    <p
-      v-if="drawing.banner"
-      class="flow-banner"
-      role="status"
-      @click="followParameterLink"
-      @keydown="followParameterLink"
-    >
-      <strong>{{ drawing.banner.kind.toLocaleUpperCase() }}</strong>
-      {{ ' ' }}
-      <template v-for="(part, index) in reason" :key="index">
-        <span
-          v-if="part.parameter && !page.offline"
-          class="flow-parameter"
-          role="button"
-          tabindex="0"
-          :data-parameter="part.parameter"
-          :data-unit="tripUnit >= 0 ? tripUnit : undefined"
-          :aria-label="t('Toolhead.Edit', { name: part.parameter })"
-          >{{ part.text }}</span
-        >
-        <template v-else>{{ part.text }}</template>
-      </template>
-    </p>
   </div>
 </template>

@@ -97,6 +97,20 @@ export interface ReasonPart {
 // a trip's link is to
 export const gateUnit = (units: { gates: number[] }[] | null | undefined, gate: number | null | undefined) =>
   gate == null ? -1 : (units ?? []).findIndex((unit) => unit.gates.includes(gate))
+// The trip nearest a time and within reach of it, the gate's other detector's among them (`other`): the one that
+// is said under the graph while it is pointed at
+export function tripNear(history: FlowHistory, time: number, reach: number): (FlowTrip & { other: boolean }) | null {
+  const all = [
+    ...history.trips.map((trip) => ({ ...trip, other: false })),
+    ...(history.otherTrips ?? []).map((trip) => ({ ...trip, other: true })),
+  ]
+  const away = (trip: FlowTrip) => Math.abs((history.t[trip.index] ?? Infinity) - time)
+  const nearest = all.reduce<(typeof all)[number] | null>(
+    (best, trip) => (!best || away(trip) < away(best) ? trip : best),
+    null,
+  )
+  return nearest && away(nearest) <= reach ? nearest : null
+}
 export function reasonParts(reason: string): ReasonPart[] {
   const named = /triggering parameter: (\w+)/.exec(reason)
   if (!named) return [{ text: reason }]
@@ -183,8 +197,6 @@ export interface FlowDrawing {
   band: { top: number; bottom: number } | null
   // The heights FlowGuard trips at
   limits: number[]
-  // The trip in view, for its reason to be read
-  banner: FlowTrip | null
 }
 
 // The step between a scale's marks: 1, 2 or 5 times a power of ten
@@ -586,7 +598,6 @@ export function flowGraph(history: FlowHistory, options: GraphOptions): FlowDraw
         : history.traces.level
           ? [round(y.sensor(-1)), round(y.sensor(1))]
           : [],
-    banner: tripped.at(-1) ?? null,
   }
 }
 
