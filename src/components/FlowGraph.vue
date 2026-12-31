@@ -169,7 +169,7 @@ onBeforeUnmount(() => resized?.disconnect())
       <!-- The zoom is worked where it shows: in the plot's corner, faint until it is pointed at -->
       <div
         class="flow-buttons flow-zoom"
-        :style="{ top: `${plot.top + 13}px`, right: `${size.width - plot.right + 6}px` }"
+        :style="{ top: `${plot.top + 9}px`, right: `${size.width - plot.right + 6}px` }"
       >
         <button type="button" :aria-label="t('Panels.FlowGraph.ZoomInLabel')" @click="flow.zoomBy(0.5)">
           {{ SIGNS.in }}
