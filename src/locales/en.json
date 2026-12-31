@@ -20,6 +20,8 @@
     "DetectorEncoder": "Encoder",
     "Trips": "FlowGuard trips",
     "Trip": "{kind} on gate {gate}",
+    "TripBuffer": "{kind} on gate {gate} (buffer)",
+    "TripEncoder": "{kind} on gate {gate} (encoder)",
     "None": "None",
     "Gate": "Gate",
     "Tool": "Tool",

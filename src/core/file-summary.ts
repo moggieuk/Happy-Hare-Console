@@ -39,13 +39,17 @@ export function span(seconds: number): string {
 }
 
 const row = (label: string, value: string | number) => ({ label, value: String(value) })
+// A gate with both a buffer and an encoder has a history of each, and a trip is in its own detector's: it is
+// then said which of the two made it
 const tripsOf = (histories: FlowHistory[]) => {
-  const trips = histories.flatMap((history) => history.trips)
-  return trips.length
-    ? trips
-        .map((trip) => t('FileSummary.Trip', { kind: trip.kind.toLocaleUpperCase(), gate: trip.gate ?? '?' }))
-        .join(', ')
-    : t('FileSummary.None')
+  const trips = histories.flatMap((history) =>
+    history.trips.map((trip) => {
+      const values = { kind: trip.kind.toLocaleUpperCase(), gate: trip.gate ?? '?' }
+      if ((history.views?.length ?? 0) < 2) return t('FileSummary.Trip', values)
+      return history.view === 'encoder' ? t('FileSummary.TripEncoder', values) : t('FileSummary.TripBuffer', values)
+    }),
+  )
+  return trips.length ? trips.join(', ') : t('FileSummary.None')
 }
 
 type Fields = Record<string, unknown>
