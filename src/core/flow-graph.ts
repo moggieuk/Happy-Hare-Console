@@ -137,8 +137,6 @@ export interface GraphOptions extends TimeRange {
   height: number
   hidden: ReadonlySet<TraceName>
   debug: boolean
-  // A dot at each update of the rotation distance
-  ticks: boolean
   // The extruder's distance forward less back, in place of the distance in all
   signed: boolean
   // Where a recording is being played, as a time on the printer's clock
@@ -159,7 +157,6 @@ export interface FlowDrawing {
   plot: { left: number; right: number; top: number; bottom: number }
   // A trace, and of what FlowGuard watches the part it was not watching for, which is drawn apart
   lines: { name: TraceName; path: string; inactive?: boolean }[]
-  dots: Point[]
   autotune: (Point & { rd: number; note: string })[]
   notes: (Point & { note: string })[]
   trips: { x: number; kind: string }[]
@@ -483,12 +480,6 @@ export function flowGraph(history: FlowHistory, options: GraphOptions): FlowDraw
     rdShown = Boolean(rd) && !options.hidden.has('rd')
   const onRd = (index: number): Point | null =>
     rd && finite(rd[index]) ? { x: round(x(times[index])), y: round(y.left(rd[index])) } : null
-  const dots: Point[] = []
-  if (options.ticks && rdShown && last - first < wide)
-    for (const index of visible()) {
-      const dot = onRd(index)
-      if (dot) dots.push(dot)
-    }
 
   // Read as a clock once the history is long, and then marked at the steps a clock is read in
   const clock = duration(history) >= 600,
@@ -533,7 +524,6 @@ export function flowGraph(history: FlowHistory, options: GraphOptions): FlowDraw
     height,
     plot,
     lines,
-    dots,
     autotune: rdShown
       ? history.autotune
           .filter((point) => inView(point.index))

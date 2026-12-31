@@ -245,7 +245,6 @@ const graphed = (history, more = {}) =>
     height: 300,
     hidden: new Set(),
     debug: false,
-    ticks: false,
     signed: false,
     ...more,
   })

@@ -3074,6 +3074,26 @@ body.refusing-spool #console-tooltip {
   flex-direction: column;
   min-height: 0;
 }
+/* The top scale's title, above the plot's middle, and the box that says how its distance is counted */
+.flow-distance-title {
+  position: absolute;
+  top: 0;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  transform: translateX(-50%);
+  font-size: 9px;
+  line-height: 12px;
+  white-space: nowrap;
+  color: var(--flow-faint);
+}
+.flow-distance-title input[type='checkbox'] {
+  width: 10px;
+  height: 10px;
+  margin: 0;
+}
 .flow-frame {
   position: relative;
   height: 340px;
@@ -3219,9 +3239,6 @@ main > section > #flow-graph.shared:not(.collapsed) .flow-frame {
   stroke: var(--flow-spring);
   stroke-dasharray: 1 2;
 }
-.flow-dot {
-  fill: var(--flow-rd);
-}
 .flow-autotune {
   fill: var(--flow-autotune);
   stroke: var(--flow-ink);
@@ -3256,10 +3273,6 @@ main > section > #flow-graph.shared:not(.collapsed) .flow-frame {
 }
 .flow-key .flow-trip-dot {
   fill: var(--flow-trip);
-}
-/* With its samples marked, the line is thin enough for them to be seen on it */
-.flow-line.sampled[data-trace='rd'] {
-  stroke-width: 1;
 }
 .flow-scale .flow-trip-dot {
   fill: var(--flow-trip);

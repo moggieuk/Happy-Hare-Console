@@ -45,7 +45,6 @@ const drawing = computed(() =>
     ...size.value,
     hidden: new Set(flow.hidden),
     debug: ui.debug.flowDebug,
-    ticks: flow.ticks,
     signed: flow.signed,
     cursor: flow.cursor,
   }),
@@ -167,6 +166,17 @@ onBeforeUnmount(() => resized?.disconnect())
 <template>
   <div class="flow-graph">
     <div ref="frame" class="flow-frame">
+      <!-- The top scale's title, with how its distance is counted beside it -->
+      <label
+        v-if="drawing.distance.length"
+        class="flow-distance-title"
+        :style="{ left: `${middle.x}px` }"
+        :data-tooltip="t('Panels.FlowGraph.SignedTip')"
+      >
+        {{ flow.signed ? t('Panels.FlowGraph.AxisDisplacement') : t('Panels.FlowGraph.AxisDistance') }}
+        <span aria-hidden="true">·</span>
+        <input v-model="flow.signed" type="checkbox" />{{ t('Panels.FlowGraph.Signed') }}
+      </label>
       <!-- The zoom is worked where it shows: in the plot's corner, faint until it is pointed at -->
       <div
         class="flow-buttons flow-zoom"
@@ -290,17 +300,9 @@ onBeforeUnmount(() => resized?.disconnect())
             v-for="line in drawing.lines"
             :key="`${line.name}${line.inactive ? ' idle' : ''}`"
             class="flow-line"
-            :class="{ sampled: flow.ticks, idle: line.inactive }"
+            :class="{ idle: line.inactive }"
             :data-trace="line.name"
             :d="line.path"
-          />
-          <circle
-            v-for="(dot, index) in drawing.dots"
-            :key="`dot${index}`"
-            class="flow-dot"
-            :cx="dot.x"
-            :cy="dot.y"
-            r="1.6"
           />
           <path
             v-for="(note, index) in drawing.notes"
@@ -386,9 +388,6 @@ onBeforeUnmount(() => resized?.disconnect())
           />
         </g>
         <g class="flow-titles">
-          <text v-if="drawing.distance.length" class="flow-distance" :x="middle.x" :y="9" text-anchor="middle">
-            {{ flow.signed ? t('Panels.FlowGraph.AxisDisplacement') : t('Panels.FlowGraph.AxisDistance') }}
-          </text>
           <text v-if="drawing.leftKind" :transform="`translate(10 ${middle.y}) rotate(-90)`" text-anchor="middle">
             {{
               drawing.leftKind === 'rd'

@@ -55,19 +55,14 @@ const marks = computed(() => ({
 // What is drawn: the file or the gate, what the controller said of its sensor when it started, and whether
 // FlowGuard has tripped
 const summary = computed(() => {
-  const { sensor_type: type, twolevel_active: twolevel, gate, tool, unit, encoder } = flow.history.header,
+  const { sensor_type: type, twolevel_active: twolevel, gate, unit, encoder } = flow.history.header,
     encoderView = flow.view === 'encoder',
     trip = flow.history.trips.at(-1),
     stream = flow.showingLog || flow.source === 'stream'
   return [
     flow.showingLog ? t('Panels.FlowGraph.File', { name: flow.logName }) : !page.offline && t('Panels.FlowGraph.Live'),
     stream && gate !== undefined && t('Panels.FlowGraph.Gate', { gate }),
-    stream && tool !== undefined && t('Panels.FlowGraph.Tool', { tool }),
     stream && unit,
-    !flow.showingLog &&
-      flow.source === 'stream' &&
-      gate !== undefined &&
-      (flow.loaded ? t('Panels.FlowGraph.Loaded') : t('Panels.FlowGraph.NotLoaded')),
     encoderView && t('Panels.FlowGraph.EncoderNamed', { name: encoder?.name ?? '' }).trim(),
     !encoderView &&
       type &&
@@ -187,12 +182,6 @@ watch(
           {{ t(VIEW_NAMES[view]) }}
         </button>
       </span>
-      <label v-if="flow.view !== 'encoder'"
-        ><input v-model="flow.ticks" type="checkbox" />{{ t('Panels.FlowGraph.Ticks') }}</label
-      >
-      <label :data-tooltip="t('Panels.FlowGraph.SignedTip')"
-        ><input v-model="flow.signed" type="checkbox" />{{ t('Panels.FlowGraph.Signed') }}</label
-      >
       <div class="flow-buttons flow-files">
         <button
           v-if="flow.showingLog"

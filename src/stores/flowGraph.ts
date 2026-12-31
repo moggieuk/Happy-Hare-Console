@@ -68,8 +68,7 @@ export const useFlowGraph = defineStore('flowGraph', () => {
   // While zoomed in on a printer, the stretch in view keeps up with its newest reading
   const follow = ref(true)
   const hidden = ref<TraceName[]>([])
-  const ticks = ref(false),
-    signed = ref(false)
+  const signed = ref(false)
   // Of a gate with both a sync-feedback buffer and an encoder, the one whose graph is wanted
   const wanted = ref<FlowView>('buffer')
   // Counts the files loaded, for the panel to open itself for one
@@ -271,8 +270,6 @@ export const useFlowGraph = defineStore('flowGraph', () => {
     view: computed<FlowView>(() => history.value.view ?? 'buffer'),
     views: computed<FlowView[]>(() => history.value.views ?? []),
     setView,
-    // Whether the gate drawn is the one that is loaded
-    loaded: computed(() => gate.value !== null && gate.value === loadedGate.value),
     cursor: computed(() => (showingLog.value || gate.value !== loadedGate.value ? null : playing.value)),
     pointed,
     dialIndex,
@@ -280,7 +277,6 @@ export const useFlowGraph = defineStore('flowGraph', () => {
     zoomed: computed(() => zoom.value !== null),
     follow,
     hidden,
-    ticks,
     signed,
     opened: loaded,
     setRange,

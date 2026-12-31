@@ -60,7 +60,6 @@ const options = (history, extra = {}) => ({
   to: history.t.at(-1),
   hidden: new Set(),
   debug: false,
-  ticks: false,
   signed: false,
   ...extra,
 })
