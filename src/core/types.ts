@@ -416,6 +416,8 @@ export interface TelemetryRecord {
   checkpoint?: boolean
   // In a session record: when the clock the records are stamped with read zero, as Unix time
   clock_epoch?: number
+  // In a sync_feedback_reset record: false where the controller starts again on a gate that was already synced
+  hard?: boolean
   // In a print_start record: the file being printed, where one is named. In a print_end record: how it ended
   filename?: string
   print_state?: string
@@ -502,9 +504,14 @@ export interface ReplayEvent {
   path?: [number, number]
   telemetry?: StepTelemetry
   internal?: boolean
-  // A step that is said over the scene as it is played (a print starting or ending, what is printed with): a
-  // second line, and whether to point at the synchronization graph
-  callout?: { detail?: string; sync?: boolean }
+  // A step that is said over the scene as it is played (a print starting or ending, what is printed with), and
+  // whether to point at the synchronization graph
+  callout?: { sync?: boolean }
+  // Where a print starts or ends
+  print?: 'start' | 'end'
+  // A stretch of printing beginning: what is printed with, the print's toolchange that led to it (and of how many,
+  // once the print has ended), and which use of the gate this is, as the FlowGuard graph numbers them
+  printing?: { gate: number; tool: number; use: number; toolchange?: number; total?: number }
   during_move?: boolean
   // The tool a toolchange step's command ended on
   tool?: number
