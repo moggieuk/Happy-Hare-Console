@@ -148,7 +148,8 @@ export function interpolate(event: ReplayEvent, fraction: number): SceneFrame {
   s.purge_base_mm = b.purge_base_mm ?? 0
   if ((b.purge_base_mm || 0) > (a.purge_base_mm || 0)) {
     s.purge_base_mm = a.purge_base_mm || 0
-    s.purge_drop = fraction
+    // A step that is held to be read lets the pile fall in its first quarter, not over the whole of the hold
+    s.purge_drop = event.callout ? Math.min(1, fraction * 4) : fraction
   }
   s.purge_transition = b.purge_transition || a.purge_transition
   s.nozzle_color = purgeColor(s, s.extruded_mm)

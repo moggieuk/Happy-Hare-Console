@@ -1004,11 +1004,17 @@ export class TelemetryReplay extends SceneModel {
   printingStep(record: TelemetryRecord, state = this.snapshot()) {
     const printing = this.printingWith()
     if (!printing) return false
+    // What a purge left hanging from the nozzle falls as printing begins. Nothing draws the filament back before
+    // it, and the next retraction that would release it is the unload at the end of this stretch
+    const hotend = this.hotends[state.filament.extruder],
+      falls = hotend && hotend.extruded > hotend.base,
+      before = falls ? { ...state } : undefined
+    if (falls) state.purge_base_mm = hotend.base = hotend.extruded
     this.emit(
       record,
       'state',
       printing.label,
-      { callout: { sync: printing.sync }, printing: this.use(), telemetry: record },
+      { callout: { sync: printing.sync }, printing: this.use(), telemetry: record, ...(before ? { before } : {}) },
       state,
     )
     return true

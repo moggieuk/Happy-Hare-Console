@@ -756,7 +756,10 @@ extrusion; waiting or retracting does not recolor material already deposited.
 Coil size and blending are schematic, not a melt-flow model. A full coil falls
 behind the lower screen and the next coil starts growing. Any actual extruder
 retraction detaches accumulated purge within that movement's animation; gear-only
-retraction does not. There is no separate purge-release animation event.
+retraction does not. What a purge left at the nozzle also falls as printing begins, at the
+step that says what is printed with: nothing draws the filament back before a print carries
+on, and the next retraction is the unload that ends that stretch. There is no separate
+purge-release animation event.
 
 The Console’s previous/next toolchange buttons navigate these markers; the
 previous button returns to the current operation’s start before moving to an
