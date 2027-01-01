@@ -21,7 +21,9 @@ import {
   normalizeLayout,
   mainRows,
   mainShares,
+  fixedRowEnds,
   setHeight as withHeight,
+  sideEmpty as layoutSideEmpty,
   type Layout,
 } from '../core/layout.ts'
 import { useSettings } from './settings'
@@ -69,6 +71,11 @@ export const useUi = defineStore('ui', () => {
   // How many of its row's columns a main panel has: the last in a row has what the others leave
   const shares = computed(() => mainShares(layout.value, onPage))
   const share = (id: string) => shares.value.get(id) ?? { fixed: 0, share: 1, rowFixed: [] }
+  // No panel is left in the side column, so the main area has the page
+  const sideEmpty = computed(() => layoutSideEmpty(layout.value))
+  // The last of a row of fixed panels, which holds the room the row has left
+  const rowEnds = computed(() => fixedRowEnds(layout.value, onPage))
+  const endsFixedRow = (id: string) => rowEnds.value.has(id)
   // A side panel that has been moved to the main area
   const inMain = (id: string) => layout.value.main.some((tile) => tile.id === id)
 
@@ -142,6 +149,8 @@ export const useUi = defineStore('ui', () => {
     shared,
     share,
     inMain,
+    endsFixedRow,
+    sideEmpty,
     height,
     resize,
     setHeight,

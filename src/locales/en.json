@@ -365,7 +365,7 @@
       "Realtime": "Realtime",
       "Rate": "x{value}",
       "SpeedTooltip": "How many times faster than recorded the playback runs",
-      "Additional": "Additional speed",
+      "Additional": "Additional speed\u00a0up",
       "BowdenMove": "Bowden move",
       "Purge": "Purge",
       "Bowden2": "x2 Bowden speed",
@@ -390,6 +390,8 @@
     "TileTwoThirds": "{name} · two thirds width, click to change",
     "TileHalf": "{name} · half width, click to change",
     "TileThird": "{name} · third width, click to change",
+    "TileQuarter": "{name} · quarter width, click to change",
+    "SideEmpty": "Drag a panel here to have the side column back",
     "TileFull": "{name} · full width, click to change",
     "Help": "Drag to reorder · click for width change"
   },

@@ -67,6 +67,13 @@ main {
   grid-template-columns: 320px 1fr;
   gap: 16px;
 }
+/* No panel is left in the side column: the main area has its room too */
+main.side-empty {
+  grid-template-columns: minmax(0, 1fr);
+}
+main.side-empty > .left-column {
+  display: none;
+}
 .card.drop-target {
   outline: 2px dashed #3b82c4;
   outline-offset: -4px;
@@ -392,14 +399,14 @@ input {
   color: #ff92ac;
 }
 
-/* The main panels, each full width or, where chosen, two thirds, half or a third: those next to each other share a
-   row. A row is six columns with a gap between them, and a panel made for the side column is never wider there than
-   the width it says, the others in its row having what it leaves */
+/* The main panels, each full width or, where chosen, two thirds, half, a third or a quarter: those next to each
+   other share a row. A row is twelve columns with a gap between them, and a panel made for the side column is never
+   wider there than the width it says, the others in its row having what it leaves */
 main > section {
   --gap: 16px;
   /* The most a panel of a fixed width is where the row is narrow: a third of it, and never less than the
      narrowest of them is */
-  --third: max(174px, (100% + var(--gap)) / 3 - var(--gap));
+  --fixed-cap: max(174px, (100% + var(--gap)) / 3 - var(--gap));
   --share: 1;
   --row-fixed: 0px;
   display: flex;
@@ -415,7 +422,15 @@ main > section > * {
   flex: 1 1 calc((100% + var(--gap) - (var(--row-fixed))) * var(--share) - var(--gap) - 0.5px);
 }
 main > section > [data-fixed-width] {
-  flex: 0 0 min(var(--own-width), var(--third));
+  flex: 0 0 min(var(--own-width), var(--fixed-cap));
+}
+/* The last of a row of fixed panels keeps the room they leave, so that the next row's first stays in its own */
+main > section > [data-row-end] {
+  margin-right: max(0px, 100% - (var(--row-fixed)) + var(--gap) - 1px);
+}
+/* With the side column empty a row holds four panels, so a fixed one is at most a quarter of it */
+main.side-empty > section {
+  --fixed-cap: max(174px, (100% + var(--gap)) / 4 - var(--gap));
 }
 /* Two panels in a row are as tall as the taller would be alone, the other's contents growing to fill it */
 main > section > .shared {
@@ -531,6 +546,7 @@ main > section > .shared h2[data-short]::after {
   /* One column: every panel has the whole width, whatever the layout gives it */
   main > section > * {
     flex: 0 0 100% !important;
+    margin-right: 0 !important;
   }
   main > section > .shared h2[data-short] {
     font-size: 15px;
@@ -555,8 +571,22 @@ main > section > .shared h2[data-short]::after {
 }
 .layout-row {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(12, minmax(0, 1fr));
   gap: 3px;
+}
+/* The side column with nothing in it: the main area has its room, and a faint outline is left where a tile is
+   dropped to have the column back */
+.layout-map.side-empty {
+  grid-template-columns: 12px 1fr;
+  align-items: stretch;
+}
+.layout-map.side-empty .layout-side {
+  border: 1px dashed #b9c7d3;
+  border-radius: 4px;
+  opacity: 0.7;
+}
+[data-theme='dark'] .layout-map.side-empty .layout-side {
+  border-color: #526779;
 }
 /* The room a row has left over, which its last panel has on the page: an arrow to where that panel would end */
 .layout-spare {

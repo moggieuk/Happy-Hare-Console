@@ -72,7 +72,7 @@ The logic modules, in `src/core/` unless a folder is given:
 | `composables/ttg-edit.ts` | Editing the tool-to-gate map and the endless-spool groups in that chart |
 | `spool-library.ts` | The Spoolman library: every spool Spoolman knows and where each one is, as markup |
 | `spool-drop.ts`, `composables/spool-drag.ts` | What dropping a spool on a gate or the library does, as G-code; and the pointer handling of the drag |
-| `layout.ts` | Where the page's panels go: their order, which main panels are two thirds, half or a third wide, and which side panels have been moved to the main area |
+| `layout.ts` | Where the page's panels go: their order, which main panels are two thirds, half, a third or a quarter wide, and which side panels have been moved to the main area |
 | `settings.ts` | What the Console remembers: each setting's usual value and what it may hold |
 | `settings-store.ts` | Those settings kept in the browser and in the printer's Moonraker database |
 | `toolhead-map.ts` | The toolhead movement chart: the build plate, the macros' positions, the path and its height, as SVG markup |
@@ -583,6 +583,13 @@ the other, so the graph has the rest of the row. Its
 contents keep the size they have in the side column and sit in the middle of the panel when that is taller; the
 Sensors panel alone uses the room it is given, and there its width can be changed with a click like a main panel's. Back in
 the side column it has that column's width again.
+
+With every side panel moved to the main area the side column is gone from the page and the main area has its room
+too. The map then shows only a faint outline where the column was: drag a side panel's tile there, or anywhere to
+the left of the main tiles, to have the column back. While the column is empty a row holds four panels, not three:
+a click offers quarter width after third, and a panel of a fixed width takes a quarter of a row, so four of those
+fit one. A panel keeps its quarter when a panel is put back in the side column, where it is a third for as long as
+the column has anything in it, so a row of four becomes three and the fourth goes to the next.
 
 Movement trace and Status capture take the same place and width, since only one of them shows at a time. A panel
 that is not on the page for now (no gates, not in Live view) is dimmed in the map and can still be placed. The

@@ -135,3 +135,21 @@ test('the layout map marks the room a row has left, but not after a panel of a f
   expect(row('connection').querySelector('.layout-spare')).not.toBeNull()
   wrapper.unmount()
 })
+
+test('with the side column empty the map leaves only a place to drop a panel, and a tile can be a quarter', async () => {
+  const pinia = createPinia()
+  const wrapper = mount(SettingsMenu, { attachTo: document.body, global: { plugins: [pinia] } })
+  await wrapper.get('#settings-toggle').trigger('click')
+  const ui = useUi(pinia)
+  expect(wrapper.get('.layout-map').classes()).not.toContain('side-empty')
+  ui.setLayout(DEFAULT_LAYOUT.side.reduce((layout, id) => moveTile(layout, id, 99, 'main'), DEFAULT_LAYOUT))
+  await wrapper.vm.$nextTick()
+  expect(wrapper.get('.layout-map').classes()).toContain('side-empty')
+  expect(wrapper.findAll('.layout-side .layout-tile')).toHaveLength(0)
+  // Half, then third, then quarter: three of a row's twelve columns
+  const trace = wrapper.get('.layout-main [data-tile="trace"]')
+  await trace.trigger('click')
+  await trace.trigger('click')
+  expect(trace.attributes('style')).toContain('span 3')
+  wrapper.unmount()
+})

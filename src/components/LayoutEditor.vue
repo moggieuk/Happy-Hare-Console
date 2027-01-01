@@ -6,7 +6,8 @@
                            moggieuk@hotmail.com
 
   Goal: A map of the page in tiles, to scale: a tile is dragged to a new place, a side tile into the main area
-        too, and a main tile is clicked between full, two thirds, half and third width
+        too, and a main tile is clicked between full, two thirds, half and third width, and quarter where the side
+        column is empty
 
   (\_/)
   ( *,*)
@@ -20,8 +21,10 @@ import {
   PANELS,
   DEFAULT_LAYOUT,
   ROW_SPAN,
-  spanOf,
+  spanIn,
+  widthIn,
   widthOf,
+  sideEmpty,
   moveTile,
   cycleWidth,
   mainRows,
@@ -50,6 +53,7 @@ const WIDTH_TIPS = {
   twoThirds: key('Layout.TileTwoThirds'),
   half: key('Layout.TileHalf'),
   third: key('Layout.TileThird'),
+  quarter: key('Layout.TileQuarter'),
 }
 
 const ui = useUi()
@@ -73,12 +77,12 @@ let origin: Width | null = null
 
 function tile(id: string) {
   const main = ui.layout.main.find((item) => item.id === id),
-    width = main && widthOf(main)
+    width = main && widthIn(ui.layout, main)
   const name = t(LONG_NAMES[id] || NAMES[id])
   return {
     id,
-    // How many of its row's six columns a main tile has
-    span: main ? spanOf(main) : 0,
+    // How many of its row's columns a main tile has
+    span: main ? spanIn(ui.layout, main) : 0,
     absent: !ui.onPage(id),
     // One whose width a click changes has a mark in its corner
     sizable: Boolean(main) && canSetWidth(id),
@@ -88,6 +92,9 @@ function tile(id: string) {
   }
 }
 const side = computed(() => ui.layout.side.map(tile))
+// With nothing in the side column the main area has its room, and all that is left of it is where a tile is put
+// to have it back
+const empty = computed(() => sideEmpty(ui.layout))
 const rows = computed(() =>
   (mainRows(ui.layout) as string[][]).map((row) => {
     const tiles = row.map(tile)
@@ -127,7 +134,15 @@ function placeAt(x: number, y: number) {
     if (before.length && ends)
       room =
         ROW_SPAN -
-        before.reduce((sum, other) => sum + spanOf(ui.layout.main.find((item) => item.id === other.dataset.tile)!), 0)
+        before.reduce(
+          (sum, other) =>
+            sum +
+            spanIn(
+              ui.layout,
+              ui.layout.main.find((item) => item.id === other.dataset.tile)!,
+            ),
+          0,
+        )
   }
   return { to, index, room } as const
 }
@@ -143,7 +158,8 @@ function move(event: PointerEvent) {
   const { to, index, room } = placeAt(event.clientX, event.clientY)
   const moved = moveTile(ui.layout, drag.value, index, to)
   // Dragged to the room a row has left, it is made to fit there
-  ui.setLayout(origin ? setWidth(moved, drag.value, room === null ? origin : widthToFit(origin, room)) : moved)
+  const fitted = room === null ? origin : origin && widthToFit(origin, room, sideEmpty(moved))
+  ui.setLayout(fitted ? setWidth(moved, drag.value, fitted) : moved)
 }
 function end() {
   document.removeEventListener('pointermove', move)
@@ -167,8 +183,8 @@ onBeforeUnmount(end)
 <template>
   <div id="layout-editor" ref="editor" @pointerdown="press">
     <!-- The tiles are worked with the pointer only, so the Tab key passes them by -->
-    <div class="layout-map">
-      <div class="layout-side">
+    <div class="layout-map" :class="{ 'side-empty': empty }">
+      <div class="layout-side" :data-tooltip="empty ? t('Layout.SideEmpty') : undefined">
         <button
           v-for="item in side"
           :key="item.id"
