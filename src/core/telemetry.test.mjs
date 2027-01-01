@@ -244,6 +244,23 @@ test('in a print, a toolchange that ends with a filament loaded is a step saying
   event(r, 'print_end', { print_state: 'complete' })
   assert.ok(r.events.at(-1).callout && !r.events.at(-1).printing)
 })
+test('what a purge left at the nozzle falls as printing begins', () => {
+  const r = stream()
+  const mmu = r.facts.printer.mmu
+  mmu.print_state = 'printing'
+  const purge = move(r, 20, { source: 'mmu_gcode' })
+  assert.ok(purge.state.extruded_mm > purge.state.purge_base_mm, 'a pile hangs from the nozzle')
+  event(r, 'toolchange_end', { command: 'MMU_CHANGE_TOOL', status: 'completed' })
+  const step = r.events.at(-1)
+  assert.ok(step.printing)
+  assert.equal(step.state.purge_base_mm, step.state.extruded_mm, 'nothing hangs there once printing')
+  // It is seen to fall while the step is played, not gone at once
+  assert.ok(playbackFrame(step, duration(step) / 2, duration(step)).state.purge_drop > 0)
+  // The next purge starts a pile of its own
+  move(r, -2, { source: 'mmu_gcode' })
+  const next = move(r, 4, { source: 'mmu_gcode' })
+  assert.ok(next.state.extruded_mm > next.state.purge_base_mm)
+})
 test('each stretch of printing says its gate, tool, toolchange and which use of the gate it is', async () => {
   const { traceParts } = await import('./trace-text.ts')
   const r = stream()
