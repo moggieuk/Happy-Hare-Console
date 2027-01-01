@@ -129,7 +129,10 @@ onBeforeUnmount(() => stops.forEach((stop) => stop()))
       <TracePanel />
       <FlowGraphPanel />
       <StatusCapturePanel />
-      <ConsolePanel />
+      <!-- The console can be put in the side column, and is still the same panel -->
+      <Teleport to=".left-column" :disabled="!ui.inSide('console')" defer>
+        <ConsolePanel />
+      </Teleport>
     </section>
   </main>
   <ConfirmDialog />

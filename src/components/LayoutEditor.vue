@@ -29,7 +29,7 @@ import {
   cycleWidth,
   mainRows,
   canSetWidth,
-  isSide,
+  canBeSide,
   fixedWidth,
   setWidth,
   widthToFit,
@@ -105,13 +105,13 @@ const rows = computed(() =>
   }),
 )
 
-// Where the dragged tile would stand. A side tile goes to the column the pointer is over, a main tile stays in the
+// Where the dragged tile would stand. A side tile, or the console's, goes to the column the pointer is over, another main tile stays in the
 // main area. In the side column it stands after every other tile whose middle is above the pointer; in the main
 // area after every other tile above the pointer, or left of it in the pointer's own row. `room` is how many columns
 // that row has left where the tile would end it, the room it is being dragged to
 function placeAt(x: number, y: number) {
   const main = editor.value!.querySelector('.layout-main')!
-  const to = !isSide(drag.value!) || x >= main.getBoundingClientRect().left ? 'main' : 'side'
+  const to = !canBeSide(drag.value!) || x >= main.getBoundingClientRect().left ? 'main' : 'side'
   const column = to === 'main' ? main : editor.value!.querySelector('.layout-side')!
   const others = (within: Element) =>
     [...within.querySelectorAll<HTMLElement>('.layout-tile')].filter((other) => other.dataset.tile !== drag.value)

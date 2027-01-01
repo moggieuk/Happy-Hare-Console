@@ -584,6 +584,9 @@ contents keep the size they have in the side column and sit in the middle of the
 Sensors panel alone uses the room it is given, and there its width can be changed with a click like a main panel's. Back in
 the side column it has that column's width again.
 
+The Console can be dragged the other way, into the side column, where it is that column's width and as tall as its
+contents; back in the main area it is the full width again.
+
 With every side panel moved to the main area the side column is gone from the page and the main area has its room
 too. The map then shows only a faint outline where the column was: drag a side panel's tile there, or anywhere to
 the left of the main tiles, to have the column back. While the column is empty a row holds four panels, not three:

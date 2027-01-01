@@ -61,7 +61,8 @@ const rowFixed = computed(
       .join(' + ') || '0px',
 )
 
-const resizable = computed(() => canResize(props.panel) && !collapsed.value)
+// In the side column a panel is as tall as its contents
+const resizable = computed(() => canResize(props.panel) && !collapsed.value && ui.inMain(props.panel))
 const height = computed(() => (resizable.value ? ui.height(props.panel) : null))
 const STEP_PX = 16
 let drag: { y: number; from: number; moved: boolean } | null = null

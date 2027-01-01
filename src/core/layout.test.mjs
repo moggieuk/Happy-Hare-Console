@@ -292,3 +292,18 @@ test('the last of a row of fixed panels is marked, to hold the room the row leav
   assert.deepEqual([...fixedRowEnds(DEFAULT_LAYOUT)], [])
   assert.deepEqual([...fixedRowEnds(emptied, (id) => id !== 'flowguard')], ['tool-mapping'])
 })
+
+test('the console can be put in the side column, and back in the main area is the full width', () => {
+  const aside = moveTile(PLAIN, 'console', 1, 'side')
+  assert.deepEqual(aside.side.slice(0, 3), ['connection', 'console', 'playback'])
+  assert.ok(!aside.main.some((tile) => tile.id === 'console'))
+  // Saved, it is read back where it was put, and not added to the main area again
+  assert.deepEqual(normalizeLayout(JSON.parse(JSON.stringify(aside))), aside)
+  assert.deepEqual(moveTile(aside, 'console', 99, 'main').main.at(-1), { id: 'console' })
+  // The side column with only the console in it is not empty
+  const only = PLAIN.side.reduce((layout, id) => moveTile(layout, id, 99, 'main'), aside)
+  assert.deepEqual(only.side, ['console'])
+  assert.ok(!sideEmpty(only))
+  // Another main panel stays in the main area
+  assert.equal(moveTile(PLAIN, 'trace', 0, 'side'), PLAIN)
+})

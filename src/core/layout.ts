@@ -60,6 +60,9 @@ export const PANELS: Record<Column, PanelName[]> = {
 }
 // A side panel can be moved to the main area, where it starts a third wide: about the width it was made for
 export const isSide = (id: string) => PANELS.side.some(([name]) => name === id)
+// The console is a main panel that can be put in the side column too, where it is that column's width
+const SIDE_TOO = ['console']
+export const canBeSide = (id: string) => isSide(id) || SIDE_TOO.includes(id)
 // Most are made for the side column's width, and keep it there: their contents stay that size in the middle of a
 // larger panel. What the sensors' panel lists has the room it is given, so in the main area it can be made wider
 const FLUID = ['sensors']
@@ -102,11 +105,16 @@ export function normalizeLayout(saved: unknown): Layout {
   const { side, main: tiles } = saved as { side?: unknown; main?: unknown }
   const main: Tile[] = Array.isArray(tiles) ? tiles.filter((tile) => tile && typeof tile.id === 'string') : []
   const known = { side: PANELS.side.map(([id]) => id), main: PANELS.main.map(([id]) => id) }
-  // The main area's own panels and the side's that were moved to it
-  const placed = [...new Set(main.map((tile) => tile.id))].filter((id) => known.main.includes(id) || isSide(id))
-  const kept = [...new Set(Array.isArray(side) ? (side as unknown[]) : [])].filter(
-    (id): id is string => typeof id === 'string' && isSide(id) && !placed.includes(id),
+  const listed = [...new Set(Array.isArray(side) ? (side as unknown[]) : [])].filter(
+    (id): id is string => typeof id === 'string',
   )
+  // A main panel saved in the side column is there, whatever the main area says of it
+  const away = listed.filter((id) => SIDE_TOO.includes(id))
+  // The main area's own panels and the side's that were moved to it
+  const placed = [...new Set(main.map((tile) => tile.id))].filter(
+    (id) => (known.main.includes(id) || isSide(id)) && !away.includes(id),
+  )
+  const kept = listed.filter((id) => away.includes(id) || (isSide(id) && !placed.includes(id)))
   const narrow = main.filter((tile) => canSetWidth(tile.id))
   const widths = new Map(narrow.map((tile) => [tile.id, widthOf(tile)]))
   const heights = new Map(
@@ -116,7 +124,7 @@ export function normalizeLayout(saved: unknown): Layout {
   )
   return {
     side: [...kept, ...known.side.filter((id) => !kept.includes(id) && !placed.includes(id))],
-    main: [...placed, ...known.main.filter((id) => !placed.includes(id))].map((id): Tile => ({
+    main: [...placed, ...known.main.filter((id) => !placed.includes(id) && !away.includes(id))].map((id): Tile => ({
       id,
       ...WIDTHS[keepsSize(id) ? 'third' : (widths.get(id) ?? 'full')].flag,
       ...(heights.has(id) && { height: heights.get(id) }),
@@ -128,16 +136,21 @@ const columnOf = (layout: Layout, id: string): Column | null =>
   layout.side.includes(id) ? 'side' : layout.main.some((tile) => tile.id === id) ? 'main' : null
 
 // The panel moved to stand at `index` of a column, counted with the panel taken out: its own column, or for a side
-// panel either. In the main area a side panel is a third wide
+// panel and the console either. In the main area a side panel is a third wide, and the console the full width
 export function moveTile(layout: Layout, id: string, index: number, to?: Column): Layout {
   const from = columnOf(layout, id),
     column = to ?? from
-  if (!from || !column || (column !== from && !isSide(id))) return layout
+  if (!from || !column || (column !== from && !canBeSide(id))) return layout
   const at = (length: number) => Math.max(0, Math.min(length, index))
   const side = layout.side.filter((other) => other !== id),
     main = layout.main.filter((tile) => tile.id !== id)
   if (column === 'side') side.splice(at(side.length), 0, id)
-  else main.splice(at(main.length), 0, layout.main.find((tile) => tile.id === id) ?? { id, third: true })
+  else
+    main.splice(
+      at(main.length),
+      0,
+      layout.main.find((tile) => tile.id === id) ?? (isSide(id) ? { id, third: true } : { id }),
+    )
   return { ...layout, side, main }
 }
 

@@ -73,6 +73,8 @@ export const useUi = defineStore('ui', () => {
   const share = (id: string) => shares.value.get(id) ?? { fixed: 0, share: 1, rowFixed: [] }
   // No panel is left in the side column, so the main area has the page
   const sideEmpty = computed(() => layoutSideEmpty(layout.value))
+  // A main panel that has been moved to the side column
+  const inSide = (id: string) => layout.value.side.includes(id)
   // The last of a row of fixed panels, which holds the room the row has left
   const rowEnds = computed(() => fixedRowEnds(layout.value, onPage))
   const endsFixedRow = (id: string) => rowEnds.value.has(id)
@@ -149,6 +151,7 @@ export const useUi = defineStore('ui', () => {
     shared,
     share,
     inMain,
+    inSide,
     endsFixedRow,
     sideEmpty,
     height,
