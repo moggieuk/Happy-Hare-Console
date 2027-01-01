@@ -177,6 +177,9 @@ export function createFrameLoop(
             start: now,
             selectionGrip: store.displayed?.mmu_gripped ?? event.before?.mmu_gripped,
           }
+          // Where it is asked for, a stretch of printing is played as a step alone: playback pauses on it, in a
+          // stream too, and what is said over the scene stays up rather than passing and coming back
+          if (event.printing && settings.get('pauseOnPrinting') === true) store.pauseAfterStep = store.holdAtEnd = true
           followTrace()
         }
       }

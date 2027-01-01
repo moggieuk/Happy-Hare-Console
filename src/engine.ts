@@ -270,7 +270,7 @@ export function startEngine(shell: Shell) {
       }
       if (method === 'notify_klippy_ready') session.startView().catch((e) => message(failure(e), true))
       else if (store.viewMode === 'live') {
-        page.modeText = t('Status.LiveUnavailable')
+        page.showMode(t('Status.LiveUnavailable'))
         scene.clear()
       }
     } else if (['notify_active_spool_set', 'notify_spoolman_status_changed'].includes(method)) {
@@ -317,7 +317,7 @@ export function startEngine(shell: Shell) {
   }
   function presentLive(next: LiveScene | null | undefined) {
     if (!next) {
-      if (!store.liveTarget) page.modeText = t('Status.LiveWaiting')
+      if (!store.liveTarget) page.showMode(t('Status.LiveWaiting'))
       return
     }
     const previous = session.present(next)
@@ -351,7 +351,7 @@ export function startEngine(shell: Shell) {
     { store, newReplay, now: () => animationNow(), redraw: draw },
   )
   function showLatest() {
-    if (!statusView.showLatest()) page.modeText = t('Status.LiveWaiting')
+    if (!statusView.showLatest()) page.showMode(t('Status.LiveWaiting'))
   }
   // The near-live stream shows the printer's event stream; sensor readings are overlaid while it is idle, and the
   // recording mode (a status variable) drives the telemetry log line. Both come from the status subscription.
@@ -372,12 +372,13 @@ export function startEngine(shell: Shell) {
   function viewChanged(mode: string, streaming: boolean) {
     scene.clear()
     if (mode === 'live' || !streaming || !store.events.length)
-      page.modeText =
+      page.showMode(
         mode === 'live'
           ? t('Status.LiveConnecting')
           : isSimulator()
             ? t('Status.WaitingSimulator')
-            : t('Status.WaitingPrinter')
+            : t('Status.WaitingPrinter'),
+      )
     sourceMode()
     showConnection()
     traceView.render()
@@ -505,7 +506,7 @@ export function startEngine(shell: Shell) {
     if (store.viewMode === 'live' ? !store.displayed : !store.events.length || store.historyPending) return
     const view = currentView()
     if (store.offline) showFlow()
-    page.modeText = view.modeText
+    page.showMode(view.modeText, view.modeDetail)
     page.positionText = view.positionText
     if (store.viewMode === 'live') statusView.show()
     const { warnings, unitSensors } = scene.render(view)
@@ -746,7 +747,7 @@ export function startEngine(shell: Shell) {
       statusView.dropLoaded()
       connection.reconnect(url)
       scene.clear()
-      page.modeText = t('Status.LiveConnecting')
+      page.showMode(t('Status.LiveConnecting'))
     } catch (error) {
       message(failure(error), true)
     }

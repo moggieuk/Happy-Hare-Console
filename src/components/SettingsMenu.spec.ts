@@ -91,6 +91,10 @@ test('slow motion greys out the telemetry playback options, which it overrides',
   expect(options.disabled).toBe(true)
   expect(options.contains(wrapper.get('#playback-speed').element)).toBe(true)
   expect(options.contains(wrapper.get('#compress-purge').element)).toBe(true)
+  // Stopping at each stretch of printing is the section's last choice, and is not made until it is ticked
+  const pause = wrapper.get('#pause-on-printing').element as HTMLInputElement
+  expect(options.lastElementChild?.contains(pause)).toBe(true)
+  expect(pause.checked).toBe(false)
   wrapper.unmount()
 })
 

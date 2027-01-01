@@ -371,7 +371,9 @@
       "Bowden2": "x2 Bowden speed",
       "Bowden4": "x4 Bowden speed",
       "Purge4": "x4 purge speed",
-      "Purge8": "x8 purge speed"
+      "Purge8": "x8 purge speed",
+      "PauseOnPrinting": "Pause on each tool print",
+      "PauseOnPrintingTooltip": "Playback stops at each stretch of printing, until it is played again"
     },
     "Debug": {
       "Title": "Debug",

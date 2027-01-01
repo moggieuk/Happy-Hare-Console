@@ -1294,11 +1294,37 @@ select option:disabled,
   margin-top: 4px;
 }
 
+/* The mode line keeps to one line: what the step is of follows it smaller, and is cut short where it is too long */
 #mode {
+  display: flex;
+  align-items: baseline;
   font-size: 14px;
   line-height: 1.4;
   min-width: 0;
-  overflow-wrap: anywhere;
+  max-width: calc(100% - 32px);
+  white-space: nowrap;
+}
+#mode > :first-child {
+  flex: none;
+}
+.mode-detail {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 11px;
+  font-weight: 600;
+}
+.mode-detail::before {
+  content: '\00a0·\00a0';
+}
+@media (max-width: 800px) {
+  #mode {
+    flex-wrap: wrap;
+    white-space: normal;
+  }
+  #mode > :first-child {
+    flex: 0 1 auto;
+  }
 }
 
 .trace-type:is([data-type='gate_changed'], [data-type='gate_emptied']) {

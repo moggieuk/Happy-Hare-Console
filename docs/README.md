@@ -203,7 +203,8 @@ transfers play at twice their speed and purges at four times; the Bowden (x2, x4
 (x4, x8) speed settings change that, and all off plays distance/speed time. The trace shows feed speed and marks
 compressed transfers. Very short moves have a 120 ms visibility minimum;
 retractions that release purge have a 650 ms minimum so the drop remains visible.
-Acceleration is recorded but is not reproduced by the linear playback.
+Acceleration is recorded but is not reproduced by the linear playback. With "Pause on each tool print" set,
+playing forward stops on each step that begins a stretch of printing, until it is played again.
 
 Parking is schematic: the sign of `gate_parking_distance` selects a small fixed
 gap before or after the drawn exit endstop. Encoder-homed gates park a small
