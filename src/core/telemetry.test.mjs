@@ -29,7 +29,7 @@ import {
   interpolate,
   constrainFilament,
 } from './filament-motion.ts'
-import { orderedSteps, visibleSteps, annotatedStep, timelineMarkers } from './steps.ts'
+import { orderedSteps, visibleSteps, annotatedStep, timelineMarkers, timelineMarks } from './steps.ts'
 import { playbackFrame, duration, paceEject } from './playback-timing.ts'
 import { purgeOutletColor } from './purge.ts'
 import { selectorNotice, selectorSummary, traceText, toolheadText } from './trace-text.ts'
@@ -196,6 +196,143 @@ test('a recording mode record is internal bookkeeping', () => {
   assert.equal(r.events.at(-1).label, 'Recording toolchange')
   assert.ok(r.events.at(-1).internal)
   assert.equal(visibleSteps(r.events).at(-1).kind, r.events.find((e) => !e.internal).kind)
+})
+test('where the recording of one toolchange starts and ends is internal bookkeeping', () => {
+  const r = stream()
+  event(r, 'recording_start', { tool: 1, gate: 1 })
+  event(r, 'recording_end', { tool: 1, gate: 1, reason: 'unloaded' })
+  assert.deepEqual(
+    r.events.slice(-2).map((step) => [step.label, step.internal]),
+    [
+      ['Recording of one toolchange started', true],
+      ['Recording of one toolchange ended: unloaded', true],
+    ],
+  )
+})
+test('in a print, a toolchange that ends with a filament loaded is a step saying what is printed with', async () => {
+  const { duration, CALLOUT_MS } = await import('./playback-timing.ts')
+  const r = stream()
+  const mmu = r.facts.printer.mmu
+  Object.assign(mmu, { gate: 1, tool: 2, filament_pos: 10 })
+  event(r, 'toolchange_end', { command: 'MMU_CHANGE_TOOL', status: 'completed' })
+  assert.equal(r.events.at(-1).label, 'Toolchange ended', 'not in a print')
+  assert.equal(r.events.at(-1).internal, true)
+  assert.equal(duration(r.events.at(-1)), 0)
+  mmu.print_state = 'printing'
+  event(r, 'toolchange_end', { command: 'MMU_CHANGE_TOOL', status: 'completed' })
+  const step = r.events.at(-1)
+  assert.equal(step.label, 'Printing with T2 (gate 1)')
+  assert.ok(!step.internal && step.callout)
+  assert.equal(duration(step), CALLOUT_MS, 'held while its box is read')
+  mmu.filament_pos = 0
+  event(r, 'toolchange_end', { command: 'MMU_UNLOAD', status: 'completed' })
+  assert.equal(r.events.at(-1).label, 'Toolchange ended', 'nothing loaded')
+  // A print that starts on a loaded filament says its start, then what is printed with: a step each, called out
+  mmu.filament_pos = 10
+  event(r, 'print_start', { filename: 'cube.gcode' })
+  event(r, 'state_delta', { changes: [{ path: ['printer', 'mmu', 'print_state'], value: 'printing' }] })
+  assert.deepEqual(
+    r.events.slice(-2).map((s) => [s.label, Boolean(s.callout), Boolean(s.printing), Boolean(s.internal)]),
+    [
+      ['Print started: cube.gcode', true, false, false],
+      ['Printing with T2 (gate 1)', true, true, false],
+    ],
+  )
+  // ...once: the updates that follow are bookkeeping again
+  event(r, 'state_delta', { changes: [{ path: ['printer', 'mmu', 'print_state'], value: 'printing' }] })
+  assert.equal(r.events.at(-1).internal, true)
+  event(r, 'print_end', { print_state: 'complete' })
+  assert.ok(r.events.at(-1).callout && !r.events.at(-1).printing)
+})
+test('what a purge left at the nozzle falls as printing begins', () => {
+  const r = stream()
+  const mmu = r.facts.printer.mmu
+  mmu.print_state = 'printing'
+  const purge = move(r, 20, { source: 'mmu_gcode' })
+  assert.ok(purge.state.extruded_mm > purge.state.purge_base_mm, 'a pile hangs from the nozzle')
+  event(r, 'toolchange_end', { command: 'MMU_CHANGE_TOOL', status: 'completed' })
+  const step = r.events.at(-1)
+  assert.ok(step.printing)
+  assert.equal(step.state.purge_base_mm, step.state.extruded_mm, 'nothing hangs there once printing')
+  // It is seen to fall while the step is played, not gone at once
+  assert.ok(playbackFrame(step, duration(step) / 2, duration(step)).state.purge_drop > 0)
+  // The next purge starts a pile of its own
+  move(r, -2, { source: 'mmu_gcode' })
+  const next = move(r, 4, { source: 'mmu_gcode' })
+  assert.ok(next.state.extruded_mm > next.state.purge_base_mm)
+})
+test('each stretch of printing says its gate, tool, toolchange and which use of the gate it is', async () => {
+  const { traceParts } = await import('./trace-text.ts')
+  const r = stream()
+  const mmu = r.facts.printer.mmu
+  const said = () => r.events.filter((step) => step.printing).map((step) => traceParts(step).detail)
+  Object.assign(mmu, { gate: 0, tool: 0, filament_pos: 10 })
+  event(r, 'print_start', { filename: 'cube.gcode' })
+  // The sync controller beginning on the filament the print started with is that same stretch
+  event(r, 'sync_feedback_reset', { unit: 'unit0', gate: 0, tool: 0, hard: true, columns: [] })
+  event(r, 'state_delta', { changes: [{ path: ['printer', 'mmu', 'print_state'], value: 'printing' }] })
+  event(r, 'toolchange', { command: 'MMU_CHANGE_TOOL', label: 'MMU_CHANGE_TOOL TOOL=1' })
+  Object.assign(mmu, { gate: 1, tool: 1 })
+  // Within a toolchange the controller's start is the load's: the toolchange's end says the stretch
+  event(r, 'sync_feedback_reset', { unit: 'unit0', gate: 1, tool: 1, hard: true, columns: [] })
+  event(r, 'toolchange_end', { command: 'MMU_CHANGE_TOOL', status: 'completed' })
+  // Resumed after a pause: the gate is synced anew, which is another use of it
+  event(r, 'sync_feedback_reset', { unit: 'unit0', gate: 1, tool: 1, hard: true, columns: [] })
+  // One record is one step: two steps of one sequence number cannot be told apart when stepping through them
+  assert.equal(new Set(r.events.map((step) => step.seq)).size, r.events.length)
+  assert.deepEqual(said(), [
+    'T0 · gate 0 · use 1',
+    'T1 · gate 1 · toolchange 1 · use 1',
+    'T1 · gate 1 · toolchange 1 · use 2',
+  ])
+  assert.equal(traceParts(r.events.at(-1)).kind, 'printing')
+  // How many toolchanges the print had is said once it has ended
+  event(r, 'print_end', { print_state: 'complete' })
+  assert.deepEqual(said().slice(1), [
+    'T1 · gate 1 · toolchange 1 of 1 · use 1',
+    'T1 · gate 1 · toolchange 1 of 1 · use 2',
+  ])
+  // Outside a print the controller starting is not a stretch of printing
+  event(r, 'sync_feedback_reset', { unit: 'unit0', gate: 1, tool: 1, hard: true, columns: [] })
+  assert.equal(said().length, 3)
+})
+test("a print's start and end have a pill of their own in the trace and a mark each on the timeline", async () => {
+  const { traceParts } = await import('./trace-text.ts')
+  const r = stream()
+  event(r, 'print_start', { filename: 'benchy.gcode' })
+  event(r, 'toolchange', { command: 'MMU_CHANGE_TOOL', label: 'MMU_CHANGE_TOOL TOOL=1' })
+  event(r, 'toolchange_end', { command: 'MMU_CHANGE_TOOL', status: 'completed' })
+  event(r, 'print_end', { print_state: 'complete' })
+  const steps = visibleSteps(r.events)
+  assert.deepEqual(
+    steps.filter((step) => step.print).map((step) => [traceParts(step).kind, traceParts(step).type]),
+    [
+      ['print', 'print start'],
+      ['print', 'print end'],
+    ],
+  )
+  assert.deepEqual(
+    timelineMarks(steps).map((mark) => [mark.kind ?? 'toolchange', mark.label]),
+    [
+      ['print', ''],
+      ['toolchange', 'T1'],
+      ['print', ''],
+    ],
+  )
+})
+test("a print's start and end are steps of their own, named for the file and how it ended", () => {
+  const r = stream()
+  event(r, 'print_start', { filename: 'benchy.gcode' })
+  event(r, 'print_start', { filename: '' })
+  event(r, 'print_end', { print_state: 'complete' })
+  assert.deepEqual(
+    r.events.slice(-3).map((step) => [step.label, Boolean(step.internal)]),
+    [
+      ['Print started: benchy.gcode', false],
+      ['Print started', false],
+      ['Print ended: complete', false],
+    ],
+  )
 })
 test('a change to and from the bypass is named, and starts from the bypass slot', () => {
   const r = stream(),

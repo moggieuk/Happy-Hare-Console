@@ -17,6 +17,7 @@
 // The same two dials as the Happy Hare edition of Mainsail draws, from the same status. Nothing here touches the page.
 import { finite, number } from './util.ts'
 import { key, t } from './i18n.ts'
+import type { FlowHistory } from './flow-history.ts'
 import type { Store } from './store.ts'
 import type { BufferDevice, FlowStatus, ReplayEvent, SceneState } from './types.ts'
 
@@ -55,6 +56,7 @@ export interface EncoderMeter {
   dimmed: boolean
   heading: string
   value: string
+  triggered: boolean
   // How the detection length is set, where detection is on
   mode: string
   length: number
@@ -104,18 +106,22 @@ function encoderMeter(s: State): EncoderMeter | null {
   const length = number(status.detection_length),
     desired = number(status.desired_headroom),
     least = number(status.min_headroom),
-    enabled = status.enabled === true
+    enabled = status.enabled === true,
+    // What it tripped on: FlowGuard's status says a trip of either detector, and which it was
+    flowguard = s.flow?.flowguard,
+    trigger = flowguard?.source === 'encoder' ? upper(String(flowguard.trigger ?? '')) : ''
   const mode = number(s.flow?.flowguard?.encoder_mode ?? status.detection_mode, DETECTION_OFF)
   // How much of the detection length has gone, as a fraction of the dial
   const used = (headroom: number) => (length ? Math.min(Math.max(0, length - headroom), length) / length : 1)
   const band = length ? desired / length : 0
   const analog = (status.analog as { value?: unknown } | undefined)?.value
   return {
-    dimmed: mode === DETECTION_OFF || (!enabled && !paused(s.flow)),
-    heading: upper(enabled ? t('Panels.FlowGuard.Flowrate') : t('Panels.FlowGuard.Name')),
-    value: enabled
-      ? t('Panels.FlowGuard.Percent', { value: number(status.flow_rate) })
-      : upper(t('Panels.FlowGuard.Off')),
+    dimmed: mode === DETECTION_OFF || (!enabled && !trigger && !paused(s.flow)),
+    heading: upper(enabled && !trigger ? t('Panels.FlowGuard.Flowrate') : t('Panels.FlowGuard.Name')),
+    value:
+      trigger ||
+      (enabled ? t('Panels.FlowGuard.Percent', { value: number(status.flow_rate) }) : upper(t('Panels.FlowGuard.Off'))),
+    triggered: Boolean(trigger),
     mode:
       mode === DETECTION_OFF
         ? ''
@@ -139,7 +145,8 @@ function flowguardMeter(s: State): FlowguardMeter | null {
     flowguard = flow.flowguard || {},
     prevention = flow.tangle_prevention
   const active = flowguard.active === true,
-    trigger = upper(String(flowguard.trigger ?? '')),
+    // A trip the encoder made is its dial's, not this one's
+    trigger = flowguard.source === 'encoder' ? '' : upper(String(flowguard.trigger ?? '')),
     sensed = proportional(s)
   const flowrate = active && !trigger && sensed
   const percent = (value: number) => t('Panels.FlowGuard.Percent', { value: Math.round(value * 10) / 10 })
@@ -181,6 +188,74 @@ function flowguardMeter(s: State): FlowguardMeter | null {
     clog: mark(Math.abs(number(flowguard.max_clog))),
     tangle: mark(-Math.abs(number(flowguard.max_tangle))),
     tooltip: lines.join('\n'),
+  }
+}
+
+// What status would have said of FlowGuard at one sample of the stream's updates, for the dial to be drawn of a
+// recording, which has no status. Null where the history is not of those updates
+export function dialStatus(history: FlowHistory, index: number | null): FlowStatus | null {
+  const dial = history.dial
+  if (!dial || index === null || index < 0 || index >= history.t.length) return null
+  // Each detector's trip is its own, whichever of the gate's graphs is drawn, and is said as status says it: one
+  // trip, with the detector it was
+  const buffer = (history.tripped?.buffer ?? history.triggers)?.[index] ?? '',
+    source = buffer ? 'buffer' : history.tripped?.encoder[index] ? 'encoder' : '',
+    trigger = buffer || (history.tripped?.encoder[index] ?? ''),
+    trip = trigger
+      ? [...history.trips, ...(history.otherTrips ?? [])].findLast(
+          (tripped) => tripped.index <= index && (tripped.source === 'encoder') === (source === 'encoder'),
+        )
+      : undefined
+  // A gate with an encoder alone has nothing of FlowGuard's own but the trip
+  if (history.views && !history.views.includes('buffer'))
+    return {
+      flowguard: {
+        enabled: true,
+        active: history.watching?.encoder[index] === true,
+        trigger,
+        reason: trip?.reason ?? '',
+        source,
+      },
+    }
+  const value = (name: keyof typeof dial) => dial[name][index] ?? undefined
+  return {
+    sync_feedback_state: 'active',
+    sync_feedback_flow_rate: value('flow_rate'),
+    sync_feedback_rd_correction: history.traces.correction?.[index] ?? undefined,
+    flowguard: {
+      enabled: true,
+      active: (history.watching?.buffer ?? history.active)[index] === true,
+      trigger,
+      reason: trip?.reason ?? '',
+      source,
+      level: value('level'),
+      max_clog: value('max_clog'),
+      max_tangle: value('max_tangle'),
+    },
+  }
+}
+
+// What status would have said of the encoder at one sample of the stream's updates, as the `mmu_encoder` object
+// has it, with the name of that object. Null where the updates have nothing of an encoder
+export function encoderDialStatus(
+  history: FlowHistory,
+  index: number | null,
+): { name: string; status: Record<string, unknown> } | null {
+  const values = history.encoder
+  if (!values || index === null || index < 0 || index >= history.t.length) return null
+  const { name = 'encoder', desired_headroom: desired, detection_mode: mode } = history.header.encoder ?? {}
+  const flow = values.enc_flow_rate[index]
+  return {
+    name: `mmu_encoder ${name}`,
+    status: {
+      detection_length: values.enc_detection_length[index],
+      headroom: values.enc_headroom[index],
+      min_headroom: values.enc_min_headroom[index],
+      desired_headroom: desired,
+      detection_mode: mode,
+      enabled: history.watching?.encoder[index] === true,
+      flow_rate: flow === null ? 0 : Math.round(Math.min(flow, 1) * 100),
+    },
   }
 }
 

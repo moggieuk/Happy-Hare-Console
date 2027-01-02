@@ -113,7 +113,7 @@ test('all available history is requested by default and on reconnect', async () 
   await stream.start()
   await stream.start('start')
   await stream.start()
-  assert.deepEqual(requests, [{ history: 'start' }, { history: 'start' }, { history: 'start' }])
+  assert.deepEqual(requests, Array(3).fill({ history: 'start', sync_feedback: true }))
 })
 test('history renewal uses current checkpoint without replacing the user history choice', async () => {
   let accepted = 0
@@ -128,7 +128,15 @@ test('history renewal uses current checkpoint without replacing the user history
   )
   await stream.start('start')
   await stream.start()
-  assert.deepEqual(requests, [{ history: 'start' }, { history: 'current' }, { history: 'start' }])
+  // Every one asks for the sync controller's updates, which are sent only to a page that does
+  assert.deepEqual(
+    requests.map((request) => [request.history, request.sync_feedback]),
+    [
+      ['start', true],
+      ['current', true],
+      ['start', true],
+    ],
+  )
 })
 
 test('the telemetry log line follows the printer stream and reflects the telemetry_mode status variable', () => {

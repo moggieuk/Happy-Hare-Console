@@ -28,13 +28,8 @@ export function warningBoxes(
   const subscribed = store.viewMode === 'live' && store.connected
   const playback = store.viewMode === 'playback'
   const source = store.connected ? store.viewMode : null
-  const warning = !warnings.length
-    ? ''
-    : store.viewMode === 'live'
-      ? t('Scene.Warnings.Ambiguous', { warnings: warnings.join('; ') })
-      : playback
-        ? t('Scene.Warnings.Adjusted', { warnings: warnings.join('; ') })
-        : ''
+  // Each warning is a sentence of its own, on its own line
+  const warning = store.viewMode === 'live' || playback ? warnings.join('\n') : ''
   // The source's note is a reminder on connecting to it: it goes after a while, or sooner if two other boxes need the space
   store.alertArguments = [warnings, notice]
   if (source !== store.noteSource) store.noteSince = source ? now : null

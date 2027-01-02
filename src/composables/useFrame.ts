@@ -17,6 +17,7 @@
 // Panels are computed from it, and never write to it.
 import { shallowRef } from 'vue'
 import type { FlowMeters } from '../core/flow-meters.ts'
+import type { FlowStatus } from '../core/types.ts'
 import type { sensorChips } from '../core/readout.ts'
 import type { viewModel } from '../core/view-model.ts'
 
@@ -26,6 +27,9 @@ export type UnitSensors = Parameters<typeof sensorChips>[0]
 export type Frame = ReturnType<typeof viewModel> & {
   unitSensors: UnitSensors
   meters: FlowMeters
+  // What the meters were read of: FlowGuard's status and the unit selected. A step being played has neither as
+  // the printer now has them
+  metered: { flow?: FlowStatus | null; unit?: string }
   spoolmanSupport?: string
   status: { count: number; following: boolean } | null
 }

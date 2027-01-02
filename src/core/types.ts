@@ -96,6 +96,8 @@ export interface FlowStatus {
     encoder_mode?: number
     trigger?: string
     reason?: string
+    // The detector that tripped, `buffer` or `encoder`. A Happy Hare that does not say is the buffer's
+    source?: string
     // From -1, a tangle, to 1, a clog, and the furthest it has been each way
     level?: number
     max_clog?: number
@@ -412,6 +414,17 @@ export interface TelemetryRecord {
   version?: number
   session_id?: string
   checkpoint?: boolean
+  // In a session record: when the clock the records are stamped with read zero, as Unix time
+  clock_epoch?: number
+  // In a sync_feedback_reset record: false where the controller starts again on a gate that was already synced
+  hard?: boolean
+  // In a print_start record: the file being printed, where one is named. In a print_end record: how it ended
+  filename?: string
+  print_state?: string
+  // In a session record: what each unit's sync controller did before it (flow-stream.ts)
+  sync_feedback_history?: Record<string, unknown>[]
+  // In a recording_end record: why the recording of one toolchange ended (unloaded, print_end or error)
+  reason?: string
   state?: Facts
   console_units?: Record<string, { name?: string; require_bowden_move?: boolean } | undefined>
   changes?: StateChange[]
@@ -491,6 +504,14 @@ export interface ReplayEvent {
   path?: [number, number]
   telemetry?: StepTelemetry
   internal?: boolean
+  // A step that is said over the scene as it is played (a print starting or ending, what is printed with), and
+  // whether to point at the synchronization graph
+  callout?: { sync?: boolean }
+  // Where a print starts or ends
+  print?: 'start' | 'end'
+  // A stretch of printing beginning: what is printed with, the print's toolchange that led to it (and of how many,
+  // once the print has ended), and which use of the gate this is, as the FlowGuard graph numbers them
+  printing?: { gate: number; tool: number; use: number; toolchange?: number; total?: number }
   during_move?: boolean
   // The tool a toolchange step's command ended on
   tool?: number

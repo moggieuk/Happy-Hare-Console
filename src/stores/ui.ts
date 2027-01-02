@@ -16,7 +16,17 @@
 
 import { defineStore } from 'pinia'
 import { computed, reactive, ref, watch } from 'vue'
-import { clampHeight, normalizeLayout, mainRows, setHeight as withHeight, type Layout } from '../core/layout.ts'
+import {
+  clampHeight,
+  normalizeLayout,
+  mainRows,
+  mainShares,
+  fixedRowEnds,
+  setHeight as withHeight,
+  sideEmpty as layoutSideEmpty,
+  type Layout,
+} from '../core/layout.ts'
+import { expandAsked } from '../core/settings.ts'
 import { useSettings } from './settings'
 
 // A panel on the page. Two may share a place in the layout, where only one of them shows at a time
@@ -26,7 +36,6 @@ interface PanelEntry {
   id: string
   startCollapsed: boolean
   present: boolean
-  drawer: boolean
 }
 
 export const useUi = defineStore('ui', () => {
@@ -47,25 +56,36 @@ export const useUi = defineStore('ui', () => {
       },
     }
   }
-  const showing = (id: string) => panels.filter((entry) => entry.panel === id && entry.present && !entry.drawer)
-  // A panel off the page for now, or the library while it is a drawer in the playback window, has no place of its own
+  const showing = (id: string) => panels.filter((entry) => entry.panel === id && entry.present)
+  // A panel off the page for now has no place of its own
   const onPage = (id: string) => showing(id).length > 0
-  const isDrawer = (id: string) => panels.some((entry) => entry.panel === id && entry.drawer)
   const rows = computed(() => mainRows(layout.value, onPage))
-  // The panel sharing a row with this one, where two half panels on the page do
-  const partner = (id: string) =>
-    rows.value.find((row) => row.length === 2 && row.includes(id))?.find((other) => other !== id)
+  // The panels sharing a row with this one, where panels narrow enough to on the page do
+  const mates = (id: string) =>
+    (rows.value.find((row) => row.length > 1 && row.includes(id)) ?? []).filter((other) => other !== id)
   function order(id: string) {
     const side = layout.value.side.indexOf(id)
     return side >= 0 ? side : layout.value.main.findIndex((tile) => tile.id === id)
   }
-  // A half panel with no other beside it has the whole row
-  const half = (id: string) => Boolean(layout.value.main.find((tile) => tile.id === id)?.half && partner(id))
+  // A panel with others beside it in its row, so narrower than the page's main area
+  const shared = (id: string) => mates(id).length > 0
+  // How many of its row's columns a main panel has: the last in a row has what the others leave
+  const shares = computed(() => mainShares(layout.value, onPage))
+  const share = (id: string) => shares.value.get(id) ?? { fixed: 0, share: 1, rowFixed: [] }
+  // No panel is left in the side column, so the main area has the page
+  const sideEmpty = computed(() => layoutSideEmpty(layout.value))
+  // A main panel that has been moved to the side column
+  const inSide = (id: string) => layout.value.side.includes(id)
+  // The last of a row of fixed panels, which holds the room the row has left
+  const rowEnds = computed(() => fixedRowEnds(layout.value, onPage))
+  const endsFixedRow = (id: string) => rowEnds.value.has(id)
+  // A side panel that has been moved to the main area
+  const inMain = (id: string) => layout.value.main.some((tile) => tile.id === id)
 
   // A height being dragged, not yet saved
   const resizing = ref<{ ids: string[]; height: number } | null>(null)
-  const beside = (id: string) => [id, partner(id)].filter((other) => other !== undefined)
-  // Two in a row have one height: the taller, where each was given its own
+  const beside = (id: string) => [id, ...mates(id)]
+  // Those in a row have one height: the taller, where each was given its own
   function height(id: string) {
     const ids = beside(id)
     if (resizing.value?.ids.includes(id)) return resizing.value.height
@@ -90,17 +110,16 @@ export const useUi = defineStore('ui', () => {
         ...Object.fromEntries(changed.map((entry) => [entry.id, to])),
       })
   }
-  // One opened or shut takes the panel beside it along
+  // One opened or shut takes the panels beside it along
   function toggle(entry: PanelEntry) {
-    const beside = partner(entry.panel)
-    setCollapsed([entry, ...(beside ? showing(beside) : [])], !collapsed(entry))
+    setCollapsed([entry, ...mates(entry.panel).flatMap(showing)], !collapsed(entry))
   }
   function expand(entry: PanelEntry) {
     if (collapsed(entry)) toggle(entry)
   }
-  // Two in a row are open or shut together: open, if either is
+  // Those in a row are open or shut together: open, if any is
   watch(
-    () => rows.value.filter((row) => row.length === 2).map((row) => row.flatMap(showing)),
+    () => rows.value.filter((row) => row.length > 1).map((row) => row.flatMap(showing)),
     (pairs) => {
       for (const both of pairs) setCollapsed(both, both.every(collapsed))
     },
@@ -112,6 +131,8 @@ export const useUi = defineStore('ui', () => {
     previewGateCount: 0,
     slowAnimation: false,
     scaleBoundaries: false,
+    // The FlowGuard graph's extra traces: the controller's workings, and what only the simulator knows
+    flowDebug: false,
   }
   const debug = reactive({ ...debugDefaults })
   const debugShown = ref(false)
@@ -120,17 +141,23 @@ export const useUi = defineStore('ui', () => {
     if (!shown) Object.assign(debug, debugDefaults)
   }
 
+  // The address the page was opened by can ask for the window's whole width, whatever Settings holds
+  const expanded = expandAsked(location.search)
   return {
+    expanded,
     panels,
     layout,
     setLayout,
     register,
     onPage,
-    isDrawer,
     rows,
-    partner,
     order,
-    half,
+    shared,
+    share,
+    inMain,
+    inSide,
+    endsFixedRow,
+    sideEmpty,
     height,
     resize,
     setHeight,

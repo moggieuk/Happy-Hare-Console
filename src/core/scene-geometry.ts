@@ -181,6 +181,7 @@ export function rackGrid(
     angle,
     manual = 0,
     bleed = 0,
+    extend = 0,
     fullOpacity = 1,
     availableWidth = SCENE_WIDTH,
     gap = 18,
@@ -191,6 +192,8 @@ export function rackGrid(
     angle: number
     manual?: number
     bleed?: number
+    // How far past each end of `availableWidth` the rack has room, where the scene is wider than usual
+    extend?: number
     fullOpacity?: number
     availableWidth?: number
     gap?: number
@@ -198,7 +201,7 @@ export function rackGrid(
 ) {
   const padding = 17 * 3.3 * Math.cos(angle) + ((34 / 3) * 3.3 * Math.sin(angle)) / 2 + 24,
     margin = 14
-  const capacity = Math.max(1, Math.floor((availableWidth - 2 * margin - 2 * padding) / spacing) + 1)
+  const capacity = Math.max(1, Math.floor((availableWidth + 2 * extend - 2 * margin - 2 * padding) / spacing) + 1)
   const units: RackUnit[] = [],
     lanes: RackLane[] = [],
     anchors = new Map<number, number>(),
@@ -249,7 +252,10 @@ export function rackGrid(
       : BOWDEN_EXIT_X - anchor
   const applied = direct
     ? 0
-    : Math.max(Math.min(0, availableWidth - margin - (rackRight + base)), Math.min(Math.max(0, margin - base), manual))
+    : Math.max(
+        Math.min(0, availableWidth + extend - margin - (rackRight + base)),
+        Math.min(Math.max(0, margin - extend - base), manual),
+      )
   const shift = base + applied
   // Everything on the MMU side of the exit (Bowden, gears, sensors) stays attached to the unit holding the
   // selected gate. When the gate change crosses units it fades before the slide starts (`fullOpacity` is the

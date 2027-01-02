@@ -116,12 +116,14 @@ export function traceRowModel(
 }
 
 // A timeline's marks. Their labels alternate below and above the slider, so neighbors do not run together
-export function tickMarks(markers: { index: number; label?: string }[], last: number) {
+export function tickMarks(markers: { index: number; label?: string; kind?: string }[], last: number) {
   let labelled = 0
-  return markers.map(({ index, label }) => ({
+  return markers.map(({ index, label, kind }) => ({
     left: `${last > 0 ? (100 * index) / last : 0}%`,
     label: label || '',
     above: Boolean(label) && labelled++ % 2 === 1,
+    // What the mark is of, where it is not a toolchange
+    ...(kind ? { kind } : {}),
   }))
 }
 

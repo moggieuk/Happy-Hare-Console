@@ -74,7 +74,7 @@ function harness() {
   c.animate = createFrameLoop(c.store, {
     now: () => c.now,
     scene,
-    settings: { get: () => 1 },
+    settings: { get: (key) => c.settings?.[key] ?? 1 },
     indicate: () => {},
     followStatus: () => {},
     followTrace: () => {},
@@ -159,6 +159,30 @@ test('a completed MMU move starts the next animation on the next frame without a
   c.animate()
   assert.equal(c.store.playing.event.seq, 2)
   assert.equal(c.store.playing.start, 1016)
+})
+
+test('where it is asked for, playback pauses on a stretch of printing, which is played as a step alone', () => {
+  const printing = (settings) => {
+    const c = harness()
+    c.settings = settings
+    c.now = 1000
+    c.store.sensorPulse = null
+    const state = c.store.displayed
+    c.store.events.push({ seq: 2, kind: 'state', callout: {}, printing: { gate: 0, tool: 0, use: 1 }, state })
+    c.store.events.push({ seq: 3, kind: 'movement', state: c.store.displayed })
+    c.animate()
+    c.now = 1016
+    c.animate()
+    assert.equal(c.store.playing.event.seq, 2)
+    const stepping = c.store.pauseAfterStep
+    c.now = 9000
+    c.animate()
+    return { stepping, paused: c.store.paused, played: c.store.played }
+  }
+  // The step is marked as one to pause after from its start, so that its call-out does not fade out and return
+  assert.deepEqual(printing({ pauseOnPrinting: true }), { stepping: true, paused: true, played: 2 })
+  assert.equal(printing({}).stepping, false)
+  assert.equal(printing({}).paused, false)
 })
 
 test('a status update jumped to shows the blade where it is, without easing it there', () => {

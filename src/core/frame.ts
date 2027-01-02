@@ -38,6 +38,8 @@ interface Scene {
 }
 interface Parts {
   now(): number
+  // How many times faster than the wall clock `now` runs
+  rate?(): number
   scene: Scene
   settings: Pick<SettingsStore, 'get'>
   indicate(): void
@@ -71,12 +73,13 @@ export function createClock() {
       now()
       rate = value
     },
+    rate: () => rate,
   }
 }
 
 export function createFrameLoop(
   store: Store,
-  { now: clock, scene, settings, indicate, followStatus, followTrace, seek, render, report, schedule }: Parts,
+  { now: clock, rate, scene, settings, indicate, followStatus, followTrace, seek, render, report, schedule }: Parts,
 ) {
   // UI, telemetry, and animation changes share the one loop
   const draw = () => {
@@ -174,12 +177,18 @@ export function createFrameLoop(
             start: now,
             selectionGrip: store.displayed?.mmu_gripped ?? event.before?.mmu_gripped,
           }
+          // Where it is asked for, a stretch of printing is played as a step alone: playback pauses on it, in a
+          // stream too, and what is said over the scene stays up rather than passing and coming back
+          if (event.printing && settings.get('pauseOnPrinting') === true) store.pauseAfterStep = store.holdAtEnd = true
           followTrace()
         }
       }
       const playing = store.playing
       if (playing) {
-        const ms = duration(playing.event, settings.get('bowdenSpeed'), settings.get('purgeSpeed'))
+        // A step that is called out is held as long by the wall clock however fast the rest is played
+        const ms =
+          duration(playing.event, settings.get('bowdenSpeed'), settings.get('purgeSpeed')) *
+          (playing.event.callout ? (rate?.() ?? 1) : 1)
         const arrival = nozzleArrivalTime(playing.event, ms)
         const total = Math.max(ms, arrival === null ? 0 : arrival + 500),
           elapsed = Math.min(total, now - playing.start)

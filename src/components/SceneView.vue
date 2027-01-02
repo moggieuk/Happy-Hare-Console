@@ -165,7 +165,20 @@ function clicked(event: MouseEvent) {
 const ACTIVITY = ['pointermove', 'pointerdown', 'keydown', 'wheel', 'focusin']
 const active = () => model.active()
 
+// A wider scene shows more of the rack, so it is drawn again when its width changes
+let observer: ResizeObserver | null = null,
+  drawnWidth = 0
 onMounted(() => {
+  drawnWidth = svg.value!.clientWidth
+  if (typeof ResizeObserver !== 'undefined') {
+    observer = new ResizeObserver(() => {
+      const width = svg.value?.clientWidth ?? drawnWidth
+      if (width === drawnWidth) return
+      drawnWidth = width
+      engine().redraw()
+    })
+    observer.observe(svg.value!)
+  }
   for (const type of ACTIVITY) document.addEventListener(type, active, { passive: true, capture: true })
   setScene({
     render,
@@ -180,6 +193,7 @@ onMounted(() => {
   })
 })
 onBeforeUnmount(() => {
+  observer?.disconnect()
   for (const type of ACTIVITY) document.removeEventListener(type, active, { capture: true })
 })
 </script>

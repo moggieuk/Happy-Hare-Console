@@ -35,8 +35,11 @@ import { StatusLog } from './core/status-log.ts'
 import { settings } from './core/settings-store.ts'
 import { createStore } from './core/store.ts'
 import { t } from './core/i18n.ts'
+import { looksLikeRecords } from './core/util.ts'
 import { viewModel } from './core/view-model.ts'
 import { flowMeters, meteredState } from './core/flow-meters.ts'
+import { LiveFlow, flowSample } from './core/flow-history.ts'
+import { FLOW_WINDOW } from './core/flow-stream.ts'
 import { animationRate, createClock, createFrameLoop } from './core/frame.ts'
 import { createTransport, printerUrl } from './core/transport.ts'
 import { createStatusView } from './core/status-view.ts'
@@ -48,6 +51,7 @@ import { createPlayback } from './core/playback-control.ts'
 import { createCommands } from './core/commands.ts'
 import { createSource } from './core/source.ts'
 import { readRecording, showRecording, RECORDING_LIMIT } from './core/recording.ts'
+import { captureSummary, recordingSummary } from './core/file-summary.ts'
 import { warningBoxes } from './core/alert-text.ts'
 import type { Batch } from './core/telemetry-stream.ts'
 import type { Setup } from './core/store.ts'
@@ -62,6 +66,7 @@ import type { useLibrary } from './stores/library'
 import type { usePage } from './stores/page'
 import type { useSettings } from './stores/settings'
 import type { useTrace } from './stores/trace'
+import type { useFlowGraph } from './stores/flowGraph'
 import type { useUi } from './stores/ui'
 
 // The page's stores, and what each frame is published through
@@ -74,6 +79,7 @@ interface Shell {
   consoleLog: ReturnType<typeof useConsoleLog>
   prompt: ReturnType<typeof usePrompt>
   trace: ReturnType<typeof useTrace>
+  flowGraph: ReturnType<typeof useFlowGraph>
   capture: ReturnType<typeof useCapture>
   editor: ReturnType<typeof useEditor>
   library: ReturnType<typeof useLibrary>
@@ -203,6 +209,31 @@ export function startEngine(shell: Shell) {
     identifyConnection().catch((e) => message(failure(e), true))
     libraryView.probe()
   }
+  // What the printer says of sync feedback and FlowGuard, kept for the graph of it
+  const liveFlow = new LiveFlow()
+  // The graph is drawn from the controller's own updates where the telemetry has any: a recording's, or a printer's
+  // stream. Without them it is drawn from what the printer's status says, which is less
+  function showFlow(now = false) {
+    const stream = store.sourceReplay.flow,
+      streamed = store.offline || stream.length > 0
+    // The graph is of the gate that is selected: where a recording is being played, or on the printer
+    const played = store.offline && store.viewMode === 'playback' ? store.events[store.currentIndex] : undefined,
+      stamp = played?.time ?? null,
+      selected = (played ? played.state.gate : store.liveState.objects.mmu?.gate) ?? null
+    shell.flowGraph.followPrinter(
+      streamed ? stream : liveFlow,
+      performance.now(),
+      streamed ? 'stream' : 'status',
+      now,
+      stamp,
+      selected,
+    )
+  }
+  function sampleFlow(time: number) {
+    const sample = flowSample(store.unitObjects, time)
+    if (sample) liveFlow.add(sample)
+    showFlow()
+  }
   function notified(method = '', params: unknown[] = []) {
     if (method === 'notify_mmu_telemetry') {
       telemetryStream.receive(params[0] as Batch)
@@ -212,6 +243,7 @@ export function startEngine(shell: Shell) {
       // Status is captured in either view; only the Live view shows it
       const state = session.advance(delta, time)
       sampleToolhead()
+      sampleFlow(time)
       if (store.viewMode === 'live') presentLive(state)
       if (store.liveSubscribed) statusView.record(delta, time, state ?? null)
       if (store.viewMode !== 'live') {
@@ -238,7 +270,7 @@ export function startEngine(shell: Shell) {
       }
       if (method === 'notify_klippy_ready') session.startView().catch((e) => message(failure(e), true))
       else if (store.viewMode === 'live') {
-        page.modeText = t('Status.LiveUnavailable')
+        page.showMode(t('Status.LiveUnavailable'))
         scene.clear()
       }
     } else if (['notify_active_spool_set', 'notify_spoolman_status_changed'].includes(method)) {
@@ -285,7 +317,7 @@ export function startEngine(shell: Shell) {
   }
   function presentLive(next: LiveScene | null | undefined) {
     if (!next) {
-      if (!store.liveTarget) page.modeText = t('Status.LiveWaiting')
+      if (!store.liveTarget) page.showMode(t('Status.LiveWaiting'))
       return
     }
     const previous = session.present(next)
@@ -301,6 +333,7 @@ export function startEngine(shell: Shell) {
   }
   // A status update as the page shows it: drawn in the Live view, and listed in the capture in either
   function statusArrived(delta: PrinterObjects, time: number, state: LiveScene | undefined, initial: boolean) {
+    sampleFlow(time)
     if (store.viewMode === 'live') presentLive(state)
     // The Telemetry view's clog and tangle meters are the printer's own status while it follows the stream
     else if (state) draw()
@@ -318,7 +351,7 @@ export function startEngine(shell: Shell) {
     { store, newReplay, now: () => animationNow(), redraw: draw },
   )
   function showLatest() {
-    if (!statusView.showLatest()) page.modeText = t('Status.LiveWaiting')
+    if (!statusView.showLatest()) page.showMode(t('Status.LiveWaiting'))
   }
   // The near-live stream shows the printer's event stream; sensor readings are overlaid while it is idle, and the
   // recording mode (a status variable) drives the telemetry log line. Both come from the status subscription.
@@ -339,12 +372,13 @@ export function startEngine(shell: Shell) {
   function viewChanged(mode: string, streaming: boolean) {
     scene.clear()
     if (mode === 'live' || !streaming || !store.events.length)
-      page.modeText =
+      page.showMode(
         mode === 'live'
           ? t('Status.LiveConnecting')
           : isSimulator()
             ? t('Status.WaitingSimulator')
-            : t('Status.WaitingPrinter')
+            : t('Status.WaitingPrinter'),
+      )
     sourceMode()
     showConnection()
     traceView.render()
@@ -471,14 +505,18 @@ export function startEngine(shell: Shell) {
   function renderScene() {
     if (store.viewMode === 'live' ? !store.displayed : !store.events.length || store.historyPending) return
     const view = currentView()
-    page.modeText = view.modeText
+    if (store.offline) showFlow()
+    page.showMode(view.modeText, view.modeDetail)
     page.positionText = view.positionText
     if (store.viewMode === 'live') statusView.show()
     const { warnings, unitSensors } = scene.render(view)
+    // The printer as the meters are read of it, which is its latest status while it is followed
+    const metered = meteredState(store, view)
     shell.publish({
       ...view,
       unitSensors,
-      meters: flowMeters(meteredState(store, view)),
+      meters: flowMeters(metered),
+      metered: { flow: metered.flow, unit: metered.unit },
       spoolmanSupport: store.unitObjects.mmu?.spoolman_support,
       status: store.viewMode === 'live' ? { count: store.replay.count, following: store.replay.following } : null,
     })
@@ -564,8 +602,17 @@ export function startEngine(shell: Shell) {
     if (!file) return
     try {
       if (file.size > RECORDING_LIMIT) throw Error(t('Errors.Telemetry.TooLarge'))
-      const loaded = readRecording(await file.text()),
+      const text = await file.text()
+      if (!looksLikeRecords(text)) throw Error(t('Errors.File.Unrecognized', { name: file.name }))
+      const loaded = readRecording(text),
         { capture: captured, replay } = loaded
+      // What it holds is said first, and it is loaded only if that is accepted
+      const wanted = await page.confirmFile(
+        captured
+          ? captureSummary(file.name, captured.steps.length)
+          : recordingSummary(file.name, loaded.records, replay.flow, replay.checkpoint),
+      )
+      if (!wanted) return
       if (store.connected) rpc('printer.objects.subscribe', { objects: {} }).catch(() => {}) // Not awaited: a long G-code would hold the load up
       await telemetryStream.stop()
       showRecording(store, loaded, () => transport.abandon(t('Errors.SwitchedOffline')))
@@ -592,11 +639,14 @@ export function startEngine(shell: Shell) {
       page.recordingName = t('Status.Recording', { name: file.name })
       setConnection(t('Status.Connection.Offline'), 'offline')
       sourceMode()
+      showFlow(true)
       draw()
       traceView.render()
       if (replay.checkpoint) message(t('Status.Checkpoint'))
     } catch (error) {
       message(failure(error), true)
+      // Said where it cannot be missed: the status line may be out of sight
+      page.fileError = failure(error)
     }
   }
 
@@ -615,6 +665,7 @@ export function startEngine(shell: Shell) {
       if (store.offline) return false
       store.historyPending = historyPending(data, store.historyUntil)
       source.update(data.records ?? [])
+      showFlow()
       playback.skipHistory()
       const latest = store.viewMode === 'playback' ? store.rawEvents.at(-1)?.state : null
       const selectedGate = latest ? `${store.session}:${latest.unit}:${latest.gate}` : null
@@ -626,7 +677,10 @@ export function startEngine(shell: Shell) {
           refresh().catch((error) => message(failure(error), true)) // Not awaited: the batch must be acknowledged promptly
         }
       }
-      return store.sourceRecords.length > historyLimit() // Past the window the stream starts again from a checkpoint
+      // Past the window the stream starts again from a checkpoint. The sync controller's updates are not steps, and
+      // have a window of their own
+      const updates = store.sourceReplay.flow.ticks
+      return store.sourceRecords.length - updates > historyLimit() || updates > FLOW_WINDOW
     },
     (error) => {
       setConnection(t('Status.Connection.StreamUnavailable'), 'warning')
@@ -673,6 +727,7 @@ export function startEngine(shell: Shell) {
   })
   const frameLoop = createFrameLoop(store, {
     now: animationNow,
+    rate: clock.rate,
     scene,
     settings,
     indicate: updateLiveIndicator,
@@ -692,7 +747,7 @@ export function startEngine(shell: Shell) {
       statusView.dropLoaded()
       connection.reconnect(url)
       scene.clear()
-      page.modeText = t('Status.LiveConnecting')
+      page.showMode(t('Status.LiveConnecting'))
     } catch (error) {
       message(failure(error), true)
     }

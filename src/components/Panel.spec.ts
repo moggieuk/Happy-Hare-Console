@@ -86,7 +86,7 @@ test('the handle along its foot gives a panel its height, saved when it is let g
   handle.element.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, clientY: 100 }))
   document.dispatchEvent(new PointerEvent('pointermove', { clientY: 500, cancelable: true }))
   await wrapper.vm.$nextTick()
-  expect((wrapper.element as HTMLElement).style.height).toBe('400px')
+  expect((wrapper.element as HTMLElement).style.minHeight).toBe('400px')
   expect(wrapper.classes()).toContain('resized')
   expect(saved()).toBeUndefined()
   document.dispatchEvent(new PointerEvent('pointerup'))
@@ -99,7 +99,7 @@ test('the handle along its foot gives a panel its height, saved when it is let g
   expect(saved()).toBe(400)
   // Shut, it has neither the height nor the handle
   await wrapper.get('.collapse-toggle').trigger('click')
-  expect((wrapper.element as HTMLElement).style.height).toBe('')
+  expect((wrapper.element as HTMLElement).style.minHeight).toBe('')
   expect(wrapper.find('.panel-resize').exists()).toBe(false)
   await wrapper.get('.collapse-toggle').trigger('click')
   await wrapper.get('.panel-resize').trigger('dblclick')

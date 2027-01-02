@@ -94,12 +94,21 @@ async function link(event: Event) {
       requestAnimationFrame(() => group.scrollIntoView({ block: 'start', inline: 'nearest' }))
       return
     }
-    if (Number(target.dataset.unit) >= 0) engine().selectUnit(Number(target.dataset.unit))
-    await engine().refreshEditor()
-    filter.value = ''
-    await nextTick()
-    const id = target.dataset.parameter ?? ''
-    if (!ids.value.includes(id)) {
+    const id = target.dataset.parameter ?? '',
+      from = editor.unit
+    const look = async (unit?: number) => {
+      if (unit !== undefined) engine().selectUnit(unit)
+      await engine().refreshEditor()
+      filter.value = ''
+      await nextTick()
+      return ids.value.includes(id)
+    }
+    let found = await look(Number(target.dataset.unit) >= 0 ? Number(target.dataset.unit) : undefined)
+    // A unit has only the parameters of what it is fitted with, so one it lacks is looked for in the others
+    const first = editor.unit
+    for (let unit = 0; !found && unit < editor.units.length; unit++) if (unit !== first) found = await look(unit)
+    if (!found) {
+      await look(from)
       tell(t('Panels.Parameters.NoParameter'), true)
       return
     }
@@ -109,7 +118,11 @@ async function link(event: Event) {
     valueBox.value!.focus()
     valueBox.value!.select()
     menu.value!.scrollIntoView({ block: 'nearest' })
-    tell(t('Panels.Parameters.Selected'))
+    tell(
+      editor.units.length > 1
+        ? t('Panels.Parameters.SelectedIn', { unit: editor.units[editor.unit] })
+        : t('Panels.Parameters.Selected'),
+    )
   } catch (error) {
     tell((error as Error).message, true)
   }

@@ -40,6 +40,8 @@ type Fit = ReturnType<typeof footerFit>
 
 const rackScrollTime = 350,
   rackBleedPx = 12,
+  // The scene is drawn no larger than it is in a panel this wide: a wider panel shows more of the rack instead
+  maxScenePx = 1004,
   rowSpacing = 135
 
 // One 24x24 glyph drawn `size` high with its top left at (x, y)
@@ -155,14 +157,19 @@ export function rack(m: Memory, c: Context) {
     m.rackManualShift = 0
     hooks.rackMoved?.()
   }
-  // The scene reaches the panel edges: it bleeds into the card padding, at the same scale.
+  // The scene reaches the panel edges: it bleeds into the card padding, at the same scale. Past its largest size
+  // the scale holds and the view opens out to each side by `extend`, so the scene grows no taller
   const sceneWidth = settings.width,
-    bleed = sceneWidth > 2 * rackBleedPx ? (rackBleedPx * SCENE_WIDTH) / (sceneWidth - 2 * rackBleedPx) : 0
+    scaledWidth = Math.min(sceneWidth, maxScenePx),
+    perPixel = scaledWidth > 2 * rackBleedPx ? SCENE_WIDTH / (scaledWidth - 2 * rackBleedPx) : 0,
+    extend = (Math.max(0, sceneWidth - maxScenePx) / 2) * perPixel,
+    bleed = rackBleedPx * perPixel + extend
   const rackOptions = {
     focus: focusGate,
     spacing: settings.spoolSpacing,
     angle: spoolViewAngle,
     bleed,
+    extend,
     fullOpacity: s.gate_full_opacity ?? 1,
     slide: sliding
       ? {
@@ -193,7 +200,7 @@ export function rack(m: Memory, c: Context) {
     s.gate_slide !== undefined,
   ))
   const visible = grid.lanes
-    .filter((lane) => lane.x > -140 && lane.x < SCENE_WIDTH + 140)
+    .filter((lane) => lane.x > -140 - extend && lane.x < SCENE_WIDTH + 140 + extend)
     .sort((a, b) => a.row - b.row || b.x - a.x)
   const lastRowY = Math.max(0, grid.rows - 1) * rowSpacing
   const enclosureBottom = 659 + lastRowY + mmuOffset

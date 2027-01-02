@@ -16,11 +16,13 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, watch, watchEffect } from 'vue'
 import ConfirmDialog from './components/ConfirmDialog.vue'
+import FileSummary from './components/FileSummary.vue'
 import ActionPrompt from './components/ActionPrompt.vue'
 import SettingsMenu from './components/SettingsMenu.vue'
 import ConnectionPanel from './panels/ConnectionPanel.vue'
 import ConsolePanel from './panels/ConsolePanel.vue'
 import FlowGuardPanel from './panels/FlowGuardPanel.vue'
+import FlowGraphPanel from './panels/FlowGraphPanel.vue'
 import LibraryPanel from './panels/LibraryPanel.vue'
 import ParametersPanel from './panels/ParametersPanel.vue'
 import PlaybackPanel from './panels/PlaybackPanel.vue'
@@ -44,6 +46,7 @@ import { useEditor } from './stores/editor'
 import { useLibrary } from './stores/library'
 import { usePage } from './stores/page'
 import { useTrace } from './stores/trace'
+import { useFlowGraph } from './stores/flowGraph'
 import { useUi } from './stores/ui'
 import { localeVersion, t } from './composables/useI18n'
 import { FALLBACK, chosenLocale, loadLocale, locale } from './core/i18n.ts'
@@ -55,8 +58,21 @@ watchEffect(() => {
   document.documentElement.dataset.theme = settings.values.theme
 })
 watchEffect(() => {
+  document.documentElement.dataset.pageWidth = ui.expanded ? 'fill' : settings.values.pageWidth
+})
+watchEffect(() => {
   loadLocale(chosenLocale(settings.values.language, navigator.languages)).catch(() => loadLocale(FALLBACK))
 })
+
+// The side column's panels, by their names in the layout
+const SIDE_PANELS = [
+  ['connection', ConnectionPanel],
+  ['playback', PlaybackPanel],
+  ['tool-mapping', ToolMappingPanel],
+  ['flowguard', FlowGuardPanel],
+  ['sensors', SensorsPanel],
+  ['parameters', ParametersPanel],
+] as const
 
 const stops: Array<() => void> = []
 onMounted(() => {
@@ -70,6 +86,7 @@ onMounted(() => {
     consoleLog: useConsoleLog(),
     prompt: usePrompt(),
     trace: useTrace(),
+    flowGraph: useFlowGraph(),
     capture: useCapture(),
     editor: useEditor(),
     library: useLibrary(),
@@ -97,24 +114,28 @@ onBeforeUnmount(() => stops.forEach((stop) => stop()))
       <SettingsMenu />
     </div>
   </header>
-  <main>
+  <!-- With no panel left in it the side column is gone, and the main area has the page -->
+  <main :class="{ 'side-empty': ui.sideEmpty }">
     <div class="left-column">
-      <ConnectionPanel />
-      <PlaybackPanel />
-      <ToolMappingPanel />
-      <FlowGuardPanel />
-      <SensorsPanel />
-      <ParametersPanel />
+      <!-- A side panel moved to the main area is drawn there, and is still the same panel -->
+      <Teleport v-for="[id, panel] in SIDE_PANELS" :key="id" to="#main-panels" :disabled="!ui.inMain(id)" defer>
+        <component :is="panel" />
+      </Teleport>
     </div>
-    <section>
+    <section id="main-panels">
       <ScenePanel />
       <ToolheadPanel />
       <LibraryPanel />
       <TracePanel />
+      <FlowGraphPanel />
       <StatusCapturePanel />
-      <ConsolePanel />
+      <!-- The console can be put in the side column, and is still the same panel -->
+      <Teleport to=".left-column" :disabled="!ui.inSide('console')" defer>
+        <ConsolePanel />
+      </Teleport>
     </section>
   </main>
   <ConfirmDialog />
+  <FileSummary />
   <ActionPrompt />
 </template>

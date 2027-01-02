@@ -18,7 +18,6 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useSettings, type Settings } from '../stores/settings'
 import { PLAYBACK_SPEEDS } from '../core/settings.ts'
 import { usePage } from '../stores/page'
-import { useLibrary } from '../stores/library'
 import { useUi } from '../stores/ui'
 import LayoutEditor from './LayoutEditor.vue'
 import SpoolStylePicker from './SpoolStylePicker.vue'
@@ -29,8 +28,7 @@ const EVENT_WINDOWS = [500, 1000, 2500, 5000, 10000]
 const version = __CONSOLE_VERSION__
 const settings = useSettings(),
   ui = useUi(),
-  page = usePage(),
-  library = useLibrary()
+  page = usePage()
 const open = ref(false)
 const toggle = ref<HTMLElement | null>(null),
   menu = ref<HTMLElement | null>(null)
@@ -40,9 +38,9 @@ const dark = computed({
   get: () => settings.values.theme === 'dark',
   set: (on) => settings.set('theme', on ? 'dark' : 'light'),
 })
-const drawer = computed({
-  get: () => settings.values.libraryLayout === 'drawer',
-  set: (on) => settings.set('libraryLayout', on ? 'drawer' : 'panel'),
+const fill = computed({
+  get: () => ui.expanded || settings.values.pageWidth === 'fill',
+  set: (on) => settings.set('pageWidth', on ? 'fill' : 'fixed'),
 })
 const spoolRealism = setting('spoolRealism'),
   spoolAngle = setting('spoolAngle'),
@@ -60,7 +58,8 @@ const bowden2 = speed('bowdenSpeed', 2),
   bowden4 = speed('bowdenSpeed', 4),
   purge4 = speed('purgeSpeed', 4),
   purge8 = speed('purgeSpeed', 8)
-const playbackSpeed = setting('playbackSpeed')
+const playbackSpeed = setting('playbackSpeed'),
+  pauseOnPrinting = setting('pauseOnPrinting')
 const playback = computed(() => page.viewMode !== 'live')
 // The status view replays what it has kept at the same speed; only telemetry has moves to shorten
 const playbackTitle = computed(() =>
@@ -145,21 +144,20 @@ onBeforeUnmount(() => {
         ></label>
       </div>
     </div>
-    <label class="playback-option"
-      ><input id="unit-logos" v-model="unitLogos" type="checkbox" />{{ t('Settings.UnitLogos') }}</label
-    >
-    <label class="playback-option"
-      ><input id="unit-names" v-model="unitNames" type="checkbox" />{{ t('Settings.UnitNames') }}</label
-    >
-    <label class="playback-option"
-      ><input id="tool-numbers" v-model="toolNumbers" type="checkbox" />{{ t('Settings.ToolNumbers') }}</label
-    >
-    <label class="playback-option"
-      ><input id="show-dimensions" v-model="showDimensions" type="checkbox" />{{ t('Settings.Dimensions') }}</label
-    >
-    <label v-show="library.available" class="playback-option"
-      ><input id="library-layout" v-model="drawer" type="checkbox" />{{ t('Settings.LibraryDrawer') }}</label
-    >
+    <div class="playback-speeds">
+      <label class="playback-option"
+        ><input id="unit-logos" v-model="unitLogos" type="checkbox" />{{ t('Settings.UnitLogos') }}</label
+      >
+      <label class="playback-option"
+        ><input id="unit-names" v-model="unitNames" type="checkbox" />{{ t('Settings.UnitNames') }}</label
+      >
+      <label class="playback-option"
+        ><input id="tool-numbers" v-model="toolNumbers" type="checkbox" />{{ t('Settings.ToolNumbers') }}</label
+      >
+      <label class="playback-option"
+        ><input id="show-dimensions" v-model="showDimensions" type="checkbox" />{{ t('Settings.Dimensions') }}</label
+      >
+    </div>
     <label class="nozzle-control setting-select" for="language"
       >{{ t('Settings.Language') }}
       <select id="language" v-model="language" :aria-label="t('Settings.LanguageLabel')">
@@ -179,6 +177,14 @@ onBeforeUnmount(() => {
       {{ t('Settings.PanelLayout') }}
     </div>
     <LayoutEditor />
+    <label
+      class="playback-option"
+      :class="{ overridden: ui.expanded }"
+      :data-tooltip="ui.expanded ? t('Settings.FillWidthAsked') : null"
+      ><input id="page-width" v-model="fill" type="checkbox" :disabled="ui.expanded" />{{
+        t('Settings.FillWidth')
+      }}</label
+    >
     <div id="telemetry-settings-divider" class="settings-divider" role="separator" :aria-label="playbackTitle">
       {{ playbackTitle }}
     </div>
@@ -209,20 +215,45 @@ onBeforeUnmount(() => {
           }}</span></span
         ></label
       >
-      <div v-if="playback" class="playback-speeds">
+      <div v-if="playback" class="playback-speeds extra">
+        <span class="playback-speeds-title">{{ t('Settings.Playback.Additional') }}</span>
+        <span class="playback-speeds-row">{{ t('Settings.Playback.BowdenMove') }}</span>
         <label class="playback-option"
-          ><input id="compress-bowden-2" v-model="bowden2" type="checkbox" />{{ t('Settings.Playback.Bowden2') }}</label
+          ><input
+            id="compress-bowden-2"
+            v-model="bowden2"
+            type="checkbox"
+            :aria-label="t('Settings.Playback.Bowden2')"
+          />{{ t('Settings.Playback.Rate', { value: 2 }) }}</label
         >
         <label class="playback-option"
-          ><input id="compress-bowden" v-model="bowden4" type="checkbox" />{{ t('Settings.Playback.Bowden4') }}</label
+          ><input
+            id="compress-bowden"
+            v-model="bowden4"
+            type="checkbox"
+            :aria-label="t('Settings.Playback.Bowden4')"
+          />{{ t('Settings.Playback.Rate', { value: 4 }) }}</label
+        >
+        <span class="playback-speeds-row">{{ t('Settings.Playback.Purge') }}</span>
+        <label class="playback-option"
+          ><input id="compress-purge" v-model="purge4" type="checkbox" :aria-label="t('Settings.Playback.Purge4')" />{{
+            t('Settings.Playback.Rate', { value: 4 })
+          }}</label
         >
         <label class="playback-option"
-          ><input id="compress-purge" v-model="purge4" type="checkbox" />{{ t('Settings.Playback.Purge4') }}</label
-        >
-        <label class="playback-option"
-          ><input id="compress-purge-8" v-model="purge8" type="checkbox" />{{ t('Settings.Playback.Purge8') }}</label
+          ><input
+            id="compress-purge-8"
+            v-model="purge8"
+            type="checkbox"
+            :aria-label="t('Settings.Playback.Purge8')"
+          />{{ t('Settings.Playback.Rate', { value: 8 }) }}</label
         >
       </div>
+      <label v-if="playback" class="playback-option" :data-tooltip="t('Settings.Playback.PauseOnPrintingTooltip')"
+        ><input id="pause-on-printing" v-model="pauseOnPrinting" type="checkbox" />{{
+          t('Settings.Playback.PauseOnPrinting')
+        }}</label
+      >
     </fieldset>
     <div v-if="ui.debugShown" id="debug-settings">
       <div class="settings-divider" role="separator" :aria-label="t('Settings.Debug.Label')">
@@ -248,6 +279,11 @@ onBeforeUnmount(() => {
       <label class="playback-option"
         ><input id="scale-boundaries" v-model="ui.debug.scaleBoundaries" type="checkbox" />{{
           t('Settings.Debug.ScaleBoundaries')
+        }}</label
+      >
+      <label class="playback-option"
+        ><input id="flow-debug" v-model="ui.debug.flowDebug" type="checkbox" />{{
+          t('Settings.Debug.FlowGuard')
         }}</label
       >
     </div>

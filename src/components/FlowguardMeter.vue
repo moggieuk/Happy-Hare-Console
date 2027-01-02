@@ -93,7 +93,7 @@ const label = computed(() =>
       <line class="dial-mark warning" :x1="TANGLE.x" :y1="TANGLE.y" :x2="C" :y2="C" stroke-dasharray="22,63" />
       <line class="dial-mark warning" :x1="CLOG.x" :y1="CLOG.y" :x2="C" :y2="C" stroke-dasharray="22,63" />
       <line class="dial-mark zero" :x1="ZERO.x" :y1="ZERO.y" :x2="C" :y2="C" stroke-dasharray="18,63" />
-      <text class="dial-heading" :x="C" y="64" text-anchor="middle">{{ meter.heading }}</text>
+      <text class="dial-heading dial-name" :x="C" y="64" text-anchor="middle">{{ meter.heading }}</text>
       <text class="dial-value" :class="{ warning: meter.triggered }" :x="C" y="79" text-anchor="middle">
         {{ meter.value }}
       </text>

@@ -17,6 +17,15 @@ is easy to get wrong.
 (`extras/mmu/telemetry/`, documented in its `extras/mmu/telemetry/README.md`). Nothing in this
 repository tests the producer, so:
 
+- The sync controller's records (`sync_feedback`, `sync_feedback_reset`, `flowguard`, and the session
+  record's `sync_feedback_history`) are the FlowGuard graph's and never steps: `TelemetryReplay.feed` hands them to
+  `StreamFlow` (`src/core/flow-stream.ts`) and returns. They are in the sequence like any record, are
+  sent only to a page that subscribes with `sync_feedback: true`, and there are thousands of them in a
+  print, so anything that counts records (the event window, a recording's limit) counts them apart.
+- An encoder's clog detection is not records of its own: it is more columns (`enc_...`) of the same
+  `sync_feedback` updates, named by the reset, and all of them (with `d_mm`) for a unit with no buffer. A gate's
+  updates are drawn as one `FlowView` at a time, `buffer` or `encoder` (`StreamFlow.views`, `history(gate, view)`).
+  A trip with `source: 'encoder'` belongs to the encoder's graph; one that names no source is the buffer's.
 - Do not start depending on a new field, label or sensor name without checking Happy Hare emits it
   on a printer as well as in the simulator.
 - Prefer an explicit field over matching text. Where the Console does match text (below), say so in

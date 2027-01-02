@@ -31,11 +31,14 @@ interface Choices {
   unitNames: boolean
   toolNumbers: boolean
   showDimensions: boolean
-  libraryLayout: 'drawer' | 'panel'
+  // The page held to its usual width, or as wide as the window
+  pageWidth: 'fixed' | 'fill'
   statusHistory: number
   bowdenSpeed: number
   purgeSpeed: number
   playbackSpeed: number
+  // Whether a recording played stops at each stretch of printing
+  pauseOnPrinting: boolean
   // The simulator's speed as last set here, as its factor (0 instant to 1 real time); -1 until it is set
   simulatorSpeed: number
   originCorner: OriginCorner
@@ -72,15 +75,23 @@ const SETTINGS: { [K in keyof Choices]: [usual: Choices[K], valid: Valid] } = {
   unitNames: [true, flag],
   toolNumbers: [true, flag],
   showDimensions: [true, flag],
-  libraryLayout: ['drawer', oneOf('drawer', 'panel')],
+  pageWidth: ['fixed', oneOf('fixed', 'fill')],
   statusHistory: [5000, oneOf(500, 1000, 2500, 5000, 10000)],
   bowdenSpeed: [2, oneOf(1, 2, 4)],
   purgeSpeed: [4, oneOf(1, 4, 8)],
   playbackSpeed: [2, within(1, PLAYBACK_SPEEDS)],
+  pauseOnPrinting: [false, flag],
   simulatorSpeed: [-1, (value) => typeof value === 'number' && (value === -1 || (value >= 0 && value <= 1))],
   originCorner: ['front-left', oneOf('front-left', 'front-right', 'rear-left', 'rear-right')],
   showActions: [false, flag],
   language: ['', (value) => value === '' || (typeof value === 'string' && Object.hasOwn(LOCALES, value))],
+}
+// Whether the page's address asks for the window's whole width, over what is chosen in Settings: `?expand=true`,
+// as Mainsail's navigation opens the Console in a frame. Given alone it is asked for; a value that says no is not
+const NO = ['false', '0', 'no', 'off']
+export function expandAsked(search: string) {
+  const value = new URLSearchParams(search).get('expand')
+  return value !== null && !NO.includes(value.trim().toLowerCase())
 }
 const MAX_PANELS = 64
 

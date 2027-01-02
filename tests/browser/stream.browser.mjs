@@ -94,6 +94,8 @@ test('printer telemetry arrives by subscription, is kept across a change of view
     await page
       .locator('#telemetry-file')
       .setInputFiles(new URL('../../src/fixtures/emu.json', import.meta.url).pathname)
+    // What the file holds is summed up first, and loaded on Ok
+    await page.locator('dialog.file-summary button[value=ok]').click()
     await page.waitForFunction(() => document.querySelector('#source-row').hidden)
     assert.ok(calls.includes('server.mmu.telemetry.unsubscribe'))
     const subscribed = calls.filter((c) => c === 'server.mmu.telemetry.subscribe').length

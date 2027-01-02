@@ -822,6 +822,9 @@ test('manual navigation retains the selected step annotation', () => {
   assert.equal(annotatedStep(events, events[1], true), events[1])
   assert.equal(annotatedStep(events, events[0], true), events[0])
   assert.equal(annotatedStep(events, events[1], false), events[0])
+  // A step called out over the scene is played for a while itself: the heading names it, not the move before it
+  const called = { seq: 9, kind: 'state', label: 'Print started', callout: {} }
+  assert.equal(annotatedStep([...events, called], called, false), called)
 })
 
 test('purge release has time to fall without shortening slower retractions', () => {
@@ -1409,9 +1412,18 @@ test('triggered sensors silently advance the visual tip but conflicting sensors 
   assert.deepEqual(constrainFilament(10, null, [triggered]), { tip: 20, warnings: [] })
   assert.ok(
     constrainFilament(10, null, [triggered, { name: 'exit', position: 15, state: false }]).warnings.includes(
-      'Presence sensors disagree',
+      'Sensors disagree about where the filament is: one is triggered beyond another that is untriggered',
     ),
   )
+  // A tip drawn back to sensors that are not triggered says so once, naming them
+  const clear = (name, position) => ({ name, position, state: false })
+  assert.deepEqual(constrainFilament(30, null, [clear('mmu_exit_0', 20)]), {
+    tip: 20,
+    warnings: ['Filament position adjusted because of untriggered sensor (mmu_exit_0)'],
+  })
+  assert.deepEqual(constrainFilament(30, null, [clear('mmu_exit_0', 20), clear('mmu_entry_0', 5)]).warnings, [
+    'Filament position adjusted because of untriggered sensors (mmu_exit_0, mmu_entry_0)',
+  ])
 })
 
 test('gate swap restores its starting grip in either playback direction', () => {
@@ -2341,4 +2353,19 @@ test('a park behind where the path map ends still moves with its filament', () =
   assert.equal(at(-240), 300)
   assert.equal(at(-200), 316)
   assert.equal(at(-300), 276)
+})
+
+test('a scene wider than usual gives the rack more room: more gates to a row, and less to scroll to', () => {
+  const options = { spacing: 54, angle: (77 * Math.PI) / 180, focus: 10 }
+  const units = [
+    { name: 'a', gates: Array.from({ length: 16 }, (_, i) => i), selector_type: 'LinearSelector' },
+    { name: 'b', gates: [16, 17, 18], selector_type: 'LinearSelector' },
+  ]
+  const usual = rackGrid(units, { ...options, bleed: 10 }),
+    wide = rackGrid(units, { ...options, bleed: 510, extend: 500 })
+  assert.equal(usual.units[0].rows, 2)
+  assert.equal(wide.units[0].rows, 1)
+  assert.ok(usual.overflow.left && !wide.overflow.left && !wide.overflow.right)
+  // With all of it in view there is nowhere to scroll to
+  assert.equal(rackGrid(units, { ...options, bleed: 510, extend: 500, manual: 100000 }).manual, 0)
 })

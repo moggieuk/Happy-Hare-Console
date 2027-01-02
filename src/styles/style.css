@@ -34,6 +34,10 @@ header {
   justify-content: space-between;
   align-items: center;
 }
+/* The page as wide as the window: the side column keeps its width and the main panels have the rest */
+[data-page-width='fill'] :is(header, main) {
+  max-width: none;
+}
 h1 {
   margin: 3px 0;
 }
@@ -54,12 +58,21 @@ h2 {
   font-size: 15px;
 }
 main {
-  max-width: 1400px;
+  /* The page's usual width, which it keeps to unless it is given the window's */
+  --page-width: 1400px;
+  max-width: var(--page-width);
   margin: auto;
   padding: 0 24px 30px;
   display: grid;
   grid-template-columns: 320px 1fr;
   gap: 16px;
+}
+/* No panel is left in the side column: the main area has its room too */
+main.side-empty {
+  grid-template-columns: minmax(0, 1fr);
+}
+main.side-empty > .left-column {
+  display: none;
 }
 .card.drop-target {
   outline: 2px dashed #3b82c4;
@@ -131,6 +144,10 @@ svg {
   max-height: none;
   margin: 0 -12px;
   width: calc(100% + 24px);
+}
+/* With nothing drawn yet it is no taller than a drawn scene is on a page of the usual width */
+#scene:empty {
+  max-height: 838px;
 }
 .controls {
   display: flex;
@@ -267,6 +284,10 @@ input {
   width: auto;
   margin: 0;
 }
+/* A choice the page's address has made is shown, and cannot be changed here */
+.playback-option.overridden {
+  opacity: 0.45;
+}
 /* The Bowden's speeds on the left, the purge's on the right */
 #playback-options {
   display: contents;
@@ -280,6 +301,26 @@ input {
   grid-auto-flow: column;
   gap: 10px 12px;
   margin: 10px 0 5px;
+}
+/* A row for the Bowden's speeds and a row for the purge's, named on their left */
+.playback-speeds.extra {
+  grid-template: auto auto / auto auto auto auto;
+  grid-auto-flow: row;
+  justify-content: start;
+  align-items: center;
+  gap: 8px 14px;
+}
+/* The title beside both rows, in the small gray of the slider's ends */
+.playback-speeds-title {
+  grid-row: 1 / span 2;
+  width: min-content;
+  font-size: 11px;
+  line-height: 1.3;
+  text-align: center;
+  opacity: 0.55;
+}
+.playback-speeds-row {
+  font-size: 12px;
 }
 .playback-speeds .playback-option {
   margin: 0;
@@ -362,59 +403,88 @@ input {
   color: #ff92ac;
 }
 
-/* The main panels, each full width or, where chosen, half: two half panels next to each other share a row */
+/* The main panels, each full width or, where chosen, two thirds, half, a third or a quarter: those next to each
+   other share a row. A row is twelve columns with a gap between them, and a panel made for the side column is never
+   wider there than the width it says, the others in its row having what it leaves */
 main > section {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
+  --gap: 16px;
+  /* The most a panel of a fixed width is where the row is narrow: a third of it, and never less than the
+     narrowest of them is */
+  --fixed-cap: max(174px, (100% + var(--gap)) / 3 - var(--gap));
+  --share: 1;
+  --row-fixed: 0px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap);
   align-self: start;
-  align-items: start;
+  align-items: flex-start;
 }
+/* Each panel says what share it has of the row, and what the fixed panels in the row take. Half a pixel short and
+   grown to fit, so that rounding never sends the last of a row to the next */
 main > section > * {
-  grid-column: 1 / -1;
   min-width: 0;
+  flex: 1 1 calc((100% + var(--gap) - (var(--row-fixed))) * var(--share) - var(--gap) - 0.5px);
 }
-main > section > .half {
-  grid-column: span 1;
+main > section > [data-fixed-width] {
+  flex: 0 0 min(var(--own-width), var(--fixed-cap));
+}
+/* The last of a row of fixed panels keeps the room they leave, so that the next row's first stays in its own */
+main > section > [data-row-end] {
+  margin-right: max(0px, 100% - (var(--row-fixed)) + var(--gap) - 1px);
+}
+/* With the side column empty a row holds four panels, so a fixed one is at most a quarter of it */
+main.side-empty > section {
+  --fixed-cap: max(174px, (100% + var(--gap)) / 4 - var(--gap));
 }
 /* Two panels in a row are as tall as the taller would be alone, the other's contents growing to fill it */
-main > section > .half {
+main > section > .shared {
   align-self: stretch;
 }
-main > section > .half:not(.collapsed, [hidden]) {
+main > section > .shared:not(.collapsed, [hidden]) {
   display: flex;
   flex-direction: column;
 }
-main > section > .half:not(.collapsed) > :is(#trace, #status-capture, #mini-console, #spool-wall, #thm-map) {
+main > section > .shared:not(.collapsed) > :is(#trace, #status-capture, #mini-console, #thm-map) {
   flex: 1 1 auto;
   min-height: 0;
 }
-main > section > .half:not(.collapsed) > #thm-map {
+main > section > .shared:not(.collapsed) > #thm-map {
   flex-basis: 330px;
   max-height: none;
 }
 /* Across the whole width the toolhead's map has half as much height again */
-main > section > :not(.half) > #thm-map {
+main > section > :not(.shared) > #thm-map {
   max-width: 1038px;
   max-height: 495px;
 }
-/* The library as a panel, and the trace, are as tall as the toolhead's: what they list takes what is left and scrolls */
-main > section > :is(#spool-library, [data-panel='trace']):not(.collapsed, [hidden], .resized) {
+/* The trace is as tall as the toolhead's panel: what it lists takes what is left and scrolls */
+main > section > [data-panel='trace']:not(.collapsed, [hidden], .resized) {
   min-height: 384px;
 }
-main > section > :is(#spool-library, [data-panel='trace']):not(.collapsed, [hidden]) {
+main > section > [data-panel='trace']:not(.collapsed, [hidden]) {
   display: flex;
   flex-direction: column;
-}
-main > section > #spool-library:not(.collapsed) > #spool-wall {
-  flex: 1 1 0;
-  min-height: 0;
-  max-height: none;
 }
 main > section > [data-panel='trace']:not(.collapsed) > :is(#trace, #status-capture) {
   flex: 1 1 0;
   min-height: 0;
   height: auto;
+}
+/* The contents of a panel made for the side column are one block, which in the side column is not there to the
+   layout. In the main area it keeps the width it has in the side column and sits in the middle of the panel, however far that is stretched */
+.panel-body {
+  display: contents;
+}
+main > section > :has(> .panel-body):not(.collapsed, [hidden]) {
+  display: flex;
+  flex-direction: column;
+}
+main > section > :not(.collapsed) > .panel-body {
+  display: block;
+  flex: none;
+  width: 282px;
+  max-width: 100%;
+  margin: auto;
 }
 /* A panel given a height of its own: what it lists or charts takes what is left */
 .resized:not(.collapsed, [hidden]) {
@@ -432,7 +502,8 @@ main > section > .resized:not(.collapsed) > :is(#trace, #status-capture, #mini-c
   position: relative;
   flex: none;
   height: 14px;
-  margin: 0 -18px -14px;
+  /* At the panel's foot whatever is above it: a panel held taller by the one beside it may have room to spare */
+  margin: auto -18px -14px;
   cursor: ns-resize;
   touch-action: none;
 }
@@ -464,27 +535,34 @@ body.resizing-panel {
   user-select: none;
 }
 /* A half panel's title is its short one */
-main > section > .half h2[data-short] {
+main > section > .shared h2[data-short] {
   font-size: 0;
 }
-main > section > .half h2[data-short]::after {
+main > section > .shared h2[data-short]::after {
   content: attr(data-short);
   font-size: 15px;
 }
 @media (max-width: 800px) {
-  main > section > .half {
-    grid-column: 1 / -1;
+  main > section > :not(.collapsed) > .panel-body {
+    width: auto;
+    margin: 0;
   }
-  main > section > .half h2[data-short] {
+  /* One column: every panel has the whole width, whatever the layout gives it */
+  main > section > * {
+    flex: 0 0 100% !important;
+    margin-right: 0 !important;
+  }
+  main > section > .shared h2[data-short] {
     font-size: 15px;
   }
-  main > section > .half h2[data-short]::after {
+  main > section > .shared h2[data-short]::after {
     content: none;
   }
 }
+/* To scale: the side column is as wide as a third of the main area */
 .layout-map {
   display: grid;
-  grid-template-columns: 1fr 2fr;
+  grid-template-columns: 1fr 3fr;
   gap: 6px;
   align-items: start;
 }
@@ -496,11 +574,66 @@ main > section > .half h2[data-short]::after {
   min-width: 0;
 }
 .layout-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
   gap: 3px;
 }
-.layout-row.lone .layout-tile {
+/* The side column with nothing in it: the main area has its room, and a faint outline is left where a tile is
+   dropped to have the column back */
+.layout-map.side-empty {
+  grid-template-columns: 12px 1fr;
+  align-items: stretch;
+}
+.layout-map.side-empty .layout-side {
+  border: 1px dashed #b9c7d3;
+  border-radius: 4px;
+  opacity: 0.7;
+}
+[data-theme='dark'] .layout-map.side-empty .layout-side {
+  border-color: #526779;
+}
+/* The room a row has left over, which its last panel has on the page: an arrow to where that panel would end */
+.layout-spare {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding: 0 14px 0 3px;
+  opacity: 0.8;
+}
+.layout-spare::before {
+  content: '';
+  flex: 1;
+  height: 0;
+  border-top: 2px solid #b9c7d3;
+}
+.layout-spare > span {
+  width: 6px;
+  height: 6px;
+  margin-left: -6px;
+  border: solid #b9c7d3;
+  border-width: 2px 2px 0 0;
+  transform: rotate(45deg);
+}
+.layout-spare::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 9px;
+  border: 2px solid #b9c7d3;
+  border-left: 0;
+  border-radius: 0 4px 4px 0;
+}
+[data-theme='dark'] .layout-spare::before,
+[data-theme='dark'] .layout-spare::after,
+[data-theme='dark'] .layout-spare > span {
+  border-color: #526779;
+}
+.layout-tile {
   flex: 0 0 calc(50% - 1.5px);
+}
+.layout-row.lone.third .layout-tile {
+  flex: 0 0 calc(33.3% - 2px);
 }
 /* On the page a half panel alone in its row has the whole row */
 .layout-row.lone::after {
@@ -534,6 +667,20 @@ main > section > .half h2[data-short]::after {
 .layout-side .layout-tile {
   flex: none;
 }
+/* A tile whose width a click changes: a small mark in its bottom right corner */
+.layout-tile.sizable {
+  position: relative;
+}
+.layout-tile.sizable::after {
+  content: '';
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  border: solid transparent;
+  border-width: 0 0 7px 7px;
+  border-bottom-color: currentColor;
+  opacity: 0.65;
+}
 .layout-tile[data-tile='scene'] {
   height: 33px;
   line-height: 29px;
@@ -545,9 +692,6 @@ main > section > .half h2[data-short]::after {
 }
 .layout-tile.absent {
   opacity: 0.45;
-}
-.layout-tile:disabled {
-  cursor: default;
 }
 .layout-tile.dragging {
   outline: 2px solid #f0a020;
@@ -565,7 +709,14 @@ body.dragging-layout .layout-tile {
   gap: 8px;
   margin-top: 6px;
 }
+/* Small enough to stand on one line beside the button */
+.layout-help .note {
+  margin: 0;
+  font-size: 10.5px;
+  white-space: nowrap;
+}
 .layout-reset {
+  flex: none;
   margin: 0;
   padding: 2px 10px;
   font-size: 11px;
@@ -704,6 +855,23 @@ body.dragging-layout .layout-tile {
   --dial-shade: #223140;
   --dial-frame: #344554;
 }
+/* In the main area the meters are one above the other, in a panel as wide as one of them. On a narrow screen, where
+   every panel has the whole width, they are side by side as in the side column */
+@media (min-width: 801px) {
+  main > section > :not(.collapsed) > .panel-body:has(> .flow-meters) {
+    width: auto;
+  }
+  main > section .flow-meters {
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+  }
+  main > section .flow-meter {
+    flex: none;
+    width: 136px;
+    max-width: 100%;
+  }
+}
 /* A unit with neither an encoder nor a sync-feedback buffer */
 .flow-none {
   margin: 0;
@@ -726,7 +894,7 @@ body.dragging-layout .layout-tile {
   text-align: center;
 }
 .flow-meter.dimmed {
-  opacity: 0.5;
+  opacity: 0.7;
 }
 .flow-meter svg {
   display: block;
@@ -772,6 +940,9 @@ body.dragging-layout .layout-tile {
 }
 .flow-meter .dial-value.warning {
   fill: var(--dial-warning);
+}
+.flow-meter .dial-name {
+  font-size: 10px;
 }
 .flow-meter .dial-note {
   font-size: 8px;
@@ -822,6 +993,11 @@ h2[data-tooltip] {
 }
 #console-tooltip {
   position: fixed;
+  /* It is shown as a popover, over an open list or dialog: none of a popover's own placing or frame */
+  inset: auto;
+  margin: 0;
+  border: 0;
+  overflow: visible;
   z-index: 70;
   top: calc(100% + 6px);
   left: 0;
@@ -932,6 +1108,22 @@ h2[data-tooltip] {
 .trace-type[data-type='state'] {
   color: #216342;
   background: #d8f2e2;
+}
+.trace-type[data-type='print'] {
+  color: #fff;
+  background: #7b3fc4;
+}
+[data-theme='dark'] .trace-type[data-type='print'] {
+  color: #1d1030;
+  background: #b98cf2;
+}
+.trace-type[data-type='printing'] {
+  color: #8a2f58;
+  background: #fbdfeb;
+}
+[data-theme='dark'] .trace-type[data-type='printing'] {
+  color: #ffdcec;
+  background: #7a3355;
 }
 [data-theme='dark'] .trace-type {
   color: #dce5ef;
@@ -1106,11 +1298,37 @@ select option:disabled,
   margin-top: 4px;
 }
 
+/* The mode line keeps to one line: what the step is of follows it smaller, and is cut short where it is too long */
 #mode {
+  display: flex;
+  align-items: baseline;
   font-size: 14px;
   line-height: 1.4;
   min-width: 0;
-  overflow-wrap: anywhere;
+  max-width: calc(100% - 32px);
+  white-space: nowrap;
+}
+#mode > :first-child {
+  flex: none;
+}
+.mode-detail {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 11px;
+  font-weight: 600;
+}
+.mode-detail::before {
+  content: '\00a0·\00a0';
+}
+@media (max-width: 800px) {
+  #mode {
+    flex-wrap: wrap;
+    white-space: normal;
+  }
+  #mode > :first-child {
+    flex: 0 1 auto;
+  }
 }
 
 .trace-type:is([data-type='gate_changed'], [data-type='gate_emptied']) {
@@ -1304,6 +1522,16 @@ select option:disabled,
 [data-theme='dark'] :is(#toolchange-ticks, .slider-ticks) span {
   background: #9bafbf;
 }
+/* Where a print starts and ends: taller, in the purple of its trace entry */
+:is(#toolchange-ticks, .slider-ticks) span[data-kind='print'] {
+  width: 3px;
+  height: 16px;
+  top: -3px;
+  background: #7b3fc4;
+}
+[data-theme='dark'] :is(#toolchange-ticks, .slider-ticks) span[data-kind='print'] {
+  background: #b98cf2;
+}
 
 .scene-annotations {
   position: absolute;
@@ -1419,6 +1647,39 @@ select option:disabled,
   font-weight: 700;
 }
 [data-theme='dark'] .scene-alert {
+  background: #30291c;
+  color: #f2ce8b;
+}
+/* A step said over the scene: a print starting or ending, and what is printed with */
+.scene-callout {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 5;
+  display: grid;
+  gap: 4px;
+  max-width: min(420px, 80%);
+  padding: 14px 18px 12px 20px;
+  border: 1px solid #c48b27;
+  border-radius: 8px;
+  background: #fff4d9;
+  color: #65430e;
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.25);
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: center;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+}
+.scene-callout strong {
+  font-size: 15px;
+}
+.scene-callout-hint {
+  font-size: 11px;
+  opacity: 0.85;
+}
+[data-theme='dark'] .scene-callout {
   background: #30291c;
   color: #f2ce8b;
 }
@@ -2045,6 +2306,27 @@ dialog.confirm button[value='cancel'] {
   color: inherit;
   border: 1px solid rgb(127 140 152 / 0.55);
 }
+dialog.file-summary {
+  max-width: 420px;
+}
+dialog.file-summary h2 {
+  margin: 0 0 4px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+dialog.file-summary dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 14px;
+  margin: 0 0 14px;
+}
+dialog.file-summary dt {
+  opacity: 0.7;
+}
+dialog.file-summary dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
 [data-theme='dark'] dialog.confirm {
   border-color: #344554;
   background: #1a2530;
@@ -2357,7 +2639,7 @@ button.collapse-toggle,
   transform: rotate(-90deg);
 }
 .collapsed > :not(.heading, .trace-footer, .command-row),
-.collapsed > .heading > :not(h2, .collapse-toggle, .thm-status, .console-live) {
+.collapsed > .heading > :not(h2, .collapse-toggle, .thm-status, .console-live, .flow-summary, #position) {
   display: none !important;
 }
 .collapsed > .heading {
@@ -2433,14 +2715,6 @@ button.collapse-toggle,
     order: 3;
     flex: 1 1 100%;
   }
-}
-.half .library-heading h2 {
-  flex: 0 0 auto;
-  white-space: nowrap;
-}
-.half .library-tools {
-  flex: 0 0 auto;
-  margin-left: auto;
 }
 #library-refresh {
   flex: none;
@@ -2751,4 +3025,503 @@ body.refusing-spool #console-tooltip {
 }
 .spool-style-preview {
   display: contents;
+}
+
+/* The FlowGuard graph: its lines keep the colors of Happy Hare's own plot */
+#flow-graph {
+  --flow-rd: #3d6fe0;
+  --flow-ref: #2e8b3a;
+  --flow-true: #9aa3ab;
+  --flow-sensor: #f08a24;
+  --flow-sensor-ui: #8c564b;
+  --flow-x: #a3a41f;
+  --flow-c: #6b7680;
+  --flow-headroom: #d957ae;
+  --flow-spring: #e0565b;
+  --flow-autotune: #2ca02c;
+  --flow-trip: #d8364b;
+  --flow-ink: #33485c;
+  --flow-faint: #8194a3;
+  --flow-grid: #e4eaf0;
+  --flow-fill: #f6f8fa;
+}
+[data-theme='dark'] #flow-graph {
+  --flow-rd: #6f9bff;
+  --flow-ref: #58c267;
+  --flow-true: #6c7a87;
+  --flow-sensor: #ffa24a;
+  --flow-sensor-ui: #c99a8f;
+  --flow-x: #d1d24a;
+  --flow-c: #9aa8b5;
+  --flow-headroom: #f080cd;
+  --flow-spring: #ff7a7f;
+  --flow-autotune: #4fd04f;
+  --flow-trip: #ff5468;
+  --flow-ink: #c3d2e0;
+  --flow-faint: #8194a3;
+  --flow-grid: #2a3947;
+  --flow-fill: #151f29;
+}
+#flow-graph > .heading {
+  gap: 10px;
+}
+.flow-summary {
+  font-size: 11px;
+  color: var(--flow-faint);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* The printer followed is what is drawn */
+.flow-summary.live::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: #48c982;
+}
+.flow-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  margin: 8px 0 6px;
+  font-size: 11px;
+}
+.flow-tools label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  font-size: 11px;
+}
+.flow-tools input[type='checkbox'] {
+  width: auto;
+  margin: 0;
+}
+.flow-cursor {
+  fill: none;
+  stroke: var(--flow-ink);
+  stroke-width: 1.5;
+  opacity: 0.9;
+}
+.flow-gate {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.flow-gate select {
+  /* Its title in the middle of its height, where the label beside it is */
+  align-items: center;
+  margin: 0;
+  padding: 2px 4px;
+  font-size: 11px;
+}
+.flow-gate-choice {
+  position: relative;
+  display: inline-grid;
+}
+.flow-gate-choice > :not(.flow-gate-arrow) {
+  grid-area: 1 / 1;
+}
+/* The widest entry, unseen, which the list takes its width from: the title's own size, and room for the triangle */
+.flow-gate-widest {
+  visibility: hidden;
+  padding: 0 24px 0 5px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.flow-gate select {
+  min-width: 0;
+}
+.flow-gate-arrow {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 18px;
+}
+/* Its list is under its title and in line with it: no tick's width before a gate, the one chosen in bold */
+@supports (appearance: base-select) {
+  .flow-gate select option {
+    padding: 4px;
+    font-size: 11px;
+  }
+  .flow-gate select option::checkmark {
+    display: none;
+  }
+  .flow-gate select option:checked {
+    font-weight: 700;
+  }
+}
+.flow-buttons {
+  display: inline-flex;
+  gap: 4px;
+}
+.flow-files {
+  margin-left: auto;
+}
+/* The zoom, over the plot's top right corner, clear of the scale's marks along its top: small and faint, so that what is drawn under it shows, until it is used */
+.flow-zoom {
+  position: absolute;
+  z-index: 1;
+  opacity: 0.55;
+  transition: opacity 0.15s;
+}
+.flow-zoom:is(:hover, :focus-within) {
+  opacity: 1;
+}
+.flow-zoom button {
+  padding: 2px 7px;
+  font-size: 10px;
+}
+.flow-buttons button {
+  margin: 0;
+  padding: 4px 9px;
+  font-size: 11px;
+}
+.flow-empty,
+.flow-note-line {
+  margin: 8px 0 0;
+  font-size: 11px;
+  color: var(--flow-faint);
+}
+.flow-graph {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+/* The top scale's title, above the plot's middle, and the box that says how its distance is counted */
+.flow-distance-title {
+  position: absolute;
+  top: 0;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  transform: translateX(-50%);
+  font-size: 9px;
+  line-height: 12px;
+  white-space: nowrap;
+  color: var(--flow-faint);
+}
+.flow-distance-title input[type='checkbox'] {
+  width: 10px;
+  height: 10px;
+  margin: 0;
+}
+.flow-frame {
+  position: relative;
+  height: 340px;
+  min-height: 120px;
+}
+/* Beside a taller panel the plot takes the height the row has to spare */
+main > section > #flow-graph.shared:not(.collapsed) > .flow-graph {
+  flex: 1 1 auto;
+}
+main > section > #flow-graph.shared:not(.collapsed) .flow-frame {
+  flex: 1 1 340px;
+  height: auto;
+}
+#flow-graph.resized:not(.collapsed) > .flow-graph {
+  flex: 1 1 0;
+}
+#flow-graph.resized:not(.collapsed) .flow-frame {
+  flex: 1 1 0;
+  height: auto;
+}
+.flow-plot,
+.flow-strip {
+  display: block;
+  touch-action: pan-y;
+  user-select: none;
+}
+.flow-plot {
+  position: absolute;
+  inset: 0;
+  cursor: crosshair;
+}
+.flow-plot:focus {
+  outline: none;
+}
+.flow-plot.keyed:focus-visible {
+  outline: 2px solid #3b82c4;
+  outline-offset: 1px;
+}
+.flow-box {
+  fill: none;
+  stroke: var(--flow-faint);
+  stroke-width: 1;
+}
+.flow-grid line {
+  stroke: var(--flow-grid);
+  stroke-width: 1;
+}
+.flow-scale line {
+  stroke: var(--flow-faint);
+  stroke-width: 1;
+}
+.flow-scale text,
+.flow-titles text {
+  font-size: 10px;
+  fill: var(--flow-ink);
+  font-variant-numeric: tabular-nums;
+}
+.flow-scale .flow-distance text,
+.flow-titles .flow-distance,
+.flow-titles .flow-end {
+  font-size: 9px;
+  fill: var(--flow-faint);
+}
+.flow-line {
+  fill: none;
+  stroke: var(--flow-ink);
+  stroke-width: 1;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.flow-line[data-trace='rd'],
+.flow-line[data-trace='correction'] {
+  stroke: var(--flow-rd);
+  stroke-width: 2;
+}
+.flow-line[data-trace='rd_tuned'] {
+  stroke: var(--flow-rd);
+  stroke-dasharray: 6 2 1 2;
+}
+.flow-line[data-trace='rd_true'] {
+  stroke: var(--flow-true);
+  stroke-width: 2;
+}
+.flow-line[data-trace='rd_ref'] {
+  stroke: var(--flow-ref);
+}
+.flow-line[data-trace='rd_ref_smoothed'] {
+  stroke: var(--flow-ref);
+  stroke-dasharray: 4 3;
+}
+.flow-line[data-trace='rd_target'] {
+  stroke: var(--flow-ref);
+  stroke-dasharray: 6 2 1 2;
+}
+.flow-line[data-trace='sensor'] {
+  stroke: var(--flow-sensor);
+  stroke-width: 2;
+}
+.flow-line[data-trace='sensor_ui'] {
+  stroke: var(--flow-sensor-ui);
+  stroke-dasharray: 1 2;
+}
+.flow-line[data-trace='x_est'] {
+  stroke: var(--flow-x);
+  stroke-dasharray: 4 3;
+}
+.flow-line[data-trace='c_est'] {
+  stroke: var(--flow-c);
+  stroke-dasharray: 4 3;
+}
+.flow-line[data-trace='headroom'],
+.flow-line[data-trace='level'],
+.flow-line[data-trace='enc_headroom'] {
+  stroke: var(--flow-headroom);
+  stroke-width: 2;
+}
+/* An encoder's clog detection: its least headroom, its detection length and the flow it measured */
+.flow-line[data-trace='enc_least'] {
+  stroke: var(--flow-headroom);
+  stroke-dasharray: 2 3;
+}
+.flow-line[data-trace='enc_length'] {
+  stroke: var(--flow-rd);
+}
+.flow-line[data-trace='enc_flow'] {
+  stroke: var(--flow-ref);
+}
+.flow-band {
+  fill: var(--flow-headroom);
+  opacity: 0.1;
+}
+/* Of a gate's two graphs, the one not drawn is the fainter */
+.flow-view button[aria-pressed='false'] {
+  opacity: 0.55;
+}
+/* Where FlowGuard was not watching */
+.flow-line.idle[data-trace] {
+  stroke-width: 1.5;
+  stroke-dasharray: 5 3;
+  opacity: 0.75;
+}
+.flow-line[data-trace='spring'] {
+  stroke: var(--flow-spring);
+  stroke-dasharray: 1 2;
+}
+.flow-autotune {
+  fill: var(--flow-autotune);
+  stroke: var(--flow-ink);
+  stroke-width: 0.8;
+}
+.flow-note {
+  fill: none;
+  stroke: var(--flow-rd);
+  stroke-width: 1.2;
+}
+.flow-reset-hit {
+  stroke: transparent;
+  stroke-width: 9;
+}
+.flow-moves {
+  fill: none;
+  stroke: var(--flow-faint);
+  stroke-width: 1;
+}
+.flow-limit {
+  stroke: var(--flow-headroom);
+  stroke-width: 1;
+  stroke-dasharray: 8 3 2 3;
+  opacity: 0.7;
+}
+.flow-trip {
+  fill: none;
+  stroke: var(--flow-trip);
+  stroke-width: 3;
+  stroke-dasharray: 8 3 2 3;
+  opacity: 0.75;
+}
+/* A trip the gate's other detector made: its line is thin and evenly dashed, and its dot is a ring */
+.flow-trip.other {
+  stroke-width: 1.5;
+  stroke-dasharray: 4 4;
+}
+.flow-scale .flow-trip-dot.other,
+.flow-key .flow-trip-dot.other {
+  fill: var(--flow-fill);
+  stroke: var(--flow-trip);
+  stroke-width: 1.5;
+}
+.flow-key .flow-trip.other {
+  stroke-width: 1.5;
+  stroke-dasharray: 2 2;
+}
+.flow-key .flow-trip-dot {
+  fill: var(--flow-trip);
+}
+.flow-scale .flow-trip-dot {
+  fill: var(--flow-trip);
+  stroke: var(--flow-fill);
+  stroke-width: 1;
+}
+.flow-reset {
+  fill: none;
+  stroke: var(--flow-ink);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+  opacity: 0.6;
+}
+.flow-cursor {
+  stroke: var(--flow-ink);
+  stroke-width: 1;
+  opacity: 0.5;
+  pointer-events: none;
+}
+.flow-selection,
+.flow-viewed {
+  fill: #3b82c4;
+  fill-opacity: 0.18;
+  stroke: #3b82c4;
+  stroke-width: 1;
+}
+/* What tripped FlowGuard, above the graph */
+.flow-banner {
+  margin: 6px 0 2px;
+  padding: 5px 8px;
+  border: 1px solid var(--flow-faint);
+  border-radius: 6px;
+  background: var(--flow-fill);
+  font-size: 11px;
+  line-height: 1.35;
+}
+.flow-parameter {
+  cursor: pointer;
+  text-decoration: underline dotted;
+}
+.flow-parameter:hover,
+.flow-parameter:focus-visible {
+  text-decoration: underline;
+}
+.flow-banner strong {
+  color: var(--flow-trip);
+}
+.flow-strip {
+  /* As wide as the plot, not as the panel */
+  flex: none;
+  align-self: flex-start;
+  margin-top: 4px;
+  border: 1px solid var(--flow-grid);
+  border-radius: 4px;
+  background: var(--flow-fill);
+}
+.flow-strip.zoomed {
+  cursor: grab;
+}
+/* The whole history is the background to the part in view, so it is drawn fainter than the graph */
+.flow-strip .flow-line {
+  stroke-width: 1;
+  stroke-dasharray: none;
+  opacity: 0.55;
+}
+.flow-strip .flow-trip {
+  stroke-width: 1.5;
+  opacity: 0.55;
+}
+.flow-readout {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  /* Room for the two lines its values take, so that pointing at the graph moves nothing under it */
+  min-height: 28px;
+  margin-top: 4px;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  color: var(--flow-faint);
+}
+.flow-readout b {
+  color: var(--flow-ink);
+}
+.flow-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin-top: 6px;
+}
+.flow-key,
+button.flow-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 1px 2px;
+  border-radius: 3px;
+  background: none;
+  color: var(--flow-ink);
+  font-size: 11px;
+  font-weight: 400;
+}
+button.flow-key[aria-pressed='false'] {
+  opacity: 0.4;
+  text-decoration: line-through;
+}
+.flow-key svg {
+  width: 22px;
+  height: 8px;
+  overflow: visible;
+}
+.flow-key svg[viewBox='0 0 10 8'] {
+  width: 10px;
+}
+.flow-key .flow-trip {
+  stroke-width: 2;
+  stroke-dasharray: none;
 }

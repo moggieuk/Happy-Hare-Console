@@ -26,7 +26,9 @@ import { purgeColor } from './purge.ts'
 import { bufferDevice, encoderDevice, sensedTip, shortenedHair } from './filament-motion.ts'
 import { finite, number, short, positions } from './util.ts'
 import { BYPASS, gateChange } from './bypass.ts'
+import { FILAMENT_POS_LOADED } from './constants.ts'
 import { t } from './i18n.ts'
+import { StreamFlow, isFlowRecord } from './flow-stream.ts'
 
 // How fast a filament no preload picked up is drawn going back to its entry sensor
 const RETURN_SPEED = 80
@@ -109,6 +111,8 @@ export function applyDelta(state: object, changes: StateChange[] | undefined) {
 }
 
 // A recording file as its records: one JSON document, or one per line
+// The most of the sync controller's updates a recording may hold: a day and more of printing
+const FLOW_LIMIT = 200000
 export function parseRecords(text: string): TelemetryRecord[] {
   if (text.length > 32 * 1024 * 1024) throw Error(t('Errors.Telemetry.TooLarge'))
   let records: TelemetryRecord[] | null
@@ -127,7 +131,9 @@ export function parseRecords(text: string): TelemetryRecord[] {
         }
       })
   }
-  if (!Array.isArray(records) || !records.length || records.length > 20000)
+  // The sync controller's updates are small and many, and are counted apart from the rest
+  const updates = Array.isArray(records) ? records.filter((r) => r?.event === 'sync_feedback').length : 0
+  if (!Array.isArray(records) || !records.length || records.length - updates > 20000 || updates > FLOW_LIMIT)
     throw Error(t('Errors.Telemetry.NotTelemetry'))
   return records
 }
@@ -158,6 +164,16 @@ export class TelemetryReplay extends SceneModel {
   pathStart = 0
   // The toolchange step of the command in progress
   operation?: ReplayEvent
+  // The stretches of printing so far: how many each gate has had, the print's toolchanges, whether a print is under
+  // way, and a stretch said at the print's start whose sync controller has yet to begin
+  uses: Record<number, number> = {}
+  printToolchanges = 0
+  printFrom = 0
+  inPrint = false
+  awaitingSync = false
+  startPrinting = false
+  // What the sync controller said of itself, which the FlowGuard graph draws: never a step
+  flow = new StreamFlow()
 
   accept(records: TelemetryRecord[]) {
     for (const record of records) this.feed(record)
@@ -182,6 +198,9 @@ export class TelemetryReplay extends SceneModel {
       this.session = record.session_id
       this.sequence = record.sequence
       this.checkpoint = Boolean(record.checkpoint)
+      // What the sync controller did before this baseline, a unit at a time
+      for (const kept of record.sync_feedback_history ?? [])
+        this.flow.accept({ ...kept, event: 'sync_feedback_history' })
       this.facts = copy(f)
       // What the printer reports of its units but telemetry does not carry: the Console adds it to the session
       for (const unit of Object.values(record.console_units || {})) {
@@ -207,6 +226,15 @@ export class TelemetryReplay extends SceneModel {
     if (!this.facts) throw Error(t('Errors.Telemetry.NoSnapshot'))
     if (record.sequence !== this.sequence + 1) throw Error(t('Errors.Telemetry.SequenceGap'))
     this.sequence = record.sequence
+    if (isFlowRecord(record)) {
+      // A gate newly synced outside a toolchange, in a print, is printed with again: after a pause, or where
+      // EndlessSpool loaded another spool. It begins a run on the FlowGuard graph, and is a use here
+      if (record.event === 'sync_feedback_reset' && record.hard !== false && this.inPrint && !this.operation) {
+        if (this.awaitingSync) this.awaitingSync = false
+        else this.printingStep(record)
+      }
+      return this.flow.accept(record)
+    }
     if (record.event === 'state_delta') {
       const before = this.snapshot(),
         changes = record.changes ?? []
@@ -311,6 +339,9 @@ export class TelemetryReplay extends SceneModel {
           { before, changes: configuration.map((c) => ({ name: c.path.join('.'), after: c.remove ? null : c.value })) },
           state,
         )
+      // A print that started on a loaded filament is printed with from its next update: a step of its own, after
+      // the print's start, since one record is never two steps
+      else if (this.startPrinting && !this.pending.size && this.printingStep(record, state)) this.startPrinting = false
       else
         this.emit(
           record,
@@ -458,6 +489,10 @@ export class TelemetryReplay extends SceneModel {
       }
       this.emit(record, 'toolchange', record.label || record.command, { before, telemetry: record })
       this.operation = this.events.at(-1)
+      this.awaitingSync = this.startPrinting = false
+      // A change of tool in a print, which its first load is not
+      if (this.inPrint && /^MMU_CHANGE_TOOL\b/.test(record.command || record.label || '') && this.printed())
+        this.printToolchanges++
     } else if (record.event === 'toolhead_move') {
       // The record is its own path
       const path = record as TelemetryRecord & ToolheadPath
@@ -472,10 +507,46 @@ export class TelemetryReplay extends SceneModel {
     } else if (record.event === 'toolchange_end') {
       if (this.operation) this.operation.tool = record.tool
       this.operation = undefined
-      this.emit(record, 'state', t('Trace.Steps.ToolchangeEnded'), { internal: true, telemetry: record })
+      // In a print, a filament now loaded is what is printed with from here: a step of its own, called out
+      if (!(['started', 'printing'].includes(String(mmu.print_state)) && this.printingStep(record)))
+        this.emit(record, 'state', t('Trace.Steps.ToolchangeEnded'), { internal: true, telemetry: record })
     } else if (record.event === 'record_mode') {
       this.emit(record, 'state', t('Trace.Steps.Recording', { mode: String(record.mode) }), {
         internal: true,
+        telemetry: record,
+      })
+    } else if (record.event === 'recording_start' || record.event === 'recording_end') {
+      // Where Happy Hare began and ended the recording of one toolchange: its load, the printing and its unload
+      const label =
+        record.event === 'recording_start'
+          ? t('Trace.Steps.RecordingStarted')
+          : t('Trace.Steps.RecordingEnded', { reason: String(record.reason ?? '') })
+      this.emit(record, 'state', label, { internal: true, telemetry: record })
+    } else if (record.event === 'print_start' || record.event === 'print_end') {
+      // Where a print began and ended, and the file it is of where Happy Hare knows one
+      const file = String(record.filename ?? '')
+      const label =
+        record.event === 'print_end'
+          ? t('Trace.Steps.PrintEnded', { state: String(record.print_state ?? '') })
+          : file
+            ? t('Trace.Steps.PrintStarted', { file })
+            : t('Trace.Steps.PrintStartedUnnamed')
+      // A print that starts with a filament loaded is printed with it at once
+      if (record.event === 'print_start') {
+        this.inPrint = true
+        this.printToolchanges = 0
+        this.printFrom = this.events.length
+      } else {
+        // How many toolchanges the print had is known now: each of its stretches says its own out of them
+        for (const step of this.events.slice(this.printFrom))
+          if (step.printing?.toolchange) step.printing.total = this.printToolchanges
+        this.inPrint = false
+      }
+      // With a filament loaded, what is printed with is said next: its sync controller may begin before that
+      this.startPrinting = this.awaitingSync = record.event === 'print_start' && Boolean(this.printingWith())
+      this.emit(record, 'state', label, {
+        callout: {},
+        print: record.event === 'print_start' ? 'start' : 'end',
         telemetry: record,
       })
     } else if (record.event === 'cut' && record.cutter === 'mmu') {
@@ -898,6 +969,55 @@ export class TelemetryReplay extends SceneModel {
       Object.entries(state.sensors).find(([name]) => short(name) === `mmu_${kind}_${gate}`)?.[1]
     const entry = reading('entry')
     return entry?.state === true && reading('exit')?.state !== true && finite(entry.position) ? entry.position : null
+  }
+
+  // The tool and gate that are loaded, as a step says them, and whether that gate's unit has a sync-feedback
+  // buffer, so that there is something of the printing to look at in the synchronization graph
+  printingWith() {
+    const { gate, tool, filament_pos: pos } = this.facts.printer.mmu
+    if (pos !== FILAMENT_POS_LOADED || gate < 0) return null
+    const unit = this.snapshot().unit_layouts.find((layout) => layout.gates.includes(gate))
+    return {
+      label: tool >= 0 ? t('Trace.Steps.PrintingWith', { tool, gate }) : t('Trace.Steps.PrintingWithGate', { gate }),
+      sync: Boolean(unit?.buffer),
+    }
+  }
+
+  // The stretch of printing that begins now: the next use of the loaded gate, after the print's latest toolchange
+  use() {
+    const { gate, tool } = this.facts.printer.mmu
+    this.uses[gate] = (this.uses[gate] ?? 0) + 1
+    return {
+      gate,
+      tool,
+      use: this.uses[gate],
+      ...(this.inPrint && this.printToolchanges ? { toolchange: this.printToolchanges } : {}),
+    }
+  }
+
+  // Whether the print under way has printed with anything yet
+  printed() {
+    return this.events.slice(this.printFrom).some((step) => step.printing)
+  }
+
+  // A step saying what is printed with from here, called out over the scene: false where nothing is loaded
+  printingStep(record: TelemetryRecord, state = this.snapshot()) {
+    const printing = this.printingWith()
+    if (!printing) return false
+    // What a purge left hanging from the nozzle falls as printing begins. Nothing draws the filament back before
+    // it, and the next retraction that would release it is the unload at the end of this stretch
+    const hotend = this.hotends[state.filament.extruder],
+      falls = hotend && hotend.extruded > hotend.base,
+      before = falls ? { ...state } : undefined
+    if (falls) state.purge_base_mm = hotend.base = hotend.extruded
+    this.emit(
+      record,
+      'state',
+      printing.label,
+      { callout: { sync: printing.sync }, printing: this.use(), telemetry: record, ...(before ? { before } : {}) },
+      state,
+    )
+    return true
   }
 
   emit(

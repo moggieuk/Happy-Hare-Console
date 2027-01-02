@@ -118,6 +118,10 @@ Running it again changes only the address of the entry, so a position, icon or t
 in `.theme/navi.json` is kept. A `navi.json` that is not a list of entries is left alone, and the
 installer prints the entry instead.
 
+The address ends in `?expand=true`, which has the Console use the whole width of the frame whatever
+"Use the window's whole width" is set to; in Settings that choice is then shown ticked and dimmed. Any
+address of the Console takes it, and `expand=false`, or leaving it off, goes by the setting.
+
 The entry's `target` is `embed`, which frames the Console in Mainsail's page. To have the link replace
 Mainsail in the tab, or open a new one, change it to `_self` or `_blank`. A Mainsail served over HTTPS
 cannot frame the Console's `http://` address, so use `_blank` there.

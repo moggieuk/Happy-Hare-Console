@@ -100,6 +100,12 @@ export function timelineMarkers(events: ReplayEvent[]) {
   })
 }
 
+// The timeline's marks: each toolchange, named for its tool, and where a print starts and ends
+export function timelineMarks(events: ReplayEvent[]): { index: number; label: string; kind?: string }[] {
+  const prints = events.flatMap((event, index) => (event.print ? [{ index, label: '', kind: 'print' }] : []))
+  return [...timelineMarkers(events), ...prints].sort((a, b) => a.index - b.index)
+}
+
 export function toolchangeIndex(events: ReplayEvent[], index: number, direction: number) {
   for (let i = index + direction; i >= 0 && i < events.length; i += direction)
     if (events[i].kind === 'toolchange') return i
@@ -108,8 +114,10 @@ export function toolchangeIndex(events: ReplayEvent[], index: number, direction:
 
 export function annotatedStep(events: ReplayEvent[], event: ReplayEvent, navigating: boolean) {
   if (navigating) return event
+  // What is played for a while: a move, a selection, or a step called out over the scene
   const animated = (item: ReplayEvent) =>
-    ['movement', 'gate_changed', 'gate_emptied', 'toolchange', 'selector_move'].includes(item.kind)
+    ['movement', 'gate_changed', 'gate_emptied', 'toolchange', 'selector_move'].includes(item.kind) ||
+    Boolean(item.callout)
   return animated(event) ? event : events.findLast((item) => item.seq <= event.seq && animated(item)) || event
 }
 
