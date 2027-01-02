@@ -67,6 +67,8 @@ export const usePage = defineStore('page', {
     pauseLocked: false,
     // The two status lines above the scene
     modeText: t('Status.Live'),
+    // What a played step is of, drawn smaller after the first
+    modeDetail: '',
     positionText: '',
     alerts: { error: box(), notice: box(), warning: box() } as Record<string, AlertBox>,
   }),
@@ -75,6 +77,11 @@ export const usePage = defineStore('page', {
     commandable: (state) => (state.live || state.paused) && !state.operating,
   },
   actions: {
+    // The mode line, and after it what a played step is of
+    showMode(text: string, detail = '') {
+      this.modeText = text
+      this.modeDetail = detail
+    },
     // Asks whether to load a file, given what it holds: true if so
     confirmFile(summary: FileSummary): Promise<boolean> {
       // One asked for while another waits takes its place

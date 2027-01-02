@@ -49,7 +49,12 @@ const callout = computed(() => {
   <Panel class="card" panel="scene" :name="t('Panels.Scene.Title')" heading-class="">
     <template #heading>
       <h2 id="mode" tabindex="0" :data-tooltip="t('Panels.Scene.About')" :aria-description="t('Panels.Scene.About')">
-        {{ page.modeText }}
+        <span>{{ page.modeText }}</span><span
+          v-if="page.modeDetail"
+          class="mode-detail"
+          :data-tooltip="page.modeDetail"
+          >{{ page.modeDetail }}</span
+        >
       </h2>
       <span id="position">{{ page.positionText }}</span>
     </template>

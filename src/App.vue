@@ -114,7 +114,8 @@ onBeforeUnmount(() => stops.forEach((stop) => stop()))
       <SettingsMenu />
     </div>
   </header>
-  <main>
+  <!-- With no panel left in it the side column is gone, and the main area has the page -->
+  <main :class="{ 'side-empty': ui.sideEmpty }">
     <div class="left-column">
       <!-- A side panel moved to the main area is drawn there, and is still the same panel -->
       <Teleport v-for="[id, panel] in SIDE_PANELS" :key="id" to="#main-panels" :disabled="!ui.inMain(id)" defer>
@@ -128,7 +129,10 @@ onBeforeUnmount(() => stops.forEach((stop) => stop()))
       <TracePanel />
       <FlowGraphPanel />
       <StatusCapturePanel />
-      <ConsolePanel />
+      <!-- The console can be put in the side column, and is still the same panel -->
+      <Teleport to=".left-column" :disabled="!ui.inSide('console')" defer>
+        <ConsolePanel />
+      </Teleport>
     </section>
   </main>
   <ConfirmDialog />

@@ -58,7 +58,8 @@ const bowden2 = speed('bowdenSpeed', 2),
   bowden4 = speed('bowdenSpeed', 4),
   purge4 = speed('purgeSpeed', 4),
   purge8 = speed('purgeSpeed', 8)
-const playbackSpeed = setting('playbackSpeed')
+const playbackSpeed = setting('playbackSpeed'),
+  pauseOnPrinting = setting('pauseOnPrinting')
 const playback = computed(() => page.viewMode !== 'live')
 // The status view replays what it has kept at the same speed; only telemetry has moves to shorten
 const playbackTitle = computed(() =>
@@ -243,6 +244,11 @@ onBeforeUnmount(() => {
           />{{ t('Settings.Playback.Rate', { value: 8 }) }}</label
         >
       </div>
+      <label v-if="playback" class="playback-option" :data-tooltip="t('Settings.Playback.PauseOnPrintingTooltip')"
+        ><input id="pause-on-printing" v-model="pauseOnPrinting" type="checkbox" />{{
+          t('Settings.Playback.PauseOnPrinting')
+        }}</label
+      >
     </fieldset>
     <div v-if="ui.debugShown" id="debug-settings">
       <div class="settings-divider" role="separator" :aria-label="t('Settings.Debug.Label')">

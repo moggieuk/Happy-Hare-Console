@@ -5,8 +5,9 @@
  * Copyright (C) 2022-2026  moggieuk#6538 (discord)
  *                          moggieuk@hotmail.com
  *
- * Goal: Where the page's panels go: the order of the side column's, the order and width (full, two thirds, half
- *       or third) of the main area's, and which of the side's have been moved there
+ * Goal: Where the page's panels go: the order of the side column's, the order and width (full, two thirds, half,
+ *       third or, with the side column empty, quarter) of the main area's, and which of the side's have been moved
+ *       there
  *
  * (\_/)
  * ( *,*)
@@ -25,10 +26,11 @@ import type { MessageKey } from './i18n.ts'
 type Column = 'side' | 'main'
 interface Tile {
   id: string
-  // At most one of the three, and none for the full width
+  // At most one of the four, and none for the full width
   twoThirds?: boolean
   half?: boolean
   third?: boolean
+  quarter?: boolean
   // Its height in pixels, where it has been given one
   height?: number
 }
@@ -58,6 +60,9 @@ export const PANELS: Record<Column, PanelName[]> = {
 }
 // A side panel can be moved to the main area, where it starts a third wide: about the width it was made for
 export const isSide = (id: string) => PANELS.side.some(([name]) => name === id)
+// The console is a main panel that can be put in the side column too, where it is that column's width
+const SIDE_TOO = ['console']
+export const canBeSide = (id: string) => isSide(id) || SIDE_TOO.includes(id)
 // Most are made for the side column's width, and keep it there: their contents stay that size in the middle of a
 // larger panel. What the sensors' panel lists has the room it is given, so in the main area it can be made wider
 const FLUID = ['sensors']
@@ -100,11 +105,16 @@ export function normalizeLayout(saved: unknown): Layout {
   const { side, main: tiles } = saved as { side?: unknown; main?: unknown }
   const main: Tile[] = Array.isArray(tiles) ? tiles.filter((tile) => tile && typeof tile.id === 'string') : []
   const known = { side: PANELS.side.map(([id]) => id), main: PANELS.main.map(([id]) => id) }
-  // The main area's own panels and the side's that were moved to it
-  const placed = [...new Set(main.map((tile) => tile.id))].filter((id) => known.main.includes(id) || isSide(id))
-  const kept = [...new Set(Array.isArray(side) ? (side as unknown[]) : [])].filter(
-    (id): id is string => typeof id === 'string' && isSide(id) && !placed.includes(id),
+  const listed = [...new Set(Array.isArray(side) ? (side as unknown[]) : [])].filter(
+    (id): id is string => typeof id === 'string',
   )
+  // A main panel saved in the side column is there, whatever the main area says of it
+  const away = listed.filter((id) => SIDE_TOO.includes(id))
+  // The main area's own panels and the side's that were moved to it
+  const placed = [...new Set(main.map((tile) => tile.id))].filter(
+    (id) => (known.main.includes(id) || isSide(id)) && !away.includes(id),
+  )
+  const kept = listed.filter((id) => away.includes(id) || (isSide(id) && !placed.includes(id)))
   const narrow = main.filter((tile) => canSetWidth(tile.id))
   const widths = new Map(narrow.map((tile) => [tile.id, widthOf(tile)]))
   const heights = new Map(
@@ -114,7 +124,7 @@ export function normalizeLayout(saved: unknown): Layout {
   )
   return {
     side: [...kept, ...known.side.filter((id) => !kept.includes(id) && !placed.includes(id))],
-    main: [...placed, ...known.main.filter((id) => !placed.includes(id))].map((id): Tile => ({
+    main: [...placed, ...known.main.filter((id) => !placed.includes(id) && !away.includes(id))].map((id): Tile => ({
       id,
       ...WIDTHS[keepsSize(id) ? 'third' : (widths.get(id) ?? 'full')].flag,
       ...(heights.has(id) && { height: heights.get(id) }),
@@ -126,43 +136,64 @@ const columnOf = (layout: Layout, id: string): Column | null =>
   layout.side.includes(id) ? 'side' : layout.main.some((tile) => tile.id === id) ? 'main' : null
 
 // The panel moved to stand at `index` of a column, counted with the panel taken out: its own column, or for a side
-// panel either. In the main area a side panel is a third wide
+// panel and the console either. In the main area a side panel is a third wide, and the console the full width
 export function moveTile(layout: Layout, id: string, index: number, to?: Column): Layout {
   const from = columnOf(layout, id),
     column = to ?? from
-  if (!from || !column || (column !== from && !isSide(id))) return layout
+  if (!from || !column || (column !== from && !canBeSide(id))) return layout
   const at = (length: number) => Math.max(0, Math.min(length, index))
   const side = layout.side.filter((other) => other !== id),
     main = layout.main.filter((tile) => tile.id !== id)
   if (column === 'side') side.splice(at(side.length), 0, id)
-  else main.splice(at(main.length), 0, layout.main.find((tile) => tile.id === id) ?? { id, third: true })
+  else
+    main.splice(
+      at(main.length),
+      0,
+      layout.main.find((tile) => tile.id === id) ?? (isSide(id) ? { id, third: true } : { id }),
+    )
   return { ...layout, side, main }
 }
 
-// A row is six columns wide, and a tile takes this many of them
-export const ROW_SPAN = 6
+// A row is twelve columns wide, and a tile takes this many of them
+export const ROW_SPAN = 12
 // The widths a panel may have, widest first, each with how many of the row's columns it takes and how a tile says it
-export type Width = 'full' | 'twoThirds' | 'half' | 'third'
+export type Width = 'full' | 'twoThirds' | 'half' | 'third' | 'quarter'
 const WIDTHS: Record<Width, { span: number; flag: Partial<Tile> }> = {
-  full: { span: 6, flag: {} },
-  twoThirds: { span: 4, flag: { twoThirds: true } },
-  half: { span: 3, flag: { half: true } },
-  third: { span: 2, flag: { third: true } },
+  full: { span: 12, flag: {} },
+  twoThirds: { span: 8, flag: { twoThirds: true } },
+  half: { span: 6, flag: { half: true } },
+  third: { span: 4, flag: { third: true } },
+  quarter: { span: 3, flag: { quarter: true } },
 }
 const ORDER = Object.keys(WIDTHS) as Width[]
 // The narrowest it says, so that one saved with more than one is still one width
 export const widthOf = (tile: Tile): Width =>
-  tile.third ? 'third' : tile.half ? 'half' : tile.twoThirds ? 'twoThirds' : 'full'
-export const spanOf = (tile: Tile) => WIDTHS[widthOf(tile)].span
+  tile.quarter ? 'quarter' : tile.third ? 'third' : tile.half ? 'half' : tile.twoThirds ? 'twoThirds' : 'full'
 
-// The panel's next width: full, then two thirds, then half, then third, then full again
+// With no panel left in the side column the main area has its room too, and a row holds four panels, not three
+export const sideEmpty = (layout: Layout) => layout.side.length === 0
+// The widths there are to choose from: a quarter only where the side column is empty
+const widthsIn = (quarters: boolean) => (quarters ? ORDER : ORDER.filter((width) => width !== 'quarter'))
+// The width a tile has in this layout. A quarter is kept by the tile and is a third for as long as the side column
+// has a panel, so four in a row become three and one in the next. A panel of a fixed width takes a quarter of a
+// row where the side column is empty, so four of those fit one too
+export function widthIn(layout: Layout, tile: Tile): Width {
+  const width = widthOf(tile)
+  if (sideEmpty(layout)) return keepsSize(tile.id) ? 'quarter' : width
+  return width === 'quarter' ? 'third' : width
+}
+export const spanIn = (layout: Layout, tile: Tile) => WIDTHS[widthIn(layout, tile)].span
+
+// The panel's next width: full, then two thirds, then half, then third, then with the side column empty quarter,
+// then full again
 export function cycleWidth(layout: Layout, id: string): Layout {
   if (!canSetWidth(id) || !layout.main.some((tile) => tile.id === id)) return layout
+  const order = widthsIn(sideEmpty(layout))
   return {
     ...layout,
     main: layout.main.map((tile) => {
       if (tile.id !== id) return tile
-      const next = ORDER[(ORDER.indexOf(widthOf(tile)) + 1) % ORDER.length]
+      const next = order[(order.indexOf(widthIn(layout, tile)) + 1) % order.length]
       return { id: tile.id, ...WIDTHS[next].flag, ...(tile.height !== undefined && { height: tile.height }) }
     }),
   }
@@ -180,10 +211,10 @@ export function setWidth(layout: Layout, id: string, width: Width): Layout {
   }
 }
 // The width a panel of the width given has in a row with this many columns left: its own where that fits, else the
-// widest that does, and its own again where none does
-export function widthToFit(width: Width, room: number): Width {
+// widest that does, and its own again where none does. `quarters` says whether a quarter is one it may be given
+export function widthToFit(width: Width, room: number, quarters = false): Width {
   if (WIDTHS[width].span <= room) return width
-  return ORDER.find((other) => WIDTHS[other].span <= room) ?? width
+  return widthsIn(quarters).find((other) => WIDTHS[other].span <= room) ?? width
 }
 
 // The panels given a height, or with `null` their usual one again
@@ -207,7 +238,7 @@ export function mainRows(layout: Layout, shown: (id: string) => boolean = () => 
   const rows: string[][] = []
   let room = 0
   for (const tile of layout.main) {
-    const span = spanOf(tile)
+    const span = spanIn(layout, tile)
     if (span > room) {
       rows.push([])
       room = ROW_SPAN
@@ -223,7 +254,12 @@ export function mainRows(layout: Layout, shown: (id: string) => boolean = () => 
 export function mainSpans(layout: Layout, shown: (id: string) => boolean = () => true) {
   const spans = new Map<string, number>()
   for (const row of mainRows(layout, shown)) {
-    const own = row.map((id) => spanOf(layout.main.find((tile) => tile.id === id)!))
+    const own = row.map((id) =>
+      spanIn(
+        layout,
+        layout.main.find((tile) => tile.id === id)!,
+      ),
+    )
     const spare = ROW_SPAN - own.reduce((sum, span) => sum + span, 0)
     row.forEach((id, index) => spans.set(id, own[index] + (index === row.length - 1 ? spare : 0)))
   }
@@ -244,9 +280,10 @@ export function mainShares(layout: Layout, shown: (id: string) => boolean = () =
     const free = row.filter((id) => !fixedWidth(id))
     const rowFixed = row.map(fixedWidth).filter(Boolean)
     // What the last of the row was given to fill the row is the last free panel's where a fixed one ends it
-    const own = free.map((id) => (id === row.at(-1) ? spans.get(id)! : spanOf(layout.main.find((t) => t.id === id)!)))
+    const tile = (id: string) => layout.main.find((each) => each.id === id)!
+    const own = free.map((id) => (id === row.at(-1) ? spans.get(id)! : spanIn(layout, tile(id))))
     if (rowFixed.length && free.length && fixedWidth(row.at(-1)!))
-      own[own.length - 1] += spans.get(row.at(-1)!)! - WIDTHS.third.span
+      own[own.length - 1] += spans.get(row.at(-1)!)! - spanIn(layout, tile(row.at(-1)!))
     const total = own.reduce((sum, span) => sum + span, 0)
     for (const id of row) {
       const at = free.indexOf(id)
@@ -254,4 +291,14 @@ export function mainShares(layout: Layout, shown: (id: string) => boolean = () =
     }
   }
   return shares
+}
+
+// The last panel of each row in which every panel is a fixed width. Nothing in such a row grows to fill it, so
+// that panel keeps the room the row has left: the panel after it would otherwise come up beside it
+export function fixedRowEnds(layout: Layout, shown: (id: string) => boolean = () => true) {
+  return new Set(
+    mainRows(layout, shown)
+      .filter((row) => row.every(fixedWidth))
+      .map((row) => row.at(-1)!),
+  )
 }

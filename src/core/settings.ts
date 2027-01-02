@@ -37,6 +37,8 @@ interface Choices {
   bowdenSpeed: number
   purgeSpeed: number
   playbackSpeed: number
+  // Whether a recording played stops at each stretch of printing
+  pauseOnPrinting: boolean
   // The simulator's speed as last set here, as its factor (0 instant to 1 real time); -1 until it is set
   simulatorSpeed: number
   originCorner: OriginCorner
@@ -78,6 +80,7 @@ const SETTINGS: { [K in keyof Choices]: [usual: Choices[K], valid: Valid] } = {
   bowdenSpeed: [2, oneOf(1, 2, 4)],
   purgeSpeed: [4, oneOf(1, 4, 8)],
   playbackSpeed: [2, within(1, PLAYBACK_SPEEDS)],
+  pauseOnPrinting: [false, flag],
   simulatorSpeed: [-1, (value) => typeof value === 'number' && (value === -1 || (value >= 0 && value <= 1))],
   originCorner: ['front-left', oneOf('front-left', 'front-right', 'rear-left', 'rear-right')],
   showActions: [false, flag],

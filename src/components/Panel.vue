@@ -57,11 +57,12 @@ const rowFixed = computed(
   () =>
     ui
       .share(props.panel)
-      .rowFixed.map((width) => `(min(${width}px, var(--third)) + var(--gap))`)
+      .rowFixed.map((width) => `(min(${width}px, var(--fixed-cap)) + var(--gap))`)
       .join(' + ') || '0px',
 )
 
-const resizable = computed(() => canResize(props.panel) && !collapsed.value)
+// In the side column a panel is as tall as its contents
+const resizable = computed(() => canResize(props.panel) && !collapsed.value && ui.inMain(props.panel))
 const height = computed(() => (resizable.value ? ui.height(props.panel) : null))
 const STEP_PX = 16
 let drag: { y: number; from: number; moved: boolean } | null = null
@@ -121,6 +122,7 @@ defineExpose({ expand: () => ui.expand(entry), toggle: () => ui.toggle(entry), c
     :hidden="hidden"
     :data-panel="panel"
     :data-fixed-width="!drawer && ui.share(panel).fixed ? '' : undefined"
+    :data-row-end="!drawer && ui.endsFixedRow(panel) ? '' : undefined"
     :style="
       drawer
         ? undefined

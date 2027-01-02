@@ -28,6 +28,9 @@ import {
   setWidth,
   widthToFit,
   keepsSize,
+  sideEmpty,
+  fixedRowEnds,
+  widthIn,
 } from './layout.ts'
 
 // Every side panel in the side column and the graph the full width, as a layout saved before the meters started in
@@ -134,30 +137,30 @@ test('a panel joins the row before it where there is room, and the last in a row
     [['scene'], ['trace', 'flow-graph'], ['console']],
   )
   assert.deepEqual(Object.fromEntries(mainSpans(thirds, (id) => id !== 'toolhead-movement')), {
-    scene: 6,
-    trace: 2,
-    'flow-graph': 4,
-    console: 6,
+    scene: 12,
+    trace: 4,
+    'flow-graph': 8,
+    console: 12,
   })
   // A half and a third fit one row, and the third after them has the next
   const mixed = widths(thirds, 'toolhead-movement', 'toolhead-movement', 'toolhead-movement')
   assert.deepEqual(mainRows(mixed), [['scene'], ['toolhead-movement', 'trace'], ['flow-graph'], ['console']])
   assert.deepEqual(Object.fromEntries(mainSpans(mixed)), {
-    scene: 6,
-    'toolhead-movement': 3,
-    trace: 3,
-    'flow-graph': 6,
-    console: 6,
+    scene: 12,
+    'toolhead-movement': 6,
+    trace: 6,
+    'flow-graph': 12,
+    console: 12,
   })
   // Two thirds and a third fill a row between them
   const wide = widths(thirds, 'toolhead-movement', 'toolhead-movement')
   assert.deepEqual(mainRows(wide), [['scene'], ['toolhead-movement', 'trace'], ['flow-graph'], ['console']])
   assert.deepEqual(Object.fromEntries(mainSpans(wide)), {
-    scene: 6,
-    'toolhead-movement': 4,
-    trace: 2,
-    'flow-graph': 6,
-    console: 6,
+    scene: 12,
+    'toolhead-movement': 8,
+    trace: 4,
+    'flow-graph': 12,
+    console: 12,
   })
   const saved = normalizeLayout({
     main: [
@@ -199,7 +202,7 @@ test('a side panel moves to the main area as a third, and back, and a main panel
 })
 
 test('a side panel in the main area is a fixed width, and the others in its row share what it leaves', () => {
-  // Beside nothing fixed a panel's share is its columns of the six
+  // Beside nothing fixed a panel's share is its columns of the twelve
   const plain = mainShares(PLAIN)
   assert.deepEqual(plain.get('toolhead-movement'), { fixed: 0, share: 0.5, rowFixed: [] })
   assert.deepEqual(plain.get('scene'), { fixed: 0, share: 1, rowFixed: [] })
@@ -235,17 +238,72 @@ test('the clog and tangle meters start in the main area, a narrow panel to the l
 })
 
 test('a panel dragged to the room a row has left is made the widest that fits there', () => {
-  assert.equal(widthToFit('full', 3), 'half')
-  assert.equal(widthToFit('full', 4), 'twoThirds')
-  assert.equal(widthToFit('twoThirds', 2), 'third')
+  assert.equal(widthToFit('full', 6), 'half')
+  assert.equal(widthToFit('full', 8), 'twoThirds')
+  assert.equal(widthToFit('twoThirds', 4), 'third')
   // One that fits keeps its width, and so does one that no width would make fit
-  assert.equal(widthToFit('third', 4), 'third')
-  assert.equal(widthToFit('half', 1), 'half')
+  assert.equal(widthToFit('third', 8), 'third')
+  assert.equal(widthToFit('half', 2), 'half')
+  // A quarter is given only where the side column is empty
+  assert.equal(widthToFit('half', 3), 'half')
+  assert.equal(widthToFit('half', 3, true), 'quarter')
   // The console after the toolhead's half, with the trace moved away, shares its row as a half
   const apart = moveTile(PLAIN, 'trace', 5)
-  const fitted = setWidth(moveTile(apart, 'console', 2), 'console', widthToFit('full', 3))
+  const fitted = setWidth(moveTile(apart, 'console', 2), 'console', widthToFit('full', 6))
   assert.deepEqual(mainRows(fitted).slice(1, 2), [['toolhead-movement', 'console']])
   // A panel whose width cannot be set is left as it is
   assert.equal(setWidth(PLAIN, 'scene', 'half'), PLAIN)
   assert.equal(setWidth(PLAIN, 'flow-graph', 'full'), PLAIN)
+})
+
+test('with the side column empty a row holds four panels, which are three again once a panel is back in it', () => {
+  // Every side panel moved to the end of the main area
+  const emptied = PLAIN.side.reduce((layout, id) => moveTile(layout, id, 99, 'main'), PLAIN)
+  assert.ok(sideEmpty(emptied) && !sideEmpty(PLAIN))
+  const tile = (layout, id) => layout.main.find((each) => each.id === id)
+  // A quarter follows a third only there: with a panel in the side column a third is followed by full
+  const third = (layout, id) => setWidth(layout, id, 'third')
+  assert.equal(widthIn(emptied, tile(cycleWidth(third(emptied, 'trace'), 'trace'), 'trace')), 'quarter')
+  assert.equal(widthIn(PLAIN, tile(cycleWidth(third(PLAIN, 'trace'), 'trace'), 'trace')), 'full')
+  const ids = ['toolhead-movement', 'trace', 'flow-graph', 'console']
+  const four = ids.reduce((layout, id) => setWidth(layout, id, 'quarter'), emptied)
+  assert.deepEqual(mainRows(four).slice(0, 2), [['scene'], ids])
+  assert.deepEqual(
+    ids.map((id) => mainShares(four).get(id).share),
+    [0.25, 0.25, 0.25, 0.25],
+  )
+  // Four panels of a fixed width share a row too, each no wider than it is
+  assert.deepEqual(mainRows(four)[2], ['connection', 'playback', 'tool-mapping', 'flowguard'])
+  assert.deepEqual(mainShares(four).get('playback'), { fixed: 320, share: 0, rowFixed: [320, 320, 320, 174] })
+  // A panel back in the side column: the four are thirds, three to a row and the fourth in the next
+  const back = moveTile(four, 'connection', 0, 'side')
+  assert.deepEqual(mainRows(back).slice(1, 3), [ids.slice(0, 3), ['console', 'playback', 'tool-mapping']])
+  assert.equal(widthIn(back, tile(back, 'trace')), 'third')
+  // The quarter is kept, and is one again when the column is emptied; saved, the layout reads back as it was
+  assert.deepEqual(mainRows(moveTile(back, 'connection', 99, 'main')).slice(0, 2), [['scene'], ids])
+  assert.deepEqual(normalizeLayout(JSON.parse(JSON.stringify(four))), four)
+})
+
+test('the last of a row of fixed panels is marked, to hold the room the row leaves', () => {
+  const emptied = PLAIN.side.reduce((layout, id) => moveTile(layout, id, 99, 'main'), PLAIN)
+  // Connection, playback, tool mapping and the meters fill a row between them; the parameters follow the sensors
+  assert.deepEqual([...fixedRowEnds(emptied)], ['flowguard'])
+  // A row with a panel that grows needs no such mark, and one off the page is not counted
+  assert.deepEqual([...fixedRowEnds(DEFAULT_LAYOUT)], [])
+  assert.deepEqual([...fixedRowEnds(emptied, (id) => id !== 'flowguard')], ['tool-mapping'])
+})
+
+test('the console can be put in the side column, and back in the main area is the full width', () => {
+  const aside = moveTile(PLAIN, 'console', 1, 'side')
+  assert.deepEqual(aside.side.slice(0, 3), ['connection', 'console', 'playback'])
+  assert.ok(!aside.main.some((tile) => tile.id === 'console'))
+  // Saved, it is read back where it was put, and not added to the main area again
+  assert.deepEqual(normalizeLayout(JSON.parse(JSON.stringify(aside))), aside)
+  assert.deepEqual(moveTile(aside, 'console', 99, 'main').main.at(-1), { id: 'console' })
+  // The side column with only the console in it is not empty
+  const only = PLAIN.side.reduce((layout, id) => moveTile(layout, id, 99, 'main'), aside)
+  assert.deepEqual(only.side, ['console'])
+  assert.ok(!sideEmpty(only))
+  // Another main panel stays in the main area
+  assert.equal(moveTile(PLAIN, 'trace', 0, 'side'), PLAIN)
 })
