@@ -148,5 +148,14 @@ const reset = () => confirmAction(t('Panels.ToolMapping.ResetQuestion'), t('Comm
       ></template
     >
     <svg id="ttg-map" ref="svg" role="img" :aria-label="t('Panels.ToolMapping.MapLabel')" />
+    <!-- Said only while the map can be changed and is not being: its line is kept, so the panel's height holds -->
+    <p
+      id="ttg-hint"
+      class="note"
+      :class="{ off: !shown.interactive || shown.editing }"
+      :aria-hidden="!shown.interactive || shown.editing"
+    >
+      {{ t('Panels.ToolMapping.ClickToEdit') }}
+    </p>
   </Panel>
 </template>
