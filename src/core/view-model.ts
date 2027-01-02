@@ -119,9 +119,15 @@ export function viewModel(
     modeText:
       store.viewMode === 'live'
         ? t('Status.LiveView', { status: connected ? s.action || s.filament_pos_name : t('Status.Disconnected') })
-        : t('Status.TelemetryPlayback', { mode: modeLabel, seq: annotatedEvent.seq }),
-    // What the step is of, in the printer's own words: drawn after the mode line, smaller, so the two keep to one line
-    modeDetail: store.viewMode === 'live' ? '' : moveReason || '',
+        : t('Status.TelemetryPlayback', { mode: modeLabel }),
+    // The event shown and what its step is of, in the printer's own words: drawn after the mode line, smaller, so
+    // that the two keep to one line
+    modeDetail:
+      store.viewMode === 'live'
+        ? ''
+        : moveReason
+          ? t('Status.PlaybackEventOf', { seq: annotatedEvent.seq, step: moveReason })
+          : t('Status.PlaybackEvent', { seq: annotatedEvent.seq }),
     positionText: [gateName(s, gate), s.filament_pos_name || t('Status.UnknownState'), positionLabel(s)]
       .filter(Boolean)
       .join(' · '),

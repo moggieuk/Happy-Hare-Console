@@ -184,6 +184,8 @@ update_entry() {
     esac
     echo "${SECTION}"
     echo "type: web"
+    # A line of its own: not every reader of the file takes a comment after a value
+    [ "${CHANNEL}" = stable ] && echo "# set channel to \`beta\` for latest features under development"
     echo "channel: ${CHANNEL}"
     echo "repo: ${REPO}"
     echo "path: ${path}"

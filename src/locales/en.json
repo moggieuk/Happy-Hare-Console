@@ -106,6 +106,7 @@
       "Undo": "Undo",
       "UndoTooltip": "Undo the last change",
       "Editing": "Edit",
+      "ClickToEdit": "Click to edit",
       "ResetTooltip": "Reset the map and the endless spool groups to their configured defaults",
       "MapLabel": "Tools and the gates they are mapped to, with endless spool groups",
       "ApplyQuestion": "Apply the changes to the tool map and endless spool groups?",
@@ -638,7 +639,9 @@
   "Status": {
     "LiveView": "Live view · {status}",
     "Disconnected": "Disconnected",
-    "TelemetryPlayback": "Telemetry playback · {mode} · event {seq}",
+    "TelemetryPlayback": "Telemetry playback · {mode}",
+    "PlaybackEvent": "event {seq}",
+    "PlaybackEventOf": "event {seq} · {step}",
     "StatusPlaying": "Status playback · Playing update {seq} of {last} · {status}",
     "StatusEnded": "Status playback · End of recording · update {seq} of {last} · {status}",
     "StatusPaused": "Status playback · Paused at update {seq} of {last} · {status}",

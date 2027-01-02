@@ -2258,6 +2258,15 @@ select option:disabled,
 #ttg-map.editable {
   cursor: pointer;
 }
+/* Its line stays when it is not said, so that the panel is as tall either way */
+#ttg-hint {
+  margin: 6px 0 0;
+  font-size: 10.5px;
+  text-align: center;
+}
+#ttg-hint.off {
+  visibility: hidden;
+}
 #tool-mapping:not(.collapsed) > .heading {
   margin-bottom: 14px;
 }

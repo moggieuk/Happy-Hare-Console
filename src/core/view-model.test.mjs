@@ -32,7 +32,7 @@ test('a paused playback shows the step at the cursor, and following the stream s
     [paused.event.seq, paused.index, paused.timelineValue, paused.caughtUp, paused.atLatest],
     [1, 0, 0, false, false],
   )
-  assert.match(paused.modeText, /^Telemetry playback · .* event 1$/)
+  assert.match(paused.modeText, /^Telemetry playback · [^·]+$/)
   Object.assign(store, { live: true, paused: false, played: 2 })
   const following = viewModel(store, { now: 0 })
   assert.deepEqual(
@@ -63,13 +63,13 @@ test("the clock runs only where the printer's present state is shown, and the ch
   assert.equal(toolheadSource(store, {}, { path: [] }), null)
 })
 
-test('what a played step is of is apart from the mode line, which it follows smaller', () => {
+test('the event shown and what its step is of are apart from the mode line, which they follow smaller', () => {
   const labelled = [{ seq: 7, kind: 'state', state: state(), label: 'MMU_CHANGE_TOOL TOOL=1 ; T1' }]
   const store = createStore({ viewMode: 'playback', events: labelled, live: false, paused: true, cursor: 0 })
   const view = viewModel(store, { now: 0 })
-  assert.match(view.modeText, /^Telemetry playback · .* event 7$/)
-  assert.equal(view.modeDetail, 'MMU_CHANGE_TOOL TOOL=1 ; T1')
-  // A step that says nothing of itself has none
+  assert.match(view.modeText, /^Telemetry playback · [^·]+$/)
+  assert.equal(view.modeDetail, 'event 7 · MMU_CHANGE_TOOL TOOL=1 ; T1')
+  // A step that says nothing of itself is only numbered
   const plain = createStore({ viewMode: 'playback', events: steps, live: false, paused: true, cursor: 0 })
-  assert.equal(viewModel(plain, { now: 0 }).modeDetail, '')
+  assert.equal(viewModel(plain, { now: 0 }).modeDetail, 'event 1')
 })

@@ -96,6 +96,7 @@ The entry the installer adds to `moonraker.conf`:
 ```ini
 [update_manager happy-hare-console]
 type: web
+# set channel to `beta` for latest features under development
 channel: stable
 repo: moggieuk/Happy-Hare-Console
 path: ~/happy-hare-console

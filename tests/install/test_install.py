@@ -118,7 +118,8 @@ class TestInstall(unittest.TestCase):
         self.run_script()
         text = self.moonraker.read_text()
         self.assertEqual(text.count("[update_manager happy-hare-console]"), 1)
-        self.assertIn("type: web\nchannel: stable\nrepo: moggieuk/Happy-Hare-Console\npath: %s\n" % self.console, text)
+        self.assertIn("type: web\n# set channel to `beta` for latest features under development\n"
+                      "channel: stable\nrepo: moggieuk/Happy-Hare-Console\npath: %s\n" % self.console, text)
         self.assertIn("[update_manager mainsail]", text)
         self.run_script("-u")
         self.assertEqual(self.moonraker.read_text(), before)
