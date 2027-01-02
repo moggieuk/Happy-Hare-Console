@@ -86,6 +86,13 @@ const SETTINGS: { [K in keyof Choices]: [usual: Choices[K], valid: Valid] } = {
   showActions: [false, flag],
   language: ['', (value) => value === '' || (typeof value === 'string' && Object.hasOwn(LOCALES, value))],
 }
+// Whether the page's address asks for the window's whole width, over what is chosen in Settings: `?expand=true`,
+// as Mainsail's navigation opens the Console in a frame. Given alone it is asked for; a value that says no is not
+const NO = ['false', '0', 'no', 'off']
+export function expandAsked(search: string) {
+  const value = new URLSearchParams(search).get('expand')
+  return value !== null && !NO.includes(value.trim().toLowerCase())
+}
 const MAX_PANELS = 64
 
 // Which panels are shut, by id; one never opened or shut is not listed

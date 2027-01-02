@@ -295,7 +295,8 @@ EOF
 
 register_navigation() { # <port>
     [ -d "$(dirname "${MOONRAKER_CONF}")" ] || return 0
-    entry=$(navigation add "http://$(address):$1")
+    # Framed in Mainsail's page the Console takes the frame's whole width, whatever its own setting
+    entry=$(navigation add "http://$(address):$1/?expand=true")
     case $? in
     0) info "Added the Console to Mainsail's navigation (${NAVI}). Reload Mainsail to see it." ;;
     3) ;;

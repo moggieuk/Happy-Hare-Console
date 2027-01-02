@@ -26,6 +26,7 @@ import {
   sideEmpty as layoutSideEmpty,
   type Layout,
 } from '../core/layout.ts'
+import { expandAsked } from '../core/settings.ts'
 import { useSettings } from './settings'
 
 // A panel on the page. Two may share a place in the layout, where only one of them shows at a time
@@ -140,7 +141,10 @@ export const useUi = defineStore('ui', () => {
     if (!shown) Object.assign(debug, debugDefaults)
   }
 
+  // The address the page was opened by can ask for the window's whole width, whatever Settings holds
+  const expanded = expandAsked(location.search)
   return {
+    expanded,
     panels,
     layout,
     setLayout,
