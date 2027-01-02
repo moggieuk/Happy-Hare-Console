@@ -172,3 +172,10 @@ test('a watcher that has been stopped is not told again', async () => {
   await settings.connect(printer({ spoolAngle: 60 }).rpc)
   assert.equal(told, 1)
 })
+
+test('the address a page is opened by can ask for the whole width of the window', async () => {
+  const { expandAsked } = await import('./settings.ts')
+  for (const search of ['?expand=true', '?expand', '?expand=1', '?a=b&expand=TRUE'])
+    assert.ok(expandAsked(search), search)
+  for (const search of ['', '?expand=false', '?expand=0', '?expanded=true']) assert.ok(!expandAsked(search), search)
+})

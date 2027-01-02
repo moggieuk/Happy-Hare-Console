@@ -39,7 +39,7 @@ const dark = computed({
   set: (on) => settings.set('theme', on ? 'dark' : 'light'),
 })
 const fill = computed({
-  get: () => settings.values.pageWidth === 'fill',
+  get: () => ui.expanded || settings.values.pageWidth === 'fill',
   set: (on) => settings.set('pageWidth', on ? 'fill' : 'fixed'),
 })
 const spoolRealism = setting('spoolRealism'),
@@ -177,8 +177,13 @@ onBeforeUnmount(() => {
       {{ t('Settings.PanelLayout') }}
     </div>
     <LayoutEditor />
-    <label class="playback-option"
-      ><input id="page-width" v-model="fill" type="checkbox" />{{ t('Settings.FillWidth') }}</label
+    <label
+      class="playback-option"
+      :class="{ overridden: ui.expanded }"
+      :data-tooltip="ui.expanded ? t('Settings.FillWidthAsked') : null"
+      ><input id="page-width" v-model="fill" type="checkbox" :disabled="ui.expanded" />{{
+        t('Settings.FillWidth')
+      }}</label
     >
     <div id="telemetry-settings-divider" class="settings-divider" role="separator" :aria-label="playbackTitle">
       {{ playbackTitle }}

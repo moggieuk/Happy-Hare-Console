@@ -58,7 +58,7 @@ watchEffect(() => {
   document.documentElement.dataset.theme = settings.values.theme
 })
 watchEffect(() => {
-  document.documentElement.dataset.pageWidth = settings.values.pageWidth
+  document.documentElement.dataset.pageWidth = ui.expanded ? 'fill' : settings.values.pageWidth
 })
 watchEffect(() => {
   loadLocale(chosenLocale(settings.values.language, navigator.languages)).catch(() => loadLocale(FALLBACK))

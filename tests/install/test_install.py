@@ -166,7 +166,7 @@ class TestInstall(unittest.TestCase):
         result = self.run_script("-a", "voron")
         entries = json.loads(self.navi().read_text())
         self.assertEqual([(e["title"], e["href"], e["target"]) for e in entries],
-                         [("Happy Hare", "http://voron:8090", "embed")])
+                         [("Happy Hare", "http://voron:8090/?expand=true", "embed")])
         self.assertIn("http://voron:8090/", result.stdout)
         self.run_script("-u")
         self.assertFalse(self.navi().parent.exists())
@@ -186,7 +186,7 @@ class TestInstall(unittest.TestCase):
         self.navi().write_text(json.dumps(entries))
         self.run_script("-a", "voron", "-p", "9000")
         entries = json.loads(self.navi().read_text())
-        self.assertEqual((len(entries), entries[0]["href"], entries[0]["position"]), (1, "http://voron:9000", 95))
+        self.assertEqual((len(entries), entries[0]["href"], entries[0]["position"]), (1, "http://voron:9000/?expand=true", 95))
 
     def test_navigation_that_is_not_a_list_is_left_alone(self):
         self.navi().parent.mkdir()
@@ -194,7 +194,7 @@ class TestInstall(unittest.TestCase):
         result = self.run_script("-a", "voron")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.navi().read_text(), '{"title": "Other"}')
-        self.assertIn('"href": "http://voron:8090"', result.stdout)
+        self.assertIn('"href": "http://voron:8090/?expand=true"', result.stdout)
         self.run_script("-u")
         self.assertEqual(self.navi().read_text(), '{"title": "Other"}')
 

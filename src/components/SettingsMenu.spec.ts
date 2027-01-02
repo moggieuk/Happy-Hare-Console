@@ -111,6 +111,18 @@ test("the layout's Reset also gives the page its usual width again", async () =>
   wrapper.unmount()
 })
 
+test('an address that asks for the whole width has it whatever is set, with the choice shown and held', async () => {
+  history.replaceState(null, '', '?expand=true')
+  const pinia = createPinia()
+  const wrapper = mount(SettingsMenu, { attachTo: document.body, global: { plugins: [pinia] } })
+  history.replaceState(null, '', location.pathname)
+  await wrapper.get('#settings-toggle').trigger('click')
+  const box = wrapper.get('#page-width').element as HTMLInputElement
+  expect([useSettings(pinia).values.pageWidth, box.checked, box.disabled]).toEqual(['fixed', true, true])
+  expect(box.closest('label')?.classList.contains('overridden')).toBe(true)
+  wrapper.unmount()
+})
+
 test("the layout's Reset folds Sensors & Components away again, and leaves the other panels as they are", async () => {
   const pinia = createPinia()
   const wrapper = mount(SettingsMenu, { attachTo: document.body, global: { plugins: [pinia] } })

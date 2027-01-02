@@ -284,6 +284,10 @@ input {
   width: auto;
   margin: 0;
 }
+/* A choice the page's address has made is shown, and cannot be changed here */
+.playback-option.overridden {
+  opacity: 0.45;
+}
 /* The Bowden's speeds on the left, the purge's on the right */
 #playback-options {
   display: contents;

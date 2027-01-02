@@ -603,7 +603,9 @@ one column, every panel is full width.
 **Use the window's whole width** lets the page grow past its usual 1400px: the side column keeps its width and the
 main area has the rest. The playback window grows no larger than it is at the usual width; a wider one shows more of
 the spool rack instead, with more gates to a row. The layout's **Reset** puts the panels back where they started and
-turns this off again, and folds **Sensors & Components** away as it starts.
+turns this off again, and folds **Sensors & Components** away as it starts. An address that ends in
+`?expand=true` has the whole width whatever is set, and the choice is then shown ticked and dimmed: the entry the
+installer adds to Mainsail's navigation opens the Console that way, to fill its frame.
 
 Toolhead movement, Movement trace (and Status capture) and the Console can be made taller or shorter: drag the
 handle along the panel's foot, or focus it and press the Up and Down arrows; double-click it for the usual height

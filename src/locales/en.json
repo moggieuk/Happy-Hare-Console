@@ -357,6 +357,7 @@
     "Events": "{count} events",
     "PanelLayout": "Panel layout",
     "FillWidth": "Use the window's whole width",
+    "FillWidthAsked": "Set by the address the page was opened with (expand=true)",
     "Playback": {
       "Title": "Telemetry playback",
       "StatusTitle": "Status playback",
